@@ -21,6 +21,7 @@ def test_config_shape(client, monkeypatch):
         "play": 1,
         "trips": True,
         "journey": True,
+        "workspace_v2": False,
         "offline_pack": True,
         "alerts_api": 2,
         "notifications_api": 1,
@@ -86,6 +87,13 @@ def test_config_features_trips(client, monkeypatch):
     monkeypatch.setattr(settings, "offline_pack_enabled", False)
     f = client.get("/api/config").json()["features"]
     assert f["journey"] is False and f["offline_pack"] is False
+
+
+def test_config_features_workspace_v2(client, monkeypatch):
+    # Off by default so the classic Results UI stays the default experience
+    assert client.get("/api/config").json()["features"]["workspace_v2"] is False
+    monkeypatch.setattr(settings, "workspace_v2_enabled", True)
+    assert client.get("/api/config").json()["features"]["workspace_v2"] is True
 
 
 def test_config_alert_features(client, monkeypatch):

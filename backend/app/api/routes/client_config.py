@@ -39,6 +39,8 @@ def client_config(response: Response) -> dict:
             "play": 1 if (settings.play_enabled and settings.game_enabled) else 0,
             "trips": True,
             "journey": bool(settings.journey_ui_enabled),
+            # Workspace v2: 4-tab results UI (docs/Feature-Parity.md)
+            "workspace_v2": bool(settings.workspace_v2_enabled),
             "offline_pack": bool(settings.offline_pack_enabled),
             "alerts_api": 2,
             "price_alerts_v2": bool(settings.price_alerts_v2_enabled),
