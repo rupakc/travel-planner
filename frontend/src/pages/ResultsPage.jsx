@@ -266,7 +266,7 @@ function WeatherDayCard({ day }) {
   )
 }
 
-function WeatherSection({ data }) {
+export function WeatherSection({ data }) {
   const { t } = useTranslation('results')
   if (!data?.days?.length) return null
   const poor = data.poor_weather_day_count ?? 0
@@ -1361,7 +1361,7 @@ function formatEventDates(start, end) {
   }
 }
 
-function EventsSection({ data, selections, onSelect }) {
+export function EventsSection({ data, selections, onSelect }) {
   const { t } = useTranslation('results')
   if (data?.error) return <div className="p-4 text-sm text-gray-500">{t('events.error')}</div>
   if (!data?.results?.length) return (
@@ -1437,7 +1437,7 @@ function EventsSection({ data, selections, onSelect }) {
   )
 }
 
-function VisaSection({ data }) {
+export function VisaSection({ data }) {
   const { t } = useTranslation('results')
   const req = data?.requirement
   const vacc = data?.vaccinations
@@ -1525,7 +1525,7 @@ function VisaSection({ data }) {
   )
 }
 
-function SimSection({ data, selections, onSelect }) {
+export function SimSection({ data, selections, onSelect }) {
   const { t } = useTranslation('results')
   if (!data?.plans?.length) return <div className="p-4 text-sm text-gray-500">{t('sim.none')}</div>
   const selected = selections.sim
@@ -1567,7 +1567,7 @@ function SimSection({ data, selections, onSelect }) {
   )
 }
 
-function TipsSection({ data, selections, onSelect }) {
+export function TipsSection({ data, selections, onSelect }) {
   const { t } = useTranslation('results')
   if (!data?.tips?.length) return <div className="p-4 text-sm text-gray-500">{t('tips.none')}</div>
   const sc = { danger:{ icon:AlertCircle, bg:'bg-red-50', border:'border-red-200', text:'text-red-800', ic:'text-red-500', badge:'bg-red-100 text-red-700' }, warning:{ icon:AlertTriangle, bg:'bg-yellow-50', border:'border-yellow-200', text:'text-yellow-800', ic:'text-yellow-500', badge:'bg-yellow-100 text-yellow-700' }, info:{ icon:Info, bg:'bg-blue-50', border:'border-blue-200', text:'text-blue-800', ic:'text-blue-400', badge:'bg-blue-100 text-blue-700' } }
@@ -1597,7 +1597,7 @@ function TipsSection({ data, selections, onSelect }) {
   )
 }
 
-function GettingAroundSection({ data, selections, onSelect }) {
+export function GettingAroundSection({ data, selections, onSelect }) {
   const { t } = useTranslation('results')
   if (!data?.options?.length) return <div className="p-4 text-sm text-gray-500">{t('transport.none')}</div>
   const scopeColors = { intra_city: 'bg-cyan-100 text-cyan-700', inter_city: 'bg-indigo-100 text-indigo-700' }
@@ -1674,7 +1674,7 @@ function GettingAroundSection({ data, selections, onSelect }) {
   )
 }
 
-function ForexSection({ data }) {
+export function ForexSection({ data }) {
   const { t } = useTranslation('results')
   if (!data || data.error) return <div className="p-4 text-sm text-gray-500">{t('forex.unavailable')}</div>
   const ratingColors = { excellent: 'bg-emerald-100 text-emerald-700', good: 'bg-blue-100 text-blue-700', fair: 'bg-yellow-100 text-yellow-700', poor: 'bg-red-100 text-red-700' }
@@ -1826,7 +1826,7 @@ function ForexSection({ data }) {
 
 // ─── Confidence Banner ────────────────────────────────────────────────────────
 
-function ConfidenceBanner({ data }) {
+export function ConfidenceBanner({ data }) {
   const { t } = useTranslation('results')
   const [expanded, setExpanded] = useState(false)
   if (!data) return null
@@ -1917,7 +1917,7 @@ function PricingSparkline({ trendData, daysUntilDeparture }) {
   )
 }
 
-function PricingAdvisorBanner({ data, departureDate }) {
+export function PricingAdvisorBanner({ data, departureDate }) {
   const { t } = useTranslation('results')
   const [expanded, setExpanded] = useState(false)
   if (!data?.trend_data?.length) return null
@@ -2098,7 +2098,7 @@ function EmergencyCityCard({ card }) {
   )
 }
 
-function EmergencyCardSection({ data, status }) {
+export function EmergencyCardSection({ data, status }) {
   const { t } = useTranslation('sections')
   if (!data?.emergency_numbers && !data?.cities && status === 'waiting') return null
   if (!data) return <div className="p-4 text-sm text-gray-500">{t('emergency.unavailable')}</div>
@@ -2141,7 +2141,7 @@ function EmergencyCardSection({ data, status }) {
 
 // ─── Packing List Section ─────────────────────────────────────────────────────
 
-function PackingListSection({ data, status, selections, onSavePacking }) {
+export function PackingListSection({ data, status, selections, onSavePacking }) {
   const { t } = useTranslation('sections')
   const lsKey = 'packing_checked'
   const isSavedToPlan = !!selections?.packing_list
