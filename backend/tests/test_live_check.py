@@ -5,7 +5,7 @@ the model is stubbed (no Vertex)."""
 import logging
 import time
 import uuid
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from unittest.mock import AsyncMock
 
 import pytest
@@ -19,7 +19,15 @@ from app.db import fare_watch_db, price_watch_db
 from app.db.users_db import create_user
 from app.services import live_check
 
-NOW = datetime(2026, 11, 6, 12, tzinfo=UTC)
+# Dates are relative to today so the route's real-clock expiry guard
+# (live_check.expired vs datetime.now) never rots as the calendar moves past a
+# hardcoded trip. NOW (the watch's creation time) is just before the trip.
+NOW = datetime.now(UTC)
+_DEP = (date.today() + timedelta(days=30)).isoformat()
+_RET = (date.today() + timedelta(days=37)).isoformat()
+_CHECK_IN = _DEP
+_CHECK_OUT = (date.today() + timedelta(days=33)).isoformat()
+_EXPIRES = _DEP
 
 ANSWER = (
     "Memmo Alfama shows rooms from about EUR 140 a night for your dates.\n"
@@ -90,8 +98,8 @@ def _fare_watch(user):
             "destination_code": "LIS",
             "origin_label": "New York",
             "destination_label": "Lisbon",
-            "departure_date": "2026-12-01",
-            "return_date": "2026-12-08",
+            "departure_date": _DEP,
+            "return_date": _RET,
             "num_travelers": 2,
             "cabin": "economy",
         },
@@ -105,8 +113,8 @@ def _price_watch(user, kind="hotel"):
             "name": "Memmo Alfama",
             "city": "Lisbon",
             "property_token": "tok",
-            "check_in": "2026-12-01",
-            "check_out": "2026-12-04",
+            "check_in": _CHECK_IN,
+            "check_out": _CHECK_OUT,
             "adults": 2,
             "rooms": 1,
         },
@@ -124,8 +132,8 @@ def _price_watch(user, kind="hotel"):
         "trip": {
             "plan_id": 1,
             "city": "Lisbon",
-            "departure_date": "2026-12-01",
-            "return_date": "2026-12-08",
+            "departure_date": _DEP,
+            "return_date": _RET,
             "travellers": 2,
             "components": [{"type": "hotel", "label": "Memmo Alfama"}],
         },
@@ -137,7 +145,7 @@ def _price_watch(user, kind="hotel"):
             "title": f"{kind} watch",
             "subject": subjects[kind],
             "currency": "EUR",
-            "expires_on": "2026-12-01",
+            "expires_on": _EXPIRES,
         },
         now=NOW,
     )
@@ -191,7 +199,7 @@ def test_hotel_live_check_shape(client, grounded):
 
     call = grounded.await_args
     assert call.kwargs["tool"] == "search"
-    assert "Memmo Alfama" in call.args[0] and "2026-12-04" in call.args[0]
+    assert "Memmo Alfama" in call.args[0] and _CHECK_OUT in call.args[0]
 
 
 @pytest.mark.parametrize("kind", ["activity", "trip"])
