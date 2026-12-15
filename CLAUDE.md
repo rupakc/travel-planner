@@ -55,7 +55,7 @@ Six agents are backed by static lookup tables in `static_results.py` (visa, SIM,
 
 ### Frontend — React / Vite
 
-- **Framework**: React 18 with React Router 6 (`react-router-dom` 6.28)
+- **Framework**: React 18 with React Router 7 (`react-router-dom` 7.18)
 - **Build**: Vite 6 (dev server port 5174, proxies `/api` and `/health` → `http://localhost:8001`)
 - **Styling**: Tailwind CSS 3.4
 - **Maps**: Leaflet + react-leaflet
@@ -281,4 +281,4 @@ Optional: `adults`/`children`/`seniors`/`infants`, `accessibility_needs`, `desti
 
 **Backend**: fastapi, uvicorn, pydantic, pydantic-settings, httpx, google-genai (Gemini on Vertex AI, pinned 2.34.0), anthropic (fallback provider), PyJWT, bcrypt, cachetools, pyyaml, ddgs, beautifulsoup4, google-cloud-storage, google-auth (FCM signing)
 
-**Frontend**: react, react-dom, react-router-dom 6, i18next 26.5.11, react-i18next 17.1.9, leaflet, react-leaflet, axios, lucide-react, @tanstack/react-query (provider only), tailwindcss 3.4, vite 6, vitest (date-fns and clsx are listed but unused)
+**Frontend**: react, react-dom, react-router-dom 7, i18next 26.5.11, react-i18next 17.1.9, leaflet, react-leaflet, axios, lucide-react, @tanstack/react-query (provider only), tailwindcss 3.4, vite 6, vitest (date-fns and clsx are listed but unused)

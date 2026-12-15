@@ -1,6 +1,6 @@
 # Frontend
 
-A React 18 single-page app built with Vite 6, React Router 6 (`react-router-dom` 6.28) and Tailwind CSS 3.4. Maps use Leaflet with `react-leaflet`, icons come from `lucide-react`, and HTTP goes through axios. `@tanstack/react-query` provides a `QueryClientProvider` in `main.jsx`. What the user sees is described in [Trip Planning Features](Trip-Planning-Features.md); this page covers how the code is organised.
+A React 18 single-page app built with Vite 6, React Router 7 (`react-router-dom` 7.18) and Tailwind CSS 3.4. Maps use Leaflet with `react-leaflet`, icons come from `lucide-react`, and HTTP goes through axios. `@tanstack/react-query` provides a `QueryClientProvider` in `main.jsx`. What the user sees is described in [Trip Planning Features](Trip-Planning-Features.md); this page covers how the code is organised.
 
 ---
 

@@ -240,7 +240,7 @@ The docs live on the **[docs site](https://rupakc.github.io/travel-planner/)** a
 
 - **AI**: Google Gemini on Vertex AI via the `google-genai` SDK (Gemini 3.5 Flash-Lite for the agents, Gemini 3.8 Flash for chat); [Anthropic Claude](https://www.anthropic.com) via the `anthropic` SDK as a fallback provider (Haiku 4.5 / Sonnet 4.6)
 - **Backend**: Python 3.12, FastAPI, Uvicorn, Pydantic v2 and pydantic-settings, SQLite, cachetools, httpx, BeautifulSoup, ddgs, PyJWT and bcrypt
-- **Frontend**: React 18, React Router 6.28, Vite 6, Tailwind CSS 3.4, TanStack Query 5, axios, Leaflet / react-leaflet, lucide-react, Vitest 4
+- **Frontend**: React 18, React Router 7.18, Vite 6, Tailwind CSS 3.4, TanStack Query 5, axios, Leaflet / react-leaflet, lucide-react, Vitest 4
 - **Data and services**: Open-Meteo (weather), SerpAPI (Google Flights, optional), Serper.dev (places, optional), OurAirports, GeoNames
 - **Tooling**: ruff, ESLint, pre-commit, GitHub Actions, Trivy, Docker, MkDocs Material
 
