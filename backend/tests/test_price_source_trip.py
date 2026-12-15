@@ -216,6 +216,11 @@ def _ap(url, price, available=True, currency="USD"):
 @pytest.fixture
 def stubs(monkeypatch, client):
     s = Stubs()
+    # Pin the clock to NOW so create()'s "trip already started" guard
+    # (trip._trip_context -> fare_watch.utcnow) is stable as real time passes
+    # the fixtures' 2026-12-10 departure. Tests that need a different now
+    # override this with their own setattr after the fixture runs.
+    monkeypatch.setattr(fare_watch, "utcnow", lambda: NOW)
     monkeypatch.setattr(fare_watch, "fetch_fares", s.fetch_fares)
     monkeypatch.setattr(hotel_prices, "find_properties", s.find_properties)
     monkeypatch.setattr(hotel_prices, "price_property", s.price_property)
