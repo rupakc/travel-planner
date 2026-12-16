@@ -2753,7 +2753,19 @@
 <td>GET, PUT, DELETE</td>
 <td><code>/api/plans/{id}</code></td>
 <td>user</td>
-<td>Get, rename/update, delete own plan</td>
+<td>Get, rename/update, delete a plan you own or collaborate on (collaborators can read/edit; only the owner deletes)</td>
+</tr>
+<tr>
+<td>GET, POST</td>
+<td><code>/api/plans/{id}/collaborators</code></td>
+<td>user</td>
+<td>List collaborators (owner or collaborator); invite a user by username to co-edit (owner only; ≤10, <code>editor</code> role)</td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td><code>/api/plans/{id}/collaborators/{username}</code></td>
+<td>user</td>
+<td>Remove a collaborator (owner removes anyone; a collaborator can remove themselves)</td>
 </tr>
 <tr>
 <td>POST</td>
