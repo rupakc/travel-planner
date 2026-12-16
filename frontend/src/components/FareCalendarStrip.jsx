@@ -108,8 +108,10 @@ export default function FareCalendarStrip({ searchData, token, onReplan, load = 
       </div>
 
       {state.status === 'loading' && (
-        <div aria-busy="true" className="grid grid-cols-7 gap-1">
-          {Array.from({ length: 7 }, (_, i) => <div key={i} className="h-[74px] animate-pulse rounded-lg bg-gray-200/70" />)}
+        <div className="overflow-x-auto">
+          <div aria-busy="true" className="grid grid-cols-7 gap-1 min-w-[24rem] sm:min-w-0">
+            {Array.from({ length: 7 }, (_, i) => <div key={i} className="h-[74px] animate-pulse rounded-lg bg-gray-200/70" />)}
+          </div>
         </div>
       )}
 
@@ -126,11 +128,13 @@ export default function FareCalendarStrip({ searchData, token, onReplan, load = 
       )}
 
       {state.status === 'done' && dates.length > 0 && (
-        <div className="grid grid-cols-7 gap-1">
-          {dates.map(entry => (
-            <FareCell key={entry.departure_date} entry={entry} selected={selected}
-              isCheapest={entry.departure_date === cheapest} onPick={setPending} />
-          ))}
+        <div className="overflow-x-auto">
+          <div className="grid grid-cols-7 gap-1 min-w-[24rem] sm:min-w-0">
+            {dates.map(entry => (
+              <FareCell key={entry.departure_date} entry={entry} selected={selected}
+                isCheapest={entry.departure_date === cheapest} onPick={setPending} />
+            ))}
+          </div>
         </div>
       )}
 

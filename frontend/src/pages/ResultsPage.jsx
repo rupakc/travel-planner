@@ -733,7 +733,7 @@ function FlightFilterModal({ isOpen, onClose, onApply, currentResults, isLoading
           {/* Stops */}
           <div>
             <label className="block text-sm font-semibold text-gray-700 mb-2">{t('flights.numStops')}</label>
-            <div className="grid grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {stopsOptions.map(opt => (
                 <button key={String(opt.value)} type="button" data-tid="results.flight-filter.stops" onClick={() => setStops(opt.value)}
                   className={`px-3 py-2 rounded-lg text-sm font-medium border-2 transition-all ${stops === opt.value ? 'bg-sky-500 border-sky-500 text-white shadow-sm' : 'bg-white border-gray-200 text-gray-600 hover:border-sky-300 hover:text-sky-600'}`}>
@@ -971,7 +971,7 @@ function HotelFilterModal({ isOpen, onClose, onApply, currentResults, isLoading 
           {/* Number of Beds */}
           <div>
             <label className="block text-sm font-semibold text-gray-700 mb-2">{t('hotels.numBeds')}</label>
-            <div className="grid grid-cols-5 gap-2">
+            <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
               {bedOptions.map(opt => (
                 <button key={String(opt.value)} type="button" data-tid="results.hotel-filter.beds" onClick={() => setNumBeds(opt.value)}
                   className={`px-3 py-2 rounded-lg text-sm font-medium border-2 transition-all ${numBeds === opt.value ? 'bg-violet-500 border-violet-500 text-white shadow-sm' : 'bg-white border-gray-200 text-gray-600 hover:border-violet-300 hover:text-violet-600'}`}>
@@ -1003,7 +1003,7 @@ function HotelFilterModal({ isOpen, onClose, onApply, currentResults, isLoading 
           {/* WiFi Quality */}
           <div>
             <label className="block text-sm font-semibold text-gray-700 mb-2 flex items-center gap-1.5"><Wifi size={14} /> {t('hotels.wifiQuality')}</label>
-            <div className="grid grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {wifiOptions.map(opt => (
                 <button key={String(opt.value)} type="button" data-tid="results.hotel-filter.wifi" onClick={() => setWifiQuality(opt.value)}
                   className={`px-3 py-2 rounded-lg text-sm font-medium border-2 transition-all ${wifiQuality === opt.value ? 'bg-violet-500 border-violet-500 text-white shadow-sm' : 'bg-white border-gray-200 text-gray-600 hover:border-violet-300 hover:text-violet-600'}`}>
@@ -1330,7 +1330,7 @@ function ActivityFilterModal({ isOpen, onClose, onApply, currentResults, isLoadi
           {/* Star Rating */}
           <div>
             <label className="block text-sm font-semibold text-gray-700 mb-2 flex items-center gap-1.5"><Star size={14} className="text-yellow-400 fill-yellow-400" /> {t('activities.minRating')}</label>
-            <div className="grid grid-cols-5 gap-2">
+            <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
               {ratingOptions.map(opt => (
                 <button key={String(opt.value)} type="button" data-tid="results.activity-filter.rating" onClick={() => setMinRating(opt.value)}
                   className={`px-3 py-2 rounded-lg text-sm font-medium border-2 transition-all ${minRating === opt.value ? 'bg-emerald-500 border-emerald-500 text-white shadow-sm' : 'bg-white border-gray-200 text-gray-600 hover:border-emerald-300 hover:text-emerald-600'}`}>
