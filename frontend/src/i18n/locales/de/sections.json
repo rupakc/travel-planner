@@ -305,5 +305,24 @@
       "budget": "Budget",
       "other": "Weitere Unterkünfte"
     }
+  },
+  "booking": {
+    "reviewHeading": "Deine Buchung",
+    "reviewSub": "Das haben wir gefunden. Plane eine Reise darum herum.",
+    "flights": "Flüge",
+    "stays": "Unterkünfte",
+    "ground": "Transport",
+    "conf": "Ref.",
+    "startOver": "Neu beginnen",
+    "planTrip": "Reise darum planen",
+    "noDestination": "Füge ein Ziel hinzu, um eine Reise zu planen.",
+    "kind": {
+      "car": "Mietwagen",
+      "rail": "Zug",
+      "bus": "Bus",
+      "ferry": "Fähre",
+      "transfer": "Transfer",
+      "other": "Buchung"
+    }
   }
 }

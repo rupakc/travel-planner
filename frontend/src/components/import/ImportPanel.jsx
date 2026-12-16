@@ -25,7 +25,7 @@ const revoke = (url) => { if (url && URL.revokeObjectURL) URL.revokeObjectURL(ur
  * `seed` ({url, files, autoStart, nonce}) prefills it from a deep link or a
  * screenshot dropped anywhere on the page.
  */
-export default function ImportPanel({ token, onPreview, seed = null }) {
+export default function ImportPanel({ token, onPreview, seed = null, extractor = extractImport }) {
   const { t } = useTranslation('search')
   const [text, setText] = useState('')
   const [shots, setShots] = useState([])
@@ -99,7 +99,7 @@ export default function ImportPanel({ token, onPreview, seed = null }) {
     setBusy({ kind: sourceKind })
     track('import_started', 'search', { kind: sourceKind })
     try {
-      const preview = await extractImport(body, token, controller.signal)
+      const preview = await extractor(body, token, controller.signal)
       if (controller.signal.aborted) return
       onPreview(preview)
     } catch (err) {
@@ -115,7 +115,7 @@ export default function ImportPanel({ token, onPreview, seed = null }) {
         setBusy(null)
       }
     }
-  }, [token, onPreview])
+  }, [token, onPreview, extractor])
 
   const submit = (e) => {
     e?.preventDefault()

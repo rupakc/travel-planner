@@ -65,7 +65,8 @@
     "known": "Je sais où je vais",
     "discover": "Surprenez-moi 🎲",
     "compare": "Comparer ⚖️",
-    "import": "Depuis un lien ✨"
+    "import": "Depuis un lien ✨",
+    "booking": "Depuis une réservation"
   },
   "import": {
     "heading": "Transformez n’importe quel post de voyage en votre voyage",
@@ -348,5 +349,9 @@
   "validation": {
     "required": "Choisissez d'où et vers où vous volez, ainsi que votre nationalité, puis planifiez votre voyage.",
     "returnBeforeDeparture": "La date de retour ne peut pas précéder la date de départ."
+  },
+  "booking": {
+    "heading": "Importer une réservation",
+    "subheading": "Collez un e-mail de confirmation, un lien ou des captures — nous en extrairons vos vols, hôtels et transferts."
   }
 }

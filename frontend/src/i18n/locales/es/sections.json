@@ -310,5 +310,24 @@
       "budget": "Económico",
       "other": "Otros alojamientos"
     }
+  },
+  "booking": {
+    "reviewHeading": "Tu reserva",
+    "reviewSub": "Esto es lo que encontramos. Planifica un viaje en torno a ello.",
+    "flights": "Vuelos",
+    "stays": "Alojamientos",
+    "ground": "Transporte",
+    "conf": "Ref",
+    "startOver": "Empezar de nuevo",
+    "planTrip": "Planificar un viaje con esto",
+    "noDestination": "Añade un destino para planificar un viaje.",
+    "kind": {
+      "car": "Coche",
+      "rail": "Tren",
+      "bus": "Autobús",
+      "ferry": "Ferri",
+      "transfer": "Traslado",
+      "other": "Reserva"
+    }
   }
 }

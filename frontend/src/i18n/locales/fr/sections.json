@@ -310,5 +310,24 @@
       "budget": "Économique",
       "other": "Autres hébergements"
     }
+  },
+  "booking": {
+    "reviewHeading": "Votre réservation",
+    "reviewSub": "Voici ce que nous avons trouvé. Planifiez un voyage autour.",
+    "flights": "Vols",
+    "stays": "Hébergements",
+    "ground": "Transport",
+    "conf": "Réf",
+    "startOver": "Recommencer",
+    "planTrip": "Planifier un voyage autour",
+    "noDestination": "Ajoutez une destination pour planifier un voyage.",
+    "kind": {
+      "car": "Voiture",
+      "rail": "Train",
+      "bus": "Bus",
+      "ferry": "Ferry",
+      "transfer": "Transfert",
+      "other": "Réservation"
+    }
   }
 }
