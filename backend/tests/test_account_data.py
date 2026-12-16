@@ -93,6 +93,8 @@ _FIXED = {
     # deleting one user's ideas never takes the other user's rows with it
     "idea_likes": {"idea_id": 10**9},
     "idea_saves": {"idea_id": 10**9},
+    # composite (plan_id, username) PK — pin a plan id nobody else uses
+    "plan_collaborators": {"plan_id": 10**9},
     "comments": {"idea_id": 10**9},
 }
 

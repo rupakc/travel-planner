@@ -33,6 +33,7 @@ logger = logging.getLogger(__name__)
 # table → (column, which user attribute it holds)
 USER_TABLES: dict[str, tuple[str, Literal["id", "username"]]] = {
     "plans": ("username", "username"),
+    "plan_collaborators": ("username", "username"),
     "preferences": ("username", "username"),
     "recent_searches": ("username", "username"),
     "taste_signals": ("username", "username"),
