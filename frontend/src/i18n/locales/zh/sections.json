@@ -178,6 +178,13 @@
       "esim": "eSIM",
       "emergency": "急救电话",
       "available": "可用"
+    },
+    "now": {
+      "title": "旅途中",
+      "rightNow": "此刻",
+      "upNext": "接下来",
+      "nothing": "此刻没有安排——尽情探索吧。",
+      "openMaps": "在地图中打开"
     }
   },
   "remix": {

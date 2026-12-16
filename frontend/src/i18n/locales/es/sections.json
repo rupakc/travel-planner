@@ -186,6 +186,13 @@
       "esim": "eSIM",
       "emergency": "Emergencia",
       "available": "Disponible"
+    },
+    "now": {
+      "title": "Sobre el terreno",
+      "rightNow": "Ahora mismo",
+      "upNext": "A continuación",
+      "nothing": "Nada programado ahora mismo: disfruta explorando.",
+      "openMaps": "Abrir en Maps"
     }
   },
   "remix": {
