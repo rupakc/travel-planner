@@ -337,7 +337,7 @@ export default function ImportPanel({ token, onPreview, seed = null, extractor =
         {IMPORT_EXAMPLES.map((ex) => (
           <button key={ex.id} type="button" data-tid="search.import-example"
             onClick={() => { setShots([]); setText(ex.text); setError(null); textRef.current?.focus() }}
-            className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-900 hover:bg-amber-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400">
+            className="min-h-[44px] inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-900 hover:bg-amber-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400">
             {ex.label}
           </button>
         ))}

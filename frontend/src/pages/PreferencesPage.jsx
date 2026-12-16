@@ -248,7 +248,7 @@ export default function PreferencesPage() {
             <div className="flex flex-wrap gap-2">
               {INTERESTS.map(({ id, emoji }) => (
                 <button key={id} type="button" data-tid={`prefs.interest-${id}`} onClick={() => toggleInterest(id)}
-                  className={`px-3 py-1.5 rounded-full text-sm font-medium border-2 transition-all ${prefs.interests.includes(id) ? 'bg-teal-700 border-teal-600 text-white shadow-sm' : 'bg-white border-gray-200 text-gray-600 hover:border-teal-300 hover:text-teal-600'}`}>
+                  className={`px-3 py-1.5 min-h-[44px] inline-flex items-center rounded-full text-sm font-medium border-2 transition-all ${prefs.interests.includes(id) ? 'bg-teal-700 border-teal-600 text-white shadow-sm' : 'bg-white border-gray-200 text-gray-600 hover:border-teal-300 hover:text-teal-600'}`}>
                   {`${emoji} ${t(`prefs.interest.${id}`)}`}
                 </button>
               ))}

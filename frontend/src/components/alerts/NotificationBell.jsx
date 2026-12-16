@@ -115,7 +115,7 @@ export default function NotificationBell() {
       <button ref={buttonRef} type="button" data-tid="alerts.bell" onClick={() => setOpen(o => !o)}
         aria-expanded={open} aria-controls={panelId}
         aria-label={unread ? t('bell.notificationsUnread', { n: unread }) : t('bell.notifications')}
-        className="relative flex h-9 w-9 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-500">
+        className="relative flex h-11 w-11 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-500">
         <Bell size={17} className={nudge ? 'bell-nudge' : ''} onAnimationEnd={() => setNudge(false)} />
         {unread > 0 && (
           <span aria-hidden="true"

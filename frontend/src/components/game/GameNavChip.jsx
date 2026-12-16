@@ -31,7 +31,7 @@ export default function GameNavChip() {
     <Link
       to="/account"
       data-tid="game.navChip"
-      className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-teal-50 px-1.5 py-0.5 text-xs font-semibold text-teal-700 hover:bg-teal-100"
+      className="inline-flex min-h-[44px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-teal-50 px-1.5 py-0.5 text-xs font-semibold text-teal-700 hover:bg-teal-100"
       aria-label={label}
       title={label}
     >
