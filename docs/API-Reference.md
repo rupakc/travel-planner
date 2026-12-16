@@ -21,7 +21,7 @@ Endpoints that call the AI agents are rate-limited per caller (the signed-in use
 | chat | `POST /api/chat` | 30 |
 | compare | `POST /api/compare/destination` | 30 |
 | discover | `POST /api/discover` | 10 |
-| import | `POST /api/import/extract`, `POST /api/import/resolve-place` | 20 |
+| import | `POST /api/import/extract`, `POST /api/import/booking`, `POST /api/import/resolve-place` | 20 |
 | tripadvisor | `POST /api/tripadvisor/attractions` (signed-in only; not an AI route) | 10 |
 | carbon | `POST /api/carbon/trip` (pure computation, anonymous-friendly; not an AI route) | 120 |
 | light_ai | `POST /api/flights`, `/hotels`, `/activities` and their `/filtered` variants, `/flights/fare-calendar`, `/visa`, `/sim`, `/tips`, `/getting-around`, `/forex`, `/itinerary`, `/events`, `/place-facts`, `/walking-tours`, `/layover`, `/stress-test`, `/nearby`, `/live-check`, `/fare-watches` (create), `/fare-watches/{id}/check`, `/price-watches` (create), `/price-watches/{id}/check`, `PUT /auth/email` | 60 |
@@ -62,6 +62,7 @@ Limits are configurable (see [Configuration](Configuration.md#rate-limits)). The
 | POST | `/api/discover` | optional | 5 destination suggestions; a signed-in caller's Taste Graph is applied (no request change) |
 | POST | `/api/compare/destination` | user | One-destination summary for Compare mode |
 | POST | `/api/import/extract` | user | Places from a link, pasted text or screenshots (plan from a link) |
+| POST | `/api/import/booking` | user | Booked flights, stays and ground transport from a confirmation (link, text or screenshots); no personal data |
 | POST | `/api/import/resolve-place` | user | Place one unplaced spot in a typed town |
 | POST | `/api/chat` | user | SSE chat with plan commands and planning |
 | GET, POST | `/api/plans` | user | List own plans; save a plan |

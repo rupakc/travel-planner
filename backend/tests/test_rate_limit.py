@@ -245,6 +245,7 @@ EXPECTED_BUCKETS = {
     ("POST", "/api/live-check"): "light_ai",
     ("POST", "/api/alerts/watches/{kind}/{watch_id}/advice"): "light_ai",
     ("POST", "/api/import/extract"): "import",
+    ("POST", "/api/import/booking"): "import",
     ("POST", "/api/import/resolve-place"): "import",
     # Fare watch: creating one and "Check now" each make a live fare lookup
     ("POST", "/api/fare-watches"): "light_ai",
