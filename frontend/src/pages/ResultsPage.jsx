@@ -3411,7 +3411,17 @@ export default function ResultsPage() {
 
   // Workspace v2: 4-tab results layout (off by default; features.workspace_v2)
   const { enabled: workspaceEnabled } = useWorkspace()
-  const [workspaceTab, setWorkspaceTab] = useState('discover')
+  const [workspaceTab, setWorkspaceTab] = useState(() => {
+    try {
+      const saved = window.localStorage.getItem('tp_workspace_tab')
+      if (WORKSPACE_TAB_IDS.includes(saved)) return saved
+    } catch { /* ignore */ }
+    return 'discover'
+  })
+  const selectWorkspaceTab = (id) => {
+    setWorkspaceTab(id)
+    try { window.localStorage.setItem('tp_workspace_tab', id) } catch { /* ignore */ }
+  }
 
   const [searchData, setSearchData] = useState(null)
   const [statuses,   setStatuses]   = useState(() => Object.fromEntries(AGENT_ORDER.map(a => [a, 'waiting'])))
@@ -4224,7 +4234,14 @@ export default function ResultsPage() {
     if (tabId === 'deals') cards.push(<BookingLinks key="booking-links" trip={searchData} />)
     return cards
   }
-  const workspaceTabs = WORKSPACE_TAB_IDS.map((id) => ({ id, label: t(`page.ws.${id}`) }))
+  // Badge = how many of a tab's sections already have results (done/enhancing),
+  // so a returning user can see where content has landed at a glance.
+  const workspaceTabs = WORKSPACE_TAB_IDS.map((id) => {
+    const ready = (WORKSPACE_GROUPS[id] || []).filter(
+      (a) => results[a] || statuses[a] === 'done' || statuses[a] === 'enhancing'
+    ).length
+    return { id, label: t(`page.ws.${id}`), badge: ready || undefined }
+  })
 
   const completionBanner = isDone && (
     <div className="flex items-center justify-center gap-2 py-3 px-4 bg-green-50 border border-green-200 rounded-xl text-green-800 text-sm font-medium">
@@ -4424,7 +4441,7 @@ export default function ResultsPage() {
         {view === 'cards' && workspaceEnabled ? (
           <div className="space-y-5">
             <ConfidenceBanner data={confidenceData} />
-            <WorkspaceTabs tabs={workspaceTabs} value={workspaceTab} onChange={setWorkspaceTab} ariaLabel={t('page.ws.nav')} />
+            <WorkspaceTabs tabs={workspaceTabs} value={workspaceTab} onChange={selectWorkspaceTab} ariaLabel={t('page.ws.nav')} />
             <div role="tabpanel" id={`workspace-panel-${workspaceTab}`} aria-labelledby={`workspace-tab-${workspaceTab}`} className="space-y-5">
               {renderWorkspaceGroup(workspaceTab)}
             </div>
