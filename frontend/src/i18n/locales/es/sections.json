@@ -179,6 +179,13 @@
       "flights": "Vuelos",
       "stay": "Alojamiento",
       "activities": "Qué hacer"
+    },
+    "wallet": {
+      "visa": "Visado",
+      "currency": "Moneda",
+      "esim": "eSIM",
+      "emergency": "Emergencia",
+      "available": "Disponible"
     }
   },
   "remix": {

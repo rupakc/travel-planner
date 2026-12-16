@@ -175,6 +175,13 @@
       "flights": "Flights",
       "stay": "Stay",
       "activities": "Things to do"
+    },
+    "wallet": {
+      "visa": "Visa",
+      "currency": "Currency",
+      "esim": "eSIM",
+      "emergency": "Emergency",
+      "available": "Available"
     }
   },
   "remix": {

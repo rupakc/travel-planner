@@ -175,6 +175,13 @@
       "flights": "ফ্লাইট",
       "stay": "থাকা",
       "activities": "করণীয়"
+    },
+    "wallet": {
+      "visa": "ভিসা",
+      "currency": "মুদ্রা",
+      "esim": "eSIM",
+      "emergency": "জরুরি",
+      "available": "উপলব্ধ"
     }
   },
   "remix": {
