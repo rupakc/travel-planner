@@ -2,8 +2,13 @@ import json
 from datetime import date
 
 from ..schemas.request import TravelSearchRequest
+from ..services.routing import Leg, get_router
 from .base_agent import BaseAgent, locale_kw
 from .loader import load_agent_definition
+
+
+def _is_num(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
 class StressTestAgent(BaseAgent):
@@ -57,6 +62,10 @@ class StressTestAgent(BaseAgent):
             lines.append(f"Stated budget: ${request.budget_usd:.0f} USD total")
 
         lines.append(StressTestAgent._summarize_itinerary(itinerary, request))
+
+        transit_summary = StressTestAgent._summarize_transit(itinerary)
+        if transit_summary:
+            lines.append(transit_summary)
 
         flight_summary = StressTestAgent._summarize_flights(flights)
         if flight_summary:
@@ -122,6 +131,43 @@ class StressTestAgent(BaseAgent):
                 f"\nItinerary (estimated ${total} per person, {travelers} traveler(s)):"
             )
         return header + "\n" + "\n".join(day_lines)
+
+    @staticmethod
+    def _summarize_transit(itinerary: dict) -> str:
+        """Deterministic stop-to-stop walking times (no network, no LLM).
+
+        Gives the auditor real distances between consecutive located stops so it
+        can flag over-packed days from facts rather than guessing. Straight-line
+        (Haversine) estimates are lower bounds — real walking routes are longer —
+        and the prompt says so.
+        """
+        router = get_router()
+        day_lines: list[str] = []
+        for day in (itinerary.get("days") or [])[:16]:
+            located = [
+                s
+                for s in (day.get("slots") or [])
+                if _is_num(s.get("lat")) and _is_num(s.get("lng"))
+            ]
+            if len(located) < 2:
+                continue
+            hops = []
+            for a, b in zip(located, located[1:]):
+                est = router.estimate(
+                    Leg(a["lat"], a["lng"], b["lat"], b["lng"]), "walking"
+                )
+                hops.append(
+                    f"{a.get('activity', '?')} → {b.get('activity', '?')}: "
+                    f"~{int(est.duration_min)} min walk ({est.distance_km} km)"
+                )
+            day_lines.append(f"Day {day.get('day_number')}: " + "; ".join(hops))
+        if not day_lines:
+            return ""
+        return (
+            "\nStraight-line transit between consecutive located stops "
+            "(lower bound — real walking/transit routes are longer):\n"
+            + "\n".join(day_lines)
+        )
 
     @staticmethod
     def _summarize_flights(flights: dict | None) -> str:

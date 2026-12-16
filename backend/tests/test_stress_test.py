@@ -60,6 +60,55 @@ class TestBuildPrompt:
         assert "Day 1" in prompt
         assert "Arrive at Tokyo" in prompt
 
+    def test_includes_deterministic_transit_when_stops_are_located(self):
+        itin = {
+            "days": [
+                {
+                    "day_number": 1,
+                    "date": _DEP.isoformat(),
+                    "slots": [
+                        {
+                            "time_of_day": "morning",
+                            "activity": "Senso-ji",
+                            "lat": 35.7148,
+                            "lng": 139.7967,
+                        },
+                        {
+                            "time_of_day": "afternoon",
+                            "activity": "Shibuya",
+                            "lat": 35.6595,
+                            "lng": 139.7005,
+                        },
+                    ],
+                }
+            ],
+            "total_estimated_cost_usd": 100.0,
+        }
+        prompt = StressTestAgent.build_prompt(_request(), itin, None, None, None)
+        assert "Straight-line transit between consecutive located stops" in prompt
+        assert "Senso-ji → Shibuya" in prompt
+        assert "min walk" in prompt and "km)" in prompt
+
+    def test_no_transit_block_without_coordinates(self):
+        # the default itinerary slots carry no lat/lng
+        prompt = StressTestAgent.build_prompt(
+            _request(), _itinerary(), None, None, None
+        )
+        assert "Straight-line transit between consecutive located stops" not in prompt
+
+    def test_transit_skips_days_with_fewer_than_two_located_stops(self):
+        itin = {
+            "days": [
+                {
+                    "day_number": 1,
+                    "date": _DEP.isoformat(),
+                    "slots": [{"activity": "Only one", "lat": 35.7, "lng": 139.8}],
+                },
+            ],
+            "total_estimated_cost_usd": 50.0,
+        }
+        assert StressTestAgent._summarize_transit(itin) == ""
+
     def test_includes_flight_visa_weather_context(self):
         flights = {
             "results": [
