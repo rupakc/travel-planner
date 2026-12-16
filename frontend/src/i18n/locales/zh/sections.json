@@ -171,6 +171,13 @@
       "flights": "航班",
       "stay": "住宿",
       "activities": "活动"
+    },
+    "wallet": {
+      "visa": "签证",
+      "currency": "货币",
+      "esim": "eSIM",
+      "emergency": "急救电话",
+      "available": "可用"
     }
   },
   "remix": {

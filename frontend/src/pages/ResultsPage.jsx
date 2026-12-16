@@ -51,6 +51,7 @@ import { useWorkspace } from '../hooks/useWorkspace'
 import WorkspaceTabs from '../components/workspace/WorkspaceTabs'
 import BookingLinks from '../components/BookingLinks'
 import ItineraryStudio from '../components/workspace/ItineraryStudio'
+import WalletSummary from '../components/workspace/WalletSummary'
 import { tripPath } from '../journey/paths'
 import CompletenessMeter from '../components/trips/CompletenessMeter'
 import { buildStressTestPayload, recheckFingerprint, recheckErrorMessage } from '../utils/stressTestPayload'
@@ -4232,6 +4233,11 @@ export default function ResultsPage() {
     })
     // Deals & Budget: a "Book this trip" card of pre-filled booking deep-links.
     if (tabId === 'deals') cards.push(<BookingLinks key="booking-links" trip={searchData} />)
+    // Logistics & Wallet: a traffic-light summary strip above the full sections.
+    if (tabId === 'wallet') {
+      cards.unshift(<WalletSummary key="wallet-summary" visa={results.visa} forex={results.forex}
+        sim={results.sim} emergency={results.emergency_card} />)
+    }
     return cards
   }
   // Badge = how many of a tab's sections already have results (done/enhancing),

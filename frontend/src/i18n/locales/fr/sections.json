@@ -179,6 +179,13 @@
       "flights": "Vols",
       "stay": "Hébergement",
       "activities": "Activités"
+    },
+    "wallet": {
+      "visa": "Visa",
+      "currency": "Devise",
+      "esim": "eSIM",
+      "emergency": "Urgences",
+      "available": "Disponible"
     }
   },
   "remix": {
