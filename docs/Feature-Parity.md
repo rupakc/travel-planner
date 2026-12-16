@@ -54,6 +54,7 @@ Legend: ✅ shipped · ⏳ Phase N planned · — not offered · ? not stated in
 | Trip Remix | ✅ | ? | ⏳ Phase 7 |
 | Trip map | ✅ | ? | ⏳ Phase 7 |
 | Workspace v2 (4-tab results: Discover / Itinerary Studio / Logistics & Wallet / Deals & Budget) — tabs, Itinerary Studio split-screen timeline+map, "Book this trip" deep-links, traffic-light wallet summary + progressive disclosure, On-Trip "Right Now" card | ✅ **default on** (`features.workspace_v2`; `WORKSPACE_V2_ENABLED=false` forces classic Results) | ⏳ to mirror | ⏳ Phase 7 |
+| Workspace co-pilot drawer (docked, context-aware chat over the live results; reuses `/api/chat` + `chatWorker`, passes current results+selections as context; quick-action prompts; "open in full chat" hand-off) | ✅ (Workspace v2 only) | ⏳ to mirror | ⏳ Phase 7 |
 
 ## My Plan and sharing
 

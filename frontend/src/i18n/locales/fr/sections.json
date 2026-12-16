@@ -193,6 +193,20 @@
       "upNext": "À suivre",
       "nothing": "Rien de prévu pour l'instant — profitez de l'exploration.",
       "openMaps": "Ouvrir dans Maps"
+    },
+    "copilot": {
+      "title": "Copilote de voyage",
+      "close": "Fermer le copilote",
+      "intro": "Posez n'importe quelle question sur ce voyage ou commencez par l'une de celles-ci :",
+      "placeholder": "Demandez au copilote…",
+      "send": "Envoyer",
+      "openFull": "Ouvrir dans le chat complet",
+      "quick": {
+        "lighter": "Allège mon itinéraire",
+        "rain": "Que faire s'il pleut ?",
+        "food": "Quelle cuisine locale devrais-je essayer ?",
+        "hidden": "Des trésors cachés appréciés des locaux ?"
+      }
     }
   },
   "remix": {

@@ -1,0 +1,86 @@
+// @vitest-environment jsdom
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
+
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k) => k }) }))
+
+const streamCoPilot = vi.fn(() => () => {})
+vi.mock('../../utils/coPilotStream', () => ({ streamCoPilot: (...a) => streamCoPilot(...a) }))
+
+import CoPilotDrawer from './CoPilotDrawer'
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true
+
+const RESULTS = { weather: { summary: 'warm' }, hotels: { results: [{ name: 'Hotel A' }] } }
+const SEARCH = { destination: 'Tokyo', departure_date: '2026-12-16', return_date: '2026-12-20' }
+
+describe('CoPilotDrawer', () => {
+  let container, root
+  const render = (props) => act(() => root.render(
+    <CoPilotDrawer isOpen token="t" searchData={SEARCH} selections={{}} results={RESULTS} onClose={() => {}} {...props} />
+  ))
+  const q = (tid) => container.querySelector(`[data-tid="${tid}"]`)
+  beforeEach(() => { streamCoPilot.mockClear(); container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container) })
+  afterEach(() => { act(() => root.unmount()); container.remove() })
+
+  it('renders nothing when closed', () => {
+    render({ isOpen: false })
+    expect(q('workspace.copilot')).toBeNull()
+  })
+
+  it('shows quick-action prompts when the conversation is empty', () => {
+    render({})
+    expect(q('workspace.copilot')).toBeTruthy()
+    expect(q('workspace.copilot.quick-lighter')).toBeTruthy()
+    expect(q('workspace.copilot.quick-food')).toBeTruthy()
+  })
+
+  it('a quick action sends the prompt with the live results as context', () => {
+    render({})
+    act(() => q('workspace.copilot.quick-rain').dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    expect(streamCoPilot).toHaveBeenCalledTimes(1)
+    const [args] = streamCoPilot.mock.calls[0]
+    expect(args.searchResults).toEqual(RESULTS)
+    expect(args.sessionContext.destination).toBe('Tokyo')
+    expect(args.messages[args.messages.length - 1]).toEqual({ role: 'user', content: 'page.copilot.quick.rain' })
+    // user bubble is shown
+    expect(container.textContent).toContain('page.copilot.quick.rain')
+  })
+
+  it('streams assistant deltas into a bubble and finishes', () => {
+    render({})
+    act(() => q('workspace.copilot.quick-food').dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    const [, handlers] = streamCoPilot.mock.calls[0]
+    act(() => { handlers.onDelta('Try ', false); handlers.onDelta('ramen.', false) })
+    expect(container.textContent).toContain('Try ramen.')
+    expect(container.textContent).toContain('▋') // streaming cursor while in flight
+    act(() => handlers.onDone())
+    expect(container.textContent).not.toContain('▋') // cursor cleared when done
+    expect(container.textContent).toContain('Try ramen.')
+  })
+
+  it('surfaces a stream error in the transcript', () => {
+    render({})
+    act(() => q('workspace.copilot.quick-hidden').dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    const [, handlers] = streamCoPilot.mock.calls[0]
+    act(() => handlers.onError(new Error('AI limit reached')))
+    expect(container.textContent).toContain('AI limit reached')
+  })
+
+  it('close button calls onClose', () => {
+    const onClose = vi.fn()
+    render({ onClose })
+    act(() => q('workspace.copilot.close').dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    expect(onClose).toHaveBeenCalled()
+  })
+
+  it('shows the full-chat link only when onExpand is provided', () => {
+    render({})
+    expect(q('workspace.copilot.expand')).toBeNull()
+    act(() => root.render(
+      <CoPilotDrawer isOpen token="t" searchData={SEARCH} selections={{}} results={RESULTS} onClose={() => {}} onExpand={() => {}} />
+    ))
+    expect(q('workspace.copilot.expand')).toBeTruthy()
+  })
+})

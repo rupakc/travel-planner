@@ -1599,6 +1599,20 @@ export default function ChatPage() {
     stopRef.current = cleanup
   }, [messages, isStreaming, token, sessionContext, t])
 
+  // Co-pilot hand-off: when the workspace opens chat with a prefilled prompt
+  // (navigation state { coPilotPrompt }), send it once, then clear the state so
+  // a refresh or back-navigation doesn't resend it.
+  const coPilotSentRef = useRef(false)
+  useEffect(() => {
+    if (coPilotSentRef.current) return
+    const prompt = location.state?.coPilotPrompt
+    if (typeof prompt === 'string' && prompt.trim()) {
+      coPilotSentRef.current = true
+      navigate('.', { replace: true, state: null })
+      sendMessage(prompt)
+    }
+  }, [location.state, sendMessage, navigate])
+
   const handleStop = () => {
     if (stopRef.current) {
       stopRef.current()
