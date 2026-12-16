@@ -83,6 +83,7 @@ from .core.rate_limit import rate_limit, require_ai_access
 from .db import vm_backup
 from .db.backup import backup_to_gcs, restore_from_gcs, start_periodic_backup
 from .db.database import create_tables
+from .db.plan_collaborators_db import create_plan_collaborators_table
 from .db.plans_db import create_plans_table
 from .db.preferences_db import create_preferences_table
 from .db.recent_searches_db import create_recent_searches_table
@@ -117,6 +118,7 @@ async def lifespan(app: FastAPI):
     seed_nationalities()
     create_tables()
     create_plans_table()
+    create_plan_collaborators_table()
     create_preferences_table()
     create_recent_searches_table()
     from .db.accounts_schema import create_account_tables
