@@ -21,7 +21,7 @@ def test_config_shape(client, monkeypatch):
         "play": 1,
         "trips": True,
         "journey": True,
-        "workspace_v2": False,
+        "workspace_v2": True,
         "offline_pack": True,
         "alerts_api": 2,
         "notifications_api": 1,
@@ -90,10 +90,11 @@ def test_config_features_trips(client, monkeypatch):
 
 
 def test_config_features_workspace_v2(client, monkeypatch):
-    # Off by default so the classic Results UI stays the default experience
-    assert client.get("/api/config").json()["features"]["workspace_v2"] is False
-    monkeypatch.setattr(settings, "workspace_v2_enabled", True)
+    # On by default (the 4-tab workspace is the default experience); can be
+    # forced off for everyone via WORKSPACE_V2_ENABLED=false.
     assert client.get("/api/config").json()["features"]["workspace_v2"] is True
+    monkeypatch.setattr(settings, "workspace_v2_enabled", False)
+    assert client.get("/api/config").json()["features"]["workspace_v2"] is False
 
 
 def test_config_alert_features(client, monkeypatch):

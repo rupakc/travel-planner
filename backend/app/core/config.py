@@ -229,11 +229,12 @@ class Settings(BaseSettings):
     ai_daily_quota_import: int = 20
     game_enabled: bool = True
     journey_ui_enabled: bool = True
-    # Workspace v2 (4-tab results UI): new, opt-in UI that groups the result
-    # sections into Discover / Itinerary Studio / Logistics & Wallet / Deals &
-    # Budget. Off by default; a browser can also opt in with tp_workspace="1".
-    # Both clients feature-detect it via /api/config features.workspace_v2.
-    workspace_v2_enabled: bool = False
+    # Workspace v2 (4-tab results UI): groups the result sections into Discover /
+    # Itinerary Studio / Logistics & Wallet / Deals & Budget. On by default (set
+    # WORKSPACE_V2_ENABLED=false in app.env to force the classic Results UI for
+    # everyone); a browser can also override with tp_workspace="1"/"0". Both
+    # clients feature-detect it via /api/config features.workspace_v2.
+    workspace_v2_enabled: bool = True
     # Price alerts 2.0 (Phase 3): the pipeline, delivery and digest loops
     price_alerts_v2_enabled: bool = True
     alert_digest_hour_local: int = 9
