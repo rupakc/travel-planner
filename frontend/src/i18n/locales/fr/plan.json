@@ -211,5 +211,16 @@
     "budgetOver": "{{amount}} au-dessus du budget",
     "hours": "{{n}} h",
     "minutes": "{{n}} min"
+  },
+  "collab": {
+    "title": "Collaborateurs",
+    "loading": "Chargement…",
+    "none": "Juste vous pour l'instant. Invitez quelqu'un à éditer ensemble.",
+    "invite": "Inviter",
+    "invitePlaceholder": "Nom d'utilisateur à inviter",
+    "inviteFailed": "Impossible d'ajouter cette personne.",
+    "removeFailed": "Impossible de retirer cette personne.",
+    "remove": "Retirer le collaborateur",
+    "leave": "Quitter ce plan"
   }
 }

@@ -206,6 +206,23 @@ export async function createShare(token, body) {
   return res.data
 }
 
+/** Collaborators on a saved plan → { owner, collaborators: [{username, role, invited_by, created_at}] }. */
+export async function getPlanCollaborators(planId, token) {
+  const res = await api.get(`/plans/${encodeURIComponent(planId)}/collaborators`, authHeaders(token))
+  return res.data
+}
+
+/** Invite a user (by username) to co-edit a plan (owner only). */
+export async function addPlanCollaborator(planId, username, token) {
+  const res = await api.post(`/plans/${encodeURIComponent(planId)}/collaborators`, { username }, authHeaders(token))
+  return res.data
+}
+
+/** Remove a collaborator (owner removes anyone; a collaborator can remove themselves). */
+export async function removePlanCollaborator(planId, username, token) {
+  await api.delete(`/plans/${encodeURIComponent(planId)}/collaborators/${encodeURIComponent(username)}`, authHeaders(token))
+}
+
 /** Stop a legacy plan share: DELETE /plans/{id}/share (204). */
 export async function unsharePlan(token, planId) {
   await api.delete(`/plans/${encodeURIComponent(planId)}/share`, authHeaders(token))

@@ -203,5 +203,16 @@
     "budgetOver": "{{amount}} over budget",
     "hours": "{{n}}h",
     "minutes": "{{n}}m"
+  },
+  "collab": {
+    "title": "Collaborators",
+    "loading": "Loading…",
+    "none": "Just you so far. Invite someone to edit together.",
+    "invite": "Invite",
+    "invitePlaceholder": "Username to invite",
+    "inviteFailed": "Couldn't add that person.",
+    "removeFailed": "Couldn't remove that person.",
+    "remove": "Remove collaborator",
+    "leave": "Leave this plan"
   }
 }
