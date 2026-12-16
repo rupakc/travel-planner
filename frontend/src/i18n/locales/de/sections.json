@@ -182,6 +182,13 @@
       "esim": "eSIM",
       "emergency": "Notruf",
       "available": "Verfügbar"
+    },
+    "now": {
+      "title": "Vor Ort",
+      "rightNow": "Jetzt gerade",
+      "upNext": "Als Nächstes",
+      "nothing": "Gerade nichts geplant – genieße das Erkunden.",
+      "openMaps": "In Maps öffnen"
     }
   },
   "remix": {

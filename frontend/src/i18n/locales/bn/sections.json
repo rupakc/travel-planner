@@ -182,6 +182,13 @@
       "esim": "eSIM",
       "emergency": "জরুরি",
       "available": "উপলব্ধ"
+    },
+    "now": {
+      "title": "ভ্রমণ চলাকালীন",
+      "rightNow": "এখনই",
+      "upNext": "এরপর",
+      "nothing": "এখন কিছু নির্ধারিত নেই — ঘুরে দেখুন।",
+      "openMaps": "ম্যাপে খুলুন"
     }
   },
   "remix": {

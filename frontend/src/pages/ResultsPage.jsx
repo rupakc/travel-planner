@@ -52,6 +52,7 @@ import WorkspaceTabs from '../components/workspace/WorkspaceTabs'
 import BookingLinks from '../components/BookingLinks'
 import ItineraryStudio from '../components/workspace/ItineraryStudio'
 import WalletSummary from '../components/workspace/WalletSummary'
+import RightNowCard from '../components/workspace/RightNowCard'
 import { tripPath } from '../journey/paths'
 import CompletenessMeter from '../components/trips/CompletenessMeter'
 import { buildStressTestPayload, recheckFingerprint, recheckErrorMessage } from '../utils/stressTestPayload'
@@ -4447,6 +4448,7 @@ export default function ResultsPage() {
         {view === 'cards' && workspaceEnabled ? (
           <div className="space-y-5">
             <ConfidenceBanner data={confidenceData} />
+            <RightNowCard itinerary={arrangedItinerary} searchData={searchData} />
             <WorkspaceTabs tabs={workspaceTabs} value={workspaceTab} onChange={selectWorkspaceTab} ariaLabel={t('page.ws.nav')} />
             <div role="tabpanel" id={`workspace-panel-${workspaceTab}`} aria-labelledby={`workspace-tab-${workspaceTab}`} className="space-y-5">
               {renderWorkspaceGroup(workspaceTab)}
