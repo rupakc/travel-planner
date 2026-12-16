@@ -3437,6 +3437,17 @@ export default function ResultsPage() {
   const [isPlanOpen, setIsPlanOpen] = useState(false)
   const [collapsedSections, setCollapsedSections] = useState({})
   const toggleSection = (agent) => setCollapsedSections(prev => ({ ...prev, [agent]: !prev[agent] }))
+  // Progressive disclosure: in the workspace, the dense Logistics & Wallet
+  // sections start collapsed (the WalletSummary strip gives the TL;DR; users
+  // expand what they want). Runs once when the workspace first activates and
+  // never overrides a choice the user already made.
+  const wsCollapseInit = useRef(false)
+  useEffect(() => {
+    if (!workspaceEnabled || wsCollapseInit.current) return
+    wsCollapseInit.current = true
+    const dense = ['visa', 'sim', 'tips', 'getting_around', 'forex', 'emergency_card', 'packing_list']
+    setCollapsedSections((prev) => ({ ...Object.fromEntries(dense.map((a) => [a, true])), ...prev }))
+  }, [workspaceEnabled])
   const [planName,   setPlanName]   = useState(() => i18n.t('sections:drawer.defaultPlanName'))
   const [selections, setSelections] = useState({
     flight: null, flights: [], hotel: null, activities: [], places_to_see: [], walking_tours: [], sim: null, tips: [], getting_around: [], events: [],
