@@ -300,5 +300,24 @@
       "budget": "经济型",
       "other": "其他住宿"
     }
+  },
+  "booking": {
+    "reviewHeading": "你的预订",
+    "reviewSub": "这是我们找到的内容。围绕它规划行程。",
+    "flights": "航班",
+    "stays": "住宿",
+    "ground": "交通",
+    "conf": "编号",
+    "startOver": "重新开始",
+    "planTrip": "围绕此规划行程",
+    "noDestination": "添加目的地以规划行程。",
+    "kind": {
+      "car": "租车",
+      "rail": "火车",
+      "bus": "巴士",
+      "ferry": "渡轮",
+      "transfer": "接送",
+      "other": "预订"
+    }
   }
 }

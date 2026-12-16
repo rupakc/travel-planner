@@ -35,6 +35,7 @@ Legend: ✅ shipped · ⏳ Phase N planned · — not offered · ? not stated in
 | Surprise me (discover) | ✅ uses the signed-in user's Taste Graph | ✅ | ⏳ Phase 7 |
 | Compare 2-3 destinations | ✅ | ✅ | ⏳ Phase 7 |
 | Plan from a link, text or screenshots | ✅ | ✅ | ⏳ Phase 7 |
+| Import a booking (parse a confirmation → flights/stays/transport, then plan a trip around it; `POST /api/import/booking`) | ✅ | ⏳ to mirror | ⏳ Phase 7 |
 | Multi-city trips | ✅ | ? | ⏳ Phase 7 |
 | Traveller panel and accessibility needs | ✅ | ? | ⏳ Phase 7 |
 | Recent searches | ✅ | ? | ⏳ Phase 7 |

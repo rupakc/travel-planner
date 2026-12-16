@@ -65,7 +65,8 @@
     "known": "I know where I'm going",
     "discover": "Surprise me 🎲",
     "compare": "Compare ⚖️",
-    "import": "From a link ✨"
+    "import": "From a link ✨",
+    "booking": "From a booking"
   },
   "import": {
     "heading": "Turn any travel post into your trip",
@@ -339,5 +340,9 @@
   "validation": {
     "required": "Choose where you fly from and to, and your nationality, then plan your trip.",
     "returnBeforeDeparture": "The return date can't be before the departure date."
+  },
+  "booking": {
+    "heading": "Import a booking",
+    "subheading": "Paste a confirmation email, link or screenshots — we'll pull out your flights, hotels and transfers."
   }
 }

@@ -65,7 +65,8 @@
     "known": "Ich weiß, wohin",
     "discover": "Überrasch mich 🎲",
     "compare": "Vergleichen ⚖️",
-    "import": "Aus einem Link ✨"
+    "import": "Aus einem Link ✨",
+    "booking": "Aus einer Buchung"
   },
   "import": {
     "heading": "Mach aus jedem Reisebeitrag deine Reise",
@@ -339,5 +340,9 @@
   "validation": {
     "required": "Wähle, von wo und wohin du fliegst, und deine Nationalität, und plane dann deine Reise.",
     "returnBeforeDeparture": "Das Rückreisedatum darf nicht vor dem Abreisedatum liegen."
+  },
+  "booking": {
+    "heading": "Buchung importieren",
+    "subheading": "Füge eine Bestätigungs-E-Mail, einen Link oder Screenshots ein – wir lesen Flüge, Hotels und Transfers heraus."
   }
 }

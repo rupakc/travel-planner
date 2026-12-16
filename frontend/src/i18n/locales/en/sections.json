@@ -305,5 +305,24 @@
       "budget": "Budget",
       "other": "Other stays"
     }
+  },
+  "booking": {
+    "reviewHeading": "Your booking",
+    "reviewSub": "Here's what we found. Plan a trip around it.",
+    "flights": "Flights",
+    "stays": "Stays",
+    "ground": "Transport",
+    "conf": "Ref",
+    "startOver": "Start over",
+    "planTrip": "Plan a trip around this",
+    "noDestination": "Add a destination to plan a trip.",
+    "kind": {
+      "car": "Car",
+      "rail": "Train",
+      "bus": "Bus",
+      "ferry": "Ferry",
+      "transfer": "Transfer",
+      "other": "Booking"
+    }
   }
 }
