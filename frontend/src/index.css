@@ -21,7 +21,26 @@
   }
 }
 
+/* Prevent iOS Safari from zooming the page when a small-font field gains focus:
+   any text field under ~16px triggers it. Force a 16px minimum at phone widths.
+   !important so it beats Tailwind's text-sm/text-xs utilities on the fields.
+   Selects are excluded (they open a native picker and don't zoom). */
+@media (max-width: 640px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="button"]):not([type="submit"]):not([type="reset"]),
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
 @layer utilities {
+  /* Comfortable minimum touch target (WCAG 2.5.5 / Apple HIG ~44px). Apply to
+     icon-only buttons and small controls that would otherwise be too small to
+     tap. Keeps the visual size via padding/flex centering of the child. */
+  .tap-target {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
   .animate-pulse-slow {
     animation: pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
   }

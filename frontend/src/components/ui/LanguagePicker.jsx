@@ -16,7 +16,7 @@ export default function LanguagePicker({ className = '' }) {
         value={current}
         onChange={(e) => { setLanguage(e.target.value) }}
         title={t('language.label')}
-        className="max-w-[7.5rem] appearance-none truncate rounded-md bg-transparent py-1 pl-6 pr-1 text-xs font-medium text-slate-600 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
+        className="max-w-[7.5rem] min-h-[44px] appearance-none truncate rounded-md bg-transparent py-1 pl-6 pr-1 text-xs font-medium text-slate-600 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
       >
         {LANGUAGES.map(({ code, native }) => (
           <option key={code} value={code} lang={code}>{native}</option>

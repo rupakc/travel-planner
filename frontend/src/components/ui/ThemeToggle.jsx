@@ -31,7 +31,7 @@ export default function ThemeToggle({ className = '' }) {
       onClick={onClick}
       aria-label={label}
       title={label}
-      className={`rounded-md p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 ${className}`}
+      className={`tap-target inline-flex items-center justify-center rounded-md p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 ${className}`}
     >
       <Icon size={14} aria-hidden="true" />
     </button>

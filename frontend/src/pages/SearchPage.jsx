@@ -560,37 +560,37 @@ export default function SearchPage() {
           <div ref={modeRowRef} data-tid="search.modes" className="flex items-center gap-1 sm:gap-2 mb-6 p-1 bg-gray-100 rounded-xl w-fit max-w-full mx-auto overflow-x-auto whitespace-nowrap snap-x">
             <button type="button" data-tid="search.mode-known" data-active={mode === 'known'}
               onClick={() => setMode('known')}
-              className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all shrink-0 snap-start ${mode === 'known' ? 'bg-white shadow text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}>
+              className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all shrink-0 snap-start min-h-[44px] inline-flex items-center justify-center ${mode === 'known' ? 'bg-white shadow text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}>
               {journeyOn ? tx('modes.known') : t('modes.known')}
             </button>
             <button type="button" data-tid="search.mode-discover" data-active={mode === 'discover'}
               onClick={() => setMode('discover')}
-              className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all shrink-0 snap-start ${mode === 'discover' ? 'bg-white shadow text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}>
+              className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all shrink-0 snap-start min-h-[44px] inline-flex items-center justify-center ${mode === 'discover' ? 'bg-white shadow text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}>
               {journeyOn ? tx('modes.discover') : t('modes.discover')}
             </button>
             <button type="button" data-tid="search.mode-compare" data-active={mode === 'compare'}
               onClick={openCompare}
-              className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all shrink-0 snap-start ${mode === 'compare' ? 'bg-white shadow text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}>
+              className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all shrink-0 snap-start min-h-[44px] inline-flex items-center justify-center ${mode === 'compare' ? 'bg-white shadow text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}>
               {journeyOn ? tx('modes.compare') : t('modes.compare')}
             </button>
             <button type="button" data-tid="search.mode-import" data-active={mode === 'import'}
               onClick={() => { if (mode !== 'import') openImport() }}
-              className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all shrink-0 snap-start ${mode === 'import' ? 'bg-white shadow text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}>
+              className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all shrink-0 snap-start min-h-[44px] inline-flex items-center justify-center ${mode === 'import' ? 'bg-white shadow text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}>
               {journeyOn ? tx('modes.import') : t('modes.import')}
             </button>
             <button type="button" data-tid="search.mode-booking" data-active={mode === 'booking'}
               onClick={() => { if (mode !== 'booking') openBooking() }}
-              className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all shrink-0 snap-start ${mode === 'booking' ? 'bg-white shadow text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}>
+              className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all shrink-0 snap-start min-h-[44px] inline-flex items-center justify-center ${mode === 'booking' ? 'bg-white shadow text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}>
               {t('modes.booking')}
             </button>
             {journeyOn && (
               <>
                 <button type="button" data-tid="search.mode-chat" onClick={() => navigate('/chat')}
-                  className="px-4 py-1.5 rounded-lg text-sm font-medium transition-all shrink-0 snap-start text-gray-500 hover:text-gray-700">
+                  className="px-4 py-1.5 rounded-lg text-sm font-medium transition-all shrink-0 snap-start min-h-[44px] inline-flex items-center justify-center text-gray-500 hover:text-gray-700">
                   {tx('modes.chat')}
                 </button>
                 <button type="button" data-tid="search.mode-nearby" onClick={() => navigate('/nearby')}
-                  className="px-4 py-1.5 rounded-lg text-sm font-medium transition-all shrink-0 snap-start text-gray-500 hover:text-gray-700">
+                  className="px-4 py-1.5 rounded-lg text-sm font-medium transition-all shrink-0 snap-start min-h-[44px] inline-flex items-center justify-center text-gray-500 hover:text-gray-700">
                   {tx('modes.nearby')}
                 </button>
               </>
@@ -689,7 +689,7 @@ export default function SearchPage() {
               {extraStops.length < 3 && (
                 <button type="button" data-tid="search.stop-add"
                   onClick={() => setExtraStops(stops => [...stops, { city: '', nights: '' }])}
-                  className="inline-flex items-center gap-1.5 text-sm font-medium text-teal-600 hover:text-teal-800 transition-colors">
+                  className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-medium text-teal-600 hover:text-teal-800 transition-colors">
                   <Plus size={14} /> {t('stops.add')}
                 </button>
               )}
@@ -756,7 +756,7 @@ export default function SearchPage() {
               <div className="flex flex-wrap gap-2 mt-1">
                 {interestOptions.map(({ id, label }) => (
                   <button key={id} type="button" onClick={() => toggleInterest(id)} data-tid={`search.interest-${id}`}
-                    className={`px-3 py-1.5 rounded-full text-sm font-medium border-2 transition-all ${form.interests.includes(id) ? 'bg-teal-700 border-teal-600 text-white shadow-sm ring-2 ring-teal-200 ring-offset-1' : 'bg-white border-gray-200 text-gray-600 hover:border-teal-300 hover:text-teal-600'}`}>
+                    className={`px-3 py-1.5 rounded-full text-sm font-medium border-2 transition-all min-h-[44px] inline-flex items-center ${form.interests.includes(id) ? 'bg-teal-700 border-teal-600 text-white shadow-sm ring-2 ring-teal-200 ring-offset-1' : 'bg-white border-gray-200 text-gray-600 hover:border-teal-300 hover:text-teal-600'}`}>
                     {label}
                   </button>
                 ))}
@@ -837,7 +837,7 @@ export default function SearchPage() {
                   {interestOptions.map(({ id, label }) => (
                     <button key={id} type="button" data-tid={`search.discover-interest-${id}`}
                       onClick={() => setDiscoverForm(f => ({ ...f, interests: f.interests.includes(id) ? f.interests.filter(i => i !== id) : [...f.interests, id] }))}
-                      className={`px-3 py-1.5 rounded-full text-sm font-medium border-2 transition-all ${discoverForm.interests.includes(id) ? 'bg-teal-700 border-teal-600 text-white shadow-sm ring-2 ring-teal-200 ring-offset-1' : 'bg-white border-gray-200 text-gray-600 hover:border-teal-300 hover:text-teal-600'}`}>
+                      className={`px-3 py-1.5 rounded-full text-sm font-medium border-2 transition-all min-h-[44px] inline-flex items-center ${discoverForm.interests.includes(id) ? 'bg-teal-700 border-teal-600 text-white shadow-sm ring-2 ring-teal-200 ring-offset-1' : 'bg-white border-gray-200 text-gray-600 hover:border-teal-300 hover:text-teal-600'}`}>
                       {label}
                     </button>
                   ))}
@@ -925,7 +925,7 @@ export default function SearchPage() {
                   {compareForm.destinations.length < 3 && (
                     <button type="button" data-tid="search.compare-add"
                       onClick={() => setCompareForm(c => ({ ...c, destinations: [...c.destinations, ''] }))}
-                      className="inline-flex items-center gap-1.5 text-sm font-medium text-teal-600 hover:text-teal-800 transition-colors">
+                      className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-medium text-teal-600 hover:text-teal-800 transition-colors">
                       <Plus size={14} /> {t('compare.addAnother')}
                     </button>
                   )}
@@ -970,7 +970,7 @@ export default function SearchPage() {
                     {interestOptions.map(({ id, label }) => (
                       <button key={id} type="button" data-tid={`search.compare-interest-${id}`}
                         onClick={() => setCompareForm(c => ({ ...c, interests: c.interests.includes(id) ? c.interests.filter(i => i !== id) : [...c.interests, id] }))}
-                        className={`px-3 py-1.5 rounded-full text-sm font-medium border-2 transition-all ${compareForm.interests.includes(id) ? 'bg-teal-700 border-teal-600 text-white shadow-sm ring-2 ring-teal-200 ring-offset-1' : 'bg-white border-gray-200 text-gray-600 hover:border-teal-300 hover:text-teal-600'}`}>
+                        className={`px-3 py-1.5 rounded-full text-sm font-medium border-2 transition-all min-h-[44px] inline-flex items-center ${compareForm.interests.includes(id) ? 'bg-teal-700 border-teal-600 text-white shadow-sm ring-2 ring-teal-200 ring-offset-1' : 'bg-white border-gray-200 text-gray-600 hover:border-teal-300 hover:text-teal-600'}`}>
                         {label}
                       </button>
                     ))}
