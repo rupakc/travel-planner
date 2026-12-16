@@ -11,10 +11,10 @@ import {
   LogOut, User, Save, RefreshCw, Bookmark, Plus, Minus, Eye,
   Bus, Map as MapIcon, SlidersHorizontal, Wifi, Bath, Cloud,
   ShoppingBag, TrendingUp, LayoutList, CalendarDays, HeartPulse,
-  Wand2, ArrowDown, ArrowUp, PartyPopper, Share2, Footprints, Link2, BookOpen
+  Wand2, ArrowDown, ArrowUp, PartyPopper, Share2, Footprints, Link2, BookOpen, Sparkles
 } from 'lucide-react'
 import TimelineView from '../components/TimelineView'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { streamSearch, searchFlightsFiltered, searchHotelsFiltered, searchActivitiesFiltered, saveRecentSearch, recheckStressTest, getSerpapiConfigured } from '../services/api'
 import { useAuth } from '../context/AuthContext'
 import { useSearchData } from '../context/SearchDataContext'
@@ -53,6 +53,7 @@ import BookingLinks from '../components/BookingLinks'
 import ItineraryStudio from '../components/workspace/ItineraryStudio'
 import WalletSummary from '../components/workspace/WalletSummary'
 import RightNowCard from '../components/workspace/RightNowCard'
+import CoPilotDrawer from '../components/workspace/CoPilotDrawer'
 import { tripPath } from '../journey/paths'
 import CompletenessMeter from '../components/trips/CompletenessMeter'
 import { buildStressTestPayload, recheckFingerprint, recheckErrorMessage } from '../utils/stressTestPayload'
@@ -3409,6 +3410,7 @@ function RemixComparisonBanner({ remixInfo, results, onDismiss }) {
 export default function ResultsPage() {
   const { t } = useTranslation('sections')
   const { user, token, logout } = useAuth()
+  const navigate = useNavigate()
   const { pendingSearchData, clearPendingSearch, showResults, clearSearchResults, pendingPlan, clearPendingPlan } = useSearchData()
 
   // Workspace v2: 4-tab results layout (off by default; features.workspace_v2)
@@ -3435,6 +3437,7 @@ export default function ResultsPage() {
   const [streamWarning, setStreamWarning] = useState(null)
   const [isSearchPanelOpen, setIsSearchPanelOpen] = useState(false)
   const [isPlanOpen, setIsPlanOpen] = useState(false)
+  const [isCoPilotOpen, setIsCoPilotOpen] = useState(false)
   const [collapsedSections, setCollapsedSections] = useState({})
   const toggleSection = (agent) => setCollapsedSections(prev => ({ ...prev, [agent]: !prev[agent] }))
   // Progressive disclosure: in the workspace, the dense Logistics & Wallet
@@ -4486,6 +4489,16 @@ export default function ResultsPage() {
         )}
       </div>
 
+      {/* Co-pilot launcher (Workspace v2 only), stacked above the plan button */}
+      {workspaceEnabled && !isCoPilotOpen && (
+        <button data-tid="page.copilot-open" onClick={() => setIsCoPilotOpen(true)}
+          aria-label={t('page.copilot.title')}
+          className="fixed bottom-24 right-6 z-40 flex items-center gap-2 px-4 py-3 bg-white text-teal-800 border border-teal-200 font-semibold rounded-full shadow-xl hover:shadow-2xl hover:border-teal-300 transition-all dark:bg-gray-800 dark:text-teal-300 dark:border-gray-700">
+          <Sparkles size={16} aria-hidden="true" />
+          <span className="text-sm">{t('page.copilot.title')}</span>
+        </button>
+      )}
+
       {/* Floating plan button */}
       <button data-tid="page.my-plan" onClick={() => setIsPlanOpen(true)}
         className="fixed bottom-6 right-6 z-40 flex items-center gap-2 px-4 py-3 bg-teal-700 text-white font-semibold rounded-full shadow-xl hover:shadow-2xl hover:bg-teal-800 transition-all">
@@ -4517,6 +4530,19 @@ export default function ResultsPage() {
         onClearLoadedPlan={() => { setLoadedPlanId(null); setLoadedPlanSearchData(null) }}
         onClearSelections={() => { setSelections({ ...EMPTY_SELECTIONS }); setPackageUndo(null); setLayoutUndo([]); clearRecheck() }}
       />
+
+      {/* Workspace co-pilot drawer */}
+      {workspaceEnabled && (
+        <CoPilotDrawer
+          isOpen={isCoPilotOpen}
+          onClose={() => setIsCoPilotOpen(false)}
+          searchData={searchData}
+          selections={selections}
+          results={results}
+          token={token}
+          onExpand={(prompt) => navigate('/chat', prompt ? { state: { coPilotPrompt: prompt } } : undefined)}
+        />
+      )}
 
       {layoverInfo && <LayoverModal info={layoverInfo} onClose={() => setLayoverInfo(null)} />}
 

@@ -1,0 +1,184 @@
+import { useState, useRef, useEffect, useCallback } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Sparkles, Send, X, AlertTriangle } from 'lucide-react'
+import { streamCoPilot } from '../../utils/coPilotStream'
+
+// Workspace co-pilot (Workspace v2): a docked, collapsible side panel that holds
+// a short, context-aware conversation about the trip the user is currently
+// looking at. It reuses the full Chat page's Web Worker and /api/chat endpoint
+// (see utils/coPilotStream.js) and passes the live workspace `results` and the
+// user's `selections` as context, so answers are about *this* trip without a
+// re-search. It renders only the conversational text stream; for the full
+// planning experience the footer links out to the Chat page (`onExpand`).
+//
+// Quick-action prompts are destination-agnostic (the model has the trip context
+// already), which keeps the translated strings small and avoids per-destination
+// interpolation across all seven languages.
+const QUICK_ACTIONS = ['lighter', 'rain', 'food', 'hidden']
+
+export default function CoPilotDrawer({
+  isOpen,
+  onClose,
+  searchData,
+  selections,
+  results,
+  token,
+  onExpand,
+}) {
+  const { t } = useTranslation('sections')
+  const [messages, setMessages] = useState([])
+  const [input, setInput] = useState('')
+  const [isStreaming, setIsStreaming] = useState(false)
+  const cleanupRef = useRef(null)
+  const scrollRef = useRef(null)
+  const inputRef = useRef(null)
+
+  // Terminate any live stream when the drawer unmounts.
+  useEffect(() => () => { if (cleanupRef.current) cleanupRef.current() }, [])
+
+  // Keep the transcript scrolled to the latest message.
+  useEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight
+  }, [messages])
+
+  // Focus the input when the drawer opens.
+  useEffect(() => {
+    if (isOpen && inputRef.current) inputRef.current.focus()
+  }, [isOpen])
+
+  const sessionContext = {
+    destination: searchData?.destination || '',
+    destinations: searchData?.destinations || undefined,
+    departure_date: searchData?.departure_date || '',
+    return_date: searchData?.return_date || '',
+  }
+
+  const sendPrompt = useCallback((text) => {
+    const q = (text || '').trim()
+    if (!q || isStreaming) return
+    const history = [...messages, { role: 'user', content: q }]
+    const assistantIdx = history.length
+    setMessages([...history, { role: 'assistant', content: '', streaming: true }])
+    setInput('')
+    setIsStreaming(true)
+
+    const apiMessages = history.map((m) => ({ role: m.role, content: m.content }))
+    cleanupRef.current = streamCoPilot(
+      { messages: apiMessages, token, selections, searchResults: results, sessionContext },
+      {
+        onDelta: (chunk, replace) => setMessages((prev) => {
+          const u = [...prev]
+          const cur = u[assistantIdx] || { role: 'assistant', content: '' }
+          u[assistantIdx] = { ...cur, content: replace ? chunk : (cur.content + chunk) }
+          return u
+        }),
+        onError: (err) => setMessages((prev) => {
+          const u = [...prev]
+          u[assistantIdx] = { role: 'assistant', content: '', error: (err && err.message) || String(err) }
+          return u
+        }),
+        onDone: () => {
+          setIsStreaming(false)
+          setMessages((prev) => {
+            const u = [...prev]
+            if (u[assistantIdx]) u[assistantIdx] = { ...u[assistantIdx], streaming: false }
+            return u
+          })
+        },
+      },
+    )
+  }, [messages, isStreaming, token, selections, results, sessionContext])
+
+  const onKeyDown = (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendPrompt(input) }
+  }
+
+  if (!isOpen) return null
+
+  return (
+    <>
+      <div className="fixed inset-0 z-40 bg-black/30" onClick={onClose} data-tid="workspace.copilot.backdrop" aria-hidden="true" />
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('page.copilot.title')}
+        data-tid="workspace.copilot"
+        className="fixed right-0 top-0 z-50 flex h-full w-full max-w-md flex-col bg-white shadow-2xl dark:bg-gray-900"
+      >
+        <header className="flex items-center justify-between border-b border-gray-200 px-4 py-3 dark:border-gray-700">
+          <h2 className="flex items-center gap-2 font-semibold text-gray-900 dark:text-gray-100">
+            <Sparkles size={16} className="text-teal-600" aria-hidden="true" />
+            {t('page.copilot.title')}
+          </h2>
+          <button onClick={onClose} data-tid="workspace.copilot.close" aria-label={t('page.copilot.close')}
+            className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800">
+            <X size={18} aria-hidden="true" />
+          </button>
+        </header>
+
+        <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
+          {messages.length === 0 ? (
+            <div className="space-y-4">
+              <p className="text-sm text-gray-600 dark:text-gray-300">{t('page.copilot.intro')}</p>
+              <div className="flex flex-col gap-2">
+                {QUICK_ACTIONS.map((key) => (
+                  <button key={key} data-tid={`workspace.copilot.quick-${key}`}
+                    onClick={() => sendPrompt(t(`page.copilot.quick.${key}`))}
+                    className="rounded-xl border border-gray-200 px-3 py-2 text-left text-sm text-gray-700 hover:border-teal-300 hover:bg-teal-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800">
+                    {t(`page.copilot.quick.${key}`)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            messages.map((m, i) => (
+              <div key={i} className={m.role === 'user' ? 'flex justify-end' : 'flex justify-start'}>
+                <div className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm ${
+                  m.role === 'user'
+                    ? 'bg-teal-700 text-white'
+                    : 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-100'
+                }`}>
+                  {m.error ? (
+                    <span className="flex items-center gap-1.5 text-red-600 dark:text-red-400">
+                      <AlertTriangle size={13} aria-hidden="true" />{m.error}
+                    </span>
+                  ) : (
+                    <span className="whitespace-pre-wrap">{m.content}{m.streaming && <span className="animate-pulse">▋</span>}</span>
+                  )}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        <div className="border-t border-gray-200 px-4 py-3 dark:border-gray-700">
+          <div className="flex items-end gap-2">
+            <textarea
+              ref={inputRef}
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={onKeyDown}
+              rows={1}
+              data-tid="workspace.copilot.input"
+              placeholder={t('page.copilot.placeholder')}
+              className="flex-1 resize-none rounded-xl border border-gray-300 px-3 py-2 text-sm focus:border-teal-400 focus:outline-none focus:ring-1 focus:ring-teal-300 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"
+            />
+            <button onClick={() => sendPrompt(input)} disabled={!input.trim() || isStreaming}
+              data-tid="workspace.copilot.send" aria-label={t('page.copilot.send')}
+              className="rounded-xl bg-teal-700 p-2.5 text-white hover:bg-teal-800 disabled:opacity-40">
+              <Send size={16} aria-hidden="true" />
+            </button>
+          </div>
+          {onExpand && (
+            <button
+              onClick={() => onExpand(input.trim() || [...messages].reverse().find((m) => m.role === 'user')?.content || '')}
+              data-tid="workspace.copilot.expand"
+              className="mt-2 text-xs font-medium text-teal-700 hover:text-teal-900 dark:text-teal-400">
+              {t('page.copilot.openFull')}
+            </button>
+          )}
+        </div>
+      </aside>
+    </>
+  )
+}

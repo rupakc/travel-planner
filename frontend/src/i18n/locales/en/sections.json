@@ -189,6 +189,20 @@
       "upNext": "Up next",
       "nothing": "Nothing scheduled right now — enjoy exploring.",
       "openMaps": "Open in Maps"
+    },
+    "copilot": {
+      "title": "Trip co-pilot",
+      "close": "Close co-pilot",
+      "intro": "Ask anything about this trip, or start with one of these:",
+      "placeholder": "Ask the co-pilot…",
+      "send": "Send",
+      "openFull": "Open in full chat",
+      "quick": {
+        "lighter": "Make my itinerary less packed",
+        "rain": "What should I do if it rains?",
+        "food": "What local food should I try?",
+        "hidden": "Any hidden gems locals love?"
+      }
     }
   },
   "remix": {

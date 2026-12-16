@@ -189,6 +189,20 @@
       "upNext": "Als Nächstes",
       "nothing": "Gerade nichts geplant – genieße das Erkunden.",
       "openMaps": "In Maps öffnen"
+    },
+    "copilot": {
+      "title": "Reise-Copilot",
+      "close": "Copilot schließen",
+      "intro": "Frag alles zu dieser Reise oder beginne mit einem dieser Vorschläge:",
+      "placeholder": "Frag den Copiloten…",
+      "send": "Senden",
+      "openFull": "Im vollständigen Chat öffnen",
+      "quick": {
+        "lighter": "Mach meinen Reiseplan entspannter",
+        "rain": "Was mache ich, wenn es regnet?",
+        "food": "Welches lokale Essen sollte ich probieren?",
+        "hidden": "Gibt es Geheimtipps, die Einheimische lieben?"
+      }
     }
   },
   "remix": {
