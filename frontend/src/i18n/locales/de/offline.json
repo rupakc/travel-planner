@@ -2,7 +2,8 @@
   "banner": {
     "offline": "Du bist offline. Gespeicherte Reisen funktionieren weiterhin.",
     "pending_one": "{{count}} Änderung wartet auf die Synchronisierung",
-    "pending_other": "{{count}} Änderungen warten auf die Synchronisierung"
+    "pending_other": "{{count}} Änderungen warten auf die Synchronisierung",
+    "offlineClassic": "Du bist offline. Einige Funktionen sind möglicherweise erst wieder verfügbar, wenn du online bist."
   },
   "rejected": {
     "expense_limit": "Diese Ausgabe wurde nicht gespeichert: Die Reise hat ihr Ausgabenlimit erreicht.",

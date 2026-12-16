@@ -3,7 +3,8 @@
     "offline": "Vous êtes hors ligne. Vos voyages enregistrés fonctionnent toujours.",
     "pending_one": "{{count}} modification en attente de synchronisation",
     "pending_many": "{{count}} modifications en attente de synchronisation",
-    "pending_other": "{{count}} modifications en attente de synchronisation"
+    "pending_other": "{{count}} modifications en attente de synchronisation",
+    "offlineClassic": "Vous êtes hors ligne. Certaines fonctionnalités peuvent être indisponibles jusqu’à la reconnexion."
   },
   "rejected": {
     "expense_limit": "Cette dépense n'a pas été enregistrée : le voyage a atteint sa limite de dépenses.",
