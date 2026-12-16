@@ -2557,7 +2557,7 @@
 </tr>
 <tr>
 <td>import</td>
-<td><code>POST /api/import/extract</code>, <code>POST /api/import/resolve-place</code></td>
+<td><code>POST /api/import/extract</code>, <code>POST /api/import/booking</code>, <code>POST /api/import/resolve-place</code></td>
 <td>20</td>
 </tr>
 <tr>
@@ -2724,6 +2724,12 @@
 <td><code>/api/import/extract</code></td>
 <td>user</td>
 <td>Places from a link, pasted text or screenshots (plan from a link)</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/api/import/booking</code></td>
+<td>user</td>
+<td>Booked flights, stays and ground transport from a confirmation (link, text or screenshots); no personal data</td>
 </tr>
 <tr>
 <td>POST</td>
