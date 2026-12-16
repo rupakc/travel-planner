@@ -49,6 +49,7 @@ import { putSnapshot } from '../services/tripsApi'
 import { useJourney } from '../hooks/useJourney'
 import { useWorkspace } from '../hooks/useWorkspace'
 import WorkspaceTabs from '../components/workspace/WorkspaceTabs'
+import BookingLinks from '../components/BookingLinks'
 import { tripPath } from '../journey/paths'
 import CompletenessMeter from '../components/trips/CompletenessMeter'
 import { buildStressTestPayload, recheckFingerprint, recheckErrorMessage } from '../utils/stressTestPayload'
@@ -4201,13 +4202,18 @@ export default function ResultsPage() {
   // Workspace v2: render one tab's section cards, reusing renderSectionCard so
   // all state/handlers are shared with the classic layout. Keeps the same
   // special cases (place-facts after tips, Tripadvisor after places_to_see).
-  const renderWorkspaceGroup = (tabId) => (WORKSPACE_GROUPS[tabId] || []).flatMap((agent) => {
-    const card = renderSectionCard(agent)
-    if (agent === 'tips') return [card, renderFactsCard()]
-    if (agent === 'places_to_see') return [card, <TripadvisorBlock key="tripadvisor" token={token}
-      destinations={searchData?.destinations?.length > 1 ? searchData.destinations : [searchData?.destination]} />]
-    return [card]
-  })
+  const renderWorkspaceGroup = (tabId) => {
+    const cards = (WORKSPACE_GROUPS[tabId] || []).flatMap((agent) => {
+      const card = renderSectionCard(agent)
+      if (agent === 'tips') return [card, renderFactsCard()]
+      if (agent === 'places_to_see') return [card, <TripadvisorBlock key="tripadvisor" token={token}
+        destinations={searchData?.destinations?.length > 1 ? searchData.destinations : [searchData?.destination]} />]
+      return [card]
+    })
+    // Deals & Budget: a "Book this trip" card of pre-filled booking deep-links.
+    if (tabId === 'deals') cards.push(<BookingLinks key="booking-links" trip={searchData} />)
+    return cards
+  }
   const workspaceTabs = WORKSPACE_TAB_IDS.map((id) => ({ id, label: t(`page.ws.${id}`) }))
 
   const completionBanner = isDone && (

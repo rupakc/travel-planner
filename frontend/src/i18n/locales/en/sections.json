@@ -168,6 +168,13 @@
       "itinerary": "Itinerary Studio",
       "wallet": "Logistics & Wallet",
       "deals": "Deals & Budget"
+    },
+    "booking": {
+      "title": "Book this trip",
+      "note": "Opens each site in a new tab with your dates and travellers pre-filled.",
+      "flights": "Flights",
+      "stay": "Stay",
+      "activities": "Things to do"
     }
   },
   "remix": {
