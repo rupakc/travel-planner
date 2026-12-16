@@ -168,6 +168,13 @@
       "itinerary": "Reiseplan-Studio",
       "wallet": "Logistik & Brieftasche",
       "deals": "Angebote & Budget"
+    },
+    "booking": {
+      "title": "Diese Reise buchen",
+      "note": "Öffnet jede Seite in einem neuen Tab mit deinen Daten und Reisenden vorausgefüllt.",
+      "flights": "Flüge",
+      "stay": "Unterkunft",
+      "activities": "Aktivitäten"
     }
   },
   "remix": {

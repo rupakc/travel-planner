@@ -172,6 +172,13 @@
       "itinerary": "Estudio de itinerario",
       "wallet": "Logística y cartera",
       "deals": "Ofertas y presupuesto"
+    },
+    "booking": {
+      "title": "Reserva este viaje",
+      "note": "Abre cada sitio en una pestaña nueva con tus fechas y viajeros ya rellenados.",
+      "flights": "Vuelos",
+      "stay": "Alojamiento",
+      "activities": "Qué hacer"
     }
   },
   "remix": {

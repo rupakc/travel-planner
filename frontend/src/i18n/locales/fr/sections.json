@@ -172,6 +172,13 @@
       "itinerary": "Studio d'itinéraire",
       "wallet": "Logistique et portefeuille",
       "deals": "Offres et budget"
+    },
+    "booking": {
+      "title": "Réserver ce voyage",
+      "note": "Ouvre chaque site dans un nouvel onglet avec vos dates et voyageurs pré-remplis.",
+      "flights": "Vols",
+      "stay": "Hébergement",
+      "activities": "Activités"
     }
   },
   "remix": {
