@@ -18,7 +18,13 @@
     "durationLong_other": "{{count}} Stunden",
     "less": "▲ weniger",
     "more": "▼ mehr",
-    "dailySpend": "Geschätzte Tageskosten"
+    "dailySpend": "Geschätzte Tageskosten",
+    "copilot": {
+      "swap": "Tauschen",
+      "why": "Warum hier?",
+      "askSwap": "Schlage eine Alternative zu \"{{activity}}\" in meinem Reiseplan vor und erkläre, warum sie besser passen könnte.",
+      "askWhy": "Warum ist \"{{activity}}\" an dieser Stelle in meinem Reiseplan eingeplant? Sind Zeitpunkt und Platzierung sinnvoll?"
+    }
   },
   "section": {
     "empty": "Kein Reiseverlauf verfügbar",

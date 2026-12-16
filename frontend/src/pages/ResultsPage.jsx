@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo, startTransition } from 'react'
+import { useState, useEffect, useRef, useMemo, useCallback, startTransition } from 'react'
 import { useTranslation } from 'react-i18next'
 import i18n from '../i18n'
 import { fmtDate, fmtNumber } from '../i18n/format'
@@ -54,6 +54,7 @@ import ItineraryStudio from '../components/workspace/ItineraryStudio'
 import WalletSummary from '../components/workspace/WalletSummary'
 import RightNowCard from '../components/workspace/RightNowCard'
 import CoPilotDrawer from '../components/workspace/CoPilotDrawer'
+import { CoPilotContext } from '../context/CoPilotContext'
 import { tripPath } from '../journey/paths'
 import CompletenessMeter from '../components/trips/CompletenessMeter'
 import { buildStressTestPayload, recheckFingerprint, recheckErrorMessage } from '../utils/stressTestPayload'
@@ -3438,6 +3439,13 @@ export default function ResultsPage() {
   const [isSearchPanelOpen, setIsSearchPanelOpen] = useState(false)
   const [isPlanOpen, setIsPlanOpen] = useState(false)
   const [isCoPilotOpen, setIsCoPilotOpen] = useState(false)
+  const [coPilotSeed, setCoPilotSeed] = useState(null)
+  // Opens the co-pilot drawer seeded with a prompt (from inline action pills).
+  const askCoPilot = useCallback((prompt) => {
+    if (!prompt) return
+    setCoPilotSeed({ prompt, nonce: Date.now() })
+    setIsCoPilotOpen(true)
+  }, [])
   const [collapsedSections, setCollapsedSections] = useState({})
   const toggleSection = (agent) => setCollapsedSections(prev => ({ ...prev, [agent]: !prev[agent] }))
   // Progressive disclosure: in the workspace, the dense Logistics & Wallet
@@ -4460,14 +4468,16 @@ export default function ResultsPage() {
         )}
 
         {view === 'cards' && workspaceEnabled ? (
-          <div className="space-y-5">
-            <ConfidenceBanner data={confidenceData} />
-            <RightNowCard itinerary={arrangedItinerary} searchData={searchData} />
-            <WorkspaceTabs tabs={workspaceTabs} value={workspaceTab} onChange={selectWorkspaceTab} ariaLabel={t('page.ws.nav')} />
-            <div role="tabpanel" id={`workspace-panel-${workspaceTab}`} aria-labelledby={`workspace-tab-${workspaceTab}`} className="space-y-5">
-              {renderWorkspaceGroup(workspaceTab)}
+          <CoPilotContext.Provider value={askCoPilot}>
+            <div className="space-y-5">
+              <ConfidenceBanner data={confidenceData} />
+              <RightNowCard itinerary={arrangedItinerary} searchData={searchData} />
+              <WorkspaceTabs tabs={workspaceTabs} value={workspaceTab} onChange={selectWorkspaceTab} ariaLabel={t('page.ws.nav')} />
+              <div role="tabpanel" id={`workspace-panel-${workspaceTab}`} aria-labelledby={`workspace-tab-${workspaceTab}`} className="space-y-5">
+                {renderWorkspaceGroup(workspaceTab)}
+              </div>
             </div>
-          </div>
+          </CoPilotContext.Provider>
         ) : view === 'cards' ? (
           <div className="space-y-5">
             <ConfidenceBanner data={confidenceData} />
@@ -4540,6 +4550,8 @@ export default function ResultsPage() {
           selections={selections}
           results={results}
           token={token}
+          seed={coPilotSeed}
+          onSeedConsumed={() => setCoPilotSeed(null)}
           onExpand={(prompt) => navigate('/chat', prompt ? { state: { coPilotPrompt: prompt } } : undefined)}
         />
       )}

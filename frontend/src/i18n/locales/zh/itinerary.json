@@ -17,7 +17,13 @@
     "durationLong_other": "{{count}} 小时",
     "less": "▲ 收起",
     "more": "▼ 展开",
-    "dailySpend": "预计每日花费"
+    "dailySpend": "预计每日花费",
+    "copilot": {
+      "swap": "替换",
+      "why": "为何在此？",
+      "askSwap": "为我行程中的\"{{activity}}\"推荐一个替代选项，并说明为什么它可能更合适。",
+      "askWhy": "为什么\"{{activity}}\"被安排在我行程中的这个位置？时间和安排合理吗？"
+    }
   },
   "section": {
     "empty": "暂无行程",

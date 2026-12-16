@@ -3,6 +3,7 @@ import { ChevronDown } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { fmtDate, fmtNumber } from '../i18n/format'
 import { scheduleDays, timeRange } from '../utils/schedule'
+import { useCoPilot } from '../context/CoPilotContext'
 
 const usd = (n) => fmtNumber(n, { style: 'currency', currency: 'USD', minimumFractionDigits: 0, maximumFractionDigits: 2 })
 
@@ -45,6 +46,7 @@ function normalizeTimeOfDay(str) {
 
 function ActivityCard({ slot, col }) {
   const { t } = useTranslation('itinerary')
+  const askCoPilot = useCoPilot()
   const [expanded, setExpanded] = useState(false)
   const hasDetails = slot.notes || slot.duration_hours || slot.estimated_cost_usd != null
   const range = timeRange(slot)
@@ -85,6 +87,20 @@ function ActivityCard({ slot, col }) {
       )}
       {hasDetails && (
         <p className={`text-[11px] ${col.text} opacity-50 mt-1`}>{expanded ? t('timeline.less') : t('timeline.more')}</p>
+      )}
+      {askCoPilot && slot.activity && (
+        <div className="mt-1.5 flex flex-wrap gap-1" onClick={(e) => e.stopPropagation()}>
+          <button type="button" data-tid="workspace.copilot.slot-swap"
+            onClick={() => askCoPilot(t('timeline.copilot.askSwap', { activity: slot.activity }))}
+            className="rounded-full border border-teal-200 bg-white/70 px-2 py-0.5 text-[11px] font-medium text-teal-700 hover:bg-teal-50">
+            {t('timeline.copilot.swap')}
+          </button>
+          <button type="button" data-tid="workspace.copilot.slot-why"
+            onClick={() => askCoPilot(t('timeline.copilot.askWhy', { activity: slot.activity }))}
+            className="rounded-full border border-teal-200 bg-white/70 px-2 py-0.5 text-[11px] font-medium text-teal-700 hover:bg-teal-50">
+            {t('timeline.copilot.why')}
+          </button>
+        </div>
       )}
     </div>
   )

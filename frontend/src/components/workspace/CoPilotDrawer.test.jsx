@@ -68,6 +68,23 @@ describe('CoPilotDrawer', () => {
     expect(container.textContent).toContain('AI limit reached')
   })
 
+  it('auto-sends a seeded prompt when opened and calls onSeedConsumed', () => {
+    const onSeedConsumed = vi.fn()
+    render({ seed: { prompt: 'Why is Castle here?', nonce: 1 }, onSeedConsumed })
+    expect(streamCoPilot).toHaveBeenCalledTimes(1)
+    expect(streamCoPilot.mock.calls[0][0].messages.at(-1)).toEqual({ role: 'user', content: 'Why is Castle here?' })
+    expect(onSeedConsumed).toHaveBeenCalled()
+    expect(container.textContent).toContain('Why is Castle here?')
+  })
+
+  it('does not re-send the same seed on re-render (nonce guard)', () => {
+    const seed = { prompt: 'Swap Castle', nonce: 7 }
+    render({ seed })
+    expect(streamCoPilot).toHaveBeenCalledTimes(1)
+    render({ seed }) // same nonce again
+    expect(streamCoPilot).toHaveBeenCalledTimes(1)
+  })
+
   it('close button calls onClose', () => {
     const onClose = vi.fn()
     render({ onClose })
