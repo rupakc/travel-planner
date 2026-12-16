@@ -47,6 +47,8 @@ import { responseErrorMessage, axiosErrorDetail } from '../utils/httpError'
 import { snapshotFromResults, hasSnapshotData, searchMatchesPlan } from '../utils/tripSnapshot'
 import { putSnapshot } from '../services/tripsApi'
 import { useJourney } from '../hooks/useJourney'
+import { useWorkspace } from '../hooks/useWorkspace'
+import WorkspaceTabs from '../components/workspace/WorkspaceTabs'
 import { tripPath } from '../journey/paths'
 import CompletenessMeter from '../components/trips/CompletenessMeter'
 import { buildStressTestPayload, recheckFingerprint, recheckErrorMessage } from '../utils/stressTestPayload'
@@ -101,7 +103,20 @@ const AGENT_CONFIG = {
   // Place facts: rendered only when the backend sends the section (not in AGENT_ORDER)
   facts:          { icon: BookOpen,    color: 'orange'  },
 }
-const AGENT_ORDER = ['flights', 'weather', 'hotels', 'activities', 'places_to_see', 'walking_tours', 'events', 'visa', 'sim', 'tips', 'emergency_card', 'getting_around', 'forex', 'itinerary', 'stress_test', 'packing_list']
+export const AGENT_ORDER = ['flights', 'weather', 'hotels', 'activities', 'places_to_see', 'walking_tours', 'events', 'visa', 'sim', 'tips', 'emergency_card', 'getting_around', 'forex', 'itinerary', 'stress_test', 'packing_list']
+
+// Workspace v2 (4-tab results UI, behind features.workspace_v2): the same
+// section cards grouped into four workflow tabs instead of one long scroll.
+// Every AGENT_ORDER key appears in exactly one group; order within a group
+// follows the classic reading order. (facts renders after tips, tripadvisor
+// after places_to_see — handled where the group is rendered.)
+export const WORKSPACE_TAB_IDS = ['discover', 'itinerary', 'wallet', 'deals']
+export const WORKSPACE_GROUPS = {
+  discover: ['weather', 'hotels', 'activities', 'places_to_see', 'walking_tours', 'events'],
+  itinerary: ['itinerary', 'stress_test'],
+  wallet: ['visa', 'sim', 'tips', 'emergency_card', 'getting_around', 'forex', 'packing_list'],
+  deals: ['flights'],
+}
 
 
 const COLOR_MAP = {
@@ -3392,6 +3407,10 @@ export default function ResultsPage() {
   const { user, token, logout } = useAuth()
   const { pendingSearchData, clearPendingSearch, showResults, clearSearchResults, pendingPlan, clearPendingPlan } = useSearchData()
 
+  // Workspace v2: 4-tab results layout (off by default; features.workspace_v2)
+  const { enabled: workspaceEnabled } = useWorkspace()
+  const [workspaceTab, setWorkspaceTab] = useState('discover')
+
   const [searchData, setSearchData] = useState(null)
   const [statuses,   setStatuses]   = useState(() => Object.fromEntries(AGENT_ORDER.map(a => [a, 'waiting'])))
   const [results,    setResults]    = useState({})
@@ -4179,6 +4198,18 @@ export default function ResultsPage() {
     )
   }
 
+  // Workspace v2: render one tab's section cards, reusing renderSectionCard so
+  // all state/handlers are shared with the classic layout. Keeps the same
+  // special cases (place-facts after tips, Tripadvisor after places_to_see).
+  const renderWorkspaceGroup = (tabId) => (WORKSPACE_GROUPS[tabId] || []).flatMap((agent) => {
+    const card = renderSectionCard(agent)
+    if (agent === 'tips') return [card, renderFactsCard()]
+    if (agent === 'places_to_see') return [card, <TripadvisorBlock key="tripadvisor" token={token}
+      destinations={searchData?.destinations?.length > 1 ? searchData.destinations : [searchData?.destination]} />]
+    return [card]
+  })
+  const workspaceTabs = WORKSPACE_TAB_IDS.map((id) => ({ id, label: t(`page.ws.${id}`) }))
+
   const completionBanner = isDone && (
     <div className="flex items-center justify-center gap-2 py-3 px-4 bg-green-50 border border-green-200 rounded-xl text-green-800 text-sm font-medium">
       <CheckCircle2 size={16} className="text-green-600 shrink-0" />
@@ -4374,7 +4405,15 @@ export default function ResultsPage() {
           </div>
         )}
 
-        {view === 'cards' ? (
+        {view === 'cards' && workspaceEnabled ? (
+          <div className="space-y-5">
+            <ConfidenceBanner data={confidenceData} />
+            <WorkspaceTabs tabs={workspaceTabs} value={workspaceTab} onChange={setWorkspaceTab} ariaLabel={t('page.ws.nav')} />
+            <div role="tabpanel" id={`workspace-panel-${workspaceTab}`} aria-labelledby={`workspace-tab-${workspaceTab}`} className="space-y-5">
+              {renderWorkspaceGroup(workspaceTab)}
+            </div>
+          </div>
+        ) : view === 'cards' ? (
           <div className="space-y-5">
             <ConfidenceBanner data={confidenceData} />
             {AGENT_ORDER.map(agent => {

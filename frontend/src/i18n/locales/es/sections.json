@@ -165,7 +165,14 @@
     "planning": "Planificando tu viaje a {{dest}}",
     "ready": "Tu plan de viaje está listo: elige elementos abajo para armar tu viaje",
     "searchError": "Error de búsqueda",
-    "timeline": "Cronología"
+    "timeline": "Cronología",
+    "ws": {
+      "nav": "Secciones del espacio de viaje",
+      "discover": "Descubrir",
+      "itinerary": "Estudio de itinerario",
+      "wallet": "Logística y cartera",
+      "deals": "Ofertas y presupuesto"
+    }
   },
   "remix": {
     "banner": "Remezclado: {{label}} — esto cambió respecto a tu plan original",

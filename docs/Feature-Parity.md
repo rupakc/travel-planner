@@ -53,7 +53,7 @@ Legend: ✅ shipped · ⏳ Phase N planned · — not offered · ? not stated in
 | Fare calendar and price insights | ✅ | ? | ⏳ Phase 7 |
 | Trip Remix | ✅ | ? | ⏳ Phase 7 |
 | Trip map | ✅ | ? | ⏳ Phase 7 |
-| Workspace v2 (4-tab results: Discover / Itinerary Studio / Logistics & Wallet / Deals & Budget), opt-in behind `features.workspace_v2` | ⏳ in progress (flag + shell; classic Results stays the default) | ⏳ to mirror once the web shell lands | ⏳ Phase 7 |
+| Workspace v2 (4-tab results: Discover / Itinerary Studio / Logistics & Wallet / Deals & Budget), opt-in behind `features.workspace_v2` | ⏳ in progress (flag, hook, tab shell + grouped section layout; classic Results stays the default) | ⏳ to mirror once the web shell lands | ⏳ Phase 7 |
 
 ## My Plan and sharing
 

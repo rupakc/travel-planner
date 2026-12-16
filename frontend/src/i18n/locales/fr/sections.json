@@ -165,7 +165,14 @@
     "planning": "Préparation de votre voyage à {{dest}}",
     "ready": "Votre plan de voyage est prêt — sélectionnez des éléments ci-dessous pour composer votre voyage",
     "searchError": "Erreur de recherche",
-    "timeline": "Chronologie"
+    "timeline": "Chronologie",
+    "ws": {
+      "nav": "Espace de voyage",
+      "discover": "Découvrir",
+      "itinerary": "Studio d'itinéraire",
+      "wallet": "Logistique et portefeuille",
+      "deals": "Offres et budget"
+    }
   },
   "remix": {
     "banner": "Remixé : {{label}} — voici ce qui change par rapport à votre plan initial",

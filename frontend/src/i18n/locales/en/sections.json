@@ -161,7 +161,14 @@
     "planning": "Planning your trip to {{dest}}",
     "ready": "Your travel plan is ready — select items below to build your trip",
     "searchError": "Search error",
-    "timeline": "Timeline"
+    "timeline": "Timeline",
+    "ws": {
+      "nav": "Trip workspace sections",
+      "discover": "Discover",
+      "itinerary": "Itinerary Studio",
+      "wallet": "Logistics & Wallet",
+      "deals": "Deals & Budget"
+    }
   },
   "remix": {
     "banner": "Remixed: {{label}} — here's what changed vs your original plan",
