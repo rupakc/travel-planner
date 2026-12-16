@@ -19,6 +19,7 @@ import { safeUrl } from '../utils/planPrint'
 import { SelectedFact } from './PlaceFactsSection'
 import { arrangeItinerary, slotKey } from '../utils/itineraryLayout'
 import { scheduleDays, timeRange } from '../utils/schedule'
+import PlanCollaborators from './PlanCollaborators'
 
 const SECTION_COLORS = {
   sky:    'bg-sky-50 border-b border-sky-100 text-sky-800',
@@ -518,6 +519,12 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
             </Section>
           )}
         </div>
+
+        {plan?.id && (
+          <div className="shrink-0 px-5 pt-3">
+            <PlanCollaborators planId={plan.id} token={token} ownerUsername={plan.username} />
+          </div>
+        )}
 
         {/* Footer */}
         <div className="shrink-0 px-5 py-4 border-t border-gray-200 bg-gray-50 flex items-center justify-between gap-3">

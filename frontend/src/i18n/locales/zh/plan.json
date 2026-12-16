@@ -195,5 +195,16 @@
     "budgetOver": "超出预算 {{amount}}",
     "hours": "{{n}} 小时",
     "minutes": "{{n}} 分钟"
+  },
+  "collab": {
+    "title": "协作者",
+    "loading": "加载中…",
+    "none": "目前只有你。邀请他人一起编辑。",
+    "invite": "邀请",
+    "invitePlaceholder": "要邀请的用户名",
+    "inviteFailed": "无法添加该用户。",
+    "removeFailed": "无法移除该用户。",
+    "remove": "移除协作者",
+    "leave": "退出此行程"
   }
 }

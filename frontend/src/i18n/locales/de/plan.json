@@ -203,5 +203,16 @@
     "budgetOver": "{{amount}} über dem Budget",
     "hours": "{{n}} Std.",
     "minutes": "{{n}} Min."
+  },
+  "collab": {
+    "title": "Mitbearbeitende",
+    "loading": "Wird geladen…",
+    "none": "Bisher nur du. Lade jemanden zum gemeinsamen Bearbeiten ein.",
+    "invite": "Einladen",
+    "invitePlaceholder": "Benutzername einladen",
+    "inviteFailed": "Diese Person konnte nicht hinzugefügt werden.",
+    "removeFailed": "Diese Person konnte nicht entfernt werden.",
+    "remove": "Mitbearbeitenden entfernen",
+    "leave": "Diesen Plan verlassen"
   }
 }
