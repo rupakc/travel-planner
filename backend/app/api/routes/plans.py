@@ -6,6 +6,15 @@ from pydantic import BaseModel, field_validator
 
 from ...core.auth import get_current_user
 from ...core.rate_limit import rate_limit
+from ...db.plan_collaborators_db import (
+    MAX_COLLABORATORS,
+    add_collaborator,
+    count_collaborators,
+    get_collaborated_plan_ids,
+    get_collaborator,
+    list_collaborators,
+    remove_collaborator,
+)
 from ...db.plans_db import (
     delete_plan,
     get_plan,
@@ -14,8 +23,10 @@ from ...db.plans_db import (
     save_plan,
     set_share_token,
     update_plan,
+    update_plan_by_id,
 )
 from ...db.taste_db import record_plan_signals
+from ...db.users_db import get_user_by_username
 from ...game import trip_hooks
 from ...services import share_public
 
@@ -82,9 +93,44 @@ class UpdatePlanRequest(BaseModel):
     _clip = field_validator("name")(_clip_name)
 
 
+class AddCollaboratorRequest(BaseModel):
+    username: str
+
+    @field_validator("username")
+    @classmethod
+    def _strip(cls, v):
+        return (v or "").strip()[:150]
+
+
+def _accessible_plan(plan_id: int, user: dict) -> dict | None:
+    """The plan if the user owns it or collaborates on it, else None (→ 404)."""
+    plan = get_plan(plan_id)
+    if not plan:
+        return None
+    if plan["username"] == user["username"] or get_collaborator(
+        plan_id, user["username"]
+    ):
+        return plan
+    return None
+
+
+def _can_edit(plan: dict, user: dict) -> bool:
+    if plan["username"] == user["username"]:
+        return True
+    collab = get_collaborator(plan["id"], user["username"])
+    return bool(collab and collab["role"] == "editor")
+
+
 @router.get("/plans")
 def list_plans(current_user: dict = Depends(get_current_user)):
-    return get_user_plans(current_user["username"])
+    plans = get_user_plans(current_user["username"])
+    seen = {p["id"] for p in plans}
+    for pid in get_collaborated_plan_ids(current_user["username"]):
+        if pid not in seen:
+            shared = get_plan(pid)
+            if shared:
+                plans.append(shared)
+    return plans
 
 
 @router.post("/plans")
@@ -102,8 +148,8 @@ def create_plan(req: SavePlanRequest, current_user: dict = Depends(get_current_u
 
 @router.get("/plans/{plan_id}")
 def get_one_plan(plan_id: int, current_user: dict = Depends(get_current_user)):
-    plan = get_plan(plan_id)
-    if not plan or plan["username"] != current_user["username"]:
+    plan = _accessible_plan(plan_id, current_user)
+    if not plan:
         raise HTTPException(status_code=404, detail="Plan not found")
     return plan
 
@@ -112,10 +158,17 @@ def get_one_plan(plan_id: int, current_user: dict = Depends(get_current_user)):
 def update_one_plan(
     plan_id: int, req: UpdatePlanRequest, current_user: dict = Depends(get_current_user)
 ):
-    plan = get_plan(plan_id)
-    if not plan or plan["username"] != current_user["username"]:
+    plan = _accessible_plan(plan_id, current_user)
+    if not plan:
         raise HTTPException(status_code=404, detail="Plan not found")
-    updated = update_plan(plan_id, current_user["username"], req.name, req.selections)
+    if not _can_edit(plan, current_user):
+        raise HTTPException(status_code=403, detail="You can't edit this plan")
+    if plan["username"] == current_user["username"]:
+        updated = update_plan(
+            plan_id, current_user["username"], req.name, req.selections
+        )
+    else:  # an invited editor, not the owner
+        updated = update_plan_by_id(plan_id, req.name, req.selections)
     if req.selections is not None:
         record_plan_signals(
             current_user["username"], plan["search_data"], req.selections
@@ -163,8 +216,75 @@ def get_shared_plan(token: str):
 
 @router.delete("/plans/{plan_id}")
 def delete_one_plan(plan_id: int, current_user: dict = Depends(get_current_user)):
+    plan = _accessible_plan(plan_id, current_user)
+    if not plan:
+        raise HTTPException(status_code=404, detail="Plan not found")
+    if plan["username"] != current_user["username"]:
+        # a collaborator can leave the plan, but not delete it
+        raise HTTPException(
+            status_code=403, detail="Only the owner can delete this plan"
+        )
+    delete_plan(plan_id, current_user["username"])
+    return {"success": True}
+
+
+# ── Collaborators (shared-plan editing) ─────────────────────────────────────
+
+
+@router.get("/plans/{plan_id}/collaborators")
+def get_plan_collaborators(
+    plan_id: int, current_user: dict = Depends(get_current_user)
+):
+    """List a plan's collaborators. Visible to the owner and to collaborators."""
+    plan = _accessible_plan(plan_id, current_user)
+    if not plan:
+        raise HTTPException(status_code=404, detail="Plan not found")
+    return {"owner": plan["username"], "collaborators": list_collaborators(plan_id)}
+
+
+@router.post("/plans/{plan_id}/collaborators")
+def add_plan_collaborator(
+    plan_id: int,
+    req: AddCollaboratorRequest,
+    current_user: dict = Depends(get_current_user),
+):
+    """Invite a user (by username) to co-edit. Owner only."""
     plan = get_plan(plan_id)
     if not plan or plan["username"] != current_user["username"]:
         raise HTTPException(status_code=404, detail="Plan not found")
-    delete_plan(plan_id, current_user["username"])
+    if not req.username:
+        raise HTTPException(status_code=400, detail="A username is required")
+    target = get_user_by_username(req.username)
+    if not target or not target.get("is_active"):
+        raise HTTPException(status_code=404, detail="No active user with that username")
+    if target["username"] == plan["username"]:
+        raise HTTPException(status_code=400, detail="The owner already has full access")
+    new = not get_collaborator(plan_id, target["username"])
+    if new and count_collaborators(plan_id) >= MAX_COLLABORATORS:
+        raise HTTPException(
+            status_code=409,
+            detail=f"A plan can have at most {MAX_COLLABORATORS} collaborators",
+        )
+    return add_collaborator(
+        plan_id, target["username"], invited_by=current_user["username"]
+    )
+
+
+@router.delete("/plans/{plan_id}/collaborators/{username}")
+def remove_plan_collaborator(
+    plan_id: int, username: str, current_user: dict = Depends(get_current_user)
+):
+    """Remove a collaborator. The owner can remove anyone; a collaborator can
+    remove themselves (leave the plan)."""
+    plan = get_plan(plan_id)
+    if not plan:
+        raise HTTPException(status_code=404, detail="Plan not found")
+    is_owner = plan["username"] == current_user["username"]
+    is_self = username == current_user["username"]
+    if not (is_owner or is_self):
+        raise HTTPException(
+            status_code=403, detail="You can't remove this collaborator"
+        )
+    if not remove_collaborator(plan_id, username):
+        raise HTTPException(status_code=404, detail="Not a collaborator on this plan")
     return {"success": True}

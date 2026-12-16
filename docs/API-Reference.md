@@ -66,7 +66,9 @@ Limits are configurable (see [Configuration](Configuration.md#rate-limits)). The
 | POST | `/api/import/resolve-place` | user | Place one unplaced spot in a typed town |
 | POST | `/api/chat` | user | SSE chat with plan commands and planning |
 | GET, POST | `/api/plans` | user | List own plans; save a plan |
-| GET, PUT, DELETE | `/api/plans/{id}` | user | Get, rename/update, delete own plan |
+| GET, PUT, DELETE | `/api/plans/{id}` | user | Get, rename/update, delete a plan you own or collaborate on (collaborators can read/edit; only the owner deletes) |
+| GET, POST | `/api/plans/{id}/collaborators` | user | List collaborators (owner or collaborator); invite a user by username to co-edit (owner only; ≤10, `editor` role) |
+| DELETE | `/api/plans/{id}/collaborators/{username}` | user | Remove a collaborator (owner removes anyone; a collaborator can remove themselves) |
 | POST | `/api/plans/{id}/share` | user | Create (or return) the public share token |
 | any | `/api/trips*` | user | Trips: phases, prep checklist, offline snapshot and pack, expenses, journal, place ratings and visits, check-ins, recap, stats. Specified in [Trips API](Trips-API.md) |
 | DELETE | `/api/plans/{id}/share` | user | Revoke the share token (no UI uses it) |

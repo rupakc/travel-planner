@@ -106,6 +106,26 @@ def update_plan(
     return get_plan(plan_id)
 
 
+def update_plan_by_id(
+    plan_id: int, name: str | None, selections: dict | None
+) -> dict | None:
+    """Update a plan by id only (no owner filter). The caller must already have
+    checked edit permission — used when a collaborator, not the owner, edits."""
+    sets, vals = ["updated_at = datetime('now')"], []
+    if name is not None:
+        sets.append("name = ?")
+        vals.append(name)
+        sets.append("title = NULL")
+    if selections is not None:
+        sets.append("selections = ?")
+        vals.append(json.dumps(selections))
+    vals.append(plan_id)
+    with get_connection() as conn:
+        sql = f"UPDATE plans SET {', '.join(sets)} WHERE id = ?"  # nosec B608
+        conn.execute(sql, vals)
+    return get_plan(plan_id)
+
+
 def set_share_token(plan_id: int, username: str, token: str | None) -> dict | None:
     """Set (or clear with None) the public share token for a user's plan."""
     with get_connection() as conn:
@@ -135,3 +155,4 @@ def delete_plan(plan_id: int, username: str) -> None:
         if cur.rowcount:
             delete_trip_children(conn, plan_id)
             conn.execute("DELETE FROM shares WHERE plan_id = ?", (plan_id,))
+            conn.execute("DELETE FROM plan_collaborators WHERE plan_id = ?", (plan_id,))
