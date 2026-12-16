@@ -26,6 +26,23 @@ TOKEN_URI = "https://oauth2.example.test/token"
 SEND_URL = "https://fcm.googleapis.com/v1/projects/tp-test/messages:send"
 
 
+@pytest.fixture(autouse=True)
+async def _isolate_push_tasks():
+    """Keep the fire-and-forget delivery tasks from leaking across tests.
+
+    `push._tasks` is module-level. A delivery left pending by an earlier test
+    must not run during this one — it would await this test's monkeypatched
+    `send_to_user` and make `assert_not_awaited()` flaky ("Awaited N times").
+    So start every test with an empty set, and drain our own tasks at the end.
+    """
+    for task in list(push._tasks):
+        task.cancel()
+    push._tasks.clear()
+    yield
+    while push._tasks:
+        await asyncio.gather(*list(push._tasks), return_exceptions=True)
+
+
 @pytest.fixture(scope="module")
 def account_file(tmp_path_factory):
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
