@@ -63,7 +63,9 @@ def test_unknown_mode_falls_back_to_default_speed():
 
 def test_tiny_nonzero_distance_has_at_least_one_minute():
     # ~a few hundred metres apart
-    est = HaversineProvider().estimate(Leg(51.5074, -0.1278, 51.5090, -0.1278), "driving")
+    est = HaversineProvider().estimate(
+        Leg(51.5074, -0.1278, 51.5090, -0.1278), "driving"
+    )
     assert est.distance_km > 0
     assert est.duration_min >= 1
 

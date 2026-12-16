@@ -50,7 +50,10 @@ def haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
     rlat1, rlat2 = math.radians(lat1), math.radians(lat2)
     dlat = math.radians(lat2 - lat1)
     dlng = math.radians(lng2 - lng1)
-    a = math.sin(dlat / 2) ** 2 + math.cos(rlat1) * math.cos(rlat2) * math.sin(dlng / 2) ** 2
+    a = (
+        math.sin(dlat / 2) ** 2
+        + math.cos(rlat1) * math.cos(rlat2) * math.sin(dlng / 2) ** 2
+    )
     return 2 * EARTH_RADIUS_KM * math.asin(min(1.0, math.sqrt(a)))
 
 
@@ -73,7 +76,9 @@ class HaversineProvider:
         else:
             # at least 1 minute for any real distance
             duration = float(max(1, round(dist / speed * 60)))
-        return RouteEstimate(distance_km=dist, duration_min=duration, mode=mode, source=self.source)
+        return RouteEstimate(
+            distance_km=dist, duration_min=duration, mode=mode, source=self.source
+        )
 
 
 def get_router() -> RoutingProvider:
@@ -86,7 +91,9 @@ def get_router() -> RoutingProvider:
     return HaversineProvider()
 
 
-def estimate_matrix(points: list[tuple[float, float]], mode: str = DEFAULT_MODE) -> list[list[RouteEstimate]]:
+def estimate_matrix(
+    points: list[tuple[float, float]], mode: str = DEFAULT_MODE
+) -> list[list[RouteEstimate]]:
     """NxN estimate matrix for a list of ``(lat, lng)`` points.
 
     The diagonal is a zero-distance estimate. Used to reason about a day's
