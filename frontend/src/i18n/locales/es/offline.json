@@ -3,7 +3,8 @@
     "offline": "Estás sin conexión. Tus viajes guardados siguen funcionando.",
     "pending_one": "{{count}} cambio pendiente de sincronizar",
     "pending_many": "{{count}} cambios pendientes de sincronizar",
-    "pending_other": "{{count}} cambios pendientes de sincronizar"
+    "pending_other": "{{count}} cambios pendientes de sincronizar",
+    "offlineClassic": "Estás sin conexión. Algunas funciones pueden no estar disponibles hasta que te reconectes."
   },
   "rejected": {
     "expense_limit": "Este gasto no se guardó: el viaje alcanzó su límite de gastos.",

@@ -47,10 +47,13 @@ describe('OfflineBanner', () => {
     expect(el.querySelector('[data-tid="offline-banner.pending"]')).toBeNull()
   })
 
-  it('never shows in the classic shell', async () => {
+  it('shows a simpler line in the classic shell (no pending count)', async () => {
+    await enqueue(7, { method: 'POST', path: '/trips/1/journal', body: {}, key: 'a' })
     journey.enabled = false
     setOnLine(false)
     await render()
-    expect(el.textContent).toBe('')
+    expect(el.querySelector('[data-tid="offline-banner"]')).not.toBeNull()
+    expect(el.textContent).toContain('Some features may be unavailable')
+    expect(el.querySelector('[data-tid="offline-banner.pending"]')).toBeNull()
   })
 })
