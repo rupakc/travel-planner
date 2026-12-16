@@ -50,6 +50,7 @@ import { useJourney } from '../hooks/useJourney'
 import { useWorkspace } from '../hooks/useWorkspace'
 import WorkspaceTabs from '../components/workspace/WorkspaceTabs'
 import BookingLinks from '../components/BookingLinks'
+import ItineraryStudio from '../components/workspace/ItineraryStudio'
 import { tripPath } from '../journey/paths'
 import CompletenessMeter from '../components/trips/CompletenessMeter'
 import { buildStressTestPayload, recheckFingerprint, recheckErrorMessage } from '../utils/stressTestPayload'
@@ -4203,6 +4204,15 @@ export default function ResultsPage() {
   // all state/handlers are shared with the classic layout. Keeps the same
   // special cases (place-facts after tips, Tripadvisor after places_to_see).
   const renderWorkspaceGroup = (tabId) => {
+    // Itinerary Studio: split-screen timeline + map (plus the stress-test card),
+    // instead of the plain stacked itinerary/stress cards.
+    if (tabId === 'itinerary') {
+      return [
+        <ItineraryStudio key="itinerary-studio" itineraryData={arrangedItinerary}
+          weatherData={results.weather} searchData={searchData}
+          stressTest={results.stress_test ? renderSectionCard('stress_test') : null} />,
+      ]
+    }
     const cards = (WORKSPACE_GROUPS[tabId] || []).flatMap((agent) => {
       const card = renderSectionCard(agent)
       if (agent === 'tips') return [card, renderFactsCard()]
