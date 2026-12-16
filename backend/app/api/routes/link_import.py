@@ -11,11 +11,13 @@ import logging
 
 from fastapi import APIRouter, Depends, HTTPException
 
+from ...agents.booking_import_agent import BookingImportAgent
 from ...agents.link_import_agent import LinkImportAgent
 from ...core import llm
 from ...core.auth import get_current_user
 from ...core.cache import get_cache
 from ...core.config import settings
+from ...schemas.booking_import import BookingPreview
 from ...schemas.link_import import (
     MAX_IMAGES,
     ImportPreview,
@@ -36,6 +38,7 @@ MAX_IMAGE_BASE64 = 5 * 1024 * 1024
 _MIN_SOURCE_CHARS = 40
 
 _agent: LinkImportAgent | None = None
+_booking_agent: BookingImportAgent | None = None
 
 
 def get_import_agent() -> LinkImportAgent:
@@ -43,6 +46,13 @@ def get_import_agent() -> LinkImportAgent:
     if _agent is None:
         _agent = LinkImportAgent(settings.agents_dir)
     return _agent
+
+
+def get_booking_agent() -> BookingImportAgent:
+    global _booking_agent
+    if _booking_agent is None:
+        _booking_agent = BookingImportAgent(settings.agents_dir)
+    return _booking_agent
 
 
 def _fail(status: int, code: str, message: str) -> HTTPException:
@@ -211,6 +221,76 @@ async def extract_trip(
         )
     cache[key] = preview
     return preview
+
+
+@router.post("/import/booking", response_model=BookingPreview)
+async def extract_booking(
+    body: ImportRequest, user: dict = Depends(get_current_user)
+) -> dict:
+    """Parse a booking confirmation (link, pasted text or screenshots) into
+    reviewable flights, stays and ground transport. Additive sibling of
+    /import/extract; shares the import rate bucket and image checks."""
+    kind = body.kind
+    images = _checked_images(body) if kind == "images" else None
+
+    cache = get_cache()
+    key = "booking:" + _cache_key(body)[len("import:") :]
+    if key in cache:
+        return cache[key]
+
+    agent = get_booking_agent()
+    source: dict = {"kind": kind}
+    if kind == "url":
+        try:
+            content = await read_link(body.url)
+        except LinkFetchError as exc:
+            raise _fail(422, exc.code, exc.message) from exc
+        source.update(
+            url=body.url.strip(),
+            title=content.title or None,
+            site_name=content.site_name or None,
+        )
+        text = content.as_source_text()
+        if len(content.text.strip()) + len(content.description) < _MIN_SOURCE_CHARS:
+            raise _fail(
+                422,
+                "empty_page",
+                "We couldn't read any text on that page. Paste the booking "
+                "confirmation, or drop a screenshot instead.",
+            )
+        result = await agent.run(text=text, source_kind="url")
+    elif kind == "text":
+        result = await agent.run(text=body.text.strip(), source_kind="text")
+    else:
+        result = await agent.run(images=images, source_kind="images")
+
+    if paused := llm.user_error(result):
+        raise _fail(503, paused["error_code"], paused["error"])
+    if result.get("error"):
+        logger.warning("Booking import extraction failed: %s", result["error"])
+        raise _fail(
+            502,
+            "extract_failed",
+            "Our booking reader is busy right now. Give it a few seconds and "
+            "try again.",
+        )
+
+    preview = BookingPreview(
+        flights=result.get("flights", []),
+        stays=result.get("stays", []),
+        ground=result.get("ground", []),
+        source=source,
+    )
+    if preview.is_empty:
+        raise _fail(
+            422,
+            "no_bookings",
+            "We couldn't find any booking details — paste the confirmation "
+            "email, or drop a screenshot of it.",
+        )
+    out = preview.model_dump()
+    cache[key] = out
+    return out
 
 
 @router.post("/import/resolve-place", response_model=ResolvedPlace)
