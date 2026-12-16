@@ -161,7 +161,14 @@
     "planning": "Deine Reise nach {{dest}} wird geplant",
     "ready": "Dein Reiseplan ist fertig – wähle unten Punkte aus, um deine Reise zusammenzustellen",
     "searchError": "Suchfehler",
-    "timeline": "Zeitleiste"
+    "timeline": "Zeitleiste",
+    "ws": {
+      "nav": "Reise-Arbeitsbereich",
+      "discover": "Entdecken",
+      "itinerary": "Reiseplan-Studio",
+      "wallet": "Logistik & Brieftasche",
+      "deals": "Angebote & Budget"
+    }
   },
   "remix": {
     "banner": "Neu gemixt: {{label}} – das hat sich gegenüber deinem ursprünglichen Plan geändert",

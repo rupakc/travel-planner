@@ -157,7 +157,14 @@
     "planning": "正在规划你的{{dest}}之旅",
     "ready": "你的旅行计划已就绪——从下方选择内容来安排行程",
     "searchError": "搜索出错",
-    "timeline": "时间线"
+    "timeline": "时间线",
+    "ws": {
+      "nav": "行程工作区",
+      "discover": "发现",
+      "itinerary": "行程工作室",
+      "wallet": "出行与钱包",
+      "deals": "优惠与预算"
+    }
   },
   "remix": {
     "banner": "已改造：{{label}}——与原行程相比的变化如下",
