@@ -24,6 +24,8 @@ export default function CoPilotDrawer({
   results,
   token,
   onExpand,
+  seed = null,
+  onSeedConsumed,
 }) {
   const { t } = useTranslation('sections')
   const [messages, setMessages] = useState([])
@@ -88,6 +90,18 @@ export default function CoPilotDrawer({
       },
     )
   }, [messages, isStreaming, token, selections, results, sessionContext])
+
+  // Seeded prompt from an inline action (e.g. an itinerary "Why here?" pill):
+  // when the drawer is open and a new seed arrives, send it once. The nonce
+  // guards against re-sending the same seed on unrelated re-renders.
+  const seedNonceRef = useRef(null)
+  useEffect(() => {
+    if (isOpen && seed && seed.prompt && seed.nonce !== seedNonceRef.current) {
+      seedNonceRef.current = seed.nonce
+      sendPrompt(seed.prompt)
+      onSeedConsumed?.()
+    }
+  }, [isOpen, seed, sendPrompt, onSeedConsumed])
 
   const onKeyDown = (e) => {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendPrompt(input) }

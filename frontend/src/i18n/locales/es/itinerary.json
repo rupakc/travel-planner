@@ -19,7 +19,13 @@
     "durationLong_many": "{{count}} horas",
     "less": "▲ menos",
     "more": "▼ más",
-    "dailySpend": "Gasto diario aprox."
+    "dailySpend": "Gasto diario aprox.",
+    "copilot": {
+      "swap": "Cambiar",
+      "why": "¿Por qué aquí?",
+      "askSwap": "Sugiere una alternativa a \"{{activity}}\" en mi itinerario y explica por qué podría encajar mejor.",
+      "askWhy": "¿Por qué está \"{{activity}}\" programado donde está en mi itinerario? ¿Tiene sentido el horario y la ubicación?"
+    }
   },
   "section": {
     "empty": "No hay itinerario disponible",

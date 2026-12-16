@@ -18,7 +18,13 @@
     "durationLong_other": "{{count}} hours",
     "less": "▲ less",
     "more": "▼ more",
-    "dailySpend": "Est. daily spend"
+    "dailySpend": "Est. daily spend",
+    "copilot": {
+      "swap": "Swap",
+      "why": "Why here?",
+      "askSwap": "Suggest an alternative to \"{{activity}}\" in my itinerary and explain why it might be a better fit.",
+      "askWhy": "Why is \"{{activity}}\" scheduled where it is in my itinerary? Is the timing and placement sensible?"
+    }
   },
   "section": {
     "empty": "No itinerary available",
