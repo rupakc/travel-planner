@@ -527,12 +527,12 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
         )}
 
         {/* Footer */}
-        <div className="shrink-0 px-5 py-4 border-t border-gray-200 bg-gray-50 flex items-center justify-between gap-3">
+        <div className="shrink-0 px-5 py-4 border-t border-gray-200 bg-gray-50 flex flex-wrap items-center justify-between gap-2">
           {!inline && <button onClick={deletePlan} disabled={deleting} data-tid="plan.delete"
             className="flex items-center gap-1.5 px-3 py-2 text-red-600 border border-red-200 rounded-lg text-sm font-medium hover:bg-red-50 transition-colors disabled:opacity-50">
             {deleting ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />} {t('modal.delete')}
           </button>}
-          <div className="flex items-center gap-2 flex-1 justify-end">
+          <div className="flex flex-wrap items-center gap-2 flex-1 justify-end min-w-0">
             {msg && <span className={`text-sm font-medium ${/Failed$/.test(msg) ? 'text-red-600' : 'text-green-600'}`}>{t(`modal.msg.${msg}`)}</span>}
             <button onClick={sharePlan} disabled={sharing} data-tid="plan.share"
               title={t('modal.shareTitle')}
