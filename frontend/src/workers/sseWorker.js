@@ -2,6 +2,15 @@
 import { responseErrorInfo } from '../utils/httpError.js'
 
 self.onmessage = async ({ data: { url, body, headers } }) => {
+  // Once the response body is streaming, a thrown error is a severed connection
+  // (TCP reset, proxy drop, instance rollout) rather than a request failure. On
+  // the production SSE path (Caddy proxy + per-minute image rollouts that drain
+  // streams) this is routine, so we must treat it exactly like a clean
+  // mid-stream cut — let the page retry and keep the sections already delivered
+  // — instead of surfacing it as a fatal "network error". Only a failure before
+  // the stream is established is a real error worth showing.
+  let streaming = false
+  let sawDone = false
   try {
     const response = await fetch(url, { method: 'POST', headers, body })
     if (!response.ok) {
@@ -14,7 +23,7 @@ self.onmessage = async ({ data: { url, body, headers } }) => {
     const reader = response.body.getReader()
     const decoder = new TextDecoder()
     let buffer = ''
-    let sawDone = false
+    streaming = true
 
     while (true) {
       const { done, value } = await reader.read()
@@ -37,6 +46,13 @@ self.onmessage = async ({ data: { url, body, headers } }) => {
     // not-yet-arrived sections blank forever.
     self.postMessage({ type: sawDone ? '__stream_end' : '__interrupted' })
   } catch (err) {
-    self.postMessage({ type: '__error', message: err.message })
+    // Mid-stream throw → the connection dropped after it was established: this
+    // is the same situation as a clean severance, so report it as such (retry +
+    // keep delivered sections). If `done` already arrived the run is complete.
+    if (streaming) {
+      self.postMessage({ type: sawDone ? '__stream_end' : '__interrupted' })
+    } else {
+      self.postMessage({ type: '__error', message: err.message })
+    }
   }
 }

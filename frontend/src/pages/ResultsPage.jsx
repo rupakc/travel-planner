@@ -3893,7 +3893,7 @@ export default function ResultsPage() {
         searchData,
         onEvent,
         finalize,
-        (err) => setError(err.message || t('page.searchError')),
+        (err) => { setError(err.message || t('page.searchError')); finalize() },
         token,
         () => {
           // Stream severed before the server finished (instance rollout,
@@ -4239,12 +4239,14 @@ export default function ResultsPage() {
   // special cases (place-facts after tips, Tripadvisor after places_to_see).
   const renderWorkspaceGroup = (tabId) => {
     // Itinerary Studio: split-screen timeline + map (plus the stress-test card),
-    // instead of the plain stacked itinerary/stress cards.
+    // followed by the full editable day-by-day itinerary (notes, slot edit/plan,
+    // move/remove/restore, undo/reset) — the original "Ideal itinerary".
     if (tabId === 'itinerary') {
       return [
         <ItineraryStudio key="itinerary-studio" itineraryData={arrangedItinerary}
           weatherData={results.weather} searchData={searchData}
           stressTest={results.stress_test ? renderSectionCard('stress_test') : null} />,
+        ...(results.itinerary ? [<div key="itinerary-full" id="section-itinerary">{renderSectionCard('itinerary')}</div>] : []),
       ]
     }
     const cards = (WORKSPACE_GROUPS[tabId] || []).flatMap((agent) => {
@@ -4254,8 +4256,32 @@ export default function ResultsPage() {
         destinations={searchData?.destinations?.length > 1 ? searchData.destinations : [searchData?.destination]} />]
       return [card]
     })
-    // Deals & Budget: a "Book this trip" card of pre-filled booking deep-links.
-    if (tabId === 'deals') cards.push(<BookingLinks key="booking-links" trip={searchData} />)
+    // Discover: the trip-level Travel Ease score and Remix controls lead the tab.
+    if (tabId === 'discover') {
+      const lead = []
+      if (confidenceData) lead.push(<ConfidenceBanner key="confidence" data={confidenceData} />)
+      if (isDone && remixInfo) lead.push(<RemixComparisonBanner key="remix-compare" remixInfo={remixInfo} results={results} onDismiss={() => setRemixInfo(null)} />)
+      if (isDone) lead.push(<RemixBar key="remix-bar" searchData={searchData} onRemix={handleRemix} />)
+      cards.unshift(...lead)
+    }
+    // Deals & Budget: best-value bundle + budget planner lead; booking links and
+    // the trip carbon footprint close the tab.
+    if (tabId === 'deals') {
+      const lead = []
+      if (isDone && bestValue) lead.push(
+        <div key="best-value" id="section-best_value"><BestValuePackage pkg={bestValue} selections={selections}
+          searchData={searchData} onApply={handleApplyPackage} onUndo={handleUndoPackage} canUndo={!!packageUndo}
+          disabledReason={loadedPlanSearchData ? t('page.packageDisabled') : null} /></div>)
+      if (isDone && budgetAllocation && budgetFit) lead.push(
+        <div key="budget-planner" id="section-budget_planner"><BudgetPlanner allocation={budgetAllocation} fit={budgetFit}
+          onChange={handleBudgetChange} onTotalChange={handleBudgetTotalChange}
+          onReset={() => { clearTimeout(budgetTrackTimer.current); setBudgetEdit(null) }}
+          showOnlyFits={budgetShowOnlyFits} onShowOnlyFitsChange={setBudgetShowOnlyFits}
+          onFindCheaperHotels={handleFindCheaperHotels} findingCheaperHotels={isHotelFilterLoading} /></div>)
+      cards.unshift(...lead)
+      cards.push(<BookingLinks key="booking-links" trip={searchData} />)
+      if (isDone) cards.push(<div key="carbon" id="section-carbon"><CarbonFootprint mode="results" searchData={searchData} results={results} /></div>)
+    }
     // Logistics & Wallet: a traffic-light summary strip above the full sections.
     if (tabId === 'wallet') {
       cards.unshift(<WalletSummary key="wallet-summary" visa={results.visa} forex={results.forex}
@@ -4318,8 +4344,8 @@ export default function ResultsPage() {
           if (token) saveRecentSearch(token, toRecentSearch(sd)).catch(err => console.warn('Could not save recent search', err))
         }} />
 
-        {/* Progress strip */}
-        <div className="bg-white/95 backdrop-blur-sm border-b border-gray-200 shadow-sm">
+        {/* Progress strip — hidden on phones, shown tablet+ (md=768) */}
+        <div className="hidden md:block bg-white/95 backdrop-blur-sm border-b border-gray-200 shadow-sm">
         <div className="max-w-6xl mx-auto px-4 py-2.5">
           {(() => {
             const mid = Math.ceil(AGENT_ORDER.length / 2)
@@ -4395,19 +4421,23 @@ export default function ResultsPage() {
           </div>
         )}
 
-        {isDone && remixInfo && (
+        {/* Classic (non-workspace) view keeps these trip-level cards above the
+            section list. In workspace v2 they live inside the Discover and
+            Deals & Budget tabs (see renderWorkspaceGroup), so they are gated off
+            here to avoid rendering twice. */}
+        {!workspaceEnabled && isDone && remixInfo && (
           <div className="mb-5">
             <RemixComparisonBanner remixInfo={remixInfo} results={results} onDismiss={() => setRemixInfo(null)} />
           </div>
         )}
 
-        {isDone && (
+        {!workspaceEnabled && isDone && (
           <div className="mb-5">
             <RemixBar searchData={searchData} onRemix={handleRemix} />
           </div>
         )}
 
-        {isDone && bestValue && (
+        {!workspaceEnabled && isDone && bestValue && (
           <div id="section-best_value" className="mb-5">
             <BestValuePackage
               pkg={bestValue}
@@ -4421,7 +4451,7 @@ export default function ResultsPage() {
           </div>
         )}
 
-        {isDone && budgetAllocation && budgetFit && (
+        {!workspaceEnabled && isDone && budgetAllocation && budgetFit && (
           <div id="section-budget_planner" className="mb-5">
             <BudgetPlanner
               allocation={budgetAllocation}
@@ -4437,7 +4467,7 @@ export default function ResultsPage() {
           </div>
         )}
 
-        {isDone && (
+        {!workspaceEnabled && isDone && (
           <div id="section-carbon" className="mb-5">
             <CarbonFootprint mode="results" searchData={searchData} results={results} />
           </div>
@@ -4470,7 +4500,6 @@ export default function ResultsPage() {
         {view === 'cards' && workspaceEnabled ? (
           <CoPilotContext.Provider value={askCoPilot}>
             <div className="space-y-5">
-              <ConfidenceBanner data={confidenceData} />
               <RightNowCard itinerary={arrangedItinerary} searchData={searchData} />
               <WorkspaceTabs tabs={workspaceTabs} value={workspaceTab} onChange={selectWorkspaceTab} ariaLabel={t('page.ws.nav')} />
               <div role="tabpanel" id={`workspace-panel-${workspaceTab}`} aria-labelledby={`workspace-tab-${workspaceTab}`} className="space-y-5">
