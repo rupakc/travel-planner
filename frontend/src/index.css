@@ -32,6 +32,20 @@
   }
 }
 
+/* On phones the journey shell shows a fixed bottom tab bar (BottomTabs sets
+   body[data-bottom-tabs]). Lift the right-side floating buttons above it so
+   they aren't hidden behind the bar. Desktop (>=640px) has no visible bar, so
+   the offset is scoped to phones; the bar is ~56px tall plus the home-indicator
+   safe area. */
+@media (max-width: 639px) {
+  body[data-bottom-tabs] [data-tid="page.my-plan"] {
+    bottom: calc(4.75rem + env(safe-area-inset-bottom));
+  }
+  body[data-bottom-tabs] [data-tid="page.copilot-open"] {
+    bottom: calc(8.75rem + env(safe-area-inset-bottom));
+  }
+}
+
 @layer utilities {
   /* Comfortable minimum touch target (WCAG 2.5.5 / Apple HIG ~44px). Apply to
      icon-only buttons and small controls that would otherwise be too small to

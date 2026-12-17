@@ -37,7 +37,7 @@ export default function WorkspaceTabs({ tabs = [], value, onChange, ariaLabel })
       aria-orientation="horizontal"
       onKeyDown={onKeyDown}
       data-tid="workspace.tabs"
-      className="flex gap-1 overflow-x-auto rounded-2xl bg-white/70 p-1 shadow-sm backdrop-blur"
+      className="grid grid-cols-2 gap-1 rounded-2xl bg-white/70 p-1 shadow-sm backdrop-blur sm:flex sm:overflow-x-auto"
     >
       {tabs.map((tab) => {
         const active = tab.id === value
@@ -54,7 +54,7 @@ export default function WorkspaceTabs({ tabs = [], value, onChange, ariaLabel })
             tabIndex={active ? 0 : -1}
             data-tid={`workspace.tab.${tab.id}`}
             onClick={() => onChange?.(tab.id)}
-            className={`inline-flex min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-sm font-medium transition-colors ${
+            className={`inline-flex min-h-[44px] min-w-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-sm font-medium transition-colors sm:flex-1 ${
               active
                 ? 'bg-gradient-to-br from-sky-500 to-emerald-500 text-white shadow'
                 : 'text-gray-600 hover:bg-white hover:text-gray-900'
@@ -64,7 +64,7 @@ export default function WorkspaceTabs({ tabs = [], value, onChange, ariaLabel })
             <span className="truncate">{tab.label}</span>
             {tab.badge != null && (
               <span
-                className={`ml-0.5 rounded-full px-1.5 text-xs font-semibold ${
+                className={`ml-0.5 hidden rounded-full px-1.5 text-xs font-semibold sm:inline-block ${
                   active ? 'bg-white/25 text-white' : 'bg-gray-100 text-gray-600'
                 }`}
               >
