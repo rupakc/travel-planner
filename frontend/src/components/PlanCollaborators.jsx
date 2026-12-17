@@ -87,9 +87,9 @@ export default function PlanCollaborators({ planId, token, ownerUsername }) {
             <form onSubmit={invite} className="mt-2 flex items-center gap-2">
               <input value={input} onChange={(e) => setInput(e.target.value)}
                 data-tid="plan.collaborator-input" placeholder={t('collab.invitePlaceholder')}
-                className="flex-1 rounded-lg border border-gray-300 px-2.5 py-1.5 text-sm focus:border-teal-400 focus:outline-none dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100" />
+                className="min-w-0 flex-1 rounded-lg border border-gray-300 px-2.5 py-1.5 text-sm focus:border-teal-400 focus:outline-none dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100" />
               <button type="submit" disabled={!input.trim() || busy} data-tid="plan.collaborator-invite"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-teal-800 disabled:opacity-40">
+                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-teal-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-teal-800 disabled:opacity-40">
                 {busy ? <Loader2 size={14} className="animate-spin" /> : <UserPlus size={14} aria-hidden="true" />} {t('collab.invite')}
               </button>
             </form>

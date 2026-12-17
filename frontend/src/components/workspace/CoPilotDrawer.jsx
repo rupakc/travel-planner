@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Sparkles, Send, X, AlertTriangle } from 'lucide-react'
 import { streamCoPilot } from '../../utils/coPilotStream'
+import { MarkdownContent } from '../MarkdownContent'
 
 // Workspace co-pilot (Workspace v2): a docked, collapsible side panel that holds
 // a short, context-aware conversation about the trip the user is currently
@@ -156,8 +157,13 @@ export default function CoPilotDrawer({
                     <span className="flex items-center gap-1.5 text-red-600 dark:text-red-400">
                       <AlertTriangle size={13} aria-hidden="true" />{m.error}
                     </span>
+                  ) : m.role === 'user' ? (
+                    <span className="whitespace-pre-wrap">{m.content}</span>
                   ) : (
-                    <span className="whitespace-pre-wrap">{m.content}{m.streaming && <span className="animate-pulse">▋</span>}</span>
+                    <div className="prose-sm">
+                      <MarkdownContent text={m.content} />
+                      {m.streaming && <span className="animate-pulse">▋</span>}
+                    </div>
                   )}
                 </div>
               </div>
