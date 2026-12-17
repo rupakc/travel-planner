@@ -7,7 +7,7 @@ import { track } from '../utils/analytics'
 import { Calendar, Users, DollarSign, Globe, Search, Plane, MapPin, Plus, X, Link2, ImagePlus } from 'lucide-react'
 import ImportPanel from '../components/import/ImportPanel'
 import ImportPreview from '../components/import/ImportPreview'
-import { importLinkFromQuery } from '../utils/linkImport'
+import { importLinkFromQuery, BOOKING_EXAMPLES } from '../utils/linkImport'
 import usePageFileDrop from '../hooks/usePageFileDrop'
 import AirportSearch from '../components/ui/AirportSearch'
 import NationalitySearch from '../components/ui/NationalitySearch'
@@ -622,7 +622,7 @@ export default function SearchPage() {
                 <h2 className="font-display text-xl font-bold text-gray-900 sm:text-2xl">{t('booking.heading')}</h2>
                 <p className="mt-1 text-sm text-gray-500">{t('booking.subheading')}</p>
               </div>
-              <ImportPanel token={token} onPreview={handleBookingPreview} extractor={extractBooking} />
+              <ImportPanel token={token} onPreview={handleBookingPreview} extractor={extractBooking} examples={BOOKING_EXAMPLES} />
             </div>
           ))}
 

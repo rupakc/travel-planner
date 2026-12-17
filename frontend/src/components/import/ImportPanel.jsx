@@ -25,7 +25,7 @@ const revoke = (url) => { if (url && URL.revokeObjectURL) URL.revokeObjectURL(ur
  * `seed` ({url, files, autoStart, nonce}) prefills it from a deep link or a
  * screenshot dropped anywhere on the page.
  */
-export default function ImportPanel({ token, onPreview, seed = null, extractor = extractImport }) {
+export default function ImportPanel({ token, onPreview, seed = null, extractor = extractImport, examples = IMPORT_EXAMPLES }) {
   const { t } = useTranslation('search')
   const [text, setText] = useState('')
   const [shots, setShots] = useState([])
@@ -334,7 +334,7 @@ export default function ImportPanel({ token, onPreview, seed = null, extractor =
 
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs text-gray-500">{t('import.examples')}</span>
-        {IMPORT_EXAMPLES.map((ex) => (
+        {examples.map((ex) => (
           <button key={ex.id} type="button" data-tid="search.import-example"
             onClick={() => { setShots([]); setText(ex.text); setError(null); textRef.current?.focus() }}
             className="min-h-[44px] inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-900 hover:bg-amber-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400">
