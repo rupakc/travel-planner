@@ -102,7 +102,7 @@ export default function NavBar() {
 
   return (
     <>
-      <div className="h-14 flex items-center justify-between px-4 sm:px-6 bg-white/85 backdrop-blur-md border-b border-gray-100 sticky top-0 z-50">
+      <div className="h-14 flex items-center justify-between px-4 sm:px-6 bg-white/95 backdrop-blur-md border-b border-gray-100 sticky top-0 z-50">
         {/* Wordmark + Desktop tabs */}
         <div className="hidden sm:flex items-center gap-1">
           <Link to="/" aria-label={t('nav.home')} data-tid="nav.home" className="hidden sm:flex items-center gap-2 mr-4 shrink-0 group hover:opacity-90 transition-opacity">

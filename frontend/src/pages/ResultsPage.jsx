@@ -4293,7 +4293,7 @@ export default function ResultsPage() {
                   if (!window.confirm(t('page.leaveConfirm'))) return
                 }
                 clearSearchResults()
-              }} className="flex items-center gap-1 sm:gap-1.5 text-slate-200 hover:text-white text-xs sm:text-sm shrink-0">
+              }} className="flex min-h-[44px] items-center gap-1 sm:gap-1.5 text-slate-200 hover:text-white text-xs sm:text-sm shrink-0 -ml-1 px-1">
                 <ArrowLeft size={14}/><span className="hidden xs:inline">{t('page.newSearch')}</span><span className="xs:hidden">{t('page.back')}</span>
               </button>
               <div className="text-center min-w-0 flex-1">

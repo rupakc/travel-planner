@@ -754,7 +754,7 @@ export function ChatPlanDrawer({ isOpen, onClose, selections, searchContext, pla
             </div>
             <div className="flex items-center gap-3">
               {estimatedCost > 0 && <p className="font-bold text-sm">${fmtNumber(estimatedCost, { maximumFractionDigits: 0 })}</p>}
-              <button onClick={onClose} data-tid="chat.drawer-close" aria-label={t('action.close')} className="text-white/80 hover:text-white"><X size={18} /></button>
+              <button onClick={onClose} data-tid="chat.drawer-close" aria-label={t('action.close')} className="flex h-11 w-11 -mr-2 items-center justify-center text-white/80 hover:text-white"><X size={18} /></button>
             </div>
           </div>
           {budget && (
@@ -775,7 +775,7 @@ export function ChatPlanDrawer({ isOpen, onClose, selections, searchContext, pla
               {t('drawer.planName')} {selectedCount > 0 && <span className="text-gray-300 font-normal normal-case">{t('drawer.dragToSaved')}</span>}
             </label>
             <input type="text" data-tid="chat.plan-name" value={planName} onChange={e => onPlanNameChange(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-400" />
+              className="w-full min-h-[44px] px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-400" />
           </div>
 
           <CostBreakdown selections={selections} searchData={searchContext} />
@@ -944,14 +944,14 @@ export function ChatPlanDrawer({ isOpen, onClose, selections, searchContext, pla
               </button>
             )}
             <button onClick={save} data-tid="chat.plan-save" disabled={saving || selectedCount === 0}
-              className="flex-1 flex items-center justify-center gap-2 py-2.5 bg-teal-700 text-white font-semibold rounded-xl hover:bg-teal-800 disabled:opacity-50 text-sm transition-all">
+              className="flex-1 flex min-h-[44px] items-center justify-center gap-2 py-2.5 bg-teal-700 text-white font-semibold rounded-xl hover:bg-teal-800 disabled:opacity-50 text-sm transition-all">
               {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
               {saving ? t('drawer.saving') : loadedPlanId ? t('drawer.update') : t('drawer.save')}
             </button>
           </div>
           {selectedCount > 0 && (
             <button onClick={saveAndClear} data-tid="chat.plan-save-send" disabled={saving}
-              className="w-full flex items-center justify-center gap-2 py-2 border border-slate-300 text-slate-600 font-medium rounded-xl text-xs hover:bg-slate-50 hover:border-slate-400 transition-all disabled:opacity-50">
+              className="w-full flex min-h-[44px] items-center justify-center gap-2 py-2 border border-slate-300 text-slate-600 font-medium rounded-xl text-xs hover:bg-slate-50 hover:border-slate-400 transition-all disabled:opacity-50">
               <Bookmark size={12} /> {t('drawer.saveSend')}
             </button>
           )}
@@ -1744,7 +1744,7 @@ export default function ChatPage() {
       {/* My Plan floating button */}
       {(() => { const cost = computePlanCost(selections, planTrip); return (
       <button onClick={() => setIsPlanOpen(true)} data-tid="chat.open-plan"
-        className="fixed bottom-20 right-6 z-40 flex items-center gap-2 px-3 py-2.5 bg-teal-700 text-white font-semibold rounded-2xl shadow-xl hover:shadow-2xl hover:bg-teal-800 ring-1 ring-teal-500/20 active:scale-95 transition-transform">
+        className="fixed bottom-20 right-6 z-40 flex min-h-[44px] items-center gap-2 px-3 py-2.5 bg-teal-700 text-white font-semibold rounded-2xl shadow-xl hover:shadow-2xl hover:bg-teal-800 ring-1 ring-teal-500/20 active:scale-95 transition-transform">
         <Bookmark size={14} />
         <span className="text-xs">{t('drawer.title')}</span>
         {cost > 0 && <span className="text-[10px] font-bold opacity-80">${fmtNumber(cost, { maximumFractionDigits: 0 })}</span>}
