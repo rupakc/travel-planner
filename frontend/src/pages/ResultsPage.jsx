@@ -177,7 +177,7 @@ function AgentBadge({ agent, status, onClick }) {
     <button
       data-tid={`results.badge.${agent}`}
       onClick={() => isClickable && onClick?.(agent)}
-      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-[13px] font-semibold tracking-wide ${COLOR_MAP[color].badge} ${isClickable ? 'cursor-pointer hover:scale-105 hover:shadow-sm active:scale-95 transition-all duration-150' : 'opacity-50 cursor-default'}`}
+      className={`flex shrink-0 items-center gap-1.5 px-3 py-1.5 rounded-full border text-[13px] font-semibold tracking-wide ${COLOR_MAP[color].badge} ${isClickable ? 'cursor-pointer hover:scale-105 hover:shadow-sm active:scale-95 transition-all duration-150' : 'opacity-50 cursor-default'}`}
     >
       <Icon size={13} /> <span>{badgeLabel}</span>
       {status === 'loading'   && <Loader2 size={11} className="animate-spin" />}
@@ -4325,12 +4325,12 @@ export default function ResultsPage() {
             const mid = Math.ceil(AGENT_ORDER.length / 2)
             return (
               <div className="flex flex-col gap-2">
-                <div className="flex gap-2 justify-center flex-wrap">
+                <div className="flex gap-2 overflow-x-auto px-1 sm:flex-wrap sm:justify-center sm:overflow-visible sm:px-0">
                   {AGENT_ORDER.slice(0, mid).map(agent => (
                     <AgentBadge key={agent} agent={agent} status={statuses[agent]} onClick={scrollToSection} />
                   ))}
                 </div>
-                <div className="flex gap-2 justify-center flex-wrap">
+                <div className="flex gap-2 overflow-x-auto px-1 sm:flex-wrap sm:justify-center sm:overflow-visible sm:px-0">
                   {AGENT_ORDER.slice(mid).map(agent => (
                     <AgentBadge key={agent} agent={agent} status={statuses[agent]} onClick={scrollToSection} />
                   ))}
@@ -4503,7 +4503,7 @@ export default function ResultsPage() {
       {workspaceEnabled && !isCoPilotOpen && (
         <button data-tid="page.copilot-open" onClick={() => setIsCoPilotOpen(true)}
           aria-label={t('page.copilot.title')}
-          className="fixed bottom-24 right-6 z-40 flex items-center gap-2 px-4 py-3 bg-white text-teal-800 border border-teal-200 font-semibold rounded-full shadow-xl hover:shadow-2xl hover:border-teal-300 transition-all dark:bg-gray-800 dark:text-teal-300 dark:border-gray-700">
+          className="fixed bottom-24 right-6 z-50 flex items-center gap-2 px-4 py-3 bg-white text-teal-800 border border-teal-200 font-semibold rounded-full shadow-xl hover:shadow-2xl hover:border-teal-300 transition-all dark:bg-gray-800 dark:text-teal-300 dark:border-gray-700">
           <Sparkles size={16} aria-hidden="true" />
           <span className="text-sm">{t('page.copilot.title')}</span>
         </button>
@@ -4511,7 +4511,7 @@ export default function ResultsPage() {
 
       {/* Floating plan button */}
       <button data-tid="page.my-plan" onClick={() => setIsPlanOpen(true)}
-        className="fixed bottom-6 right-6 z-40 flex items-center gap-2 px-4 py-3 bg-teal-700 text-white font-semibold rounded-full shadow-xl hover:shadow-2xl hover:bg-teal-800 transition-all">
+        className="fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-3 bg-teal-700 text-white font-semibold rounded-full shadow-xl hover:shadow-2xl hover:bg-teal-800 transition-all">
         <Bookmark size={16} />
         <span className="text-sm">{t('drawer.title')}</span>
         {selectedCount > 0 && (
