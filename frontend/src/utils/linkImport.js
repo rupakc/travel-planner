@@ -16,6 +16,16 @@ export const IMPORT_EXAMPLES = ['lisbon', 'tokyo', 'rome'].map((id) => ({
   get text() { return tt(`import.example.${id}.text`) },
 }))
 
+// "From a booking" uses its own examples — real confirmation text (a flight, a
+// hotel, a car hire) the booking parser can pull reservations out of. The link
+// examples above are place lists, which a booking parser rightly finds no
+// bookings in, so booking mode must never show them.
+export const BOOKING_EXAMPLES = ['flight', 'hotel', 'car'].map((id) => ({
+  id,
+  get label() { return tt(`booking.example.${id}.label`) },
+  get text() { return tt(`booking.example.${id}.text`) },
+}))
+
 const URL_LIKE = /^(https?:\/\/)?([a-z0-9-]+\.)+[a-z]{2,}(:\d+)?([/?#]\S*)?$/i
 
 /** What the traveller typed: a link, some text, or nothing. */
