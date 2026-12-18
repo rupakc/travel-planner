@@ -132,6 +132,7 @@
     "addItem": "Teil hinzufügen ...",
     "essentialLegend": "* = unverzichtbar",
     "itemsPacked": "{{checked}}/{{total}} Teile gepackt",
+    "removeItem": "{{item}} entfernen",
     "save": "Im Plan speichern",
     "savedRemove": "Im Plan gespeichert · Entfernen",
     "title": "Packliste",

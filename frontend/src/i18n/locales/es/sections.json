@@ -135,6 +135,7 @@
     "addItem": "Añadir artículo...",
     "essentialLegend": "* = imprescindibles",
     "itemsPacked": "{{checked}}/{{total}} artículos preparados",
+    "removeItem": "Quitar {{item}}",
     "save": "Guardar en el plan",
     "savedRemove": "Guardado en el plan · Quitar",
     "title": "Lista de equipaje",
