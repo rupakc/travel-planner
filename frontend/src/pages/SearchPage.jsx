@@ -497,7 +497,7 @@ export default function SearchPage() {
         children: discoverForm.children,
         seniors: discoverForm.seniors,
         infants: discoverForm.infants,
-      })
+      }, token)
       setDestinations(result.destinations || [])
     } catch (err) {
       setDiscoverError(axiosErrorDetail(err).detail || t('discover.failed'))

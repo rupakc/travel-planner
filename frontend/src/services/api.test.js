@@ -84,6 +84,35 @@ describe('recheckStressTest', () => {
   })
 })
 
+describe('AI calls attach the auth token (ALLOW_ANONYMOUS_AI=false requires sign-in)', () => {
+  afterEach(() => vi.resetModules())
+
+  const authArg = { headers: { Authorization: 'Bearer tok-123' } }
+  const sd = { origin: 'NYC', destination: 'Lisbon', departure_date: '2026-04-01' }
+
+  it('discoverDestinations ("Surprise me") sends the token, and undefined when anonymous', async () => {
+    const mod = await import('./api')
+    const post = vi.spyOn(mod.default, 'post').mockResolvedValue({ data: { destinations: [] } })
+    await mod.discoverDestinations({ origin: 'NYC' }, 'tok-123')
+    expect(post.mock.calls[0][0]).toBe('/discover')
+    expect(post.mock.calls[0][2]).toEqual(authArg)
+    await mod.discoverDestinations({ origin: 'NYC' })
+    expect(post.mock.calls[1][2]).toBeUndefined()
+  })
+
+  it('the filtered re-queries send the token, else undefined', async () => {
+    const mod = await import('./api')
+    const post = vi.spyOn(mod.default, 'post').mockResolvedValue({ data: {} })
+    await mod.searchFlightsFiltered(sd, { max_price: 500 }, 'tok-123')
+    await mod.searchHotelsFiltered(sd, {}, 'tok-123')
+    await mod.searchActivitiesFiltered(sd, {}, 'tok-123')
+    expect(post.mock.calls.map((c) => c[0])).toEqual(['/flights/filtered', '/hotels/filtered', '/activities/filtered'])
+    for (const c of post.mock.calls) expect(c[2]).toEqual(authArg)
+    await mod.searchFlightsFiltered(sd, {})
+    expect(post.mock.calls[3][2]).toBeUndefined()
+  })
+})
+
 describe('workerError', () => {
   afterEach(() => { vi.resetModules() })
 

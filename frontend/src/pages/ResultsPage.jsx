@@ -4023,7 +4023,7 @@ export default function ResultsPage() {
     setIsFlightFilterOpen(false)
     setCollapsedSections(prev => ({ ...prev, flights: false }))
     try {
-      const data = await searchFlightsFiltered(searchData, filters)
+      const data = await searchFlightsFiltered(searchData, filters, token)
       setResults(r => ({ ...r, flights: data }))
       setStatuses(s => ({ ...s, flights: 'done' }))
     } catch (err) {
@@ -4045,7 +4045,7 @@ export default function ResultsPage() {
     setIsHotelFilterOpen(false)
     setCollapsedSections(prev => ({ ...prev, hotels: false }))
     try {
-      const data = await searchHotelsFiltered(searchData, filters)
+      const data = await searchHotelsFiltered(searchData, filters, token)
       setResults(r => ({ ...r, hotels: data }))
       setStatuses(s => ({ ...s, hotels: 'done' }))
     } catch (err) {
@@ -4067,7 +4067,7 @@ export default function ResultsPage() {
     setIsActivityFilterOpen(false)
     setCollapsedSections(prev => ({ ...prev, activities: false }))
     try {
-      const data = await searchActivitiesFiltered(searchData, filters)
+      const data = await searchActivitiesFiltered(searchData, filters, token)
       setResults(r => ({ ...r, activities: data }))
       setStatuses(s => ({ ...s, activities: 'done' }))
     } catch (err) {
