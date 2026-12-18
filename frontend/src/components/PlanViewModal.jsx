@@ -370,19 +370,19 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
           {sel.tips?.length > 0 && (
             <Section title={t('modal.section.tips', { count: sel.tips.length })} tid="tips" color="amber" icon={Lightbulb}>
               <div className="space-y-2">
-                {sel.tips.map((t, i) => (
+                {sel.tips.map((tip, i) => (
                   <div key={i} className="flex items-start justify-between py-1.5 border-b border-gray-100 last:border-0">
                     <div className="flex-1 min-w-0 mr-2">
                       <div className="flex items-center gap-1.5">
-                        <p className="text-sm font-medium text-gray-900">{t.title}</p>
-                        {t.severity && <span className={`px-1 py-0.5 rounded text-[10px] font-medium ${t.severity === 'danger' ? 'bg-red-100 text-red-700' : t.severity === 'warning' ? 'bg-yellow-100 text-yellow-700' : 'bg-blue-100 text-blue-700'}`}>{enumLabel('severity', t.severity)}</span>}
+                        <p className="text-sm font-medium text-gray-900">{tip.title}</p>
+                        {tip.severity && <span className={`px-1 py-0.5 rounded text-[10px] font-medium ${tip.severity === 'danger' ? 'bg-red-100 text-red-700' : tip.severity === 'warning' ? 'bg-yellow-100 text-yellow-700' : 'bg-blue-100 text-blue-700'}`}>{enumLabel('severity', tip.severity)}</span>}
                       </div>
-                      {t.body && <p className="text-xs text-gray-500 mt-0.5 line-clamp-2">{t.body}</p>}
-                      {t.source_url && (
-                        <a data-tid="plan.tip-source-link" href={t.source_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-xs text-amber-600 hover:text-amber-800 font-medium mt-0.5"><ExternalLink size={10} /> {t('modal.source')}</a>
+                      {tip.body && <p className="text-xs text-gray-500 mt-0.5 line-clamp-2">{tip.body}</p>}
+                      {tip.source_url && (
+                        <a data-tid="plan.tip-source-link" href={tip.source_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-xs text-amber-600 hover:text-amber-800 font-medium mt-0.5"><ExternalLink size={10} /> {t('modal.source')}</a>
                       )}
                     </div>
-                    <button data-tid="plan.remove-tips" aria-label={t('modal.delete')} onClick={() => removeItem('tips', t)} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors shrink-0">
+                    <button data-tid="plan.remove-tips" aria-label={t('modal.delete')} onClick={() => removeItem('tips', tip)} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors shrink-0">
                       <Trash2 size={13} />
                     </button>
                   </div>
@@ -437,24 +437,24 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
           {sel.walking_tours?.length > 0 && (
             <Section title={t('modal.section.walkingTours', { count: sel.walking_tours.length })} tid="walking-tours" color="green" icon={Footprints}>
               <div className="space-y-2">
-                {(sel.walking_tours || []).map((t, i) => {
-                  const href = safeUrl(t.url)
+                {(sel.walking_tours || []).map((tour, i) => {
+                  const href = safeUrl(tour.url)
                   return (
-                    <div key={t.url || i} className="flex items-start justify-between py-1.5 border-b border-gray-100 last:border-0">
+                    <div key={tour.url || i} className="flex items-start justify-between py-1.5 border-b border-gray-100 last:border-0">
                       <div className="flex-1 min-w-0 mr-2">
                         {href ? (
                           <a data-tid="plan.place-link" href={href} target="_blank" rel="noopener noreferrer" className="text-sm font-medium text-gray-900 hover:text-green-700 inline-flex items-center gap-1">
-                            {t.name}<ExternalLink size={11} className="shrink-0" />
+                            {tour.name}<ExternalLink size={11} className="shrink-0" />
                           </a>
                         ) : (
-                          <p className="text-sm font-medium text-gray-900">{t.name}</p>
+                          <p className="text-sm font-medium text-gray-900">{tour.name}</p>
                         )}
                         <div className="flex items-center gap-2 mt-0.5 text-xs text-gray-500">
-                          {t.provider && <span>{t.provider}</span>}
-                          {t.city && <span>{t.city}</span>}
+                          {tour.provider && <span>{tour.provider}</span>}
+                          {tour.city && <span>{tour.city}</span>}
                         </div>
                       </div>
-                      <button data-tid="plan.remove-walking-tours" aria-label={t('modal.delete')} onClick={() => removeItem('walking_tours', t)} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors shrink-0">
+                      <button data-tid="plan.remove-walking-tours" aria-label={t('modal.delete')} onClick={() => removeItem('walking_tours', tour)} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors shrink-0">
                         <Trash2 size={13} />
                       </button>
                     </div>
