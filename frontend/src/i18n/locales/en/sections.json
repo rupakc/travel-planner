@@ -132,6 +132,7 @@
     "addItem": "Add item...",
     "essentialLegend": "* = essential items",
     "itemsPacked": "{{checked}}/{{total}} items packed",
+    "removeItem": "Remove {{item}}",
     "save": "Save to Plan",
     "savedRemove": "Saved to Plan · Remove",
     "title": "Packing List",

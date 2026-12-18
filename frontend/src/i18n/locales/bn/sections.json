@@ -132,6 +132,7 @@
     "addItem": "জিনিস যোগ করুন...",
     "essentialLegend": "* = অত্যাবশ্যক জিনিস",
     "itemsPacked": "{{checked}}/{{total}}টি জিনিস প্যাক হয়েছে",
+    "removeItem": "{{item}} সরান",
     "save": "প্ল্যানে সেভ করুন",
     "savedRemove": "প্ল্যানে সেভ করা · সরান",
     "title": "প্যাকিং তালিকা",

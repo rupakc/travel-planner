@@ -129,6 +129,7 @@
     "addItem": "添加物品…",
     "essentialLegend": "* = 必备物品",
     "itemsPacked": "已打包 {{checked}}/{{total}} 件",
+    "removeItem": "移除{{item}}",
     "save": "存入计划",
     "savedRemove": "已存入计划 · 移除",
     "title": "行李清单",

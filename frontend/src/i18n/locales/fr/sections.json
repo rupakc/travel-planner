@@ -135,6 +135,7 @@
     "addItem": "Ajouter un article...",
     "essentialLegend": "* = articles essentiels",
     "itemsPacked": "{{checked}}/{{total}} articles rangés",
+    "removeItem": "Retirer {{item}}",
     "save": "Ajouter au plan",
     "savedRemove": "Ajouté au plan · Retirer",
     "title": "Liste de bagages",

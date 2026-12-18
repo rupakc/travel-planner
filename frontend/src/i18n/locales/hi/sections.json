@@ -132,6 +132,7 @@
     "addItem": "सामान जोड़ें...",
     "essentialLegend": "* = ज़रूरी सामान",
     "itemsPacked": "{{checked}}/{{total}} सामान पैक हुआ",
+    "removeItem": "{{item}} हटाएँ",
     "save": "प्लान में सेव करें",
     "savedRemove": "प्लान में सेव किया · हटाएँ",
     "title": "पैकिंग सूची",

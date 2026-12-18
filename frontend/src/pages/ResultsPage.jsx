@@ -28,7 +28,6 @@ import BudgetPlanner from '../components/BudgetPlanner'
 import { defaultAllocation, reallocate, withTotal, fitResults, capsFromFit, flightKey } from '../utils/budgetPlanner'
 import { buildEmergencyCardHtml } from '../utils/emergencyCardPrint'
 import WalkingToursSection, { WalkingTourPlanRow } from '../components/WalkingToursSection'
-import TripadvisorBlock from '../components/TripadvisorBlock'
 import PlaceFactsSection, { hasPlaceFacts, SelectedFact } from '../components/PlaceFactsSection'
 import EmissionsChip from '../components/EmissionsChip'
 import { RateSource, EmergencyOfficial, PhoneUnverified, VisaOfficial, HolidayNotice, TypicalFares } from '../components/OfficialData'
@@ -109,11 +108,11 @@ const AGENT_CONFIG = {
 }
 export const AGENT_ORDER = ['flights', 'weather', 'hotels', 'activities', 'places_to_see', 'walking_tours', 'events', 'visa', 'sim', 'tips', 'emergency_card', 'getting_around', 'forex', 'itinerary', 'stress_test', 'packing_list']
 
-// Workspace v2 (4-tab results UI, behind features.workspace_v2): the same
-// section cards grouped into four workflow tabs instead of one long scroll.
+// Workspace v2 (3-tab results UI, behind features.workspace_v2): the same
+// section cards grouped into three workflow tabs instead of one long scroll.
 // Every AGENT_ORDER key appears in exactly one group; order within a group
-// follows the classic reading order. (facts renders after tips, tripadvisor
-// after places_to_see — handled where the group is rendered.)
+// follows the classic reading order. (facts renders after tips — handled
+// where the group is rendered.)
 export const WORKSPACE_TAB_IDS = ['discover', 'itinerary', 'wallet']
 export const WORKSPACE_GROUPS = {
   discover: ['flights', 'weather', 'hotels', 'activities', 'places_to_see', 'walking_tours', 'events'],
@@ -2155,18 +2154,31 @@ export function PackingListSection({ data, status, selections, onSavePacking }) 
     return selections?.packing_list?.custom_items || {}
   })
   const [customInputs, setCustomInputs] = useState({})
+  // Suggested items the user has removed, keyed `${cat}::${item}` (plan is source
+  // of truth if saved, else localStorage). Removed items are hidden and drop out
+  // of the counts; custom items are removed from custom_items outright.
+  const rmKey = 'packing_removed'
+  const [removedItems, setRemovedItems] = useState(() => {
+    if (selections?.packing_list?.removed_items) return selections.packing_list.removed_items
+    try { return JSON.parse(localStorage.getItem(rmKey) || '{}') }
+    catch { return {} }
+  })
 
   if (!data?.categories?.length) return (
     <div className="p-4 text-sm text-gray-500">{t('packing.unavailable')}</div>
   )
 
-  const buildPlanState = (checked, custom) => ({
+  const suggestedVisibleCount = (removed) => data.categories.reduce((n, cat) =>
+    n + (cat.items || []).filter(it => !removed[`${cat.name}::${it.item}`]).length, 0)
+
+  const buildPlanState = (checked, custom, removed = removedItems) => ({
     categories: data.categories,
     luggage_note: data.luggage_note,
     checked_items: checked,
     custom_items: custom,
-    total_items: (data.total_items || 0) + Object.values(custom).flat().length,
-    checked_count: Object.values(checked).filter(Boolean).length,
+    removed_items: removed,
+    total_items: suggestedVisibleCount(removed) + Object.values(custom).flat().length,
+    checked_count: Object.entries(checked).filter(([k, v]) => v && !removed[k]).length,
   })
 
   const toggleItem = (catName, item) => {
@@ -2190,8 +2202,27 @@ export function PackingListSection({ data, status, selections, onSavePacking }) 
     setCustomInputs(prev => ({ ...prev, [catName]: '' }))
   }
 
-  const totalItems = (data.total_items || 0) + Object.values(customItems).flat().length
-  const checkedCount = Object.values(checkedItems).filter(Boolean).length
+  // Remove an item from the list: a suggested item is marked removed (hidden,
+  // reversible only by re-running the search); a custom item is deleted outright.
+  const removeItem = (catName, item, isCustom) => {
+    if (isCustom) {
+      setCustomItems(prev => {
+        const next = { ...prev, [catName]: (prev[catName] || []).filter(i => i !== item) }
+        if (isSavedToPlan) onSavePacking(buildPlanState(checkedItems, next))
+        return next
+      })
+      return
+    }
+    setRemovedItems(prev => {
+      const next = { ...prev, [`${catName}::${item}`]: true }
+      try { localStorage.setItem(rmKey, JSON.stringify(next)) } catch {}
+      if (isSavedToPlan) onSavePacking(buildPlanState(checkedItems, customItems, next))
+      return next
+    })
+  }
+
+  const totalItems = suggestedVisibleCount(removedItems) + Object.values(customItems).flat().length
+  const checkedCount = Object.entries(checkedItems).filter(([k, v]) => v && !removedItems[k]).length
 
   return (
     <div className="p-4 space-y-4">
@@ -2233,19 +2264,27 @@ export function PackingListSection({ data, status, selections, onSavePacking }) 
               <p className="text-xs text-sky-700 bg-sky-50 rounded px-2 py-1 mb-2">{cat.weather_note}</p>
             )}
             <div className="space-y-1.5">
-              {[...(cat.items || []), ...(customItems[cat.name] || []).map(i => ({ item: i, essential: false, note: null, _custom: true }))].map((item, idx) => {
+              {[...(cat.items || []).filter(it => !removedItems[`${cat.name}::${it.item}`]),
+                ...(customItems[cat.name] || []).map(i => ({ item: i, essential: false, note: null, _custom: true }))].map((item, idx) => {
                 const key = `${cat.name}::${item.item}`
                 const isChecked = checkedItems[key]
                 return (
-                  <label key={idx} className="flex items-start gap-2 cursor-pointer group">
-                    <input type="checkbox" data-tid="packing.item" checked={!!isChecked} onChange={() => toggleItem(cat.name, item.item)}
-                      className="mt-0.5 w-4 h-4 rounded border-gray-300 text-teal-600 focus:ring-teal-400 shrink-0" />
-                    <div className={`flex-1 min-w-0 ${isChecked ? 'opacity-50 line-through' : ''}`}>
-                      <span className={`text-sm text-gray-700 ${item.essential ? 'font-medium' : ''}`}>{item.item}</span>
-                      {item.essential && <span className="ml-1 text-xs text-red-500">*</span>}
-                      {item.note && <p className="text-xs text-gray-400 mt-0.5">{item.note}</p>}
-                    </div>
-                  </label>
+                  <div key={idx} className="flex items-start gap-2 group">
+                    <label className="flex items-start gap-2 cursor-pointer flex-1 min-w-0">
+                      <input type="checkbox" data-tid="packing.item" checked={!!isChecked} onChange={() => toggleItem(cat.name, item.item)}
+                        className="mt-0.5 w-4 h-4 rounded border-gray-300 text-teal-600 focus:ring-teal-400 shrink-0" />
+                      <div className={`flex-1 min-w-0 ${isChecked ? 'opacity-50 line-through' : ''}`}>
+                        <span className={`text-sm text-gray-700 ${item.essential ? 'font-medium' : ''}`}>{item.item}</span>
+                        {item.essential && <span className="ml-1 text-xs text-red-500">*</span>}
+                        {item.note && <p className="text-xs text-gray-400 mt-0.5">{item.note}</p>}
+                      </div>
+                    </label>
+                    <button type="button" data-tid="packing.item-remove" aria-label={t('packing.removeItem', { item: item.item })}
+                      onClick={() => removeItem(cat.name, item.item, item._custom)}
+                      className="mt-0.5 shrink-0 text-gray-300 hover:text-red-500 focus:text-red-500 focus:outline-none transition-colors">
+                      <X size={14} />
+                    </button>
+                  </div>
                 )
               })}
             </div>
@@ -4173,7 +4212,7 @@ export default function ResultsPage() {
 
   // Workspace v2: render one tab's section cards, reusing renderSectionCard so
   // all state/handlers are shared with the classic layout. Keeps the same
-  // special cases (place-facts after tips, Tripadvisor after places_to_see).
+  // special case (place-facts after tips).
   const renderWorkspaceGroup = (tabId) => {
     // Itinerary Studio: split-screen timeline + map (plus the stress-test card),
     // followed by the full editable day-by-day itinerary (notes, slot edit/plan,
@@ -4205,8 +4244,6 @@ export default function ResultsPage() {
     const cards = (WORKSPACE_GROUPS[tabId] || []).flatMap((agent) => {
       const card = renderSectionCard(agent)
       if (agent === 'tips') return [card, renderFactsCard()]
-      if (agent === 'places_to_see') return [card, <TripadvisorBlock key="tripadvisor" token={token}
-        destinations={searchData?.destinations?.length > 1 ? searchData.destinations : [searchData?.destination]} />]
       return [card]
     })
     // Discover: the trip-level Travel Ease score and Remix controls lead the tab.
