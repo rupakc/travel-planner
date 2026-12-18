@@ -174,11 +174,39 @@ describe('ResultsPage with a pending plan', () => {
     act(() => { emit.onResult('itinerary', ITIN); emit.onResult('stress_test', { overall: 'amber', findings: [] }); emit.onDone() })
     await flush()
     expect(container.textContent).toContain('Editing saved')
+    // Workspace is the only view now: the re-check lives in the Itinerary Studio
+    // tab, inside the Health Check section, which (like every section) starts collapsed.
+    await act(async () => { container.querySelector('[data-tid="workspace.tab.itinerary"]').click() })
+    await act(async () => { container.querySelector('#section-stress_test [data-tid="results.section.toggle"]').click() })
     const btn = [...container.querySelectorAll('button')].find((b) => /Re-check my edited plan/.test(b.textContent))
     expect(btn).toBeTruthy()
     await act(async () => { btn.click() })
     expect(recheckStressTest).toHaveBeenCalledTimes(1)
     expect(recheckStressTest.mock.calls[0][0].plan_id).toBe(9)
+  })
+
+  it('shows only the workspace view — no badge strip, no cards/timeline toggle, accordions start closed', async () => {
+    mockFetch()
+    act(() => root.render(
+      <MemoryRouter><SearchDataProvider><Starter /><ResultsPage /></SearchDataProvider></MemoryRouter>,
+    ))
+    await act(async () => { await new Promise((r) => setTimeout(r, 120)) })
+    act(() => { emit.onResult('itinerary', ITIN); emit.onResult('stress_test', { overall: 'green', findings: [] }); emit.onDone() })
+    await flush()
+    // The 4-tab workspace is the only view.
+    expect(container.querySelector('[data-tid="workspace.tabs"]')).not.toBeNull()
+    // The per-section badge strip is gone.
+    expect(container.querySelector('[data-tid^="results.badge."]')).toBeNull()
+    // The Cards/Timeline toggle is gone.
+    expect(container.querySelector('[data-tid="page.view-cards"]')).toBeNull()
+    expect(container.querySelector('[data-tid="page.view-timeline"]')).toBeNull()
+    // Every section accordion starts collapsed.
+    await act(async () => { container.querySelector('[data-tid="workspace.tab.itinerary"]').click() })
+    const toggles = [...container.querySelectorAll('[data-tid="results.section.toggle"]')]
+    expect(toggles.length).toBeGreaterThan(0)
+    expect(toggles.every((b) => b.getAttribute('aria-expanded') === 'false')).toBe(true)
+    await act(async () => { toggles[0].click() })
+    expect(toggles[0].getAttribute('aria-expanded')).toBe('true')
   })
 })
 

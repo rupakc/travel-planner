@@ -10,10 +10,9 @@ import {
   ChevronDown, ChevronUp, Check, PenLine, MessageSquare, Trash2,
   LogOut, User, Save, RefreshCw, Bookmark, Plus, Minus, Eye,
   Bus, Map as MapIcon, SlidersHorizontal, Wifi, Bath, Cloud,
-  ShoppingBag, TrendingUp, LayoutList, CalendarDays, HeartPulse,
+  ShoppingBag, TrendingUp, CalendarDays, HeartPulse,
   Wand2, ArrowDown, ArrowUp, PartyPopper, Share2, Footprints, Link2, BookOpen, Sparkles
 } from 'lucide-react'
-import TimelineView from '../components/TimelineView'
 import { Link, useNavigate } from 'react-router-dom'
 import { streamSearch, searchFlightsFiltered, searchHotelsFiltered, searchActivitiesFiltered, saveRecentSearch, recheckStressTest, getSerpapiConfigured } from '../services/api'
 import { useAuth } from '../context/AuthContext'
@@ -47,7 +46,6 @@ import { responseErrorMessage, axiosErrorDetail } from '../utils/httpError'
 import { snapshotFromResults, hasSnapshotData, searchMatchesPlan } from '../utils/tripSnapshot'
 import { putSnapshot } from '../services/tripsApi'
 import { useJourney } from '../hooks/useJourney'
-import { useWorkspace } from '../hooks/useWorkspace'
 import WorkspaceTabs from '../components/workspace/WorkspaceTabs'
 import BookingLinks from '../components/BookingLinks'
 import ItineraryStudio from '../components/workspace/ItineraryStudio'
@@ -167,26 +165,6 @@ const INTEREST_LABELS = {}
 INTEREST_IDS.forEach(id => Object.defineProperty(INTEREST_LABELS, id, { get: () => i18n.t(`results:interests.${id}`), enumerable: true }))
 
 // ─── Small sub-components ────────────────────────────────────────────────────
-
-function AgentBadge({ agent, status, onClick }) {
-  const { t } = useTranslation('results')
-  const { icon: Icon, color } = AGENT_CONFIG[agent]
-  const badgeLabel = t(`agents.${agent}.badge`)
-  const isClickable = status !== 'waiting'
-  return (
-    <button
-      data-tid={`results.badge.${agent}`}
-      onClick={() => isClickable && onClick?.(agent)}
-      className={`flex shrink-0 items-center gap-1.5 px-3 py-1.5 rounded-full border text-[13px] font-semibold tracking-wide ${COLOR_MAP[color].badge} ${isClickable ? 'cursor-pointer hover:scale-105 hover:shadow-sm active:scale-95 transition-all duration-150' : 'opacity-50 cursor-default'}`}
-    >
-      <Icon size={13} /> <span>{badgeLabel}</span>
-      {status === 'loading'   && <Loader2 size={11} className="animate-spin" />}
-      {status === 'enhancing' && <Loader2 size={11} className="animate-spin text-amber-500" />}
-      {status === 'done'      && <CheckCircle2 size={11} className="text-green-600" />}
-      {status === 'waiting'   && <div className="w-2 h-2 rounded-full bg-current opacity-30" />}
-    </button>
-  )
-}
 
 export const sectionBodyId = (agent) => `section-body-${agent}`
 
@@ -3415,7 +3393,9 @@ export default function ResultsPage() {
   const { pendingSearchData, clearPendingSearch, showResults, clearSearchResults, pendingPlan, clearPendingPlan } = useSearchData()
 
   // Workspace v2: 4-tab results layout (off by default; features.workspace_v2)
-  const { enabled: workspaceEnabled } = useWorkspace()
+  // The workspace (4-tab) view is the only Results view now — no classic
+  // cards/timeline fallback and no feature flag.
+  const workspaceEnabled = true
   const [workspaceTab, setWorkspaceTab] = useState(() => {
     try {
       const saved = window.localStorage.getItem('tp_workspace_tab')
@@ -3446,19 +3426,10 @@ export default function ResultsPage() {
     setCoPilotSeed({ prompt, nonce: Date.now() })
     setIsCoPilotOpen(true)
   }, [])
+  // Every section accordion starts collapsed; a section is open only once the
+  // user has explicitly expanded it (collapsedSections[agent] === false).
   const [collapsedSections, setCollapsedSections] = useState({})
-  const toggleSection = (agent) => setCollapsedSections(prev => ({ ...prev, [agent]: !prev[agent] }))
-  // Progressive disclosure: in the workspace, the dense Logistics & Wallet
-  // sections start collapsed (the WalletSummary strip gives the TL;DR; users
-  // expand what they want). Runs once when the workspace first activates and
-  // never overrides a choice the user already made.
-  const wsCollapseInit = useRef(false)
-  useEffect(() => {
-    if (!workspaceEnabled || wsCollapseInit.current) return
-    wsCollapseInit.current = true
-    const dense = ['visa', 'sim', 'tips', 'getting_around', 'forex', 'emergency_card', 'packing_list']
-    setCollapsedSections((prev) => ({ ...Object.fromEntries(dense.map((a) => [a, true])), ...prev }))
-  }, [workspaceEnabled])
+  const toggleSection = (agent) => setCollapsedSections(prev => ({ ...prev, [agent]: prev[agent] === false }))
   const [planName,   setPlanName]   = useState(() => i18n.t('sections:drawer.defaultPlanName'))
   const [selections, setSelections] = useState({
     flight: null, flights: [], hotel: null, activities: [], places_to_see: [], walking_tours: [], sim: null, tips: [], getting_around: [], events: [],
@@ -3495,10 +3466,8 @@ export default function ResultsPage() {
     getSerpapiConfigured().then(ok => { if (active) setSerpapiConfigured(ok) })
     return () => { active = false }
   }, [])
-  const [view, setView] = useState('cards')  // 'cards' | 'timeline'
   const [remixInfo, setRemixInfo] = useState(null)  // { label, before } while comparing a remixed run
   const [layoverInfo, setLayoverInfo] = useState(null)  // { city, airport, duration_hours, status, data }
-  const [pendingScrollTarget, setPendingScrollTarget] = useState(null)
   // Health Check re-run against the edited itinerary: { data, forLayoutFingerprint }.
   // Kept apart from results.stress_test, which stays the original audit.
   const [recheck, setRecheck] = useState(null)
@@ -3531,20 +3500,6 @@ export default function ResultsPage() {
     prevCountRef.current = count
   }, [selections, searchData, loadedPlanId])
 
-  // When a badge is clicked while in timeline view we switch to cards first, then
-  // scroll once the card sections are back in the DOM (double-rAF for two paint cycles).
-  useEffect(() => {
-    if (!pendingScrollTarget || view !== 'cards') return
-    const outer = requestAnimationFrame(() => {
-      const inner = requestAnimationFrame(() => {
-        const el = document.getElementById(`section-${pendingScrollTarget}`)
-        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
-        setPendingScrollTarget(null)
-      })
-      return () => cancelAnimationFrame(inner)
-    })
-    return () => cancelAnimationFrame(outer)
-  }, [view, pendingScrollTarget])
 
   const handleLoadPlan = (plan) => {
     setSelections({ ...EMPTY_SELECTIONS, ...(plan.selections || {}) })
@@ -3720,7 +3675,6 @@ export default function ResultsPage() {
     setConfidenceData(null)
     setPricingData(null)
     setIsFareCalendarOpen(false)
-    setView('cards')
     hasStarted.current = false
     pendingSelections.current = preloadSelections
 
@@ -4079,22 +4033,6 @@ export default function ResultsPage() {
     }
   }
 
-  const scrollToSection = (agent) => {
-    setCollapsedSections(prev => ({ ...prev, [agent]: false }))
-    if (view === 'timeline') {
-      // Section cards don't exist in the DOM while timeline is active.
-      // Switch to cards view first; the pending-scroll effect handles the scroll
-      // once the card sections are mounted and painted.
-      setView('cards')
-      setPendingScrollTarget(agent)
-    } else {
-      requestAnimationFrame(() => {
-        const el = document.getElementById(`section-${agent}`)
-        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      })
-    }
-  }
-
   const sectionProps = { selections, onSelect: handleSelect }
   // Single-city trips, signed in (the endpoint needs auth), live fares configured
   const canShowFareCalendar = serpapiConfigured && !!token && !(searchData?.destinations?.length > 1)
@@ -4130,7 +4068,7 @@ export default function ResultsPage() {
         rechecking={recheckRun.running} recheckError={recheckError} onRecheck={handleRecheck} />,
       packing_list:   () => <PackingListSection data={data} status={status} selections={selections} onSavePacking={(state) => setSelections(s => ({ ...s, packing_list: state }))} />,
     }
-    const isOpen = !collapsedSections[agent]
+    const isOpen = collapsedSections[agent] === false
     const filterAction = (() => {
       const ready = status === 'done' || status === 'enhancing'
       if (agent === 'flights' && ready) return (
@@ -4221,7 +4159,7 @@ export default function ResultsPage() {
   // Place facts: its own card after Tips, only when the backend sent facts
   const renderFactsCard = () => {
     if (!factsStatus || !hasPlaceFacts(results.facts)) return null
-    const isOpen = !collapsedSections.facts
+    const isOpen = collapsedSections.facts === false
     return (
       <div key="facts" id="section-facts" className="bg-white rounded-xl shadow-md border border-gray-100 ring-1 ring-black/5 overflow-hidden transition-all duration-500" style={{ animation: 'fadeSlideIn 0.5s ease-out forwards', scrollMarginTop: '12rem' }}>
         <SectionHeader agent="facts" status={factsStatus} isOpen={isOpen} onToggle={() => toggleSection('facts')} verification={results.facts?.verification} />
@@ -4344,33 +4282,6 @@ export default function ResultsPage() {
           if (token) saveRecentSearch(token, toRecentSearch(sd)).catch(err => console.warn('Could not save recent search', err))
         }} />
 
-        {/* Progress strip — hidden on phones, shown tablet+ (md=768) */}
-        <div className="hidden md:block bg-white/95 backdrop-blur-sm border-b border-gray-200 shadow-sm">
-        <div className="max-w-6xl mx-auto px-4 py-2.5">
-          {(() => {
-            const mid = Math.ceil(AGENT_ORDER.length / 2)
-            return (
-              <div className="flex flex-col gap-2">
-                <div className="flex gap-2 overflow-x-auto px-1 sm:flex-wrap sm:justify-center sm:overflow-visible sm:px-0">
-                  {AGENT_ORDER.slice(0, mid).map(agent => (
-                    <AgentBadge key={agent} agent={agent} status={statuses[agent]} onClick={scrollToSection} />
-                  ))}
-                </div>
-                <div className="flex gap-2 overflow-x-auto px-1 sm:flex-wrap sm:justify-center sm:overflow-visible sm:px-0">
-                  {AGENT_ORDER.slice(mid).map(agent => (
-                    <AgentBadge key={agent} agent={agent} status={statuses[agent]} onClick={scrollToSection} />
-                  ))}
-                </div>
-              </div>
-            )
-          })()}
-          {!isDone && (
-            <div className="mt-2 bg-gray-200 rounded-full h-1 overflow-hidden">
-              <div className="bg-gradient-to-r from-teal-400 to-sky-400 h-full rounded-full transition-all duration-500" style={{ width: `${(completedCount/AGENT_ORDER.length)*100}%` }} />
-            </div>
-          )}
-        </div>
-      </div>
       </div>
 
       {/* Animated destination summary */}
@@ -4421,111 +4332,16 @@ export default function ResultsPage() {
           </div>
         )}
 
-        {/* Classic (non-workspace) view keeps these trip-level cards above the
-            section list. In workspace v2 they live inside the Discover and
-            Deals & Budget tabs (see renderWorkspaceGroup), so they are gated off
-            here to avoid rendering twice. */}
-        {!workspaceEnabled && isDone && remixInfo && (
-          <div className="mb-5">
-            <RemixComparisonBanner remixInfo={remixInfo} results={results} onDismiss={() => setRemixInfo(null)} />
-          </div>
-        )}
-
-        {!workspaceEnabled && isDone && (
-          <div className="mb-5">
-            <RemixBar searchData={searchData} onRemix={handleRemix} />
-          </div>
-        )}
-
-        {!workspaceEnabled && isDone && bestValue && (
-          <div id="section-best_value" className="mb-5">
-            <BestValuePackage
-              pkg={bestValue}
-              selections={selections}
-              searchData={searchData}
-              onApply={handleApplyPackage}
-              onUndo={handleUndoPackage}
-              canUndo={!!packageUndo}
-              disabledReason={loadedPlanSearchData ? t('page.packageDisabled') : null}
-            />
-          </div>
-        )}
-
-        {!workspaceEnabled && isDone && budgetAllocation && budgetFit && (
-          <div id="section-budget_planner" className="mb-5">
-            <BudgetPlanner
-              allocation={budgetAllocation}
-              fit={budgetFit}
-              onChange={handleBudgetChange}
-              onTotalChange={handleBudgetTotalChange}
-              onReset={() => { clearTimeout(budgetTrackTimer.current); setBudgetEdit(null) }}
-              showOnlyFits={budgetShowOnlyFits}
-              onShowOnlyFitsChange={setBudgetShowOnlyFits}
-              onFindCheaperHotels={handleFindCheaperHotels}
-              findingCheaperHotels={isHotelFilterLoading}
-            />
-          </div>
-        )}
-
-        {!workspaceEnabled && isDone && (
-          <div id="section-carbon" className="mb-5">
-            <CarbonFootprint mode="results" searchData={searchData} results={results} />
-          </div>
-        )}
-
-        {/* Tab switcher — only show once itinerary is loaded */}
-        {results.itinerary?.days?.length > 0 && (
-          <div className="flex gap-1 p-1 bg-white rounded-lg border border-gray-200 shadow-sm max-w-fit mb-4">
-            <button
-              data-tid="page.view-cards"
-              onClick={() => setView('cards')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-all ${
-                view === 'cards' ? 'bg-teal-700 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-100'
-              }`}
-            >
-              <LayoutList size={14} /> {t('page.cards')}
-            </button>
-            <button
-              data-tid="page.view-timeline"
-              onClick={() => setView('timeline')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-all ${
-                view === 'timeline' ? 'bg-teal-700 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-100'
-              }`}
-            >
-              <CalendarDays size={14} /> {t('page.timeline')}
-            </button>
-          </div>
-        )}
-
-        {view === 'cards' && workspaceEnabled ? (
-          <CoPilotContext.Provider value={askCoPilot}>
-            <div className="space-y-5">
-              <RightNowCard itinerary={arrangedItinerary} searchData={searchData} />
-              <WorkspaceTabs tabs={workspaceTabs} value={workspaceTab} onChange={selectWorkspaceTab} ariaLabel={t('page.ws.nav')} />
-              <div role="tabpanel" id={`workspace-panel-${workspaceTab}`} aria-labelledby={`workspace-tab-${workspaceTab}`} className="space-y-5">
-                {renderWorkspaceGroup(workspaceTab)}
-              </div>
-            </div>
-          </CoPilotContext.Provider>
-        ) : view === 'cards' ? (
+        {/* The workspace (4-tab) view is the only Results view. */}
+        <CoPilotContext.Provider value={askCoPilot}>
           <div className="space-y-5">
-            <ConfidenceBanner data={confidenceData} />
-            {AGENT_ORDER.map(agent => {
-              const card = renderSectionCard(agent, { animationDelay: `${AGENT_ORDER.indexOf(agent) * 80}ms` })
-              // Tripadvisor ratings: their own labelled card after Places to see, never merged into it
-              if (agent === 'tips') return [card, renderFactsCard()]
-              if (agent !== 'places_to_see') return card
-              return [card, <TripadvisorBlock key="tripadvisor" token={token}
-                destinations={searchData?.destinations?.length > 1 ? searchData.destinations : [searchData?.destination]} />]
-            })}
+            <RightNowCard itinerary={arrangedItinerary} searchData={searchData} />
+            <WorkspaceTabs tabs={workspaceTabs} value={workspaceTab} onChange={selectWorkspaceTab} ariaLabel={t('page.ws.nav')} />
+            <div role="tabpanel" id={`workspace-panel-${workspaceTab}`} aria-labelledby={`workspace-tab-${workspaceTab}`} className="space-y-5">
+              {renderWorkspaceGroup(workspaceTab)}
+            </div>
           </div>
-        ) : (
-          <TimelineView
-            itineraryData={arrangedItinerary}
-            weatherData={results.weather}
-            searchData={searchData}
-          />
-        )}
+        </CoPilotContext.Provider>
       </div>
 
       {/* Co-pilot launcher (Workspace v2 only), stacked above the plan button */}
