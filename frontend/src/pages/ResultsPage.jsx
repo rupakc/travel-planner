@@ -114,12 +114,11 @@ export const AGENT_ORDER = ['flights', 'weather', 'hotels', 'activities', 'place
 // Every AGENT_ORDER key appears in exactly one group; order within a group
 // follows the classic reading order. (facts renders after tips, tripadvisor
 // after places_to_see — handled where the group is rendered.)
-export const WORKSPACE_TAB_IDS = ['discover', 'itinerary', 'wallet', 'deals']
+export const WORKSPACE_TAB_IDS = ['discover', 'itinerary', 'wallet']
 export const WORKSPACE_GROUPS = {
-  discover: ['weather', 'hotels', 'activities', 'places_to_see', 'walking_tours', 'events'],
+  discover: ['flights', 'weather', 'hotels', 'activities', 'places_to_see', 'walking_tours', 'events'],
   itinerary: ['itinerary', 'stress_test'],
   wallet: ['visa', 'sim', 'tips', 'emergency_card', 'getting_around', 'forex', 'packing_list'],
-  deals: ['flights'],
 }
 
 
@@ -4180,11 +4179,27 @@ export default function ResultsPage() {
     // followed by the full editable day-by-day itinerary (notes, slot edit/plan,
     // move/remove/restore, undo/reset) — the original "Ideal itinerary".
     if (tabId === 'itinerary') {
+      // The itinerary leads; the best-value bundle, budget planner, booking links
+      // and trip carbon footprint (formerly the Deals & Budget tab) close it out.
+      const extras = []
+      if (isDone && bestValue) extras.push(
+        <div key="best-value" id="section-best_value"><BestValuePackage pkg={bestValue} selections={selections}
+          searchData={searchData} onApply={handleApplyPackage} onUndo={handleUndoPackage} canUndo={!!packageUndo}
+          disabledReason={loadedPlanSearchData ? t('page.packageDisabled') : null} /></div>)
+      if (isDone && budgetAllocation && budgetFit) extras.push(
+        <div key="budget-planner" id="section-budget_planner"><BudgetPlanner allocation={budgetAllocation} fit={budgetFit}
+          onChange={handleBudgetChange} onTotalChange={handleBudgetTotalChange}
+          onReset={() => { clearTimeout(budgetTrackTimer.current); setBudgetEdit(null) }}
+          showOnlyFits={budgetShowOnlyFits} onShowOnlyFitsChange={setBudgetShowOnlyFits}
+          onFindCheaperHotels={handleFindCheaperHotels} findingCheaperHotels={isHotelFilterLoading} /></div>)
+      extras.push(<BookingLinks key="booking-links" trip={searchData} />)
+      if (isDone) extras.push(<div key="carbon" id="section-carbon"><CarbonFootprint mode="results" searchData={searchData} results={results} /></div>)
       return [
         <ItineraryStudio key="itinerary-studio" itineraryData={arrangedItinerary}
           weatherData={results.weather} searchData={searchData}
           stressTest={results.stress_test ? renderSectionCard('stress_test') : null} />,
         ...(results.itinerary ? [<div key="itinerary-full" id="section-itinerary">{renderSectionCard('itinerary')}</div>] : []),
+        ...extras,
       ]
     }
     const cards = (WORKSPACE_GROUPS[tabId] || []).flatMap((agent) => {
@@ -4201,24 +4216,6 @@ export default function ResultsPage() {
       if (isDone && remixInfo) lead.push(<RemixComparisonBanner key="remix-compare" remixInfo={remixInfo} results={results} onDismiss={() => setRemixInfo(null)} />)
       if (isDone) lead.push(<RemixBar key="remix-bar" searchData={searchData} onRemix={handleRemix} />)
       cards.unshift(...lead)
-    }
-    // Deals & Budget: best-value bundle + budget planner lead; booking links and
-    // the trip carbon footprint close the tab.
-    if (tabId === 'deals') {
-      const lead = []
-      if (isDone && bestValue) lead.push(
-        <div key="best-value" id="section-best_value"><BestValuePackage pkg={bestValue} selections={selections}
-          searchData={searchData} onApply={handleApplyPackage} onUndo={handleUndoPackage} canUndo={!!packageUndo}
-          disabledReason={loadedPlanSearchData ? t('page.packageDisabled') : null} /></div>)
-      if (isDone && budgetAllocation && budgetFit) lead.push(
-        <div key="budget-planner" id="section-budget_planner"><BudgetPlanner allocation={budgetAllocation} fit={budgetFit}
-          onChange={handleBudgetChange} onTotalChange={handleBudgetTotalChange}
-          onReset={() => { clearTimeout(budgetTrackTimer.current); setBudgetEdit(null) }}
-          showOnlyFits={budgetShowOnlyFits} onShowOnlyFitsChange={setBudgetShowOnlyFits}
-          onFindCheaperHotels={handleFindCheaperHotels} findingCheaperHotels={isHotelFilterLoading} /></div>)
-      cards.unshift(...lead)
-      cards.push(<BookingLinks key="booking-links" trip={searchData} />)
-      if (isDone) cards.push(<div key="carbon" id="section-carbon"><CarbonFootprint mode="results" searchData={searchData} results={results} /></div>)
     }
     // Logistics & Wallet: a traffic-light summary strip above the full sections.
     if (tabId === 'wallet') {

@@ -193,8 +193,12 @@ describe('ResultsPage with a pending plan', () => {
     await act(async () => { await new Promise((r) => setTimeout(r, 120)) })
     act(() => { emit.onResult('itinerary', ITIN); emit.onResult('stress_test', { overall: 'green', findings: [] }); emit.onDone() })
     await flush()
-    // The 4-tab workspace is the only view.
+    // The 3-tab workspace is the only view: Discover / Itinerary Studio / Logistics & Wallet (no Deals & Budget).
     expect(container.querySelector('[data-tid="workspace.tabs"]')).not.toBeNull()
+    expect(container.querySelector('[data-tid="workspace.tab.discover"]')).not.toBeNull()
+    expect(container.querySelector('[data-tid="workspace.tab.itinerary"]')).not.toBeNull()
+    expect(container.querySelector('[data-tid="workspace.tab.wallet"]')).not.toBeNull()
+    expect(container.querySelector('[data-tid="workspace.tab.deals"]')).toBeNull()
     // The per-section badge strip is gone.
     expect(container.querySelector('[data-tid^="results.badge."]')).toBeNull()
     // The Cards/Timeline toggle is gone.
@@ -202,6 +206,8 @@ describe('ResultsPage with a pending plan', () => {
     expect(container.querySelector('[data-tid="page.view-timeline"]')).toBeNull()
     // Every section accordion starts collapsed.
     await act(async () => { container.querySelector('[data-tid="workspace.tab.itinerary"]').click() })
+    // The trip carbon footprint (formerly on Deals & Budget) now closes the Itinerary Studio tab.
+    expect(container.querySelector('#section-carbon')).not.toBeNull()
     const toggles = [...container.querySelectorAll('[data-tid="results.section.toggle"]')]
     expect(toggles.length).toBeGreaterThan(0)
     expect(toggles.every((b) => b.getAttribute('aria-expanded') === 'false')).toBe(true)
