@@ -15,7 +15,7 @@ function inDays(n) {
 /** "Where next?": asks the discovery agent only when tapped. */
 export default function WhereNext({ trip, onUse }) {
   const { t } = useTranslation('recap')
-  const { user, preferences } = useOptionalAuth()
+  const { user, preferences, token } = useOptionalAuth()
   const [state, setState] = useState({ status: 'idle', items: [] })
   const current = [trip?.destination, ...(trip?.destinations || [])]
   const mounted = useRef(true)
@@ -41,7 +41,7 @@ export default function WhereNext({ trip, onUse }) {
         budget_usd: trip?.budget_usd ?? sd.budget_usd ?? null,
         interests: sd.interests || [],
         adults: Math.max(1, trip?.num_travelers || 1),
-      })
+      }, token)
       const items = (res?.destinations || []).filter((d) => !current.some((c) => same(c, d.city))).slice(0, 5)
       if (mounted.current) setState({ status: 'done', items })
     } catch {

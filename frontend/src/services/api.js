@@ -79,7 +79,7 @@ export function streamSearch(searchData, onResult, onDone, onError, token = null
   return () => worker.terminate()
 }
 
-export async function searchFlightsFiltered(searchData, filters) {
+export async function searchFlightsFiltered(searchData, filters, token = null) {
   const payload = {
     origin: searchData.origin,
     destination: searchData.destination,
@@ -94,11 +94,11 @@ export async function searchFlightsFiltered(searchData, filters) {
     ...filters,
     ...localeField(),
   }
-  const res = await api.post('/flights/filtered', payload)
+  const res = await api.post('/flights/filtered', payload, token ? authHeaders(token) : undefined)
   return res.data
 }
 
-export async function searchHotelsFiltered(searchData, filters) {
+export async function searchHotelsFiltered(searchData, filters, token = null) {
   const payload = {
     origin: searchData.origin,
     destination: searchData.destination,
@@ -113,11 +113,11 @@ export async function searchHotelsFiltered(searchData, filters) {
     ...filters,
     ...localeField(),
   }
-  const res = await api.post('/hotels/filtered', payload)
+  const res = await api.post('/hotels/filtered', payload, token ? authHeaders(token) : undefined)
   return res.data
 }
 
-export async function searchActivitiesFiltered(searchData, filters) {
+export async function searchActivitiesFiltered(searchData, filters, token = null) {
   const payload = {
     origin: searchData.origin,
     destination: searchData.destination,
@@ -132,7 +132,7 @@ export async function searchActivitiesFiltered(searchData, filters) {
     ...filters,
     ...localeField(),
   }
-  const res = await api.post('/activities/filtered', payload)
+  const res = await api.post('/activities/filtered', payload, token ? authHeaders(token) : undefined)
   return res.data
 }
 
@@ -171,8 +171,8 @@ export function getSerpapiConfigured() {
   return getCapabilities().then(c => c.serpapi)
 }
 
-export async function discoverDestinations(data) {
-  const res = await api.post('/discover', { ...data, ...localeField() })
+export async function discoverDestinations(data, token = null) {
+  const res = await api.post('/discover', { ...data, ...localeField() }, token ? authHeaders(token) : undefined)
   return res.data
 }
 

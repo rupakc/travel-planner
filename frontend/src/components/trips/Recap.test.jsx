@@ -109,13 +109,16 @@ describe('Recap', () => {
   })
 
   it('where next falls back to the saved home airport', async () => {
-    globalThis.__testAuth = { user: { id: 'u1' }, preferences: {} }
+    globalThis.__testAuth = { user: { id: 'u1' }, preferences: {}, token: 'tok-wn' }
     window.localStorage.setItem('tp_home_airport_u1', 'LIS')
     discoverDestinations.mockResolvedValue({ destinations: [] })
     try {
       await mount(RECAP, { ...TRIP, origin: undefined, search_data: {} })
       await click(tid('recap.where-next-go'))
       expect(discoverDestinations.mock.calls[0][0]).toMatchObject({ origin: 'LIS' })
+      // Regression: the discover call must carry the signed-in user's token, or
+      // production (ALLOW_ANONYMOUS_AI=false) rejects it with "Please sign in…".
+      expect(discoverDestinations.mock.calls[0][1]).toBe('tok-wn')
     } finally {
       delete globalThis.__testAuth
       window.localStorage.removeItem('tp_home_airport_u1')
