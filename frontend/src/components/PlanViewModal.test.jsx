@@ -68,6 +68,39 @@ describe('PlanViewModal', () => {
   })
 })
 
+describe('PlanViewModal tips and walking tours (regression: no t() shadow)', () => {
+  // The tips and walking-tours sections used to name their .map() callback `t`,
+  // shadowing the i18n `t` function; the delete button's aria-label={t('modal.delete')}
+  // then called a tip/tour object as a function and crashed the whole overview.
+  const plan = {
+    ...PLAN,
+    selections: {
+      tips: [
+        { title: 'Carry cash', body: 'Many places are cash-only.', severity: 'warning', source_url: 'https://ex.com/tip' },
+        { title: 'Tap water is fine' },
+      ],
+      walking_tours: [
+        { name: 'Alfama free tour', provider: 'GuruWalk', city: 'Lisbon', url: 'https://ex.com/tour' },
+        { name: 'Baixa stroll' },
+      ],
+    },
+  }
+
+  it('renders tips and tours inline without throwing, with working delete labels', async () => {
+    await render(<PlanViewModal plan={plan} token="tok" inline />)
+    const tips = tid('plan.section-tips')
+    if (tips) await act(async () => tips.click())
+    const tours = tid('plan.section-walking-tours')
+    if (tours) await act(async () => tours.click())
+    expect(container.textContent).toContain('Carry cash')
+    expect(container.textContent).toContain('Alfama free tour')
+    // The delete buttons exist with a resolved aria-label — proof t() is the i18n fn, not a tip/tour.
+    expect(tid('plan.remove-tips')).not.toBeNull()
+    expect(tid('plan.remove-walking-tours')).not.toBeNull()
+    expect(tid('plan.remove-tips').getAttribute('aria-label')).toBeTruthy()
+  })
+})
+
 describe('PlanViewModal place facts', () => {
   it('shows a crawler fact with its source link and licence attribution', async () => {
     const plan = {
