@@ -175,7 +175,7 @@ describe('ResultsPage with a pending plan', () => {
     await flush()
     expect(container.textContent).toContain('Editing saved')
     // Workspace is the only view now: the re-check lives in the Itinerary Studio
-    // tab, inside the Health Check section, which (like every section) starts collapsed.
+    // tab, inside the Trip Optimize section, which (like every section) starts collapsed.
     await act(async () => { container.querySelector('[data-tid="workspace.tab.itinerary"]').click() })
     await act(async () => { container.querySelector('#section-stress_test [data-tid="results.section.toggle"]').click() })
     const btn = [...container.querySelectorAll('button')].find((b) => /Re-check my edited plan/.test(b.textContent))
@@ -213,6 +213,19 @@ describe('ResultsPage with a pending plan', () => {
     expect(toggles.every((b) => b.getAttribute('aria-expanded') === 'false')).toBe(true)
     await act(async () => { toggles[0].click() })
     expect(toggles[0].getAttribute('aria-expanded')).toBe('true')
+    // The carbon extra is now a collapsible card too, closed by default; its body
+    // mounts only once expanded (matching the agent section accordions).
+    const carbonToggle = container.querySelector('[data-tid="results.carbon.toggle"]')
+    expect(carbonToggle).not.toBeNull()
+    expect(carbonToggle.getAttribute('aria-expanded')).toBe('false')
+    expect(container.querySelector('#section-body-carbon')).toBeNull()
+    await act(async () => { carbonToggle.click() })
+    expect(carbonToggle.getAttribute('aria-expanded')).toBe('true')
+    expect(container.querySelector('#section-body-carbon')).not.toBeNull()
+    // The full day-by-day itinerary card after Trip Optimize is gone (studio timeline only).
+    expect(container.querySelector('#section-itinerary')).toBeNull()
+    // The "Book this trip" booking-links section is gone from the itinerary.
+    expect(container.querySelector('[data-tid="booking.links"]')).toBeNull()
   })
 })
 

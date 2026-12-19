@@ -174,13 +174,6 @@
       "wallet": "Logística y cartera",
       "deals": "Ofertas y presupuesto"
     },
-    "booking": {
-      "title": "Reserva este viaje",
-      "note": "Abre cada sitio en una pestaña nueva con tus fechas y viajeros ya rellenados.",
-      "flights": "Vuelos",
-      "stay": "Alojamiento",
-      "activities": "Qué hacer"
-    },
     "wallet": {
       "visa": "Visado",
       "currency": "Moneda",
@@ -296,7 +289,7 @@
       "medium": "Media"
     },
     "staleNote": "Tu plan cambió desde este chequeo: vuelve a comprobarlo",
-    "unavailable": "El chequeo no está disponible para este plan: vuelve a lanzar la búsqueda."
+    "unavailable": "Optimizar viaje no está disponible para este plan: vuelve a lanzar la búsqueda."
   },
   "card": {
     "collapsed": "Contraído",

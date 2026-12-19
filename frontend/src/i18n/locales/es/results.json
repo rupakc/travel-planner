@@ -53,8 +53,8 @@
       "badge": "Itinerario"
     },
     "stress_test": {
-      "label": "Chequeo del viaje",
-      "badge": "Chequeo"
+      "label": "Optimizar viaje",
+      "badge": "Optimizar"
     },
     "emergency_card": {
       "label": "Tarjeta de emergencia",

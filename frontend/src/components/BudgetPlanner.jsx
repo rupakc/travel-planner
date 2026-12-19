@@ -52,12 +52,16 @@ export default function BudgetPlanner({
   onShowOnlyFitsChange,
   onFindCheaperHotels,
   findingCheaperHotels,
+  embedded = false,
 }) {
   const { t } = useTranslation('plan')
-  // Expanded on desktop, collapsed on phones; checked once on mount
+  // Expanded on desktop, collapsed on phones; checked once on mount.
+  // When embedded, an outer accordion owns collapsing, so the body is always open
+  // and the component's own header/toggle is hidden.
   const [open, setOpen] = useState(
     () => !(typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(NARROW)?.matches),
   )
+  const expanded = embedded || open
   const [draftTotal, setDraftTotal] = useState(null)
   // Live-region text. Slider moves are announced once the slider settles,
   // from the props as they are then; Reset and total edits right away.
@@ -94,27 +98,29 @@ export default function BudgetPlanner({
   }
 
   return (
-    <section className="bg-white rounded-xl shadow-md border border-gray-100 ring-1 ring-black/5 p-4" aria-labelledby="budget-planner-heading">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        data-tid="plan.budget-toggle"
-        aria-expanded={open}
-        aria-controls={open ? 'budget-planner-body' : undefined}
-        className="w-full flex items-center gap-2 text-left rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
-      >
-        <span className="w-7 h-7 shrink-0 rounded-lg bg-gradient-to-br from-sky-500 to-purple-500 flex items-center justify-center">
-          <Wallet size={14} className="text-white" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span id="budget-planner-heading" className="block text-sm font-bold text-gray-800">{t('budget.title')}</span>
-          <span className="block text-xs text-gray-500">{t('budget.subtitle')}</span>
-        </span>
-        <ChevronDown size={16} className={`shrink-0 text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
-      </button>
+    <section className={embedded ? 'p-4' : 'bg-white rounded-xl shadow-md border border-gray-100 ring-1 ring-black/5 p-4'} aria-labelledby={embedded ? undefined : 'budget-planner-heading'}>
+      {!embedded && (
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          data-tid="plan.budget-toggle"
+          aria-expanded={open}
+          aria-controls={open ? 'budget-planner-body' : undefined}
+          className="w-full flex items-center gap-2 text-left rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
+        >
+          <span className="w-7 h-7 shrink-0 rounded-lg bg-gradient-to-br from-sky-500 to-purple-500 flex items-center justify-center">
+            <Wallet size={14} className="text-white" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span id="budget-planner-heading" className="block text-sm font-bold text-gray-800">{t('budget.title')}</span>
+            <span className="block text-xs text-gray-500">{t('budget.subtitle')}</span>
+          </span>
+          <ChevronDown size={16} className={`shrink-0 text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+        </button>
+      )}
 
-      {open && (
-        <div id="budget-planner-body" className="mt-3">
+      {expanded && (
+        <div id="budget-planner-body" className={embedded ? undefined : 'mt-3'}>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <label htmlFor="budget-planner-total" className="text-xs font-semibold text-gray-600">{t('budget.total')}</label>
             <div className="flex items-center gap-1">

@@ -101,7 +101,7 @@ function Row({ entry }) {
   )
 }
 
-export default function BestValuePackage({ pkg, selections, searchData, onApply, onUndo, canUndo, disabledReason }) {
+export default function BestValuePackage({ pkg, selections, searchData, onApply, onUndo, canUndo, disabledReason, embedded = false }) {
   const { t } = useTranslation('plan')
   if (!pkg) return null
   const applied = isPackageApplied(selections, pkg)
@@ -113,16 +113,20 @@ export default function BestValuePackage({ pkg, selections, searchData, onApply,
   const over = pkg.budget?.status === 'over'
 
   return (
-    <div className="bg-white rounded-xl shadow-md border border-gray-100 ring-1 ring-black/5 p-4">
-      <div className="flex items-center gap-2 mb-2">
-        <div className="w-7 h-7 shrink-0 rounded-lg bg-gradient-to-br from-teal-500 to-emerald-500 flex items-center justify-center">
-          <Package size={14} className="text-white" />
+    <div className={embedded ? 'p-4' : 'bg-white rounded-xl shadow-md border border-gray-100 ring-1 ring-black/5 p-4'}>
+      {embedded ? (
+        <p className="text-xs text-gray-500 mb-2">{t('best.subtitle')}</p>
+      ) : (
+        <div className="flex items-center gap-2 mb-2">
+          <div className="w-7 h-7 shrink-0 rounded-lg bg-gradient-to-br from-teal-500 to-emerald-500 flex items-center justify-center">
+            <Package size={14} className="text-white" />
+          </div>
+          <div>
+            <h3 className="text-sm font-bold text-gray-800">{t('best.title')}</h3>
+            <p className="text-xs text-gray-500">{t('best.subtitle')}</p>
+          </div>
         </div>
-        <div>
-          <h3 className="text-sm font-bold text-gray-800">{t('best.title')}</h3>
-          <p className="text-xs text-gray-500">{t('best.subtitle')}</p>
-        </div>
-      </div>
+      )}
 
       <ul className="divide-y divide-gray-100">
         {pkg.items.map((entry, i) => (

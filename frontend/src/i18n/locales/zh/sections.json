@@ -166,13 +166,6 @@
       "wallet": "出行与钱包",
       "deals": "优惠与预算"
     },
-    "booking": {
-      "title": "预订此行程",
-      "note": "在新标签页中打开各网站，并预填您的日期和出行人数。",
-      "flights": "航班",
-      "stay": "住宿",
-      "activities": "活动"
-    },
     "wallet": {
       "visa": "签证",
       "currency": "货币",
@@ -286,7 +279,7 @@
       "medium": "中"
     },
     "staleNote": "自上次体检后行程已变更——请重新检查",
-    "unavailable": "此行程暂无体检结果——请重新搜索。"
+    "unavailable": "此行程暂无行程优化结果——请重新搜索。"
   },
   "card": {
     "collapsed": "已收起",
