@@ -1,0 +1,84 @@
+import { useState, useCallback, useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { Sparkles } from 'lucide-react'
+import { useAuth } from './AuthContext'
+import { CoPilotContext, CoPilotRegisterContext } from './CoPilotContext'
+import CoPilotDrawer from '../components/workspace/CoPilotDrawer'
+
+// Maps a route to a short, stable page label the co-pilot gets as context, so it
+// knows where the traveller is ("results", "trips", …) without leaking the URL.
+const PAGE_LABEL = {
+  '/': 'home', '/explore': 'search', '/chat': 'chat', '/nearby': 'nearby',
+  '/preferences': 'preferences', '/alerts': 'alerts', '/account': 'account',
+  '/trips': 'trips', '/play': 'play', '/you': 'you',
+}
+function pageLabelFor(pathname) {
+  if (PAGE_LABEL[pathname]) return PAGE_LABEL[pathname]
+  if (pathname.startsWith('/trips/')) return 'trip'
+  if (pathname.startsWith('/u/') || pathname.startsWith('/feed')) return 'social'
+  return 'app'
+}
+
+// App-wide Trip co-pilot: a single drawer + floating launcher mounted once, so
+// the co-pilot is available on every page (like the My Plan drawer) rather than
+// only on Results. It is contextually aware: the active page registers its trip
+// context (searchData/selections/results) via useRegisterCoPilot, and the
+// provider always adds the signed-in traveller's interests and the current page.
+export default function CoPilotProvider({ children }) {
+  const { t } = useTranslation('sections')
+  const { token, preferences } = useAuth()
+  const location = useLocation()
+  const navigate = useNavigate()
+
+  const [isOpen, setIsOpen] = useState(false)
+  const [seed, setSeed] = useState(null)
+  const [pageCtx, setPageCtx] = useState({})
+
+  const ask = useCallback((prompt) => {
+    if (prompt) setSeed({ prompt, nonce: Date.now() })
+    setIsOpen(true)
+  }, [])
+
+  const setCoPilotContext = useCallback((ctx) => setPageCtx(ctx || {}), [])
+
+  const interests = useMemo(() => {
+    const list = preferences?.interests
+    return Array.isArray(list) && list.length ? list : undefined
+  }, [preferences])
+
+  const page = pageLabelFor(location.pathname)
+
+  return (
+    <CoPilotContext.Provider value={ask}>
+      <CoPilotRegisterContext.Provider value={setCoPilotContext}>
+        {children}
+        {!isOpen && (
+          <button
+            type="button"
+            data-tid="page.copilot-open"
+            onClick={() => setIsOpen(true)}
+            aria-label={t('page.copilot.title')}
+            className="fixed bottom-20 right-4 z-30 flex items-center gap-2 rounded-full bg-teal-700 px-4 py-2.5 text-white shadow-lg transition-colors hover:bg-teal-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 sm:bottom-6"
+          >
+            <Sparkles size={16} aria-hidden="true" />
+            <span className="text-sm font-semibold">{t('page.copilot.title')}</span>
+          </button>
+        )}
+        <CoPilotDrawer
+          isOpen={isOpen}
+          onClose={() => setIsOpen(false)}
+          searchData={pageCtx.searchData}
+          selections={pageCtx.selections}
+          results={pageCtx.results}
+          token={token}
+          interests={interests}
+          page={page}
+          seed={seed}
+          onSeedConsumed={() => setSeed(null)}
+          onExpand={(prompt) => navigate('/chat', prompt ? { state: { coPilotPrompt: prompt } } : undefined)}
+        />
+      </CoPilotRegisterContext.Provider>
+    </CoPilotContext.Provider>
+  )
+}

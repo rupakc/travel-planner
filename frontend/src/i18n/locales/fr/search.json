@@ -65,8 +65,7 @@
     "known": "Je sais où je vais",
     "discover": "Surprenez-moi 🎲",
     "compare": "Comparer ⚖️",
-    "import": "Depuis un lien ✨",
-    "booking": "Depuis une réservation"
+    "import": "Depuis un lien ✨"
   },
   "import": {
     "heading": "Transformez n’importe quel post de voyage en votre voyage",
@@ -349,23 +348,5 @@
   "validation": {
     "required": "Choisissez d'où et vers où vous volez, ainsi que votre nationalité, puis planifiez votre voyage.",
     "returnBeforeDeparture": "La date de retour ne peut pas précéder la date de départ."
-  },
-  "booking": {
-    "heading": "Importer une réservation",
-    "subheading": "Collez un e-mail de confirmation, un lien ou des captures — nous en extrairons vos vols, hôtels et transferts.",
-    "example": {
-      "flight": {
-        "label": "E-mail de vol",
-        "text": "British Airways - your booking is confirmed. Booking reference ABC123. Outbound: BA 432, London Heathrow (LHR) to New York JFK, Thursday 2 April 2026, departs 09:15, arrives 12:05, Economy. Return: BA 435, New York JFK to London Heathrow (LHR), Tuesday 7 April 2026, departs 18:30, arrives 06:40 the next day, Economy. Total paid: 540.00 USD."
-      },
-      "hotel": {
-        "label": "Réservation d'hôtel",
-        "text": "Your reservation at Hotel Gansevoort, New York is confirmed. Confirmation number H99887. Check-in: Thursday 2 April 2026. Check-out: Tuesday 7 April 2026 (5 nights). Room: 1 King Room. Total: 1,420.00 USD."
-      },
-      "car": {
-        "label": "Location de voiture",
-        "text": "Hertz - rental confirmed. Confirmation R55120. Vehicle: Compact car. Pick-up: JFK Airport, Thursday 2 April 2026 at 14:00. Drop-off: JFK Airport, Tuesday 7 April 2026 at 10:00. Total: 182.00 USD."
-      }
-    }
   }
 }

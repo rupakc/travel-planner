@@ -328,7 +328,9 @@
   },
   "tips": {
     "none": "Noch keine Reisetipps verfügbar",
-    "source": "Quelle"
+    "source": "Quelle",
+    "other": "Sonstige",
+    "tabsLabel": "Tipp-Kategorien"
   },
   "transport": {
     "none": "Keine Verkehrsinfos verfügbar – nutze vor Ort lokale ÖPNV-Apps",

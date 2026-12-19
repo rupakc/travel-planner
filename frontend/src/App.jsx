@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useAuth } from './context/AuthContext'
 import { SearchDataProvider, useSearchData } from './context/SearchDataContext'
 import { AlertsProvider } from './context/AlertsContext'
+import CoPilotProvider from './context/CoPilotProvider'
 import { notificationLink } from './utils/fareWatch'
 import { loginPathFor } from './utils/returnPath'
 import { track } from './utils/analytics'
@@ -175,6 +176,7 @@ function Layout() {
   return (
     <SearchDataProvider>
      <AlertsProvider onOpenLink={openAlert}>
+      <CoPilotProvider>
       <div className={`min-h-screen bg-gradient-to-br from-sky-100 via-teal-50 to-emerald-100${journeyOn ? ' pb-[calc(4rem+env(safe-area-inset-bottom))] sm:pb-0' : ''}`}>
         <SettingsSync />
         <NavBar />
@@ -209,6 +211,7 @@ function Layout() {
         {alertsV2 && <DropMoment />}
         <GameCelebration />
       </div>
+      </CoPilotProvider>
      </AlertsProvider>
     </SearchDataProvider>
   )

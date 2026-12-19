@@ -11,7 +11,7 @@ import {
   LogOut, User, Save, RefreshCw, Bookmark, Plus, Minus, Eye,
   Bus, Map as MapIcon, SlidersHorizontal, Wifi, Bath, Cloud,
   ShoppingBag, TrendingUp, CalendarDays, HeartPulse,
-  Wand2, ArrowDown, ArrowUp, PartyPopper, Share2, Footprints, Link2, BookOpen, Sparkles,
+  Wand2, ArrowDown, ArrowUp, PartyPopper, Share2, Footprints, Link2, BookOpen,
   Package, Wallet, Leaf
 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -50,8 +50,7 @@ import WorkspaceTabs from '../components/workspace/WorkspaceTabs'
 import ItineraryStudio from '../components/workspace/ItineraryStudio'
 import WalletSummary from '../components/workspace/WalletSummary'
 import RightNowCard from '../components/workspace/RightNowCard'
-import CoPilotDrawer from '../components/workspace/CoPilotDrawer'
-import { CoPilotContext } from '../context/CoPilotContext'
+import { useRegisterCoPilot } from '../context/CoPilotContext'
 import { tripPath } from '../journey/paths'
 import CompletenessMeter from '../components/trips/CompletenessMeter'
 import { buildStressTestPayload, recheckFingerprint, recheckErrorMessage } from '../utils/stressTestPayload'
@@ -1594,15 +1593,44 @@ export function SimSection({ data, selections, onSelect }) {
 
 export function TipsSection({ data, selections, onSelect }) {
   const { t } = useTranslation('results')
+  // Tips are organised into a tabbed panel, one tab per category (the outer
+  // collapsible accordion is provided by the section card). The active tab is
+  // local state; a single category just shows its tips without a tab row.
+  const [activeCat, setActiveCat] = useState(null)
   if (!data?.tips?.length) return <div className="p-4 text-sm text-gray-500">{t('tips.none')}</div>
   const sc = { danger:{ icon:AlertCircle, bg:'bg-red-50', border:'border-red-200', text:'text-red-800', ic:'text-red-500', badge:'bg-red-100 text-red-700' }, warning:{ icon:AlertTriangle, bg:'bg-yellow-50', border:'border-yellow-200', text:'text-yellow-800', ic:'text-yellow-500', badge:'bg-yellow-100 text-yellow-700' }, info:{ icon:Info, bg:'bg-blue-50', border:'border-blue-200', text:'text-blue-800', ic:'text-blue-400', badge:'bg-blue-100 text-blue-700' } }
   const selectedTips = selections?.tips || []
+  // Group tips by category, preserving first-seen order.
+  const cats = []
+  const byCat = {}
+  for (const tip of data.tips) {
+    const cat = (tip.category && String(tip.category).trim()) || t('tips.other')
+    if (!byCat[cat]) { byCat[cat] = []; cats.push(cat) }
+    byCat[cat].push(tip)
+  }
+  const current = (activeCat && byCat[activeCat]) ? activeCat : cats[0]
+  const shown = byCat[current] || []
   return (
-    <div className="p-4 space-y-2">
-      {data.tips.map((tip, i) => { const c = sc[tip.severity] || sc.info; const SI = c.icon; const isSelected = selectedTips.some(x => x.title === tip.title); return (
+    <div className="p-4 space-y-3">
+      {cats.length > 1 && (
+        <div role="tablist" aria-label={t('tips.tabsLabel')} data-tid="results.tips.tabs" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 snap-x">
+          {cats.map((cat) => {
+            const active = cat === current
+            return (
+              <button key={cat} type="button" role="tab" aria-selected={active} data-tid="results.tips.tab"
+                onClick={() => setActiveCat(cat)}
+                className={`shrink-0 snap-start rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${active ? 'bg-teal-700 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}>
+                {cat}<span className={`ml-1.5 ${active ? 'text-white/70' : 'text-gray-400'}`}>{byCat[cat].length}</span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+      <div className="space-y-2">
+      {shown.map((tip, i) => { const c = sc[tip.severity] || sc.info; const SI = c.icon; const isSelected = selectedTips.some(x => x.title === tip.title); return (
         <div key={i} className={`flex gap-3 p-3 rounded-lg border ${isSelected ? 'border-amber-400 ring-1 ring-amber-300' : ''} ${c.bg} ${c.border}`}>
           <SI size={15} className={`shrink-0 mt-0.5 ${c.ic}`} />
-          <div className="flex-1"><div className="flex items-center gap-2 mb-0.5"><span className="text-sm font-semibold text-gray-900">{tip.title}</span><span className={`text-xs px-1.5 py-0.5 rounded-full font-medium ${c.badge}`}>{tip.category}</span>{tip.city && <CityChip city={tip.city} />}</div><p className={`text-sm ${c.text}`}>{tip.body}</p>
+          <div className="flex-1"><div className="flex items-center gap-2 mb-0.5"><span className="text-sm font-semibold text-gray-900">{tip.title}</span>{tip.city && <CityChip city={tip.city} />}</div><p className={`text-sm ${c.text}`}>{tip.body}</p>
           <div className="flex items-center gap-3 mt-1.5">
             {tip.source_url && (
               <a href={tip.source_url} target="_blank" rel="noopener noreferrer" data-tid="results.tip.source"
@@ -1618,6 +1646,7 @@ export function TipsSection({ data, selections, onSelect }) {
           </div>
         </div>
       )})}
+      </div>
     </div>
   )
 }
@@ -3458,10 +3487,8 @@ export default function ResultsPage() {
   const navigate = useNavigate()
   const { pendingSearchData, clearPendingSearch, showResults, clearSearchResults, pendingPlan, clearPendingPlan } = useSearchData()
 
-  // Workspace v2: 4-tab results layout (off by default; features.workspace_v2)
-  // The workspace (4-tab) view is the only Results view now — no classic
+  // The workspace (3-tab) view is the only Results view now — no classic
   // cards/timeline fallback and no feature flag.
-  const workspaceEnabled = true
   const [workspaceTab, setWorkspaceTab] = useState(() => {
     try {
       const saved = window.localStorage.getItem('tp_workspace_tab')
@@ -3480,18 +3507,23 @@ export default function ResultsPage() {
   // Place facts status: null until the (optional) section arrives
   const [factsStatus, setFactsStatus] = useState(null)
   const [isDone,     setIsDone]     = useState(false)
+  // "Your travel plan is ready" shows as a toast that auto-dismisses ~3s after all
+  // results have loaded (or when the user dismisses it), rather than staying forever.
+  const [readyToastVisible, setReadyToastVisible] = useState(false)
+  useEffect(() => {
+    if (!isDone) { setReadyToastVisible(false); return undefined }
+    setReadyToastVisible(true)
+    const timer = setTimeout(() => setReadyToastVisible(false), 3000)
+    return () => clearTimeout(timer)
+  }, [isDone])
   const [error,      setError]      = useState(null)
   const [streamWarning, setStreamWarning] = useState(null)
   const [isSearchPanelOpen, setIsSearchPanelOpen] = useState(false)
   const [isPlanOpen, setIsPlanOpen] = useState(false)
-  const [isCoPilotOpen, setIsCoPilotOpen] = useState(false)
-  const [coPilotSeed, setCoPilotSeed] = useState(null)
-  // Opens the co-pilot drawer seeded with a prompt (from inline action pills).
-  const askCoPilot = useCallback((prompt) => {
-    if (!prompt) return
-    setCoPilotSeed({ prompt, nonce: Date.now() })
-    setIsCoPilotOpen(true)
-  }, [])
+  // The Trip co-pilot drawer + launcher are global (CoPilotProvider in App).
+  // Results registers its live trip context so the co-pilot reasons about *this*
+  // trip; inline "ask the co-pilot" pills still work via the shared CoPilotContext.
+  const registerCoPilot = useRegisterCoPilot()
   // Every section accordion starts collapsed; a section is open only once the
   // user has explicitly expanded it (collapsedSections[agent] === false).
   const [collapsedSections, setCollapsedSections] = useState({})
@@ -3621,6 +3653,11 @@ export default function ResultsPage() {
     commitLayout(prev, { undoable: false })
   }
 
+
+  // Keep the global Trip co-pilot aware of the trip the user is currently viewing.
+  useEffect(() => {
+    registerCoPilot({ searchData, selections, results })
+  }, [registerCoPilot, searchData, selections, results])
 
   const arrangedItinerary = useMemo(
     () => arrangeItinerary(results.itinerary, selections.itinerary_layout, selections.itinerary_edits),
@@ -4266,7 +4303,7 @@ export default function ResultsPage() {
             onFindCheaperHotels={handleFindCheaperHotels} findingCheaperHotels={isHotelFilterLoading} />
         </CollapsibleCard>)
       if (isDone) extras.push(
-        <CollapsibleCard key="carbon" id="carbon" title={t('carbon.title')} Icon={Leaf} color="emerald"
+        <CollapsibleCard key="carbon" id="carbon" title={t('results:carbon.title')} Icon={Leaf} color="emerald"
           tid="results.carbon.toggle" isOpen={collapsedSections.carbon === false} onToggle={() => toggleSection('carbon')}>
           <CarbonFootprint embedded mode="results" searchData={searchData} results={results} />
         </CollapsibleCard>)
@@ -4306,10 +4343,24 @@ export default function ResultsPage() {
     return { id, label: t(`page.ws.${id}`), badge: ready || undefined }
   })
 
-  const completionBanner = isDone && (
-    <div className="flex items-center justify-center gap-2 py-3 px-4 bg-green-50 border border-green-200 rounded-xl text-green-800 text-sm font-medium">
-      <CheckCircle2 size={16} className="text-green-600 shrink-0" />
-      {t('page.ready')}
+  const completionToast = readyToastVisible && (
+    <div
+      data-tid="results.ready-toast"
+      role="status"
+      aria-live="polite"
+      className="fixed left-1/2 top-20 z-40 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm font-medium text-green-800 shadow-lg transition-opacity duration-300"
+    >
+      <CheckCircle2 size={16} className="shrink-0 text-green-600" />
+      <span className="min-w-0">{t('page.ready')}</span>
+      <button
+        type="button"
+        data-tid="results.ready-toast.dismiss"
+        onClick={() => setReadyToastVisible(false)}
+        aria-label={t('page.dismiss')}
+        className="shrink-0 rounded-md p-0.5 text-green-700 hover:bg-green-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-400"
+      >
+        <X size={14} aria-hidden="true" />
+      </button>
     </div>
   )
 
@@ -4391,7 +4442,7 @@ export default function ResultsPage() {
 
       {/* Results */}
       <div className="max-w-6xl mx-auto px-4 py-5 pb-24">
-        {completionBanner && <div className="mb-5">{completionBanner}</div>}
+        {completionToast}
 
         {searchData.must_include?.length > 0 && (
           <div className="mb-5">
@@ -4402,27 +4453,15 @@ export default function ResultsPage() {
           </div>
         )}
 
-        {/* The workspace (4-tab) view is the only Results view. */}
-        <CoPilotContext.Provider value={askCoPilot}>
-          <div className="space-y-5">
-            <RightNowCard itinerary={arrangedItinerary} searchData={searchData} />
-            <WorkspaceTabs tabs={workspaceTabs} value={workspaceTab} onChange={selectWorkspaceTab} ariaLabel={t('page.ws.nav')} />
-            <div role="tabpanel" id={`workspace-panel-${workspaceTab}`} aria-labelledby={`workspace-tab-${workspaceTab}`} className="space-y-5">
-              {renderWorkspaceGroup(workspaceTab)}
-            </div>
+        {/* The workspace (3-tab) view is the only Results view. */}
+        <div className="space-y-5">
+          <RightNowCard itinerary={arrangedItinerary} searchData={searchData} />
+          <WorkspaceTabs tabs={workspaceTabs} value={workspaceTab} onChange={selectWorkspaceTab} ariaLabel={t('page.ws.nav')} />
+          <div role="tabpanel" id={`workspace-panel-${workspaceTab}`} aria-labelledby={`workspace-tab-${workspaceTab}`} className="space-y-5">
+            {renderWorkspaceGroup(workspaceTab)}
           </div>
-        </CoPilotContext.Provider>
+        </div>
       </div>
-
-      {/* Co-pilot launcher (Workspace v2 only), stacked above the plan button */}
-      {workspaceEnabled && !isCoPilotOpen && (
-        <button data-tid="page.copilot-open" onClick={() => setIsCoPilotOpen(true)}
-          aria-label={t('page.copilot.title')}
-          className="fixed bottom-24 right-6 z-50 flex items-center gap-2 px-4 py-3 bg-white text-teal-800 border border-teal-200 font-semibold rounded-full shadow-xl hover:shadow-2xl hover:border-teal-300 transition-all dark:bg-gray-800 dark:text-teal-300 dark:border-gray-700">
-          <Sparkles size={16} aria-hidden="true" />
-          <span className="text-sm">{t('page.copilot.title')}</span>
-        </button>
-      )}
 
       {/* Floating plan button */}
       <button data-tid="page.my-plan" onClick={() => setIsPlanOpen(true)}
@@ -4455,21 +4494,6 @@ export default function ResultsPage() {
         onClearLoadedPlan={() => { setLoadedPlanId(null); setLoadedPlanSearchData(null) }}
         onClearSelections={() => { setSelections({ ...EMPTY_SELECTIONS }); setPackageUndo(null); setLayoutUndo([]); clearRecheck() }}
       />
-
-      {/* Workspace co-pilot drawer */}
-      {workspaceEnabled && (
-        <CoPilotDrawer
-          isOpen={isCoPilotOpen}
-          onClose={() => setIsCoPilotOpen(false)}
-          searchData={searchData}
-          selections={selections}
-          results={results}
-          token={token}
-          seed={coPilotSeed}
-          onSeedConsumed={() => setCoPilotSeed(null)}
-          onExpand={(prompt) => navigate('/chat', prompt ? { state: { coPilotPrompt: prompt } } : undefined)}
-        />
-      )}
 
       {layoverInfo && <LayoverModal info={layoverInfo} onClose={() => setLayoverInfo(null)} />}
 

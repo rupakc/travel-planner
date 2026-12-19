@@ -335,7 +335,9 @@
   },
   "tips": {
     "none": "Aún no hay consejos de viaje",
-    "source": "Fuente"
+    "source": "Fuente",
+    "other": "Otros",
+    "tabsLabel": "Categorías de consejos"
   },
   "transport": {
     "none": "No hay información de transporte: usa las apps de transporte locales al llegar",
