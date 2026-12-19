@@ -62,10 +62,10 @@ export default function CoPilotProvider({ children }) {
             data-tid="page.copilot-open"
             onClick={() => setIsOpen(true)}
             aria-label={t('page.copilot.title')}
-            // Sits one slot ABOVE the bottom-right "My Plan" pill (bottom-6 on Results) so the two never overlap,
-            // on every screen size: bottom-24 clears the pill with a gap on mobile and desktop alike. Right edges
-            // align (right-6). On pages without a plan pill it is simply a raised corner FAB.
-            className="fixed bottom-24 right-6 z-30 flex items-center gap-2 rounded-full bg-teal-700 px-4 py-2.5 text-white shadow-lg transition-colors hover:bg-teal-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-400"
+            // Sits one slot ABOVE the bottom-right "My Plan" pill so the two never overlap, on every screen size,
+            // and clears the mobile bottom-tab bar when present: bottom-36 on mobile (above My Plan's bottom-20),
+            // bottom-24 on desktop (above My Plan's bottom-6). Right edges align (right-6).
+            className="fixed bottom-36 sm:bottom-24 right-6 z-30 flex items-center gap-2 rounded-full bg-teal-700 px-4 py-2.5 text-white shadow-lg transition-colors hover:bg-teal-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-400"
           >
             <Sparkles size={16} aria-hidden="true" />
             <span className="text-sm font-semibold">{t('page.copilot.title')}</span>

@@ -285,7 +285,7 @@
       "medium": "Medium"
     },
     "staleNote": "Your plan changed since this check — re-check again",
-    "unavailable": "Trip Optimize is unavailable for this plan — try re-running the search."
+    "unavailable": "Trip Optimization is unavailable for this plan — try re-running the search."
   },
   "card": {
     "collapsed": "Collapsed",

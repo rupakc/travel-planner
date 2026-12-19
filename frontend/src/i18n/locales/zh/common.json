@@ -25,7 +25,8 @@
     "dark": "深色"
   },
   "footer": {
-    "attribution": "地点数据 © <geonames>GeoNames</geonames>（<licence>CC BY 4.0</licence>）· 机场数据：<ourairports>OurAirports</ourairports>"
+    "attribution": "地点数据 © <geonames>GeoNames</geonames>（<licence>CC BY 4.0</licence>）· 机场数据：<ourairports>OurAirports</ourairports>",
+    "aiDisclaimer": "部分结果由 AI 生成，可能存在错误。"
   },
   "enum": {
     "level": {

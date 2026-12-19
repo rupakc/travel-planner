@@ -13,9 +13,10 @@ const ExternalLink = ({ href, tid, children }) => (
 // "Privacy choices" reopens the consent sheet, so signed-out visitors can
 // switch telemetry off too.
 export default function AttributionFooter() {
-  const { t } = useTranslation('privacy')
+  const { t } = useTranslation(['privacy', 'common'])
   return (
     <footer className="py-4 text-center text-xs text-gray-500 print:hidden">
+      <p className="mb-1.5 text-gray-400" data-tid="footer.ai-disclaimer">{t('common:footer.aiDisclaimer')}</p>
       <Trans
         ns="common"
         i18nKey="footer.attribution"

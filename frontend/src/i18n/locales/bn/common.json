@@ -27,7 +27,8 @@
     "dark": "ডার্ক"
   },
   "footer": {
-    "attribution": "স্থানের তথ্য © <geonames>GeoNames</geonames> (<licence>CC BY 4.0</licence>) · বিমানবন্দরের তথ্য: <ourairports>OurAirports</ourairports>"
+    "attribution": "স্থানের তথ্য © <geonames>GeoNames</geonames> (<licence>CC BY 4.0</licence>) · বিমানবন্দরের তথ্য: <ourairports>OurAirports</ourairports>",
+    "aiDisclaimer": "কিছু ফলাফল AI দ্বারা তৈরি এবং এতে ভুল থাকতে পারে।"
   },
   "enum": {
     "level": {

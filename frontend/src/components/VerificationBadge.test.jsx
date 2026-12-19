@@ -43,7 +43,6 @@ describe('VerificationBadge', () => {
   it.each([
     ['verified', 'Verified', 'Verified', 'emerald'],
     ['partial', 'Partly verified', 'Partly verified', 'amber'],
-    ['unverified', 'AI-generated', 'AI-generated', 'gray'],
     ['conflict', 'Check details', 'Check details', 'rose'],
   ])('renders the %s chip', (level, label, text, colour) => {
     render(<VerificationBadge verification={v({ level, label })} />)
@@ -51,8 +50,17 @@ describe('VerificationBadge', () => {
     expect(button().className).toContain(`text-${colour}-`)
   })
 
-  it('shows Checking… while pending, regardless of level', () => {
+  // The "AI-generated" (unverified) tag was removed from section headers in favour of a
+  // single footer disclaimer, so it renders nothing — even while a check is pending.
+  it('renders nothing for the unverified level', () => {
+    render(<VerificationBadge verification={v({ level: 'unverified', label: 'AI-generated' })} />)
+    expect(button()).toBeNull()
     render(<VerificationBadge verification={v({ level: 'unverified', label: 'AI-generated', pending: true })} />)
+    expect(button()).toBeNull()
+  })
+
+  it('shows Checking… while pending for a shown level', () => {
+    render(<VerificationBadge verification={v({ level: 'partial', label: 'Partly verified', pending: true })} />)
     expect(button().textContent).toBe('Checking…')
     expect(button().querySelector('.animate-spin')).not.toBeNull()
   })

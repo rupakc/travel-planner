@@ -53,7 +53,7 @@
       "badge": "Itinerary"
     },
     "stress_test": {
-      "label": "Trip Optimize",
+      "label": "Trip Optimization",
       "badge": "Optimize"
     },
     "emergency_card": {
@@ -438,7 +438,7 @@
     }
   },
   "carbon": {
-    "title": "Trip carbon footprint",
+    "title": "Trip Carbon Footprint",
     "loading": "Working out the footprint…",
     "error": "The footprint isn't available right now.",
     "total": "≈ {{kg}} kg CO₂e",
