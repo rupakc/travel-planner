@@ -1745,7 +1745,7 @@ export default function ChatPage() {
       {/* My Plan floating button */}
       {(() => { const cost = computePlanCost(selections, planTrip); return (
       <button onClick={() => setIsPlanOpen(true)} data-tid="chat.open-plan"
-        className="fixed bottom-20 right-6 z-40 flex min-h-[44px] items-center gap-2 px-3 py-2.5 bg-teal-700 text-white font-semibold rounded-2xl shadow-xl hover:shadow-2xl hover:bg-teal-800 ring-1 ring-teal-500/20 active:scale-95 transition-transform">
+        className="fixed bottom-20 sm:bottom-6 right-6 z-40 flex min-h-[44px] items-center gap-2 px-3 py-2.5 bg-teal-700 text-white font-semibold rounded-2xl shadow-xl hover:shadow-2xl hover:bg-teal-800 ring-1 ring-teal-500/20 active:scale-95 transition-transform">
         <Bookmark size={14} />
         <span className="text-xs">{t('drawer.title')}</span>
         {cost > 0 && <span className="text-[10px] font-bold opacity-80">${fmtNumber(cost, { maximumFractionDigits: 0 })}</span>}

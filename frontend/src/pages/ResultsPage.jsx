@@ -1613,13 +1613,13 @@ export function TipsSection({ data, selections, onSelect }) {
   return (
     <div className="p-4 space-y-3">
       {cats.length > 1 && (
-        <div role="tablist" aria-label={t('tips.tabsLabel')} data-tid="results.tips.tabs" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 snap-x">
+        <div role="tablist" aria-label={t('tips.tabsLabel')} data-tid="results.tips.tabs" className="flex flex-wrap gap-1.5 pb-1">
           {cats.map((cat) => {
             const active = cat === current
             return (
               <button key={cat} type="button" role="tab" aria-selected={active} data-tid="results.tips.tab"
                 onClick={() => setActiveCat(cat)}
-                className={`shrink-0 snap-start rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${active ? 'bg-teal-700 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}>
+                className={`rounded-full px-2.5 py-1 text-xs font-semibold transition-colors ${active ? 'bg-teal-700 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}>
                 {cat}<span className={`ml-1.5 ${active ? 'text-white/70' : 'text-gray-400'}`}>{byCat[cat].length}</span>
               </button>
             )
@@ -4465,7 +4465,7 @@ export default function ResultsPage() {
 
       {/* Floating plan button */}
       <button data-tid="page.my-plan" onClick={() => setIsPlanOpen(true)}
-        className="fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-3 bg-teal-700 text-white font-semibold rounded-full shadow-xl hover:shadow-2xl hover:bg-teal-800 transition-all">
+        className="fixed bottom-20 sm:bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-3 bg-teal-700 text-white font-semibold rounded-full shadow-xl hover:shadow-2xl hover:bg-teal-800 transition-all">
         <Bookmark size={16} />
         <span className="text-sm">{t('drawer.title')}</span>
         {selectedCount > 0 && (
