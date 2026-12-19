@@ -174,13 +174,6 @@
       "wallet": "Logistique et portefeuille",
       "deals": "Offres et budget"
     },
-    "booking": {
-      "title": "Réserver ce voyage",
-      "note": "Ouvre chaque site dans un nouvel onglet avec vos dates et voyageurs pré-remplis.",
-      "flights": "Vols",
-      "stay": "Hébergement",
-      "activities": "Activités"
-    },
     "wallet": {
       "visa": "Visa",
       "currency": "Devise",
@@ -296,7 +289,7 @@
       "medium": "Moyenne"
     },
     "staleNote": "Votre plan a changé depuis ce bilan — refaites-le",
-    "unavailable": "Le bilan n’est pas disponible pour ce plan — relancez la recherche."
+    "unavailable": "« Optimiser le voyage » n’est pas disponible pour ce plan — relancez la recherche."
   },
   "card": {
     "collapsed": "Réduit",

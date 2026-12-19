@@ -11,7 +11,8 @@ import {
   LogOut, User, Save, RefreshCw, Bookmark, Plus, Minus, Eye,
   Bus, Map as MapIcon, SlidersHorizontal, Wifi, Bath, Cloud,
   ShoppingBag, TrendingUp, CalendarDays, HeartPulse,
-  Wand2, ArrowDown, ArrowUp, PartyPopper, Share2, Footprints, Link2, BookOpen, Sparkles
+  Wand2, ArrowDown, ArrowUp, PartyPopper, Share2, Footprints, Link2, BookOpen, Sparkles,
+  Package, Wallet, Leaf
 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { streamSearch, searchFlightsFiltered, searchHotelsFiltered, searchActivitiesFiltered, saveRecentSearch, recheckStressTest, getSerpapiConfigured } from '../services/api'
@@ -46,7 +47,6 @@ import { snapshotFromResults, hasSnapshotData, searchMatchesPlan } from '../util
 import { putSnapshot } from '../services/tripsApi'
 import { useJourney } from '../hooks/useJourney'
 import WorkspaceTabs from '../components/workspace/WorkspaceTabs'
-import BookingLinks from '../components/BookingLinks'
 import ItineraryStudio from '../components/workspace/ItineraryStudio'
 import WalletSummary from '../components/workspace/WalletSummary'
 import RightNowCard from '../components/workspace/RightNowCard'
@@ -193,6 +193,34 @@ export function SectionHeader({ agent, status, isOpen, onToggle, actions, verifi
       {status === 'enhancing' && <span title={t('status.enhancingTitle')} className="flex items-center gap-1.5 text-xs bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded-full"><Loader2 size={11} className="animate-spin" /> {t('status.enhancing')}</span>}
       {status === 'done'      && <CheckCircle2 size={15} className="text-teal-500 opacity-70" />}
       <ChevronDown size={16} aria-hidden="true" className={`text-slate-400 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
+    </div>
+  )
+}
+
+// A self-contained collapsible card for non-agent content (best-value, budget,
+// carbon) so it matches the agent section accordions (Trip Health Check & co.):
+// same accent header, chevron, data-tid toggle and closed-by-default behaviour.
+// The embedded child renders without its own card chrome or title.
+export function CollapsibleCard({ id, title, Icon, color = 'indigo', tid, isOpen, onToggle, children }) {
+  const acc = SECTION_ACCENT[color] || SECTION_ACCENT.indigo
+  const bodyId = `section-body-${id}`
+  return (
+    <div id={`section-${id}`} className="bg-white rounded-xl shadow-md border border-gray-100 ring-1 ring-black/5 overflow-hidden transition-all duration-500" style={{ animation: 'fadeSlideIn 0.5s ease-out forwards', scrollMarginTop: '12rem' }}>
+      <div
+        onClick={onToggle}
+        className={`flex items-center gap-3 px-4 py-3.5 w-full text-left border-l-4 ${acc.line} ${acc.bg} bg-white cursor-pointer transition-colors hover:bg-gray-50/80 ${isOpen ? 'rounded-t-xl' : 'rounded-xl'}`}
+      >
+        <h2 className="font-semibold text-base text-slate-800 flex-1 min-w-0">
+          <button type="button" data-tid={tid} aria-expanded={isOpen} aria-controls={isOpen ? bodyId : undefined}
+            onClick={(e) => { e.stopPropagation(); onToggle() }}
+            className="flex items-center gap-3 w-full text-left rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-400">
+            {Icon && <Icon size={18} className={acc.icon} aria-hidden="true" />}
+            <span className="min-w-0">{title}</span>
+          </button>
+        </h2>
+        <ChevronDown size={16} aria-hidden="true" className={`text-slate-400 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
+      </div>
+      {isOpen && <div id={bodyId}>{children}</div>}
     </div>
   )
 }
@@ -4214,30 +4242,38 @@ export default function ResultsPage() {
   // all state/handlers are shared with the classic layout. Keeps the same
   // special case (place-facts after tips).
   const renderWorkspaceGroup = (tabId) => {
-    // Itinerary Studio: split-screen timeline + map (plus the stress-test card),
-    // followed by the full editable day-by-day itinerary (notes, slot edit/plan,
-    // move/remove/restore, undo/reset) — the original "Ideal itinerary".
+    // Itinerary Studio: split-screen timeline + map, with the Trip Optimize
+    // (stress-test) card inside it.
     if (tabId === 'itinerary') {
-      // The itinerary leads; the best-value bundle, budget planner, booking links
-      // and trip carbon footprint (formerly the Deals & Budget tab) close it out.
+      // The studio leads; the best-value bundle, budget planner and trip carbon
+      // footprint (formerly the Deals & Budget tab) close it out, each as a
+      // collapsible card matching the agent section accordions (closed by default).
       const extras = []
       if (isDone && bestValue) extras.push(
-        <div key="best-value" id="section-best_value"><BestValuePackage pkg={bestValue} selections={selections}
-          searchData={searchData} onApply={handleApplyPackage} onUndo={handleUndoPackage} canUndo={!!packageUndo}
-          disabledReason={loadedPlanSearchData ? t('page.packageDisabled') : null} /></div>)
+        <CollapsibleCard key="best-value" id="best_value" title={t('plan:best.title')} Icon={Package} color="teal"
+          tid="results.best_value.toggle" isOpen={collapsedSections.best_value === false} onToggle={() => toggleSection('best_value')}>
+          <BestValuePackage embedded pkg={bestValue} selections={selections}
+            searchData={searchData} onApply={handleApplyPackage} onUndo={handleUndoPackage} canUndo={!!packageUndo}
+            disabledReason={loadedPlanSearchData ? t('page.packageDisabled') : null} />
+        </CollapsibleCard>)
       if (isDone && budgetAllocation && budgetFit) extras.push(
-        <div key="budget-planner" id="section-budget_planner"><BudgetPlanner allocation={budgetAllocation} fit={budgetFit}
-          onChange={handleBudgetChange} onTotalChange={handleBudgetTotalChange}
-          onReset={() => { clearTimeout(budgetTrackTimer.current); setBudgetEdit(null) }}
-          showOnlyFits={budgetShowOnlyFits} onShowOnlyFitsChange={setBudgetShowOnlyFits}
-          onFindCheaperHotels={handleFindCheaperHotels} findingCheaperHotels={isHotelFilterLoading} /></div>)
-      extras.push(<BookingLinks key="booking-links" trip={searchData} />)
-      if (isDone) extras.push(<div key="carbon" id="section-carbon"><CarbonFootprint mode="results" searchData={searchData} results={results} /></div>)
+        <CollapsibleCard key="budget-planner" id="budget_planner" title={t('plan:budget.title')} Icon={Wallet} color="cyan"
+          tid="results.budget_planner.toggle" isOpen={collapsedSections.budget_planner === false} onToggle={() => toggleSection('budget_planner')}>
+          <BudgetPlanner embedded allocation={budgetAllocation} fit={budgetFit}
+            onChange={handleBudgetChange} onTotalChange={handleBudgetTotalChange}
+            onReset={() => { clearTimeout(budgetTrackTimer.current); setBudgetEdit(null) }}
+            showOnlyFits={budgetShowOnlyFits} onShowOnlyFitsChange={setBudgetShowOnlyFits}
+            onFindCheaperHotels={handleFindCheaperHotels} findingCheaperHotels={isHotelFilterLoading} />
+        </CollapsibleCard>)
+      if (isDone) extras.push(
+        <CollapsibleCard key="carbon" id="carbon" title={t('carbon.title')} Icon={Leaf} color="emerald"
+          tid="results.carbon.toggle" isOpen={collapsedSections.carbon === false} onToggle={() => toggleSection('carbon')}>
+          <CarbonFootprint embedded mode="results" searchData={searchData} results={results} />
+        </CollapsibleCard>)
       return [
         <ItineraryStudio key="itinerary-studio" itineraryData={arrangedItinerary}
           weatherData={results.weather} searchData={searchData}
           stressTest={results.stress_test ? renderSectionCard('stress_test') : null} />,
-        ...(results.itinerary ? [<div key="itinerary-full" id="section-itinerary">{renderSectionCard('itinerary')}</div>] : []),
         ...extras,
       ]
     }

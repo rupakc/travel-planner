@@ -53,8 +53,8 @@
       "badge": "Itinerary"
     },
     "stress_test": {
-      "label": "Trip Health Check",
-      "badge": "Health Check"
+      "label": "Trip Optimize",
+      "badge": "Optimize"
     },
     "emergency_card": {
       "label": "Emergency Card",

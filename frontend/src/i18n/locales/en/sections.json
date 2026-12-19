@@ -170,13 +170,6 @@
       "wallet": "Logistics & Wallet",
       "deals": "Deals & Budget"
     },
-    "booking": {
-      "title": "Book this trip",
-      "note": "Opens each site in a new tab with your dates and travellers pre-filled.",
-      "flights": "Flights",
-      "stay": "Stay",
-      "activities": "Things to do"
-    },
     "wallet": {
       "visa": "Visa",
       "currency": "Currency",
@@ -291,7 +284,7 @@
       "medium": "Medium"
     },
     "staleNote": "Your plan changed since this check — re-check again",
-    "unavailable": "Health check unavailable for this plan — try re-running the search."
+    "unavailable": "Trip Optimize is unavailable for this plan — try re-running the search."
   },
   "card": {
     "collapsed": "Collapsed",

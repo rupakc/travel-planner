@@ -53,8 +53,8 @@
       "badge": "行程"
     },
     "stress_test": {
-      "label": "行程体检",
-      "badge": "体检"
+      "label": "行程优化",
+      "badge": "优化"
     },
     "emergency_card": {
       "label": "紧急卡片",

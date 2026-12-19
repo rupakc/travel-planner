@@ -47,7 +47,7 @@ const kg1 = (n) => fmtNumber(n, { maximumFractionDigits: n < 10 ? 1 : 0 })
  * intensity) arrive with `crawler_sources` and a per-line `crawler_source`;
  * an older or crawler-off backend sends neither, and nothing extra shows.
  */
-export default function CarbonFootprint({ mode = 'results', searchData, results, selections, itinerary, compact = false }) {
+export default function CarbonFootprint({ mode = 'results', searchData, results, selections, itinerary, compact = false, embedded = false }) {
   const { t } = useTranslation('results')
   const { config } = useClientConfig()
   const on = featureOn(config, 'carbon')
@@ -113,15 +113,17 @@ export default function CarbonFootprint({ mode = 'results', searchData, results,
   return (
     <section
       data-testid="carbon-footprint"
-      aria-labelledby={`carbon-heading-${mode}`}
-      className={compact ? 'border border-gray-200 rounded-xl p-3' : 'bg-white rounded-2xl border border-gray-200 shadow-sm p-4'}
+      aria-labelledby={embedded ? undefined : `carbon-heading-${mode}`}
+      className={embedded ? 'p-4' : compact ? 'border border-gray-200 rounded-xl p-3' : 'bg-white rounded-2xl border border-gray-200 shadow-sm p-4'}
     >
-      <header className="flex items-center justify-between gap-2">
-        <h3 id={`carbon-heading-${mode}`} className={compact
-          ? 'text-xs font-semibold text-gray-500 uppercase tracking-wide flex items-center gap-1.5'
-          : 'font-semibold text-gray-800 text-sm flex items-center gap-1.5'}>
-          <Leaf size={compact ? 11 : 14} className="text-emerald-600" aria-hidden="true" /> {t('carbon.title')}
-        </h3>
+      <header className={embedded ? 'flex items-center justify-end gap-2' : 'flex items-center justify-between gap-2'}>
+        {!embedded && (
+          <h3 id={`carbon-heading-${mode}`} className={compact
+            ? 'text-xs font-semibold text-gray-500 uppercase tracking-wide flex items-center gap-1.5'
+            : 'font-semibold text-gray-800 text-sm flex items-center gap-1.5'}>
+            <Leaf size={compact ? 11 : 14} className="text-emerald-600" aria-hidden="true" /> {t('carbon.title')}
+          </h3>
+        )}
         {state.status === 'ok' && (
           <button type="button" data-tid="carbon.how" aria-expanded={open} aria-controls={`carbon-how-${mode}`}
             onClick={() => setOpen((v) => !v)}
