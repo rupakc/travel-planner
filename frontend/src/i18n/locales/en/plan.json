@@ -86,7 +86,7 @@
     "budget": "Budget: {{amount}}"
   },
   "budget": {
-    "title": "Budget planner",
+    "title": "Budget Planner",
     "subtitle": "Split your budget and see which options fit",
     "total": "Total budget",
     "perPerson": "per person",
@@ -125,7 +125,7 @@
     }
   },
   "best": {
-    "title": "Best-value package",
+    "title": "Best Value Package",
     "subtitle": "Our picks for the best price-to-quality balance from your results",
     "total": "Package total",
     "myPlanTotal": "My Plan total: {{amount}}",

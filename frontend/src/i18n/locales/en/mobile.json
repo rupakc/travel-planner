@@ -94,8 +94,8 @@
   },
   "trips": {
     "accessibility": "Accessibility info",
-    "bestValue": "Best value",
-    "budgetPlanner": "Budget planner",
+    "bestValue": "Best Value",
+    "budgetPlanner": "Budget Planner",
     "departs": "Departs {{date}}",
     "explore": "Explore",
     "filterAll": "All",

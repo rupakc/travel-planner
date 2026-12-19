@@ -54,7 +54,7 @@ describe('BudgetPlanner', () => {
 
   it('shows the total, three labelled sliders and the read-only rest', () => {
     render()
-    expect(text()).toContain('Budget planner')
+    expect(text()).toContain('Budget Planner')
     expect(totalInput().value).toBe('3000')
     for (const [key, label] of [['flights', 'flights'], ['stay', 'stay'], ['activities', 'activities']]) {
       const s = slider(key)
@@ -197,7 +197,7 @@ describe('BudgetPlanner', () => {
     act(() => toggle.click())
     expect(toggle.getAttribute('aria-expanded')).toBe('false')
     expect(slider('stay')).toBeNull()
-    expect(text()).toContain('Budget planner')
+    expect(text()).toContain('Budget Planner')
   })
 
   it('starts collapsed below 640px', () => {
