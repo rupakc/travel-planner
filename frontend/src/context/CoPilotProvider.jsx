@@ -48,18 +48,24 @@ export default function CoPilotProvider({ children }) {
   }, [preferences])
 
   const page = pageLabelFor(location.pathname)
+  // The full Chat page is the co-pilot writ large, and it has its own bottom-right plan pill,
+  // so the floating launcher is hidden there (it would be redundant and overlap that pill).
+  const onChatPage = location.pathname === '/chat'
 
   return (
     <CoPilotContext.Provider value={ask}>
       <CoPilotRegisterContext.Provider value={setCoPilotContext}>
         {children}
-        {!isOpen && (
+        {!isOpen && !onChatPage && (
           <button
             type="button"
             data-tid="page.copilot-open"
             onClick={() => setIsOpen(true)}
             aria-label={t('page.copilot.title')}
-            className="fixed bottom-20 right-4 z-30 flex items-center gap-2 rounded-full bg-teal-700 px-4 py-2.5 text-white shadow-lg transition-colors hover:bg-teal-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 sm:bottom-6"
+            // Sits one slot ABOVE the bottom-right "My Plan" pill (bottom-6 on Results) so the two never overlap,
+            // on every screen size: bottom-24 clears the pill with a gap on mobile and desktop alike. Right edges
+            // align (right-6). On pages without a plan pill it is simply a raised corner FAB.
+            className="fixed bottom-24 right-6 z-30 flex items-center gap-2 rounded-full bg-teal-700 px-4 py-2.5 text-white shadow-lg transition-colors hover:bg-teal-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-400"
           >
             <Sparkles size={16} aria-hidden="true" />
             <span className="text-sm font-semibold">{t('page.copilot.title')}</span>
