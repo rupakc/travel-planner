@@ -24,17 +24,24 @@ describe('ItineraryStudio', () => {
   beforeEach(() => { container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container) })
   afterEach(() => { act(() => root.unmount()); container.remove() })
 
-  it('shows the timeline and the map side-by-side when the itinerary has located stops', () => {
+  const openItinerary = () => act(() => q('workspace.itinerary-toggle').dispatchEvent(new MouseEvent('click', { bubbles: true })))
+
+  it('stacks the map above the timeline, which lives in a collapsed Itinerary accordion', () => {
     render({ itineraryData: withRoute })
-    expect(q('stub-timeline')).toBeTruthy()
     expect(q('workspace.itinerary-map')).toBeTruthy()
     expect(q('stub-map').getAttribute('data-days')).toBe('1')
+    // The daily timeline is enclosed in one accordion, closed by default.
+    expect(q('stub-timeline')).toBeNull()
+    openItinerary()
+    expect(q('stub-timeline')).toBeTruthy()
   })
 
-  it('omits the map pane when no stop has coordinates (timeline still shows)', () => {
+  it('omits the map pane when no stop has coordinates (timeline still available in the accordion)', () => {
     render({ itineraryData: noRoute })
-    expect(q('stub-timeline')).toBeTruthy()
     expect(q('workspace.itinerary-map')).toBeNull()
+    expect(q('stub-timeline')).toBeNull()
+    openItinerary()
+    expect(q('stub-timeline')).toBeTruthy()
   })
 
   it('renders the stress-test slot when provided', () => {

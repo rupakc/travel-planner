@@ -73,6 +73,11 @@ html.dark .leaflet-tile-pane { filter: brightness(.75) contrast(1.1) saturate(.8
 html.dark .leaflet-popup-content-wrapper,
 html.dark .leaflet-popup-tip { background: rgb(var(--c-white)); color: rgb(var(--c-gray-900)); }
 
+/* `transform: none` at the end (not translateY(0)): with animation-fill-mode
+   forwards, a translateY(0) would leave each card promoted to its own GPU raster
+   layer, which mobile browsers don't re-rasterise at device-pixel density — so
+   heading text (e.g. the Activities title) looked pixelated. `none` drops the
+   layer once the animation settles, keeping the text crisp. */
 @keyframes fadeSlideIn {
   from {
     opacity: 0;
@@ -80,7 +85,7 @@ html.dark .leaflet-popup-tip { background: rgb(var(--c-white)); color: rgb(var(-
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 @keyframes shimmer {
