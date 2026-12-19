@@ -201,7 +201,8 @@
         "food": "Quelle cuisine locale devrais-je essayer ?",
         "hidden": "Des trésors cachés appréciés des locaux ?"
       }
-    }
+    },
+    "dismiss": "Fermer"
   },
   "remix": {
     "banner": "Remixé : {{label}} — voici ce qui change par rapport à votre plan initial",

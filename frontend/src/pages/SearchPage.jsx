@@ -7,7 +7,7 @@ import { track } from '../utils/analytics'
 import { Calendar, Users, DollarSign, Globe, Search, Plane, MapPin, Plus, X, Link2, ImagePlus } from 'lucide-react'
 import ImportPanel from '../components/import/ImportPanel'
 import ImportPreview from '../components/import/ImportPreview'
-import { importLinkFromQuery, BOOKING_EXAMPLES } from '../utils/linkImport'
+import { importLinkFromQuery } from '../utils/linkImport'
 import usePageFileDrop from '../hooks/usePageFileDrop'
 import AirportSearch from '../components/ui/AirportSearch'
 import NationalitySearch from '../components/ui/NationalitySearch'
@@ -17,8 +17,7 @@ import RecentSearches from '../components/RecentSearches'
 import OnboardingTour from '../components/OnboardingTour'
 import useFirstRunTour from '../hooks/useFirstRunTour'
 import { useJourney } from '../hooks/useJourney'
-import { discoverDestinations, compareDestination, getRecentSearches, saveRecentSearch, deleteRecentSearch, extractBooking } from '../services/api'
-import BookingReview from '../components/BookingReview'
+import { discoverDestinations, compareDestination, getRecentSearches, saveRecentSearch, deleteRecentSearch } from '../services/api'
 import CompareTable from '../components/CompareTable'
 import { buildCompareRequests, compareErrorReason, apiReturnDate } from '../utils/compare'
 import { axiosErrorDetail } from '../utils/httpError'
@@ -121,8 +120,7 @@ export default function SearchPage() {
   const nextWeek  = new Date(Date.now() + 7  * 86400000).toISOString().split('T')[0]
   const twoWeeks  = new Date(Date.now() + 14 * 86400000).toISOString().split('T')[0]
 
-  const [mode, setMode] = useState('known')  // 'known' | 'discover' | 'compare' | 'import' | 'booking'
-  const [bookingPreview, setBookingPreview] = useState(null)
+  const [mode, setMode] = useState('known')  // 'known' | 'discover' | 'compare' | 'import'
   // Plan from a link: the reviewed preview, and what to prefill the input
   // with (a deep-linked URL or a screenshot dropped anywhere on the page)
   const [importPreview, setImportPreview] = useState(null)
@@ -451,32 +449,6 @@ export default function SearchPage() {
     startSearch(planForm, stops, { preferenceInterests: form.interests })
   }
 
-  // ── Import a booking ────────────────────────────────────────────────────
-  const openBooking = () => { setMode('booking'); setBookingPreview(null) }
-
-  const handleBookingPreview = (preview) => {
-    setBookingPreview(preview)
-    track('booking_preview_shown', 'search', {
-      flights: (preview.flights || []).length,
-      stays: (preview.stays || []).length,
-      ground: (preview.ground || []).length,
-    })
-    formCardRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
-  }
-
-  const handleBookingPlanTrip = (trip) => {
-    track('booking_planned', 'search', {})
-    const planForm = {
-      ...form,
-      origin: trip.origin || form.origin,
-      destination: trip.destination || form.destination,
-      departure_date: trip.departure_date || form.departure_date,
-      return_date: trip.return_date || form.return_date,
-    }
-    setMode('known')
-    startSearch(planForm, [], { preferenceInterests: form.interests })
-  }
-
   // A screenshot dragged anywhere over the Search page opens the import tab
   const pageDrop = usePageFileDrop((files) => openImport({ files }))
 
@@ -578,11 +550,6 @@ export default function SearchPage() {
               className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all shrink-0 snap-start min-h-[44px] inline-flex items-center justify-center ${mode === 'import' ? 'bg-white shadow text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}>
               {journeyOn ? tx('modes.import') : t('modes.import')}
             </button>
-            <button type="button" data-tid="search.mode-booking" data-active={mode === 'booking'}
-              onClick={() => { if (mode !== 'booking') openBooking() }}
-              className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all shrink-0 snap-start min-h-[44px] inline-flex items-center justify-center ${mode === 'booking' ? 'bg-white shadow text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}>
-              {t('modes.booking')}
-            </button>
             {journeyOn && (
               <>
                 <button type="button" data-tid="search.mode-chat" onClick={() => navigate('/chat')}
@@ -609,20 +576,6 @@ export default function SearchPage() {
                 <p className="mt-1 text-sm text-gray-500">{t('import.subheading')}</p>
               </div>
               <ImportPanel token={token} onPreview={handleImportPreview} seed={importSeed} />
-            </div>
-          ))}
-
-          {mode === 'booking' && (bookingPreview ? (
-            <BookingReview preview={bookingPreview}
-              onPlanTrip={handleBookingPlanTrip}
-              onStartOver={() => setBookingPreview(null)} />
-          ) : (
-            <div className="space-y-4">
-              <div className="text-center">
-                <h2 className="font-display text-xl font-bold text-gray-900 sm:text-2xl">{t('booking.heading')}</h2>
-                <p className="mt-1 text-sm text-gray-500">{t('booking.subheading')}</p>
-              </div>
-              <ImportPanel token={token} onPreview={handleBookingPreview} extractor={extractBooking} examples={BOOKING_EXAMPLES} />
             </div>
           ))}
 

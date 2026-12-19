@@ -65,8 +65,7 @@
     "known": "আমি গন্তব্য জানি",
     "discover": "চমকে দিন 🎲",
     "compare": "তুলনা ⚖️",
-    "import": "লিংক থেকে ✨",
-    "booking": "বুকিং থেকে"
+    "import": "লিংক থেকে ✨"
   },
   "import": {
     "heading": "যেকোনো ট্রাভেল পোস্ট থেকে বানিয়ে নিন আপনার ভ্রমণ",
@@ -340,23 +339,5 @@
   "validation": {
     "required": "কোথা থেকে কোথায় উড়বেন এবং আপনার জাতীয়তা বেছে নিন, তারপর ট্রিপ প্ল্যান করুন।",
     "returnBeforeDeparture": "ফেরার তারিখ যাত্রার তারিখের আগে হতে পারে না।"
-  },
-  "booking": {
-    "heading": "একটি বুকিং আমদানি করুন",
-    "subheading": "নিশ্চিতকরণ ইমেল, লিঙ্ক বা স্ক্রিনশট পেস্ট করুন — আমরা আপনার ফ্লাইট, হোটেল ও ট্রান্সফার বের করে আনব।",
-    "example": {
-      "flight": {
-        "label": "ফ্লাইট ইমেল",
-        "text": "British Airways - your booking is confirmed. Booking reference ABC123. Outbound: BA 432, London Heathrow (LHR) to New York JFK, Thursday 2 April 2026, departs 09:15, arrives 12:05, Economy. Return: BA 435, New York JFK to London Heathrow (LHR), Tuesday 7 April 2026, departs 18:30, arrives 06:40 the next day, Economy. Total paid: 540.00 USD."
-      },
-      "hotel": {
-        "label": "হোটেল বুকিং",
-        "text": "Your reservation at Hotel Gansevoort, New York is confirmed. Confirmation number H99887. Check-in: Thursday 2 April 2026. Check-out: Tuesday 7 April 2026 (5 nights). Room: 1 King Room. Total: 1,420.00 USD."
-      },
-      "car": {
-        "label": "গাড়ি ভাড়া",
-        "text": "Hertz - rental confirmed. Confirmation R55120. Vehicle: Compact car. Pick-up: JFK Airport, Thursday 2 April 2026 at 14:00. Drop-off: JFK Airport, Tuesday 7 April 2026 at 10:00. Total: 182.00 USD."
-      }
-    }
   }
 }

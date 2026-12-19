@@ -197,7 +197,8 @@
         "food": "Welches lokale Essen sollte ich probieren?",
         "hidden": "Gibt es Geheimtipps, die Einheimische lieben?"
       }
-    }
+    },
+    "dismiss": "Schließen"
   },
   "remix": {
     "banner": "Neu gemixt: {{label}} – das hat sich gegenüber deinem ursprünglichen Plan geändert",

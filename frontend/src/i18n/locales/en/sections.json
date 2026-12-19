@@ -197,7 +197,8 @@
         "food": "What local food should I try?",
         "hidden": "Any hidden gems locals love?"
       }
-    }
+    },
+    "dismiss": "Dismiss"
   },
   "remix": {
     "banner": "Remixed: {{label}} — here's what changed vs your original plan",

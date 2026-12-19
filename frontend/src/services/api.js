@@ -267,13 +267,6 @@ export async function extractImport(body, token, signal) {
 }
 
 // Import a booking: parse a confirmation (link, pasted text or screenshots)
-// into reservations (flights, stays, ground). Same request shape as
-// extractImport; returns a BookingPreview. `signal` lets the traveller cancel.
-export async function extractBooking(body, token, signal) {
-  const res = await api.post('/import/booking', body, { ...authHeaders(token), signal, timeout: 90000 })
-  return res.data
-}
-
 // Place one "Couldn't place" spot in the town the traveller typed.
 export async function resolveImportPlace(body, token) {
   const res = await api.post('/import/resolve-place', body, authHeaders(token))

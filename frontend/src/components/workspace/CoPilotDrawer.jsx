@@ -27,6 +27,8 @@ export default function CoPilotDrawer({
   onExpand,
   seed = null,
   onSeedConsumed,
+  interests = undefined,
+  page = undefined,
 }) {
   const { t } = useTranslation('sections')
   const [messages, setMessages] = useState([])
@@ -54,6 +56,10 @@ export default function CoPilotDrawer({
     destinations: searchData?.destinations || undefined,
     departure_date: searchData?.departure_date || '',
     return_date: searchData?.return_date || '',
+    // Page and traveller context so the co-pilot is aware of where the user is
+    // and what they like, on every page (older backends ignore unknown fields).
+    page: page || undefined,
+    interests: interests && interests.length ? interests : undefined,
   }
 
   const sendPrompt = useCallback((text) => {
