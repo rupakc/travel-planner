@@ -27,7 +27,8 @@
     "dark": "डार्क"
   },
   "footer": {
-    "attribution": "जगह डेटा © <geonames>GeoNames</geonames> (<licence>CC BY 4.0</licence>) · हवाई अड्डा डेटा: <ourairports>OurAirports</ourairports>"
+    "attribution": "जगह डेटा © <geonames>GeoNames</geonames> (<licence>CC BY 4.0</licence>) · हवाई अड्डा डेटा: <ourairports>OurAirports</ourairports>",
+    "aiDisclaimer": "कुछ परिणाम AI द्वारा बनाए गए हैं और उनमें गलतियाँ हो सकती हैं।"
   },
   "enum": {
     "level": {

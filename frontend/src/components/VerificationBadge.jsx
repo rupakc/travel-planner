@@ -150,6 +150,9 @@ export default function VerificationBadge({ verification }) {
   if (!verification || typeof verification !== 'object') return null
 
   const levelKey = LEVELS[verification.level] ? verification.level : 'unverified'
+  // The "AI-generated" tag was removed from section headers in favour of a single footer
+  // disclaimer; the other states (verified / partly verified / conflict) still show.
+  if (levelKey === 'unverified') return null
   const level = LEVELS[levelKey]
   const levelText = t(`verification.level.${levelKey}`)
   const pending = verification.pending === true

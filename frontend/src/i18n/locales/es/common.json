@@ -29,7 +29,8 @@
     "dark": "Oscuro"
   },
   "footer": {
-    "attribution": "Datos de lugares © <geonames>GeoNames</geonames> (<licence>CC BY 4.0</licence>) · Datos de aeropuertos: <ourairports>OurAirports</ourairports>"
+    "attribution": "Datos de lugares © <geonames>GeoNames</geonames> (<licence>CC BY 4.0</licence>) · Datos de aeropuertos: <ourairports>OurAirports</ourairports>",
+    "aiDisclaimer": "Algunos resultados se generan con IA y pueden contener errores."
   },
   "enum": {
     "level": {
