@@ -2,7 +2,8 @@
   "title": "Resumen de alertas",
   "paused": {
     "title": "Comprobaciones en vivo en pausa",
-    "body": "Tus vigilancias conservan sus últimos precios; cada una muestra cuándo se comprobó."
+    "body": "Tus vigilancias conservan sus últimos precios; cada una muestra cuándo se comprobó.",
+    "create": "Podrás empezar a vigilar vuelos, hoteles, actividades y viajes completos cuando se active el precio en vivo."
   },
   "prefs": {
     "button": "Preferencias de alertas"

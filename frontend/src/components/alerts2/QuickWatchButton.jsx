@@ -109,7 +109,7 @@ function UndoToasts() {
 export default function QuickWatchButton({ kind, title, subtitle, spec, planId, surface = 'results' }) {
   const { t } = useTranslation('quickWatch')
   const { token } = useOptionalAuth()
-  const { livePrices } = useAlertsV2()
+  const { canCreate } = useAlertsV2()
   const { watchesChanged } = useAlerts()
   const navigate = useNavigate()
   const location = useLocation()
@@ -121,7 +121,9 @@ export default function QuickWatchButton({ kind, title, subtitle, spec, planId, 
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
   const safe = (fn) => { if (mounted.current) fn() }
 
-  if (!livePrices) return null
+  // Creating a watch needs live prices (one-tap). Read / manage never do, so
+  // the rest of the Alerts experience stays even when this button is hidden.
+  if (!canCreate) return null
 
   const add = async () => {
     if (busy.current) return

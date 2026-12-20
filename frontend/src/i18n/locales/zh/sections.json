@@ -139,7 +139,10 @@
       "disclaimer": "针对您行程的一般性指南——请向您的航空公司确认具体额度和费用。",
       "carryOn": "随身行李",
       "checked": "托运行李",
-      "airlines": "依据：{{airlines}}"
+      "airlines": "依据：{{airlines}}",
+      "sourcesTitle": "来源",
+      "sourceAirline": "航空公司",
+      "sourceAuthority": "官方"
     }
   },
   "page": {

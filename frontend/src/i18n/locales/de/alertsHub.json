@@ -2,7 +2,8 @@
   "title": "Alarm-Übersicht",
   "paused": {
     "title": "Live-Prüfungen pausiert",
-    "body": "Deine Beobachtungen behalten ihre letzten Preise; jede zeigt, wann sie geprüft wurde."
+    "body": "Deine Beobachtungen behalten ihre letzten Preise; jede zeigt, wann sie geprüft wurde.",
+    "create": "Sobald Live-Preise aktiviert sind, kannst du Flüge, Hotels, Aktivitäten und ganze Reisen beobachten."
   },
   "prefs": {
     "button": "Alarm-Einstellungen"

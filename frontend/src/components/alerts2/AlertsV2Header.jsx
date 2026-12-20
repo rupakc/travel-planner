@@ -61,6 +61,7 @@ export default function AlertsV2Header({ sort: given, onSort }) {
           <div>
             <p className="font-semibold">{t('paused.title')}</p>
             <p className="mt-0.5 text-slate-600">{t('paused.body')}</p>
+            <p className="mt-0.5 text-slate-600">{t('paused.create')}</p>
           </div>
         </div>
       )}

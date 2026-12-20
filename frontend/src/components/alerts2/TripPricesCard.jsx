@@ -29,7 +29,7 @@ const titleOf = (w) => (w.kind === 'flight' ? routeLabel(w)
 export default function TripPricesCard({ planId, token }) {
   const { t } = useTranslation('quickWatch')
   const { t: tp } = useTranslation('priceStory')
-  const { on, livePrices } = useAlertsV2()
+  const { on, canCreate } = useAlertsV2()
   const { watchVersion } = useAlerts()
   const [rows, setRows] = useState(null)
   const [failed, setFailed] = useState(false)
@@ -91,7 +91,7 @@ export default function TripPricesCard({ planId, token }) {
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <Link to="/alerts" data-tid="trip.prices.hub"
           className="inline-flex min-h-[44px] items-center text-sm font-medium text-teal-800 hover:underline">{t('prices.hub')}</Link>
-        {livePrices && (
+        {canCreate && (
           <button type="button" data-tid="trip.prices.suggest" onClick={() => setSuggest(true)}
             className="inline-flex min-h-[44px] items-center rounded-lg border border-teal-700 px-3 text-sm font-medium text-teal-800 hover:bg-teal-50">
             {t('prices.watchTrip')}

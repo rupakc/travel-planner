@@ -72,7 +72,7 @@ const sortDate = (w) => (w.kind ? w.expires_on : w.departure_date) || ''
 /** Every fare and price the traveller watches: filter chips by kind, then Active / Past. */
 export default function AlertsPage() {
   const { t } = useTranslation('alerts')
-  const { on: v2 } = useAlertsV2()
+  const { on: v2, canCreate } = useAlertsV2()
   const { token, user, preferences } = useAuth()
   const { caps, watchesChanged, refresh: refreshBell, markSeen } = useAlerts()
   const { setPendingSearchData } = useSearchData()
@@ -265,7 +265,10 @@ export default function AlertsPage() {
           </span>
           <h2 className="mt-4 text-lg font-semibold text-slate-900">{t('page.emptyTitle')}</h2>
           <p className="mx-auto mt-2 max-w-md text-sm text-slate-600">
-            {caps.fareWatch ? t('page.emptyOn') : t('page.emptyOff')}
+            {/* v2 gates creating on the config's live_prices (canCreate); the
+                classic page uses the /health capability. Either way the copy
+                covers all four watch kinds (flight / hotel / activity / trip). */}
+            {(v2 ? canCreate : caps.fareWatch) ? t('page.emptyOn') : t('page.emptyOff')}
           </p>
           <button type="button" data-tid="alerts.search-flights" onClick={() => navigate('/')}
             className="mt-5 inline-flex items-center gap-2 rounded-full bg-sky-600 px-5 py-2 text-sm font-semibold text-white hover:bg-sky-700">

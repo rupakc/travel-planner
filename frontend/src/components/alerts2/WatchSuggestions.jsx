@@ -32,7 +32,7 @@ const rowKey = (s, i) => `${s.kind}:${i}`
 export default function WatchSuggestions({ planId, onDone, onClose, force = false }) {
   const { t } = useTranslation('watchSuggest')
   const { token, user } = useOptionalAuth()
-  const { livePrices } = useAlertsV2()
+  const { canCreate } = useAlertsV2()
   const { watchesChanged } = useAlerts()
   const [items, setItems] = useState(null) // null = closed
   const [ticked, setTicked] = useState({})
@@ -48,11 +48,12 @@ export default function WatchSuggestions({ planId, onDone, onClose, force = fals
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
 
   useEffect(() => {
-    if (!livePrices || !token || userId == null || planId == null) return undefined
+    if (!canCreate || !token || userId == null || planId == null) return undefined
     const key = seenKey(userId, planId)
     if (!force && wasSeen(key)) return undefined
     let cancelled = false
     getSuggestions(token, planId).then((res) => {
+      // The backend also tells us when live prices are off (keyless build).
       if (cancelled || res?.live_prices === false) return
       const list = Array.isArray(res?.suggestions) ? res.suggestions : []
       if (!list.length || (!force && wasSeen(key))) return
@@ -64,7 +65,7 @@ export default function WatchSuggestions({ planId, onDone, onClose, force = fals
       track('shown', list.length)
     }).catch(() => { /* a hint only: stay quiet */ })
     return () => { cancelled = true }
-  }, [livePrices, token, userId, planId, force])
+  }, [canCreate, token, userId, planId, force])
 
   const close = () => {
     if (items && !finished.current) track('dismissed', items.length)

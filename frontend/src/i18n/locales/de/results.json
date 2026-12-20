@@ -377,7 +377,20 @@
     "sourceN": "Quelle {{n}}"
   },
   "confidence": {
-    "title": "Reisefreundlichkeit"
+    "title": "Reisefreundlichkeit",
+    "overall": "Gesamtkomfort der Reise",
+    "perDestination": "Nach Reiseziel",
+    "weightPct": "{{pct}}% der Bewertung",
+    "tip": "Tipp",
+    "methodology": "So wird diese Bewertung berechnet",
+    "formula": "Formel",
+    "thresholds": "Bewertungsschwellen",
+    "unknownDestinations": "Noch nicht bewertet: {{list}}",
+    "grade": {
+      "green": "Einfach",
+      "amber": "Mittel",
+      "red": "Schwierig"
+    }
   },
   "pricing": {
     "now": "Jetzt",

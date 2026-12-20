@@ -384,7 +384,20 @@
     "sourceN": "Fuente {{n}}"
   },
   "confidence": {
-    "title": "Índice de facilidad de viaje"
+    "title": "Índice de facilidad de viaje",
+    "overall": "Facilidad general del viaje",
+    "perDestination": "Por destino",
+    "weightPct": "{{pct}}% de la puntuación",
+    "tip": "Consejo",
+    "methodology": "Cómo se calcula esta puntuación",
+    "formula": "Fórmula",
+    "thresholds": "Umbrales de calificación",
+    "unknownDestinations": "Aún sin calificar: {{list}}",
+    "grade": {
+      "green": "Fácil",
+      "amber": "Moderado",
+      "red": "Difícil"
+    }
   },
   "pricing": {
     "now": "Ahora",
