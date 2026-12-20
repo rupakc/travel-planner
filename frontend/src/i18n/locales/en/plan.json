@@ -122,7 +122,9 @@
       "hotels_other": "{{fits}} of {{count}} hotels fit",
       "activities_one": "Fits {{count}} activity ({{spent}})",
       "activities_other": "Fits {{count}} activities ({{spent}})"
-    }
+    },
+    "replan": "Re-plan trip",
+    "replanHint": "Runs a new search using your adjusted budget"
   },
   "best": {
     "title": "Best Value Package",

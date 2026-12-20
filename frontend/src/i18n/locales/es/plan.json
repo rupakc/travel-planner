@@ -129,7 +129,9 @@
       "activities_one": "Cubre {{count}} actividad ({{spent}})",
       "activities_many": "Cubre {{count}} actividades ({{spent}})",
       "activities_other": "Cubre {{count}} actividades ({{spent}})"
-    }
+    },
+    "replan": "Replanificar viaje",
+    "replanHint": "Inicia una nueva búsqueda con tu presupuesto ajustado"
   },
   "best": {
     "title": "Paquete de mejor valor",

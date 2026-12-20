@@ -122,7 +122,9 @@
       "hotels_other": "{{count}} में से {{fits}} होटल फिट",
       "activities_one": "{{count}} गतिविधि फिट ({{spent}})",
       "activities_other": "{{count}} गतिविधियाँ फिट ({{spent}})"
-    }
+    },
+    "replan": "यात्रा दोबारा प्लान करें",
+    "replanHint": "आपके समायोजित बजट से नई खोज शुरू करता है"
   },
   "best": {
     "title": "बेस्ट-वैल्यू पैकेज",

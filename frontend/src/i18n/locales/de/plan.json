@@ -122,7 +122,9 @@
       "hotels_other": "{{fits}} von {{count}} Hotels passen",
       "activities_one": "Reicht für {{count}} Aktivität ({{spent}})",
       "activities_other": "Reicht für {{count}} Aktivitäten ({{spent}})"
-    }
+    },
+    "replan": "Reise neu planen",
+    "replanHint": "Startet eine neue Suche mit deinem angepassten Budget"
   },
   "best": {
     "title": "Bestes Preis-Leistungs-Paket",

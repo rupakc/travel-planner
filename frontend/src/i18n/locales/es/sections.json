@@ -139,7 +139,14 @@
     "save": "Guardar en el plan",
     "savedRemove": "Guardado en el plan · Quitar",
     "title": "Lista de equipaje",
-    "unavailable": "Lista de equipaje no disponible: vuelve a lanzar la búsqueda."
+    "unavailable": "Lista de equipaje no disponible: vuelve a lanzar la búsqueda.",
+    "baggage": {
+      "title": "Guía de equipaje",
+      "disclaimer": "Orientación general para tu ruta: confirma las franquicias y tarifas exactas con tu aerolínea.",
+      "carryOn": "Equipaje de mano",
+      "checked": "Equipaje facturado",
+      "airlines": "Según: {{airlines}}"
+    }
   },
   "page": {
     "almostThere": "¡Casi listo! {{done}} de {{total}} secciones preparadas.",

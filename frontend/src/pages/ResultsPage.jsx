@@ -290,6 +290,39 @@ function WeatherDayCard({ day }) {
   )
 }
 
+// Soft, theme-consistent "when to go" advice for a destination.
+// Feature-detected: renders nothing unless the backend sent an advice object.
+export function WeatherAdvice({ advice }) {
+  const { t } = useTranslation('results')
+  if (!advice || typeof advice !== 'object') return null
+  const rows = [
+    ['seasonal', advice.seasonal],
+    ['adjacent', advice.adjacent],
+    ['best_time', advice.best_time],
+  ].filter(([, v]) => typeof v === 'string' && v.trim())
+  if (!rows.length) return null
+  const labelKey = { seasonal: 'weather.advice.seasonal', adjacent: 'weather.advice.adjacent', best_time: 'weather.advice.bestTime' }
+  return (
+    <div className="rounded-xl border border-sky-100 bg-gradient-to-br from-sky-50 to-indigo-50 px-3 py-2.5">
+      <p className="flex items-center gap-1.5 text-xs font-semibold text-sky-800 mb-1.5">
+        <CalendarDays size={13} aria-hidden="true" /> {t('weather.advice.title')}
+      </p>
+      <dl className="grid gap-2 sm:grid-cols-3">
+        {rows.map(([key, value]) => (
+          <div key={key}>
+            <dt className="text-[11px] font-semibold uppercase tracking-wide text-indigo-500/90">{t(labelKey[key])}</dt>
+            <dd className="text-xs text-gray-600 leading-snug mt-0.5">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  )
+}
+
+// First-segment, lower-cased city key so "Paris, France" (advice_by_city key)
+// matches the "Paris" group label.
+const cityAdviceKey = (c) => String(c || '').split(',')[0].trim().toLowerCase()
+
 export function WeatherSection({ data }) {
   const { t } = useTranslation('results')
   if (!data?.days?.length) return null
@@ -305,6 +338,11 @@ export function WeatherSection({ data }) {
     else groups.push({ city, days: [day] })
   }
   const multiCity = groups.filter(g => g.city).length > 1
+  // advice_by_city is keyed by the full destination name; index by first segment.
+  const adviceByCity = {}
+  if (data.advice_by_city && typeof data.advice_by_city === 'object') {
+    for (const [name, adv] of Object.entries(data.advice_by_city)) adviceByCity[cityAdviceKey(name)] = adv
+  }
   return (
     <div className="p-4 space-y-3">
       {isEstimate && (
@@ -322,12 +360,16 @@ export function WeatherSection({ data }) {
             <div className="flex gap-3 overflow-x-auto pb-1">
               {g.days.map(day => <WeatherDayCard key={`${g.city}-${day.date}`} day={day} />)}
             </div>
+            <WeatherAdvice advice={adviceByCity[cityAdviceKey(g.city)]} />
           </div>
         ))
       ) : (
-        <div className="flex gap-3 overflow-x-auto pb-1">
-          {data.days.map(day => <WeatherDayCard key={`${day.city || ''}-${day.date}`} day={day} />)}
-        </div>
+        <>
+          <div className="flex gap-3 overflow-x-auto pb-1">
+            {data.days.map(day => <WeatherDayCard key={`${day.city || ''}-${day.date}`} day={day} />)}
+          </div>
+          <WeatherAdvice advice={data.advice} />
+        </>
       )}
       {poor > 0 && (
         <div className="flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-sm text-amber-700">
@@ -438,7 +480,7 @@ function budgetView(items, budget, keyOf, isSelected) {
   const shown = []
   let hidden = 0
   items.forEach((item, i) => {
-    const over = !!budget?.over.has(keyOf(item))
+    const over = !!budget?.over?.has(keyOf(item))
     const selected = isSelected(item)
     if (over && budget.hideOver && !selected) hidden += 1
     else shown.push({ item, i, over, dim: over && !selected })
@@ -1073,15 +1115,21 @@ export function ActivitiesSection({ data, selections, onSelect, weatherData, bud
   const catColors = { food:'bg-orange-100 text-orange-700',history:'bg-amber-100 text-amber-700',adventure:'bg-red-100 text-red-700',culture:'bg-purple-100 text-purple-700',nature:'bg-green-100 text-green-700',shopping:'bg-pink-100 text-pink-700',nightlife:'bg-indigo-100 text-indigo-700',wellness:'bg-teal-100 text-teal-700',art:'bg-violet-100 text-violet-700',family:'bg-blue-100 text-blue-700',general:'bg-gray-100 text-gray-700' }
   const poorDays = weatherData?.poor_weather_day_count ?? 0
   const weatherLoaded = !!weatherData?.days?.length
+  const isActivitySelected = (a) => selections.activities.some(x => x.name === a.name)
+  // Over-budget activities (priced, didn't fit the planner's activities share)
+  // are dimmed+tagged, and hidden when "Show only what fits" is on.
+  const { shown, hidden } = budgetView(data.results, budget, a => a.name, isActivitySelected)
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4">
-      {data.results.map((a, i) => {
-        const isSelected = selections.activities.some(x => x.name === a.name)
+      {shown.map(({ item: a, i, over, dim }) => {
+        const isSelected = isActivitySelected(a)
         const isOutdoor = OUTDOOR_CATS.some(c => (a.category || '').toLowerCase().includes(c))
         return (
           <div key={i} data-activity-card
             onClick={() => onSelect('activities', a)}
-            className={`border rounded-xl p-4 transition-all cursor-pointer ${isSelected ? 'border-green-400 ring-2 ring-green-300 bg-green-50' : a.from_link ? 'border-amber-200 bg-amber-50/30 hover:shadow-md' : 'border-gray-200 hover:shadow-md'}`}>
+            className={`border rounded-xl p-4 transition-all cursor-pointer group/budget ${isSelected ? 'border-green-400 ring-2 ring-green-300 bg-green-50' : a.from_link ? 'border-amber-200 bg-amber-50/30 hover:shadow-md' : 'border-gray-200 hover:shadow-md'}`}>
+            {over && <div className="mb-2"><OverBudgetTag>{t('budget.overActivity')}</OverBudgetTag></div>}
+            <div className={dim ? OVER_BUDGET_DIM : undefined}>
             <div className="flex justify-between items-start mb-2">
               <span className="flex flex-wrap items-start gap-1.5">
                 <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${catColors[a.category] || catColors.general}`}>{a.category}</span>
@@ -1117,9 +1165,11 @@ export function ActivitiesSection({ data, selections, onSelect, weatherData, bud
               {isOutdoor && poorDays > 0 && <span className="text-xs bg-amber-50 text-amber-700 border border-amber-200 rounded-full px-2 py-0.5">⚠️ {t('tags.checkWeather')}</span>}
               {isOutdoor && poorDays === 0 && weatherLoaded && <span className="text-xs bg-green-50 text-green-600 border border-green-200 rounded-full px-2 py-0.5">☀️ {t('tags.goodWeather')}</span>}
             </div>
+            </div>
           </div>
         )
       })}
+      {hidden > 0 && <div className="md:col-span-2"><HiddenByBudgetRow count={hidden} onShowAll={budget?.onShowAll} /></div>}
     </div>
   )
 }
@@ -2195,6 +2245,52 @@ export function EmergencyCardSection({ data, status }) {
 
 // ─── Packing List Section ─────────────────────────────────────────────────────
 
+// General baggage (carry-on / checked) guidance for the route and airline(s).
+// Feature-detected: renders only when the backend sent a baggage object.
+// Explicitly labelled as general guidance to confirm with the airline.
+export function BaggageGuidance({ baggage }) {
+  const { t } = useTranslation('sections')
+  if (!baggage || typeof baggage !== 'object') return null
+  const carryOn = typeof baggage.carry_on === 'string' ? baggage.carry_on.trim() : ''
+  const checked = typeof baggage.checked === 'string' ? baggage.checked.trim() : ''
+  const notes = Array.isArray(baggage.notes) ? baggage.notes.filter(n => typeof n === 'string' && n.trim()) : []
+  const airlines = Array.isArray(baggage.airlines) ? baggage.airlines.filter(a => typeof a === 'string' && a.trim()) : []
+  if (!carryOn && !checked && !notes.length) return null
+  return (
+    <section aria-labelledby="packing-baggage-heading" className="rounded-xl border border-sky-100 bg-gradient-to-br from-sky-50 to-indigo-50 p-3.5">
+      <div className="flex items-center gap-2 mb-1">
+        <span className="w-6 h-6 shrink-0 rounded-lg bg-sky-100 flex items-center justify-center"><Plane size={13} className="text-sky-700" aria-hidden="true" /></span>
+        <h3 id="packing-baggage-heading" className="text-sm font-semibold text-gray-800">{t('packing.baggage.title')}</h3>
+      </div>
+      <p className="text-[11px] text-gray-500 mb-2.5">{t('packing.baggage.disclaimer')}</p>
+      <div className="grid gap-2.5 sm:grid-cols-2">
+        {carryOn && (
+          <div className="rounded-lg bg-white/70 border border-sky-100 px-3 py-2">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-sky-600">{t('packing.baggage.carryOn')}</p>
+            <p className="text-xs text-gray-600 leading-snug mt-0.5">{carryOn}</p>
+          </div>
+        )}
+        {checked && (
+          <div className="rounded-lg bg-white/70 border border-sky-100 px-3 py-2">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-indigo-600">{t('packing.baggage.checked')}</p>
+            <p className="text-xs text-gray-600 leading-snug mt-0.5">{checked}</p>
+          </div>
+        )}
+      </div>
+      {notes.length > 0 && (
+        <ul className="mt-2.5 space-y-1">
+          {notes.map((n, i) => (
+            <li key={i} className="flex items-start gap-1.5 text-xs text-gray-600"><Info size={12} className="mt-0.5 shrink-0 text-sky-500" aria-hidden="true" /><span>{n}</span></li>
+          ))}
+        </ul>
+      )}
+      {airlines.length > 0 && (
+        <p className="mt-2.5 text-[11px] text-gray-500">{t('packing.baggage.airlines', { airlines: airlines.join(', ') })}</p>
+      )}
+    </section>
+  )
+}
+
 export function PackingListSection({ data, status, selections, onSavePacking }) {
   const { t } = useTranslation('sections')
   const lsKey = 'packing_checked'
@@ -2283,6 +2379,7 @@ export function PackingListSection({ data, status, selections, onSavePacking }) 
 
   return (
     <div className="p-4 space-y-4">
+      <BaggageGuidance baggage={data.baggage} />
       {data.luggage_note && (
         <p className="text-xs text-gray-500 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2">
           🧳 {data.luggage_note}
@@ -3726,12 +3823,25 @@ export default function ResultsPage() {
     track('budget_planner_cheaper_hotels', 'results', {})
     handleApplyHotelFilters({ max_price_per_night_usd: maxNightly })
   }
+  // Re-plan the trip with the budget the user adjusted here: start a fresh
+  // search (resetting selections, exactly like Remix/fare-calendar re-plan) with
+  // the adjusted total budget. The planner's total == budget_usd, so a new
+  // search re-runs every agent against the new figure.
+  const handleBudgetReplan = () => {
+    const a = budgetEdit || defaultBudget
+    if (!a) return
+    const total = a.flights + a.stay + a.activities + a.other
+    track('budget_planner_replan', 'results', { total })
+    setRemixInfo(null)
+    runSearch({ ...searchData, budget_usd: total })
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
   // Cards react once the planner is in use: touched, or "Show only what fits" on
   const budgetCards = budgetFit && (budgetTouched || budgetShowOnlyFits)
   const showAllBudget = () => setBudgetShowOnlyFits(false)
   const hotelBudget = budgetCards ? { over: budgetFit.hotels.over, hideOver: budgetShowOnlyFits, onShowAll: showAllBudget } : null
   const flightBudget = budgetCards ? { over: budgetFit.flights.over, hideOver: budgetShowOnlyFits, onShowAll: showAllBudget } : null
-  const activityBudget = budgetCards ? { picked: budgetFit.activities.picked } : null
+  const activityBudget = budgetCards ? { picked: budgetFit.activities.picked, over: budgetFit.activities.over, hideOver: budgetShowOnlyFits, onShowAll: showAllBudget } : null
 
   // The package's reasons are translated text: rebuild them when the language changes
   const uiLanguage = i18n.language
@@ -4300,7 +4410,8 @@ export default function ResultsPage() {
             onChange={handleBudgetChange} onTotalChange={handleBudgetTotalChange}
             onReset={() => { clearTimeout(budgetTrackTimer.current); setBudgetEdit(null) }}
             showOnlyFits={budgetShowOnlyFits} onShowOnlyFitsChange={setBudgetShowOnlyFits}
-            onFindCheaperHotels={handleFindCheaperHotels} findingCheaperHotels={isHotelFilterLoading} />
+            onFindCheaperHotels={handleFindCheaperHotels} findingCheaperHotels={isHotelFilterLoading}
+            onReplan={handleBudgetReplan} />
         </CollapsibleCard>)
       if (isDone) extras.push(
         <CollapsibleCard key="carbon" id="carbon" title={t('results:carbon.title')} Icon={Leaf} color="emerald"

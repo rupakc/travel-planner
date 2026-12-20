@@ -129,7 +129,9 @@
       "activities_one": "Couvre {{count}} activité ({{spent}})",
       "activities_many": "Couvre {{count}} activités ({{spent}})",
       "activities_other": "Couvre {{count}} activités ({{spent}})"
-    }
+    },
+    "replan": "Replanifier le voyage",
+    "replanHint": "Lance une nouvelle recherche avec votre budget ajusté"
   },
   "best": {
     "title": "Forfait meilleur rapport qualité-prix",

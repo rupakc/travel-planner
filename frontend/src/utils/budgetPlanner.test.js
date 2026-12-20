@@ -270,6 +270,8 @@ describe('fitResults', () => {
     // 80 (Big) + 15 (TieCheap) = 95; TieDear 30 would exceed 100; Late 5 → 100
     expect([...fit.activities.picked].sort()).toEqual(['Big', 'Free', 'Late', 'TieCheap'])
     expect(fit.activities.spent).toBe(100)
+    // Priced-but-didn't-fit go in `over`; free and unknown-price never do
+    expect([...fit.activities.over]).toEqual(['TieDear'])
   })
 
   it('free activities fit even with a zero share', () => {

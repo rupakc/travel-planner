@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Sparkles } from 'lucide-react'
 import { useAuth } from './AuthContext'
+import { useSearchData } from './SearchDataContext'
 import { CoPilotContext, CoPilotRegisterContext } from './CoPilotContext'
 import CoPilotDrawer from '../components/workspace/CoPilotDrawer'
 
@@ -28,6 +29,7 @@ function pageLabelFor(pathname) {
 export default function CoPilotProvider({ children }) {
   const { t } = useTranslation('sections')
   const { token, preferences } = useAuth()
+  const { hasSearchResults } = useSearchData()
   const location = useLocation()
   const navigate = useNavigate()
 
@@ -51,6 +53,13 @@ export default function CoPilotProvider({ children }) {
   // The full Chat page is the co-pilot writ large, and it has its own bottom-right plan pill,
   // so the floating launcher is hidden there (it would be redundant and overlap that pill).
   const onChatPage = location.pathname === '/chat'
+  // The bottom-right "My Plan" pill is only on screen on the Results view (the
+  // search tab once results have streamed in, classic `/` or journey `/explore`).
+  // When it is there the launcher sits one slot ABOVE it so the two never
+  // overlap; on every other page there is no My Plan pill, so the launcher drops
+  // to the Feedback pill's level and the two FABs line up across the screen.
+  const myPlanPresent = hasSearchResults && (location.pathname === '/' || location.pathname === '/explore')
+  const launcherOffset = myPlanPresent ? 'bottom-36 sm:bottom-24' : 'bottom-20 sm:bottom-6'
 
   return (
     <CoPilotContext.Provider value={ask}>
@@ -62,10 +71,10 @@ export default function CoPilotProvider({ children }) {
             data-tid="page.copilot-open"
             onClick={() => setIsOpen(true)}
             aria-label={t('page.copilot.title')}
-            // Sits one slot ABOVE the bottom-right "My Plan" pill so the two never overlap, on every screen size,
-            // and clears the mobile bottom-tab bar when present: bottom-36 on mobile (above My Plan's bottom-20),
-            // bottom-24 on desktop (above My Plan's bottom-6). Right edges align (right-6).
-            className="fixed bottom-36 sm:bottom-24 right-6 z-30 flex items-center gap-2 rounded-full bg-teal-700 px-4 py-2.5 text-white shadow-lg transition-colors hover:bg-teal-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-400"
+            // Right edge aligns with both the My Plan pill and (opposite corner) the
+            // Feedback pill (right-6). The vertical offset is `launcherOffset`:
+            // above My Plan on the Results view, at the Feedback level everywhere else.
+            className={`fixed ${launcherOffset} right-6 z-30 flex items-center gap-2 rounded-full bg-teal-700 px-4 py-2.5 text-white shadow-lg transition-colors hover:bg-teal-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-400`}
           >
             <Sparkles size={16} aria-hidden="true" />
             <span className="text-sm font-semibold">{t('page.copilot.title')}</span>

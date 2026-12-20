@@ -139,7 +139,14 @@
     "save": "Ajouter au plan",
     "savedRemove": "Ajouté au plan · Retirer",
     "title": "Liste de bagages",
-    "unavailable": "Liste de bagages indisponible — relancez la recherche."
+    "unavailable": "Liste de bagages indisponible — relancez la recherche.",
+    "baggage": {
+      "title": "Conseils bagages",
+      "disclaimer": "Indications générales pour votre itinéraire — confirmez les franchises et frais exacts auprès de votre compagnie.",
+      "carryOn": "Bagage à main",
+      "checked": "Bagage en soute",
+      "airlines": "D'après : {{airlines}}"
+    }
   },
   "page": {
     "almostThere": "Presque fini ! {{done}} sections sur {{total}} prêtes.",

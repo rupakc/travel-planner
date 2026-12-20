@@ -197,14 +197,21 @@
   "budget": {
     "overFlight": "超出机票预算",
     "overStay": "超出住宿预算",
-    "hiddenShowAll": "已隐藏 {{count}} 项，显示全部"
+    "hiddenShowAll": "已隐藏 {{count}} 项，显示全部",
+    "overActivity": "超出活动预算"
   },
   "weather": {
     "estimate": "基于历史气候的估算，实际天气可能有所不同",
     "enRoute": "途中",
     "days_other": "{{count}} 天",
     "poorDays_other": "{{count}} 天天气不佳，户外活动可能受影响",
-    "precip": "💧{{mm}} 毫米"
+    "precip": "💧{{mm}} 毫米",
+    "advice": {
+      "title": "何时出行",
+      "seasonal": "每年的这个时候",
+      "adjacent": "前后月份",
+      "bestTime": "最佳出行时间"
+    }
   },
   "flights": {
     "duration": "{{h}}小时{{min}}分",

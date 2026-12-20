@@ -136,7 +136,14 @@
     "save": "Save to Plan",
     "savedRemove": "Saved to Plan · Remove",
     "title": "Packing List",
-    "unavailable": "Packing list unavailable — try re-running the search."
+    "unavailable": "Packing list unavailable — try re-running the search.",
+    "baggage": {
+      "title": "Baggage guidance",
+      "disclaimer": "General guidance for your route — confirm exact allowances and fees with your airline.",
+      "carryOn": "Carry-on",
+      "checked": "Checked baggage",
+      "airlines": "Based on: {{airlines}}"
+    }
   },
   "page": {
     "almostThere": "Almost there! {{done}} of {{total}} sections ready.",

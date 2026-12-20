@@ -197,7 +197,8 @@
   "budget": {
     "overFlight": "Über deinem Flugbudget",
     "overStay": "Über deinem Unterkunftsbudget",
-    "hiddenShowAll": "{{count}} ausgeblendet – alle zeigen"
+    "hiddenShowAll": "{{count}} ausgeblendet – alle zeigen",
+    "overActivity": "Über deinem Aktivitätenbudget"
   },
   "weather": {
     "estimate": "Schätzung aus historischen Klimadaten – das tatsächliche Wetter kann abweichen",
@@ -206,7 +207,13 @@
     "days_other": "{{count}} Tage",
     "poorDays_one": "{{count}} Tag mit schlechtem Wetter – Aktivitäten im Freien könnten betroffen sein",
     "poorDays_other": "{{count}} Tage mit schlechtem Wetter – Aktivitäten im Freien könnten betroffen sein",
-    "precip": "💧{{mm}} mm"
+    "precip": "💧{{mm}} mm",
+    "advice": {
+      "title": "Wann reisen",
+      "seasonal": "Zu dieser Jahreszeit",
+      "adjacent": "Umliegende Monate",
+      "bestTime": "Beste Reisezeit"
+    }
   },
   "flights": {
     "duration": "{{h}} Std. {{min}} Min.",
