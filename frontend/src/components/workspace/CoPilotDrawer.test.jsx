@@ -20,7 +20,7 @@ describe('CoPilotDrawer', () => {
   const render = (props) => act(() => root.render(
     <CoPilotDrawer isOpen token="t" searchData={SEARCH} selections={{}} results={RESULTS} onClose={() => {}} {...props} />
   ))
-  const q = (tid) => container.querySelector(`[data-tid="${tid}"]`)
+  const q = (tid) => document.body.querySelector(`[data-tid="${tid}"]`)
   beforeEach(() => { streamCoPilot.mockClear(); container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container) })
   afterEach(() => { act(() => root.unmount()); container.remove() })
 
@@ -45,7 +45,7 @@ describe('CoPilotDrawer', () => {
     expect(args.sessionContext.destination).toBe('Tokyo')
     expect(args.messages[args.messages.length - 1]).toEqual({ role: 'user', content: 'page.copilot.quick.rain' })
     // user bubble is shown
-    expect(container.textContent).toContain('page.copilot.quick.rain')
+    expect(document.body.textContent).toContain('page.copilot.quick.rain')
   })
 
   it('streams assistant deltas into a bubble and finishes', () => {
@@ -53,11 +53,11 @@ describe('CoPilotDrawer', () => {
     act(() => q('workspace.copilot.quick-food').dispatchEvent(new MouseEvent('click', { bubbles: true })))
     const [, handlers] = streamCoPilot.mock.calls[0]
     act(() => { handlers.onDelta('Try ', false); handlers.onDelta('ramen.', false) })
-    expect(container.textContent).toContain('Try ramen.')
-    expect(container.textContent).toContain('▋') // streaming cursor while in flight
+    expect(document.body.textContent).toContain('Try ramen.')
+    expect(document.body.textContent).toContain('▋') // streaming cursor while in flight
     act(() => handlers.onDone())
-    expect(container.textContent).not.toContain('▋') // cursor cleared when done
-    expect(container.textContent).toContain('Try ramen.')
+    expect(document.body.textContent).not.toContain('▋') // cursor cleared when done
+    expect(document.body.textContent).toContain('Try ramen.')
   })
 
   it('surfaces a stream error in the transcript', () => {
@@ -65,7 +65,7 @@ describe('CoPilotDrawer', () => {
     act(() => q('workspace.copilot.quick-hidden').dispatchEvent(new MouseEvent('click', { bubbles: true })))
     const [, handlers] = streamCoPilot.mock.calls[0]
     act(() => handlers.onError(new Error('AI limit reached')))
-    expect(container.textContent).toContain('AI limit reached')
+    expect(document.body.textContent).toContain('AI limit reached')
   })
 
   it('auto-sends a seeded prompt when opened and calls onSeedConsumed', () => {
@@ -74,7 +74,7 @@ describe('CoPilotDrawer', () => {
     expect(streamCoPilot).toHaveBeenCalledTimes(1)
     expect(streamCoPilot.mock.calls[0][0].messages.at(-1)).toEqual({ role: 'user', content: 'Why is Castle here?' })
     expect(onSeedConsumed).toHaveBeenCalled()
-    expect(container.textContent).toContain('Why is Castle here?')
+    expect(document.body.textContent).toContain('Why is Castle here?')
   })
 
   it('does not re-send the same seed on re-render (nonce guard)', () => {

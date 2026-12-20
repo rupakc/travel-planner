@@ -298,7 +298,8 @@ describe('buildPlanPrintHtml place facts', () => {
     expect(html).toContain('An old saved fact. <span class="muted">· Old source · Old (CC BY-SA 4.0)</span>')
   })
 
-  it('labels AI facts and gives them no link', () => {
-    expect(html).toMatch(/Berlin has more bridges than Venice\.<\/li>|Berlin has more bridges than Venice\. <span class="muted">· AI-suggested, not verified<\/span>/)
+  it('shows AI facts with no AI tag and no link', () => {
+    expect(html).toContain('Berlin has more bridges than Venice.</li>')
+    expect(html).not.toContain('AI-suggested')
   })
 })

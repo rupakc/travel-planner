@@ -330,7 +330,8 @@
     "none": "暂无旅行贴士",
     "source": "来源",
     "other": "其他",
-    "tabsLabel": "提示类别"
+    "filterLabel": "按类别筛选",
+    "all": "全部"
   },
   "transport": {
     "none": "暂无交通信息，到达后请使用当地交通应用",

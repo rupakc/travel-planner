@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { Sparkles, Send, X, AlertTriangle } from 'lucide-react'
 import { streamCoPilot } from '../../utils/coPilotStream'
@@ -116,9 +117,12 @@ export default function CoPilotDrawer({
 
   if (!isOpen) return null
 
-  return (
+  // Body portal + z-[100] top-tier so the drawer always floats above the app
+  // chrome (FABs and bottom nav sit at z-50); otherwise the bottom nav occludes
+  // the sheet's input on mobile.
+  return createPortal(
     <>
-      <div className="fixed inset-0 z-40 bg-black/30" onClick={onClose} data-tid="workspace.copilot.backdrop" aria-hidden="true" />
+      <div className="fixed inset-0 z-[100] bg-black/30" onClick={onClose} data-tid="workspace.copilot.backdrop" aria-hidden="true" />
       <aside
         role="dialog"
         aria-modal="true"
@@ -128,7 +132,7 @@ export default function CoPilotDrawer({
         // never covers the whole viewport — the same "it's a drawer, not a page"
         // feel as the My Plan drawer. Desktop (sm+): the right-side panel,
         // unchanged.
-        className="fixed inset-x-0 bottom-0 z-50 flex max-h-[85vh] flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl dark:bg-gray-900 sm:inset-x-auto sm:right-0 sm:top-0 sm:bottom-auto sm:h-full sm:max-h-none sm:w-full sm:max-w-md sm:rounded-none"
+        className="fixed inset-x-0 bottom-0 z-[101] flex max-h-[85vh] flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl dark:bg-gray-900 sm:inset-x-auto sm:right-0 sm:top-0 sm:bottom-auto sm:h-full sm:max-h-none sm:w-full sm:max-w-md sm:rounded-none"
       >
         <header className="flex items-center justify-between border-b border-gray-200 px-4 py-3 dark:border-gray-700">
           <h2 className="flex items-center gap-2 font-semibold text-gray-900 dark:text-gray-100">
@@ -209,6 +213,7 @@ export default function CoPilotDrawer({
           )}
         </div>
       </aside>
-    </>
+    </>,
+    document.body,
   )
 }

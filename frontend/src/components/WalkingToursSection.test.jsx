@@ -44,28 +44,28 @@ describe('WalkingToursSection', () => {
   it('renders a card per tour linking to the original page', () => {
     const t = tour()
     render({ data: { results: [t], sources: [] } })
-    const name = [...container.querySelectorAll('a')].find(a => a.textContent === t.name)
-    const view = [...container.querySelectorAll('a')].find(a => a.textContent.includes('View on GuruWalk'))
+    const name = [...document.body.querySelectorAll('a')].find(a => a.textContent === t.name)
+    const view = [...document.body.querySelectorAll('a')].find(a => a.textContent.includes('View on GuruWalk'))
     for (const a of [name, view]) {
       expect(a.getAttribute('href')).toBe(t.url)
       expect(a.getAttribute('target')).toBe('_blank')
       expect(a.getAttribute('rel')).toContain('noopener')
       expect(a.getAttribute('rel')).toContain('noreferrer')
     }
-    expect(container.textContent).toContain('(1,234 reviews)')
-    expect(container.textContent).toContain('2h 30m')
-    expect(container.textContent).toContain('Free · tip-based')
-    const img = container.querySelector('img')
+    expect(document.body.textContent).toContain('(1,234 reviews)')
+    expect(document.body.textContent).toContain('2h 30m')
+    expect(document.body.textContent).toContain('Free · tip-based')
+    const img = document.body.querySelector('img')
     expect(img.getAttribute('referrerpolicy')).toBe('no-referrer')
   })
 
   it('walking tours card never renders unsafe links', () => {
     render({ data: { results: [tour({ url: 'javascript:alert(1)', image_url: 'javascript:x' })], sources: [{ provider: 'GuruWalk', provider_key: 'guruwalk', city: 'B', url: '', count: 3, status: 'ok' }] } })
-    expect(container.querySelector('a[href^="javascript"]')).toBeNull()
-    expect(container.querySelectorAll('a').length).toBe(0)
-    expect(container.querySelector('img')).toBeNull()
-    expect(container.textContent).toContain('Free Tour of the Old Town')
-    expect(container.textContent).toContain('GuruWalk (3)')
+    expect(document.body.querySelector('a[href^="javascript"]')).toBeNull()
+    expect(document.body.querySelectorAll('a').length).toBe(0)
+    expect(document.body.querySelector('img')).toBeNull()
+    expect(document.body.textContent).toContain('Free Tour of the Old Town')
+    expect(document.body.textContent).toContain('GuruWalk (3)')
   })
 
   it('shows top picks first and their reasons', () => {
@@ -75,42 +75,42 @@ describe('WalkingToursSection', () => {
     ]
     const copy = JSON.parse(JSON.stringify(results))
     render({ data: { results, sources: [] } })
-    const names = [...container.querySelectorAll('h3')].map(h => h.textContent)
+    const names = [...document.body.querySelectorAll('h3')].map(h => h.textContent)
     expect(names).toEqual(['Star', 'Plain'])
-    expect(container.textContent).toContain('Top pick')
-    const reason = container.querySelector('p.italic')
+    expect(document.body.textContent).toContain('Top pick')
+    const reason = document.body.querySelector('p.italic')
     expect(reason.textContent).toContain('Matches your history interest')
     expect(results).toEqual(copy)
   })
 
   it('shows city chips only for multi-city results', () => {
     render({ data: { results: [tour(), tour({ url: 'https://www.guruwalk.com/z' })], sources: [] } })
-    expect(container.querySelector('[data-testid="city-chip"]')).toBeNull()
+    expect(document.body.querySelector('[data-testid="city-chip"]')).toBeNull()
     render({ data: { results: [tour(), tour({ url: 'https://www.guruwalk.com/z', city: 'Madrid' })], sources: [] } })
-    expect(container.querySelectorAll('[data-testid="city-chip"]').length).toBe(2)
+    expect(document.body.querySelectorAll('[data-testid="city-chip"]').length).toBe(2)
   })
 
   it('Add toggles selection via onSelect', () => {
     const onSelect = vi.fn()
     const t = tour()
     render({ data: { results: [t], sources: [] }, onSelect })
-    const btn = container.querySelector('button')
+    const btn = document.body.querySelector('button')
     expect(btn.getAttribute('aria-label')).toContain(t.name)
     expect(btn.textContent).toContain('Add')
     act(() => btn.click())
     expect(onSelect).toHaveBeenCalledWith('walking_tours', t)
     render({ data: { results: [t], sources: [] }, onSelect, selections: { walking_tours: [{ url: t.url }] } })
-    expect(container.querySelector('button').textContent).toContain('Added')
+    expect(document.body.querySelector('button').textContent).toContain('Added')
   })
 
   it('"View details" opens the detail modal with a Book link to the tour', () => {
     const onSelect = vi.fn()
     const t = tour({ meeting_point: 'Plaça Reial', languages: ['English', 'Spanish'] })
     render({ data: { results: [t], sources: [] }, onSelect })
-    const detailsBtn = container.querySelector('[data-tid="results.tour.details"]')
+    const detailsBtn = document.body.querySelector('[data-tid="results.tour.details"]')
     expect(detailsBtn).not.toBeNull()
     act(() => detailsBtn.click())
-    const dialog = container.querySelector('[role="dialog"]')
+    const dialog = document.body.querySelector('[role="dialog"]')
     expect(dialog).not.toBeNull()
     expect(dialog.textContent).toContain(t.name)
     expect(dialog.textContent).toContain('Plaça Reial')
@@ -123,9 +123,9 @@ describe('WalkingToursSection', () => {
 
   it('error and empty states', () => {
     render({ data: { error: 'boom' } })
-    expect(container.textContent).toContain("Couldn't reach the walking-tour sites this time — the rest of your plan is unaffected.")
+    expect(document.body.textContent).toContain("Couldn't reach the walking-tour sites this time — the rest of your plan is unaffected.")
     render({ data: { results: [], sources: [] } })
-    expect(container.textContent).toContain('No free walking tours listed for this destination on GuruWalk, FreeTour.com, SANDEMANs or FreeWalkingTour.com.')
+    expect(document.body.textContent).toContain('No free walking tours listed for this destination on GuruWalk, FreeTour.com, SANDEMANs or FreeWalkingTour.com.')
   })
 
   it('lists searched sources with counts', () => {
@@ -134,8 +134,8 @@ describe('WalkingToursSection', () => {
       { provider: 'FreeTour.com', provider_key: 'freetour', city: 'Barcelona', url: 'https://www.freetour.com/barcelona', count: 7, status: 'ok' },
     ]
     render({ data: { results: [tour()], sources } })
-    expect(container.textContent).toContain('Searched: GuruWalk (10) · FreeTour.com (7)')
-    const a = [...container.querySelectorAll('a')].find(x => x.textContent.includes('GuruWalk (10)'))
+    expect(document.body.textContent).toContain('Searched: GuruWalk (10) · FreeTour.com (7)')
+    const a = [...document.body.querySelectorAll('a')].find(x => x.textContent.includes('GuruWalk (10)'))
     expect(a.getAttribute('href')).toBe('https://www.guruwalk.com/barcelona')
     expect(a.getAttribute('rel')).toContain('noopener')
   })
@@ -149,7 +149,7 @@ describe('WalkingToursSection', () => {
       tour({ name: 'Lisbon late', url: 'https://www.guruwalk.com/l3', city: 'Lisbon' }),
     ]
     render({ data: { results, sources: [] } })
-    const names = [...container.querySelectorAll('h3')].map(h => h.textContent)
+    const names = [...document.body.querySelectorAll('h3')].map(h => h.textContent)
     expect(names).toEqual(['Lisbon star', 'Lisbon plain', 'Lisbon late', 'Porto star', 'Porto plain'])
   })
 
@@ -160,7 +160,7 @@ describe('WalkingToursSection', () => {
       { provider: 'SANDEMANs NewEurope', provider_key: 'sandemans', city: 'Lisbon', url: 'https://www.neweuropetours.eu/sandemans-tours/lisbon/', count: 0, status: 'error' },
     ]
     render({ data: { results: [tour({ city: 'Lisbon' })], sources } })
-    const footer = container.querySelector('[data-testid="walking-tours-sources"]')
+    const footer = document.body.querySelector('[data-testid="walking-tours-sources"]')
     expect(footer.textContent).toContain('GuruWalk (10)')
     expect(footer.textContent).toContain('FreeTour.com (0)')
     expect(footer.textContent).toContain('SANDEMANs NewEurope (unavailable)')
@@ -176,7 +176,7 @@ describe('WalkingToursSection', () => {
     ]
     const results = [tour({ city: 'Lisbon' }), tour({ city: 'Porto', url: 'https://www.guruwalk.com/p' })]
     render({ data: { results, sources } })
-    const footer = container.querySelector('[data-testid="walking-tours-sources"]')
+    const footer = document.body.querySelector('[data-testid="walking-tours-sources"]')
     expect(footer.textContent).toContain('GuruWalk · Lisbon (10)')
     expect(footer.textContent).toContain('GuruWalk · Porto (0)')
     expect([...footer.querySelectorAll('a')].map(a => a.textContent)).toEqual(['GuruWalk · Lisbon (10)'])
@@ -197,24 +197,24 @@ describe('WalkingTourPlanRow', () => {
 
   it('links a safe url', () => {
     act(() => root.render(<WalkingTourPlanRow tour={tour()} onRemove={() => {}} />))
-    const a = container.querySelector('a')
+    const a = document.body.querySelector('a')
     expect(a.getAttribute('href')).toBe('https://www.guruwalk.com/walks/564-free-tour')
     expect(a.getAttribute('rel')).toContain('noopener')
   })
 
   it('renders no url text at all when the url is unsafe', () => {
     act(() => root.render(<WalkingTourPlanRow tour={tour({ url: 'javascript:alert(1)' })} onRemove={() => {}} />))
-    expect(container.querySelector('a')).toBeNull()
-    expect(container.textContent).not.toContain('javascript')
-    expect(container.textContent).toContain('Free Tour of the Old Town')
-    expect(container.textContent).toContain('GuruWalk')
+    expect(document.body.querySelector('a')).toBeNull()
+    expect(document.body.textContent).not.toContain('javascript')
+    expect(document.body.textContent).toContain('Free Tour of the Old Town')
+    expect(document.body.textContent).toContain('GuruWalk')
   })
 
   it('remove button calls onRemove with the tour', () => {
     const onRemove = vi.fn()
     const t = tour()
     act(() => root.render(<WalkingTourPlanRow tour={t} onRemove={onRemove} />))
-    act(() => container.querySelector('button').click())
+    act(() => document.body.querySelector('button').click())
     expect(onRemove).toHaveBeenCalledWith(t)
   })
 })

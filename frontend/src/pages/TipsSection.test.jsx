@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { TipsSection } from './ResultsPage'
@@ -11,6 +11,7 @@ const data = {
     { title: 'Carry small cash', body: 'Many stalls are cash-only.', category: 'Money', severity: 'info' },
     { title: 'Tap to ride', body: 'Get a transit card.', category: 'Money', severity: 'info' },
     { title: 'Dress modestly', body: 'Cover shoulders at temples.', category: 'Culture', severity: 'warning' },
+    { title: 'Tap water ok', body: 'Safe to drink.', category: 'Health', severity: 'info' },
   ],
 }
 
@@ -27,31 +28,88 @@ afterEach(() => {
 
 const render = (props = {}) =>
   act(() => root.render(<TipsSection data={data} selections={{ tips: [] }} onSelect={() => {}} {...props} />))
-const tabs = () => [...container.querySelectorAll('[data-tid="results.tips.tab"]')]
+const allChip = () => container.querySelector('[data-tid="results.tips.filter-all"]')
+const catChips = () => [...container.querySelectorAll('[data-tid="results.tips.filter"]')]
 const text = () => container.textContent
 const click = (el) => act(() => el.dispatchEvent(new MouseEvent('click', { bubbles: true })))
 
-describe('TipsSection — tabbed by category', () => {
-  it('renders one tab per category and shows only the active category, switching on click', () => {
+describe('TipsSection — multi-select category filter', () => {
+  it('renders an All chip plus one chip per category and shows all tips by default', () => {
     render()
-    const tabEls = tabs()
-    expect(tabEls.map((b) => b.textContent.replace(/\d+$/, ''))).toEqual(['Money', 'Culture'])
-    // First category active by default.
+    expect(allChip().getAttribute('aria-pressed')).toBe('true')
+    const chips = catChips()
+    expect(chips.map((b) => b.textContent.replace(/\d+$/, ''))).toEqual(['Money', 'Culture', 'Health'])
+    // All categories pressed=false by default (empty selection = show all).
+    expect(chips.every((b) => b.getAttribute('aria-pressed') === 'false')).toBe(true)
+    // Every tip is shown.
     expect(text()).toContain('Carry small cash')
-    expect(text()).toContain('Tap to ride')
-    expect(text()).not.toContain('Dress modestly')
-    expect(tabEls[0].getAttribute('aria-selected')).toBe('true')
-    // Switch to the second category.
-    click(tabEls[1])
-    const after = tabs()
-    expect(after[1].getAttribute('aria-selected')).toBe('true')
     expect(text()).toContain('Dress modestly')
-    expect(text()).not.toContain('Carry small cash')
+    expect(text()).toContain('Tap water ok')
   })
 
-  it('shows no tab row when there is a single category', () => {
+  it('narrows to a single selected category', () => {
+    render()
+    click(catChips()[1]) // Culture
+    expect(catChips()[1].getAttribute('aria-pressed')).toBe('true')
+    expect(allChip().getAttribute('aria-pressed')).toBe('false')
+    expect(text()).toContain('Dress modestly')
+    expect(text()).not.toContain('Carry small cash')
+    expect(text()).not.toContain('Tap water ok')
+  })
+
+  it('shows the union of multiple selected categories (multi-select)', () => {
+    render()
+    click(catChips()[0]) // Money
+    click(catChips()[2]) // Health
+    expect(catChips()[0].getAttribute('aria-pressed')).toBe('true')
+    expect(catChips()[2].getAttribute('aria-pressed')).toBe('true')
+    expect(text()).toContain('Carry small cash') // Money
+    expect(text()).toContain('Tap to ride') // Money
+    expect(text()).toContain('Tap water ok') // Health
+    expect(text()).not.toContain('Dress modestly') // Culture excluded
+  })
+
+  it('toggling a selected category off reverts to showing all', () => {
+    render()
+    const money = () => catChips()[0]
+    click(money())
+    expect(text()).not.toContain('Dress modestly')
+    click(money()) // toggle off → empty selection → show all
+    expect(allChip().getAttribute('aria-pressed')).toBe('true')
+    expect(text()).toContain('Dress modestly')
+  })
+
+  it('the All chip clears every selection', () => {
+    render()
+    click(catChips()[1])
+    expect(allChip().getAttribute('aria-pressed')).toBe('false')
+    click(allChip())
+    expect(allChip().getAttribute('aria-pressed')).toBe('true')
+    expect(catChips().every((b) => b.getAttribute('aria-pressed') === 'false')).toBe(true)
+    expect(text()).toContain('Dress modestly')
+    expect(text()).toContain('Carry small cash')
+  })
+
+  it('shows no filter row when there is a single category', () => {
     render({ data: { tips: [{ title: 'Solo tip', body: 'x', category: 'Money', severity: 'info' }] } })
-    expect(tabs().length).toBe(0)
+    expect(allChip()).toBeNull()
+    expect(catChips().length).toBe(0)
     expect(text()).toContain('Solo tip')
+  })
+
+  it('adds a tip to the plan via its per-item Add button', () => {
+    const onSelect = vi.fn()
+    render({ onSelect })
+    const addBtn = container.querySelector('[data-tid="results.tip.add"]')
+    expect(addBtn).not.toBeNull()
+    click(addBtn)
+    expect(onSelect).toHaveBeenCalledWith('tips', expect.objectContaining({ title: 'Carry small cash' }))
+  })
+
+  it('reflects a tip already in the plan as selected', () => {
+    render({ selections: { tips: [{ title: 'Carry small cash' }] } })
+    const addBtn = container.querySelector('[data-tid="results.tip.add"]')
+    // Selected tips render the "in plan" affordance (amber), not the add icon.
+    expect(addBtn.className).toContain('bg-amber-500')
   })
 })

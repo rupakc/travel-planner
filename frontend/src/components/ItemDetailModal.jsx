@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import {
   X, Plane, Hotel, MapPin, Footprints, PartyPopper, Package,
@@ -117,8 +118,12 @@ export default function ItemDetailModal({ open, content, isSelected, onAddToPlan
   const KindIcon = KIND_ICON[kind] || MapPin
   const showBook = isHttpUrl(bookingUrl)
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4">
+  // Render into a body-level portal so the overlay escapes any parent stacking
+  // context (result cards, transformed ancestors) and the app chrome. The app's
+  // FABs and bottom nav sit at z-50; overlays use the z-[100] "top layer" tier so
+  // they are always above chrome regardless of where the modal is invoked.
+  return createPortal(
+    <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4">
       {/* Backdrop */}
       <div
         className="absolute inset-0 bg-black/40 backdrop-blur-sm"
@@ -204,7 +209,8 @@ export default function ItemDetailModal({ open, content, isSelected, onAddToPlan
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 

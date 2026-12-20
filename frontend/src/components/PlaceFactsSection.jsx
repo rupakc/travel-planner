@@ -1,15 +1,14 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, Plus, Sparkles } from 'lucide-react'
+import { Check, Plus } from 'lucide-react'
 import { SourceLine } from './OfficialData'
 import { langAttr, quotedValue } from '../utils/placeFactText'
 
 /**
  * Place facts (docs/Place-Facts.md): five groups of facts about each
  * destination, its region and its country. Crawler facts show their source
- * (name, link, as-of, licence attribution); AI facts are labelled
- * "AI-suggested, not verified" and never carry a source or link. The crawler
- * writes no `fun` facts, so that group is AI-suggested. A crawler fact's
+ * (name, link, as-of, licence attribution); model-sourced facts carry no
+ * source or link and are shown without an origin tag. A crawler fact's
  * `lang` / `value_lang` (both optional) become `lang` attributes.
  *
  * The section is only rendered when the backend sent it (an older backend
@@ -70,7 +69,7 @@ export function FactText({ fact }) {
  * One fact kept in My Plan (drawer, plan view): a crawler fact keeps its
  * source link, as-of date and licence attribution.
  */
-export function SelectedFact({ fact, aiLabel, className = 'text-xs' }) {
+export function SelectedFact({ fact, className = 'text-xs' }) {
   if (!fact) return null
   const crawler = fact.origin === 'crawler'
   return (
@@ -79,9 +78,7 @@ export function SelectedFact({ fact, aiLabel, className = 'text-xs' }) {
         {fact.place && <span className="font-medium not-italic">{fact.place}: </span>}
         <FactText fact={fact} />
       </p>
-      {crawler && fact.citation
-        ? <SourceLine source={fact.citation} className="mt-0.5" />
-        : !crawler && <p className="text-[10px] text-amber-700 mt-0.5">{aiLabel}</p>}
+      {crawler && fact.citation && <SourceLine source={fact.citation} className="mt-0.5" />}
     </>
   )
 }
@@ -94,11 +91,7 @@ function FactCard({ fact, place, selected, onSelect }) {
       <p className="text-sm text-gray-800"><FactText fact={fact} /></p>
       <div className="flex flex-wrap items-center justify-between gap-2 mt-1.5">
         <div className="min-w-0 flex-1">
-          {ai ? (
-            <span className="inline-flex items-center gap-1 text-[11px] font-medium px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200" data-testid="fact-ai-label">
-              <Sparkles size={10} aria-hidden="true" /> {t('facts.aiLabel')}
-            </span>
-          ) : (
+          {!ai && (
             <>
               <SourceLine source={fact.citation} />
               {fact.machine_translated && <p className="text-[11px] text-gray-400">{t('facts.machineTranslated')}</p>}
@@ -159,9 +152,6 @@ export default function PlaceFactsSection({ data, selections, onSelect }) {
             selected={selectedIds.has(factSelection(f, place).id)} onSelect={onSelect} />
         ))}
       </ul>
-      {facts.some(f => f.origin !== 'crawler') && (
-        <p className="text-[11px] text-gray-500">{t('facts.aiNote')}</p>
-      )}
     </div>
   )
 }
