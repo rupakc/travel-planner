@@ -13,13 +13,12 @@ import LanguagePicker from './LanguagePicker'
 import ThemeToggle from './ThemeToggle'
 import GameNavChip from '../game/GameNavChip'
 import AccountMenu from '../account/AccountMenu'
-import { Search, MessageCircle, Settings, ShieldCheck, Menu, X, Plane, BellRing, MapPin, Luggage, Compass, Trophy, CircleUser, Lightbulb } from 'lucide-react'
+import { Search, Settings, ShieldCheck, Menu, X, Plane, BellRing, MapPin, Luggage, Compass, Trophy, CircleUser, Lightbulb } from 'lucide-react'
 
 // `key` names the label (`common:nav.<key>`) and the telemetry id; `tour`
 // is the stable onboarding-tour anchor, independent of the UI language.
 const BASE_TABS = [
   { path: '/',            key: 'search',      tour: 'search',      icon: Search },
-  { path: '/chat',        key: 'chat',        tour: 'chat',        icon: MessageCircle },
   { path: '/nearby',      key: 'nearby',      tour: 'near-me',     icon: MapPin },
   { path: '/alerts',      key: 'alerts',      tour: 'alerts',      icon: BellRing },
   { path: '/preferences', key: 'preferences', tour: 'preferences', icon: Settings },
@@ -34,6 +33,7 @@ const JOURNEY_TABS = [
   { path: '/trips',   key: 'trips',   tour: 'trips',   icon: Luggage },
   { path: '/explore', key: 'explore', tour: 'explore', icon: Compass },
   { path: '/alerts',  key: 'alerts',  tour: 'alerts',  icon: BellRing },
+  { path: '/nearby',  key: 'nearby',  tour: 'near-me', icon: MapPin },
   { path: '/play',    key: 'play',    tour: 'play',    icon: Trophy },
   { path: '/you',     key: 'you',     tour: 'you',     icon: CircleUser },
 ]

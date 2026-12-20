@@ -550,18 +550,6 @@ export default function SearchPage() {
               className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all shrink-0 snap-start min-h-[44px] inline-flex items-center justify-center ${mode === 'import' ? 'bg-white shadow text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}>
               {journeyOn ? tx('modes.import') : t('modes.import')}
             </button>
-            {journeyOn && (
-              <>
-                <button type="button" data-tid="search.mode-chat" onClick={() => navigate('/chat')}
-                  className="px-4 py-1.5 rounded-lg text-sm font-medium transition-all shrink-0 snap-start min-h-[44px] inline-flex items-center justify-center text-gray-500 hover:text-gray-700">
-                  {tx('modes.chat')}
-                </button>
-                <button type="button" data-tid="search.mode-nearby" onClick={() => navigate('/nearby')}
-                  className="px-4 py-1.5 rounded-lg text-sm font-medium transition-all shrink-0 snap-start min-h-[44px] inline-flex items-center justify-center text-gray-500 hover:text-gray-700">
-                  {tx('modes.nearby')}
-                </button>
-              </>
-            )}
           </div>
 
           {mode === 'import' && (importPreview ? (

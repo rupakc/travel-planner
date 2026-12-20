@@ -68,14 +68,12 @@ describe('SearchPage explore entry', () => {
     expect(q('search.tour-start')).not.toBeNull()
   })
 
-  it('journey on: Chat chip goes to /chat, Near me to /nearby', async () => {
+  it('journey on: no Chat or Near me chips (Chat folded into the co-pilot, Near me a top-level tab)', async () => {
     journey.enabled = true
     await mount()
     expect(container.querySelector('h1').textContent).toBe('Explore')
-    await act(async () => q('search.mode-chat').click())
-    expect(here.pathname).toBe('/chat')
-    await act(async () => q('search.mode-nearby').click())
-    expect(here.pathname).toBe('/nearby')
+    expect(q('search.mode-chat')).toBeNull()
+    expect(q('search.mode-nearby')).toBeNull()
   })
 
   it('prefill sets the destination', async () => {

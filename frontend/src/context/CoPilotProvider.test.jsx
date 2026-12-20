@@ -44,8 +44,20 @@ describe('floating launcher stacking (co-pilot vs My Plan / Feedback)', () => {
     expect(provider).toMatch(/launcherOffset/)
   })
 
-  it('hides the launcher on the full Chat page (redundant + its own plan pill lives there)', () => {
-    expect(provider).toMatch(/onChatPage\s*=\s*location\.pathname\s*===\s*'\/chat'/)
-    expect(provider).toMatch(/!isOpen && !onChatPage/)
+  it('hides the launcher while the drawer or the full co-pilot view is open (each owns its own controls)', () => {
+    // Chat is no longer a route; the launcher hides when the drawer (isOpen) or the
+    // full-screen co-pilot (expanded) is open, since both own their own plan pill/input.
+    expect(provider).not.toMatch(/onChatPage/)
+    expect(provider).not.toMatch(/'\/chat'/)
+    expect(provider).toMatch(/!isOpen && !expanded/)
+  })
+
+  it('expand opens the full-screen co-pilot overlay (ChatPage) instead of navigating to /chat', () => {
+    // The expanded view is a body-portal overlay at z-[100] above all chrome, and it
+    // mounts the full ChatPage — no navigation, no /chat route.
+    expect(provider).toMatch(/onExpand=\{openExpanded\}/)
+    expect(provider).toMatch(/z-\[100\]/)
+    expect(provider).toMatch(/<ChatPage embedded seed=\{expandSeed\}/)
+    expect(provider).not.toMatch(/navigate\(/)
   })
 })

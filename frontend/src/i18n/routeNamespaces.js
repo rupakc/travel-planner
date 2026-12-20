@@ -4,7 +4,8 @@
 //  - EAGER_NS, the core every screen may touch;
 //  - SHELL_NS, what renders outside I18nRouteGate at first paint: the shell
 //    (NavBar, account menu, footer, FeedbackWidget, alerts, game toasts,
-//    banners), the always-mounted SearchTab (Search + Results) and ChatPage,
+//    banners), the always-mounted SearchTab (Search + Results) and the
+//    co-pilot's full-screen ChatPage view (CoPilotProvider, shown on any page),
 //    the routes outside the Layout (login, sign-up, share, onboarding), and the
 //    pieces Phase 2 adds to those (Explore header, the drawer's completeness
 //    meter, the coach marks).
@@ -37,7 +38,6 @@ const ROUTES = {
   '/': ['trips'],
   '/trips': ['trips'],
   '/explore': ['explore'],
-  '/chat': ['chat'],
   '/nearby': ['nearbyTrip'],
   // Phase 3 alerts 2.0 namespaces: all bundled (the drop moment, quick watch and suggestions
   // render outside the gate), listed here so the page names what it renders.

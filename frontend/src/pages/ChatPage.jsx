@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo, useContext } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../context/AuthContext'
 import { fmtDate as fmtLocaleDate, fmtNumber } from '../i18n/format'
@@ -1179,7 +1179,11 @@ function MessageActions({ content, onRetry, isError }) {
 
 // ─── Main ChatPage ───────────────────────────────────────────────────────────
 
-export default function ChatPage() {
+// Rendered as the co-pilot's full-screen expanded view (owned by CoPilotProvider),
+// never as its own route. `embedded` makes it fill the overlay (the overlay, not a
+// NavBar, provides the top chrome); `seed` ({ prompt, nonce }) sends a one-off
+// prompt once per nonce when the co-pilot hands off a conversation.
+export default function ChatPage({ embedded = false, seed = null } = {}) {
   const { t } = useTranslation('chat')
   const { user, token } = useAuth()
   const [messages, setMessages] = useState([])
@@ -1210,7 +1214,6 @@ export default function ChatPage() {
   const messagesEndRef = useRef(null)
   const inputRef = useRef(null)
 
-  const location = useLocation()
   const navigate = useNavigate()
 
   const scrollToBottom = useCallback(() => {
@@ -1219,14 +1222,6 @@ export default function ChatPage() {
 
   useEffect(() => { scrollToBottom() }, [messages, scrollToBottom])
   useEffect(() => { inputRef.current?.focus() }, [])
-
-  // When the user navigates back to the chat tab, scroll to bottom and refocus input
-  useEffect(() => {
-    if (location.pathname === '/chat') {
-      scrollToBottom()
-      inputRef.current?.focus()
-    }
-  }, [location.pathname, scrollToBottom])
 
   // Restore chat history from localStorage on mount
   useEffect(() => {
@@ -1600,19 +1595,16 @@ export default function ChatPage() {
     stopRef.current = cleanup
   }, [messages, isStreaming, token, sessionContext, t])
 
-  // Co-pilot hand-off: when the workspace opens chat with a prefilled prompt
-  // (navigation state { coPilotPrompt }), send it once, then clear the state so
-  // a refresh or back-navigation doesn't resend it.
-  const coPilotSentRef = useRef(false)
+  // Co-pilot hand-off: when the co-pilot's drawer expands into this full view it
+  // passes a one-off `seed` ({ prompt, nonce }); send it once per nonce. The nonce
+  // guard stops the prompt being re-sent on unrelated re-renders.
+  const seedNonceRef = useRef(null)
   useEffect(() => {
-    if (coPilotSentRef.current) return
-    const prompt = location.state?.coPilotPrompt
-    if (typeof prompt === 'string' && prompt.trim()) {
-      coPilotSentRef.current = true
-      navigate('.', { replace: true, state: null })
-      sendMessage(prompt)
+    if (seed && seed.prompt && seed.nonce !== seedNonceRef.current) {
+      seedNonceRef.current = seed.nonce
+      sendMessage(seed.prompt)
     }
-  }, [location.state, sendMessage, navigate])
+  }, [seed, sendMessage])
 
   const handleStop = () => {
     if (stopRef.current) {
@@ -1641,7 +1633,7 @@ export default function ChatPage() {
 
   return (
     <ActivityTripContext.Provider value={activityTrip}>
-    <div className="flex flex-col h-[calc(100vh-3.5rem)] bg-gradient-to-br from-sky-50 via-white to-teal-50">
+    <div className={`flex flex-col bg-gradient-to-br from-sky-50 via-white to-teal-50 ${embedded ? 'h-full' : 'h-[calc(100vh-3.5rem)]'}`}>
       <div className="flex-1 overflow-y-auto">
         {isEmpty ? (
           <div className="flex flex-col items-center justify-center h-full px-4">

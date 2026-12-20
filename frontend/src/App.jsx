@@ -10,7 +10,6 @@ import { loginPathFor } from './utils/returnPath'
 import { track } from './utils/analytics'
 import SearchPage          from './pages/SearchPage'
 import ResultsPage         from './pages/ResultsPage'
-import ChatPage            from './pages/ChatPage'
 import PreferencesPage     from './pages/PreferencesPage'
 import LoginPage           from './pages/LoginPage'
 import ChangePasswordPage  from './pages/ChangePasswordPage'
@@ -89,11 +88,11 @@ function SearchTab() {
 }
 
 const PATH_LABEL = {
-  '/': 'search', '/chat': 'chat', '/nearby': 'nearby', '/preferences': 'preferences', '/alerts': 'alerts',
+  '/': 'search', '/nearby': 'nearby', '/preferences': 'preferences', '/alerts': 'alerts',
   '/admin': 'admin', '/account': 'account',
   '/trips': 'trips', '/explore': 'explore', '/play': 'play', '/you': 'you',
 }
-const CLASSIC_PATHS = new Set(['/', '/chat', '/nearby', '/preferences', '/alerts', '/admin', '/account'])
+const CLASSIC_PATHS = new Set(['/', '/nearby', '/preferences', '/alerts', '/admin', '/account'])
 const JOURNEY_PATHS = new Set(['/trips', '/explore', '/play', '/you'])
 
 // The journey-only paths: /trips, /explore, /play, /you and /trips/<id>(/<tab>).
@@ -185,9 +184,9 @@ function Layout() {
         <OnboardingGate />
         {journeyOn && <JourneyCoach visible />}
         <FeedbackWidget />
-        {/* SearchTab and ChatPage are always in the DOM — navigating away never unmounts them */}
+        {/* SearchTab is always in the DOM — navigating away never unmounts it.
+            Chat lives in the co-pilot's full-screen view (CoPilotProvider), not here. */}
         <div style={{ display: showSearch ? 'block' : 'none' }}><SearchTab /></div>
-        <div style={{ display: path === '/chat' ? 'block' : 'none' }}><ChatPage /></div>
         <I18nRouteGate pathname={path}>
           {path === '/preferences' && <PreferencesPage />}
           {path === '/alerts'      && <AlertsPage />}
