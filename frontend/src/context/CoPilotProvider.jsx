@@ -74,7 +74,10 @@ export default function CoPilotProvider({ children }) {
             // Right edge aligns with both the My Plan pill and (opposite corner) the
             // Feedback pill (right-6). The vertical offset is `launcherOffset`:
             // above My Plan on the Results view, at the Feedback level everywhere else.
-            className={`fixed ${launcherOffset} right-6 z-30 flex items-center gap-2 rounded-full bg-teal-700 px-4 py-2.5 text-white shadow-lg transition-colors hover:bg-teal-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-400`}
+            // h-10 matches the Feedback pill's height so the two launchers sit on exactly the
+            // same level (same bottom offset + same height → aligned centres) at every width,
+            // including mobile where Feedback is icon-only.
+            className={`fixed ${launcherOffset} right-6 z-30 flex h-10 items-center gap-2 rounded-full bg-teal-700 px-4 text-white shadow-lg transition-colors hover:bg-teal-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-400`}
           >
             <Sparkles size={16} aria-hidden="true" />
             <span className="text-sm font-semibold">{t('page.copilot.title')}</span>
