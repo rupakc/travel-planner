@@ -1,3 +1,4 @@
+import asyncio
 from datetime import date, timedelta
 
 import httpx
@@ -46,9 +47,33 @@ class WeatherAgent(BaseAgent):
         ret = request.return_date or (dep + timedelta(days=7))
         days_out = (dep - date.today()).days
 
-        if request.is_multi_city:
-            return await self._run_multi_city(request, days_out)
+        # Seasonal travel advice (best time to visit, how the season trends) is
+        # produced alongside the forecast so it is shown whatever the forecast
+        # source — Open-Meteo gives no advice. Guarded so unit tests that build
+        # the agent without a definition (and so cannot call the model) skip it.
+        advice_task = None
+        if getattr(self, "definition", None) is not None:
+            advice_task = asyncio.create_task(self._advice(request))
 
+        if request.is_multi_city:
+            result = await self._run_multi_city(request, days_out)
+        else:
+            result = await self._run_single(request, dep, ret, days_out)
+
+        if advice_task is not None:
+            try:
+                advice = await advice_task
+            except Exception:  # advice is best-effort; never fail the forecast
+                advice = None
+            if advice:
+                key = "advice_by_city" if request.is_multi_city else "advice"
+                result[key] = advice
+
+        return result
+
+    async def _run_single(
+        self, request: TravelSearchRequest, dep: date, ret: date, days_out: int
+    ) -> dict:
         # Strip country suffix — "Tokyo, Japan" → "tokyo"
         city_key = request.destination.lower().strip().split(",")[0].strip()
         coords = CITY_COORDS.get(city_key)
@@ -59,6 +84,47 @@ class WeatherAgent(BaseAgent):
                 return result
 
         return await self._llm_estimate(request, dep, ret)
+
+    async def _advice(self, request: TravelSearchRequest) -> dict | None:
+        """General seasonal travel advice per destination (best time to visit,
+        preceding/succeeding months, this-time-of-year summary). Returns the
+        advice object for single-city trips, a ``{city: advice}`` map for
+        multi-city, or ``None`` on any failure."""
+        dep = request.departure_date
+        ret = request.return_date or (dep + timedelta(days=7))
+        if request.is_multi_city:
+            cities = "\n".join(f"- {c}" for c in (request.destinations or []))
+            prompt = (
+                "Give general seasonal travel advice for EACH destination "
+                f"below (trip dates {dep} to {ret}):\n{cities}\n"
+                'Return {"advice_by_city": {"<city exactly as listed>": '
+                '{"seasonal": ..., "adjacent": ..., "best_time": ...}}} and '
+                "nothing else. Do NOT return a day-by-day forecast."
+            )
+        else:
+            prompt = (
+                f"Give general seasonal travel advice for {request.destination} "
+                f"for a trip from {dep} to {ret}. Return "
+                '{"advice": {"seasonal": ..., "adjacent": ..., "best_time": ...}} '
+                "and nothing else. Do NOT return a day-by-day forecast."
+            )
+
+        result = await self.execute(prompt, **locale_kw(request))
+        if not isinstance(result, dict) or result.get("error"):
+            return None
+
+        if request.is_multi_city:
+            by_city = result.get("advice_by_city")
+            return by_city if isinstance(by_city, dict) and by_city else None
+
+        advice = result.get("advice")
+        if not isinstance(advice, dict):
+            # Tolerate a model that returned the three fields at top level.
+            advice = {k: result.get(k) for k in ("seasonal", "adjacent", "best_time")}
+        advice = {
+            k: v for k, v in advice.items() if k in ("seasonal", "adjacent", "best_time") and v
+        }
+        return advice or None
 
     async def _run_multi_city(
         self, request: TravelSearchRequest, days_out: int
