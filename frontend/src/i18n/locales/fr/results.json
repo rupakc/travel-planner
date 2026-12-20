@@ -384,7 +384,20 @@
     "sourceN": "Source {{n}}"
   },
   "confidence": {
-    "title": "Score de facilité de voyage"
+    "title": "Score de facilité de voyage",
+    "overall": "Facilité globale du voyage",
+    "perDestination": "Par destination",
+    "weightPct": "{{pct}} % de la note",
+    "tip": "Conseil",
+    "methodology": "Comment ce score est calculé",
+    "formula": "Formule",
+    "thresholds": "Seuils de notation",
+    "unknownDestinations": "Pas encore évalué : {{list}}",
+    "grade": {
+      "green": "Facile",
+      "amber": "Modéré",
+      "red": "Difficile"
+    }
   },
   "pricing": {
     "now": "Auj.",

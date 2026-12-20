@@ -142,7 +142,10 @@
       "disclaimer": "Allgemeine Hinweise für deine Route – bestätige die genauen Freigrenzen und Gebühren bei deiner Airline.",
       "carryOn": "Handgepäck",
       "checked": "Aufgegebenes Gepäck",
-      "airlines": "Basierend auf: {{airlines}}"
+      "airlines": "Basierend auf: {{airlines}}",
+      "sourcesTitle": "Quellen",
+      "sourceAirline": "Fluggesellschaft",
+      "sourceAuthority": "Behörde"
     }
   },
   "page": {

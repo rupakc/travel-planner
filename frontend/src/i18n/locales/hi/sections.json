@@ -142,7 +142,10 @@
       "disclaimer": "आपके मार्ग के लिए सामान्य मार्गदर्शन — सटीक सीमा और शुल्क अपनी एयरलाइन से पुष्टि करें।",
       "carryOn": "केबिन बैग",
       "checked": "चेक-इन सामान",
-      "airlines": "आधार: {{airlines}}"
+      "airlines": "आधार: {{airlines}}",
+      "sourcesTitle": "स्रोत",
+      "sourceAirline": "एयरलाइन",
+      "sourceAuthority": "आधिकारिक"
     }
   },
   "page": {

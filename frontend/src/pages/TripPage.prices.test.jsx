@@ -4,7 +4,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 
-const v2 = vi.hoisted(() => ({ on: true, livePrices: true }))
+const v2 = vi.hoisted(() => ({ on: true, livePrices: true, get canCreate() { return this.on && this.livePrices } }))
 const api = vi.hoisted(() => ({
   listFareWatches: vi.fn(), listPriceWatches: vi.fn(), getStory: vi.fn(),
 }))

@@ -145,7 +145,10 @@
       "disclaimer": "Indications générales pour votre itinéraire — confirmez les franchises et frais exacts auprès de votre compagnie.",
       "carryOn": "Bagage à main",
       "checked": "Bagage en soute",
-      "airlines": "D'après : {{airlines}}"
+      "airlines": "D'après : {{airlines}}",
+      "sourcesTitle": "Sources",
+      "sourceAirline": "Compagnie",
+      "sourceAuthority": "Officiel"
     }
   },
   "page": {

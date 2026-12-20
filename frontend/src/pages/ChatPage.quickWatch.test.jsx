@@ -4,7 +4,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 
-const v2 = vi.hoisted(() => ({ on: true, livePrices: true }))
+const v2 = vi.hoisted(() => ({ on: true, livePrices: true, get canCreate() { return this.on && this.livePrices } }))
 vi.mock('../hooks/useAlertsV2', () => ({ useAlertsV2: () => v2 }))
 vi.mock('../hooks/useAirportCities', () => ({ useAirportCities: () => (c) => c }))
 vi.mock('../components/alerts/WatchHotelButton', () => ({ default: () => <span data-testid="classic-hotel" /> }))

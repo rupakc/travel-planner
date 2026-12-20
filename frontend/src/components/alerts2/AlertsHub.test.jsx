@@ -67,6 +67,8 @@ describe('Alerts hub header', () => {
     const b = q('alerts.live-paused')
     expect(b.textContent).toContain('Live checks paused')
     expect(b.textContent).toContain('each shows when it was checked')
+    // The live-prices-off state explains that all four kinds can be watched once enabled
+    expect(b.textContent).toContain('once live pricing is turned on')
     state.live = true
     await header()
     expect(q('alerts.live-paused')).toBeNull()

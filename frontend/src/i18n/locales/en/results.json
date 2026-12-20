@@ -377,7 +377,20 @@
     "sourceN": "Source {{n}}"
   },
   "confidence": {
-    "title": "Travel Ease Score"
+    "title": "Travel Ease Score",
+    "overall": "Overall trip ease",
+    "perDestination": "By destination",
+    "weightPct": "{{pct}}% of score",
+    "tip": "Tip",
+    "methodology": "How this score works",
+    "formula": "Formula",
+    "thresholds": "Grade thresholds",
+    "unknownDestinations": "Not yet rated: {{list}}",
+    "grade": {
+      "green": "Easy",
+      "amber": "Moderate",
+      "red": "Challenging"
+    }
   },
   "pricing": {
     "now": "Now",

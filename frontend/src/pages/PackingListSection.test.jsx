@@ -110,4 +110,57 @@ describe('PackingListSection — baggage guidance', () => {
     render()
     expect(text()).not.toContain('Baggage guidance')
   })
+
+  const anchors = () => [...container.querySelectorAll('[data-tid="packing.baggage.source"]')]
+
+  it('renders baggage.sources as external trust links with safe rel/target and correct href', () => {
+    const withSources = {
+      ...withBaggage,
+      baggage: {
+        ...withBaggage.baggage,
+        sources: [
+          { label: 'All Nippon Airways — baggage policy', url: 'https://www.ana.co.jp/en/', kind: 'airline' },
+          { label: 'IATA — passenger baggage information', url: 'https://www.iata.org/en/youandiata/travelers/baggage/', kind: 'authority' },
+        ],
+      },
+    }
+    render({ data: withSources })
+    expect(text()).toContain('Sources')
+    const links = anchors()
+    expect(links.length).toBe(2)
+    expect(links[0].getAttribute('href')).toBe('https://www.ana.co.jp/en/')
+    expect(links[0].getAttribute('target')).toBe('_blank')
+    expect(links[0].getAttribute('rel')).toBe('noopener noreferrer')
+    expect(links[0].textContent).toContain('All Nippon Airways — baggage policy')
+    expect(links[1].getAttribute('href')).toBe('https://www.iata.org/en/youandiata/travelers/baggage/')
+    // airline vs authority are labelled distinctly (not colour-only)
+    expect(links[0].textContent).toContain('Airline')
+    expect(links[1].textContent).toContain('Authority')
+  })
+
+  it('drops non-http(s) or malformed source entries and never fabricates a link', () => {
+    const withBadSources = {
+      ...withBaggage,
+      baggage: {
+        ...withBaggage.baggage,
+        sources: [
+          { label: 'Evil', url: 'javascript:alert(1)', kind: 'airline' },
+          { label: 'No url', kind: 'authority' },
+          { label: 'Good', url: 'https://example.com/baggage', kind: 'authority' },
+        ],
+      },
+    }
+    render({ data: withBadSources })
+    const links = anchors()
+    expect(links.length).toBe(1)
+    expect(links[0].getAttribute('href')).toBe('https://example.com/baggage')
+    expect(text()).not.toContain('javascript:')
+  })
+
+  it('renders no Sources list when the backend omits baggage.sources (old backend)', () => {
+    render({ data: withBaggage })
+    expect(text()).toContain('Baggage guidance')
+    expect(anchors().length).toBe(0)
+    expect(text()).not.toContain('Sources')
+  })
 })

@@ -145,7 +145,10 @@
       "disclaimer": "Orientación general para tu ruta: confirma las franquicias y tarifas exactas con tu aerolínea.",
       "carryOn": "Equipaje de mano",
       "checked": "Equipaje facturado",
-      "airlines": "Según: {{airlines}}"
+      "airlines": "Según: {{airlines}}",
+      "sourcesTitle": "Fuentes",
+      "sourceAirline": "Aerolínea",
+      "sourceAuthority": "Oficial"
     }
   },
   "page": {

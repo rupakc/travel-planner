@@ -2127,59 +2127,202 @@ export function ForexSection({ data }) {
 
 // ─── Confidence Banner ────────────────────────────────────────────────────────
 
+const CONFIDENCE_GRADE_COLORS = {
+  green: { bg: 'bg-green-50', border: 'border-green-200', text: 'text-green-800', score: 'text-green-700', bar: 'bg-green-500', badge: 'bg-green-100 text-green-800' },
+  amber: { bg: 'bg-amber-50', border: 'border-amber-200', text: 'text-amber-800', score: 'text-amber-700', bar: 'bg-amber-400', badge: 'bg-amber-100 text-amber-800' },
+  red:   { bg: 'bg-red-50',   border: 'border-red-200',   text: 'text-red-800',   score: 'text-red-700',   bar: 'bg-red-500',  badge: 'bg-red-100 text-red-800' },
+}
+const confidenceColors = (grade) => CONFIDENCE_GRADE_COLORS[grade] || CONFIDENCE_GRADE_COLORS.amber
+
+// Compact factor chip — label + score + mini bar. Legible and non-overlapping
+// from 320px up (full-width cells in a responsive grid, text wraps, score pinned).
+function ConfidenceFactor({ sub, colors }) {
+  const max = sub.max || 20
+  const pct = Math.max(0, Math.min(100, (sub.score / max) * 100))
+  return (
+    <div className="rounded-lg bg-white border border-gray-200 px-2.5 py-2">
+      <div className="flex items-start justify-between gap-1.5">
+        <span className="text-[11px] font-medium text-gray-600 leading-tight">{sub.label}</span>
+        <span className={`text-xs font-bold ${colors.score} shrink-0`}>{sub.score}<span className="font-normal text-gray-400">/{max}</span></span>
+      </div>
+      <div className="mt-1.5 h-1 bg-gray-200 rounded-full overflow-hidden">
+        <div className={`h-full ${colors.bar} rounded-full`} style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  )
+}
+
+// Expanded per-factor explanation: weight %, note, "why" rationale and an
+// actionable tip. `weight`/`why`/`tip` are feature-detected (old backend omits
+// them → that part is simply not rendered).
+function ConfidenceFactorDetail({ sub, colors }) {
+  const { t } = useTranslation('results')
+  const max = sub.max || 20
+  const pct = Math.max(0, Math.min(100, (sub.score / max) * 100))
+  const hasWeight = typeof sub.weight === 'number'
+  return (
+    <div className="rounded-lg border border-gray-200 bg-white p-3">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+          <span className="text-xs font-semibold text-gray-700">{sub.label}</span>
+          {hasWeight && (
+            <span className="text-[10px] font-medium text-gray-500 bg-gray-100 rounded-full px-1.5 py-0.5 shrink-0">
+              {t('confidence.weightPct', { pct: Math.round(sub.weight * 100) })}
+            </span>
+          )}
+        </div>
+        <span className={`text-xs font-bold ${colors.score} shrink-0`}>{sub.score}/{max}</span>
+      </div>
+      <div className="mt-1.5 h-1.5 bg-gray-200 rounded-full overflow-hidden">
+        <div className={`h-full ${colors.bar} rounded-full`} style={{ width: `${pct}%` }} />
+      </div>
+      {sub.note && <p className="mt-2 text-xs text-gray-600 leading-relaxed">{sub.note}</p>}
+      {sub.why && <p className="mt-1 text-[11px] text-gray-400 leading-relaxed italic">{sub.why}</p>}
+      {sub.tip && (
+        <p className="mt-2 flex items-start gap-1.5 text-[11px] text-teal-800 bg-teal-50 border border-teal-100 rounded-lg px-2 py-1.5">
+          <Lightbulb size={12} className="mt-0.5 shrink-0 text-teal-600" aria-hidden="true" />
+          <span><span className="font-semibold">{t('confidence.tip')}:</span> {sub.tip}</span>
+        </p>
+      )}
+    </div>
+  )
+}
+
 export function ConfidenceBanner({ data }) {
   const { t } = useTranslation('results')
   const [expanded, setExpanded] = useState(false)
   if (!data) return null
 
-  const gradeColors = {
-    green: { bg: 'bg-green-50', border: 'border-green-200', text: 'text-green-800', score: 'text-green-700', bar: 'bg-green-500' },
-    amber: { bg: 'bg-amber-50', border: 'border-amber-200', text: 'text-amber-800', score: 'text-amber-700', bar: 'bg-amber-400' },
-    red:   { bg: 'bg-red-50',   border: 'border-red-200',   text: 'text-red-800',   score: 'text-red-700',   bar: 'bg-red-500' },
-  }
-  const c = gradeColors[data.grade] || gradeColors.amber
+  const colors = confidenceColors(data.grade)
   const subScores = Object.values(data.sub_scores || {})
 
+  // Feature-detect the new multi-destination contract. Old backend (and the new
+  // single-destination case) fall back to the single-destination view built from
+  // the top-level fields — unchanged meaning, no crash.
+  const perDest = Array.isArray(data.destinations) ? data.destinations : []
+  const isMulti = perDest.length > 1 && data.overall && typeof data.overall.total === 'number'
+  const methodology = data.methodology && typeof data.methodology === 'object' ? data.methodology : null
+  const unknown = Array.isArray(data.unknown_destinations)
+    ? data.unknown_destinations.filter(d => typeof d === 'string' && d.trim())
+    : []
+
   return (
-    <div className={`rounded-xl border ${c.bg} ${c.border} px-4 py-3 mb-4`}>
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        {/* Score circle */}
-        <div className="flex items-center gap-3">
-          <div className={`w-12 h-12 rounded-full border-2 ${c.border} flex items-center justify-center shrink-0`}>
-            <span className={`text-lg font-bold ${c.score}`}>{data.total}</span>
-          </div>
-          <div>
-            <p className={`text-sm font-semibold ${c.text}`}>{t('confidence.title')}</p>
-            <p className="text-xs text-gray-500">{data.destination}</p>
-          </div>
+    <div className={`rounded-xl border ${colors.bg} ${colors.border} p-4 mb-4`}>
+      {/* Top row: score circle + title + grade badge. Always its own row so it
+          never collides with the factors or the toggle at any width. */}
+      <div className="flex items-center gap-3">
+        <div className={`w-12 h-12 rounded-full border-2 ${colors.border} bg-white/60 flex items-center justify-center shrink-0`}>
+          <span className={`text-lg font-bold ${colors.score}`}>{data.total}</span>
         </div>
-        {/* Mini sub-score pills */}
-        <div className="flex flex-wrap gap-1.5 flex-1 min-w-0">
-          {subScores.map(s => (
-            <div key={s.label} className="flex items-center gap-1 bg-white rounded-full border border-gray-200 px-2 py-0.5">
-              <span className="text-xs text-gray-600">{s.label}</span>
-              <span className={`text-xs font-semibold ${c.score}`}>{s.score}/{s.max}</span>
-            </div>
-          ))}
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2 flex-wrap">
+            <p className={`text-sm font-semibold ${colors.text}`}>
+              {isMulti ? t('confidence.overall') : t('confidence.title')}
+            </p>
+            <span className={`text-[10px] font-semibold uppercase tracking-wide rounded-full px-2 py-0.5 ${colors.badge}`}>
+              {t(`confidence.grade.${data.grade}`, { defaultValue: data.grade })}
+            </span>
+          </div>
+          <p className="text-xs text-gray-500 truncate">{data.destination}</p>
         </div>
-        <button onClick={() => setExpanded(e => !e)} data-tid="results.confidence.toggle" className="text-xs text-gray-500 hover:text-gray-700 whitespace-nowrap shrink-0">
-          {expanded ? t('toggle.less') : t('toggle.details')}
-        </button>
       </div>
 
+      {/* Factors: full-width responsive grid stacked below the title. Two columns
+          on the smallest phones, more as width allows — never overlapping. */}
+      <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2">
+        {subScores.map(s => <ConfidenceFactor key={s.label} sub={s} colors={colors} />)}
+      </div>
+
+      {/* Details toggle: its own full-width row, clearly separated. */}
+      <button
+        onClick={() => setExpanded(e => !e)}
+        data-tid="results.confidence.toggle"
+        aria-expanded={expanded}
+        className="mt-3 w-full flex items-center justify-center gap-1 rounded-lg border border-gray-200 bg-white/60 py-1.5 text-xs font-medium text-gray-600 hover:bg-white hover:text-gray-800 transition-colors"
+      >
+        {expanded ? t('toggle.less') : t('toggle.details')}
+      </button>
+
       {expanded && (
-        <div className="mt-3 space-y-2 border-t border-gray-200 pt-3">
-          {subScores.map(s => (
-            <div key={s.label} className="flex items-start gap-3">
-              <div className="w-28 shrink-0">
-                <p className="text-xs font-medium text-gray-700">{s.label}</p>
-                <div className="mt-1 h-1.5 bg-gray-200 rounded-full overflow-hidden">
-                  <div className={`h-full ${c.bar} rounded-full`} style={{ width: `${(s.score / s.max) * 100}%` }} />
+        <div className="mt-3 space-y-4 border-t border-gray-200 pt-3">
+          {/* Methodology — why the score is what it is (feature-detected). */}
+          {methodology && (
+            <div className="rounded-lg bg-white/70 border border-gray-200 p-3">
+              <p className="flex items-center gap-1.5 text-xs font-semibold text-gray-700">
+                <Info size={13} className="shrink-0 text-gray-500" aria-hidden="true" />
+                {t('confidence.methodology')}
+              </p>
+              {methodology.summary && <p className="mt-1.5 text-xs text-gray-600 leading-relaxed">{methodology.summary}</p>}
+              {methodology.formula && (
+                <p className="mt-1.5 text-[11px] text-gray-500 break-words">
+                  <span className="font-semibold">{t('confidence.formula')}:</span> <code className="text-[10px]">{methodology.formula}</code>
+                </p>
+              )}
+              {methodology.grades && typeof methodology.grades === 'object' && (
+                <p className="mt-1 text-[11px] text-gray-500">
+                  <span className="font-semibold">{t('confidence.thresholds')}:</span>{' '}
+                  {['green', 'amber', 'red'].filter(g => methodology.grades[g]).map(g => (
+                    <span key={g} className="mr-2 inline-block whitespace-nowrap">
+                      {t(`confidence.grade.${g}`, { defaultValue: g })} — {methodology.grades[g]}
+                    </span>
+                  ))}
+                </p>
+              )}
+            </div>
+          )}
+
+          {isMulti ? (
+            <>
+              {/* Cumulative overall factors */}
+              <div>
+                <p className="text-xs font-semibold text-gray-700 mb-2">{t('confidence.overall')}</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {subScores.map(s => <ConfidenceFactorDetail key={s.label} sub={s} colors={colors} />)}
                 </div>
               </div>
-              <p className="text-xs text-gray-600 leading-relaxed">{s.note}</p>
+              {/* Per-destination breakdown */}
+              <div>
+                <p className="text-xs font-semibold text-gray-700 mb-2">{t('confidence.perDestination')}</p>
+                <div className="space-y-3">
+                  {perDest.map((dest, i) => {
+                    const dc = confidenceColors(dest.grade)
+                    const dsubs = Object.values(dest.sub_scores || {})
+                    return (
+                      <div key={dest.destination || i} className="rounded-lg border border-gray-200 bg-white/60 p-3">
+                        <div className="flex items-center gap-2 mb-2">
+                          <div className={`w-9 h-9 rounded-full border-2 ${dc.border} bg-white flex items-center justify-center shrink-0`}>
+                            <span className={`text-sm font-bold ${dc.score}`}>{dest.total}</span>
+                          </div>
+                          <div className="min-w-0 flex items-center gap-2 flex-wrap">
+                            <p className="text-xs font-semibold text-gray-800">{dest.destination}</p>
+                            <span className={`text-[10px] font-semibold uppercase tracking-wide rounded-full px-1.5 py-0.5 ${dc.badge}`}>
+                              {t(`confidence.grade.${dest.grade}`, { defaultValue: dest.grade })}
+                            </span>
+                          </div>
+                        </div>
+                        {dsubs.length > 0 && (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            {dsubs.map(s => <ConfidenceFactorDetail key={s.label} sub={s} colors={dc} />)}
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            </>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {subScores.map(s => <ConfidenceFactorDetail key={s.label} sub={s} colors={colors} />)}
             </div>
-          ))}
+          )}
+
+          {/* Destinations we could not rate (feature-detected). */}
+          {unknown.length > 0 && (
+            <p className="text-[11px] text-gray-500 italic">
+              {t('confidence.unknownDestinations', { list: unknown.join(', ') })}
+            </p>
+          )}
         </div>
       )}
     </div>
@@ -2452,7 +2595,15 @@ export function BaggageGuidance({ baggage }) {
   const checked = typeof baggage.checked === 'string' ? baggage.checked.trim() : ''
   const notes = Array.isArray(baggage.notes) ? baggage.notes.filter(n => typeof n === 'string' && n.trim()) : []
   const airlines = Array.isArray(baggage.airlines) ? baggage.airlines.filter(a => typeof a === 'string' && a.trim()) : []
-  if (!carryOn && !checked && !notes.length) return null
+  // Verifiable trust links (feature-detected: older backend omits `sources`).
+  // Only render real external http(s) links the backend provided — never fabricate.
+  const sources = Array.isArray(baggage.sources)
+    ? baggage.sources.filter(s =>
+        s && typeof s === 'object' &&
+        typeof s.url === 'string' && /^https?:\/\//i.test(s.url.trim()) &&
+        typeof s.label === 'string' && s.label.trim())
+    : []
+  if (!carryOn && !checked && !notes.length && !sources.length) return null
   return (
     <section aria-labelledby="packing-baggage-heading" className="rounded-xl border border-sky-100 bg-gradient-to-br from-sky-50 to-indigo-50 p-3.5">
       <div className="flex items-center gap-2 mb-1">
@@ -2483,6 +2634,27 @@ export function BaggageGuidance({ baggage }) {
       )}
       {airlines.length > 0 && (
         <p className="mt-2.5 text-[11px] text-gray-500">{t('packing.baggage.airlines', { airlines: airlines.join(', ') })}</p>
+      )}
+      {sources.length > 0 && (
+        <div className="mt-2.5 border-t border-sky-100 pt-2.5">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-sky-600 mb-1.5">{t('packing.baggage.sourcesTitle')}</p>
+          <ul className="space-y-1">
+            {sources.map((s, i) => (
+              <li key={i}>
+                <a href={s.url} target="_blank" rel="noopener noreferrer" data-tid="packing.baggage.source"
+                  className="inline-flex items-center gap-1.5 text-xs text-teal-700 hover:underline">
+                  <span className={`text-[9px] font-semibold uppercase tracking-wide rounded px-1 py-0.5 shrink-0 ${
+                    s.kind === 'authority' ? 'bg-indigo-100 text-indigo-700' : 'bg-sky-100 text-sky-700'
+                  }`}>
+                    {s.kind === 'authority' ? t('packing.baggage.sourceAuthority') : t('packing.baggage.sourceAirline')}
+                  </span>
+                  <span>{s.label}</span>
+                  <ExternalLink size={11} className="shrink-0 text-gray-400" aria-hidden="true" />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </section>
   )

@@ -142,7 +142,10 @@
       "disclaimer": "General guidance for your route — confirm exact allowances and fees with your airline.",
       "carryOn": "Carry-on",
       "checked": "Checked baggage",
-      "airlines": "Based on: {{airlines}}"
+      "airlines": "Based on: {{airlines}}",
+      "sourcesTitle": "Sources",
+      "sourceAirline": "Airline",
+      "sourceAuthority": "Authority"
     }
   },
   "page": {

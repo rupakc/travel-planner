@@ -5,7 +5,7 @@ import { createRoot } from 'react-dom/client'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 
 const auth = { token: 'tok' }
-const v2 = { on: true, livePrices: true }
+const v2 = { on: true, livePrices: true, get canCreate() { return this.on && this.livePrices } }
 vi.mock('../../context/AuthContext', () => ({ useOptionalAuth: () => auth }))
 vi.mock('../../hooks/useAlertsV2', () => ({ useAlertsV2: () => v2 }))
 vi.mock('../../services/alertsApi', () => ({ quickWatch: vi.fn() }))

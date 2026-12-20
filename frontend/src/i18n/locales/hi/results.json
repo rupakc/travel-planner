@@ -377,7 +377,20 @@
     "sourceN": "स्रोत {{n}}"
   },
   "confidence": {
-    "title": "यात्रा आसानी स्कोर"
+    "title": "यात्रा आसानी स्कोर",
+    "overall": "समग्र यात्रा आसानी",
+    "perDestination": "गंतव्य के अनुसार",
+    "weightPct": "स्कोर का {{pct}}%",
+    "tip": "सुझाव",
+    "methodology": "यह स्कोर कैसे काम करता है",
+    "formula": "सूत्र",
+    "thresholds": "ग्रेड सीमाएँ",
+    "unknownDestinations": "अभी रेट नहीं किया गया: {{list}}",
+    "grade": {
+      "green": "आसान",
+      "amber": "मध्यम",
+      "red": "कठिन"
+    }
   },
   "pricing": {
     "now": "अभी",

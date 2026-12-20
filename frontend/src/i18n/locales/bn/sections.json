@@ -142,7 +142,10 @@
       "disclaimer": "আপনার রুটের জন্য সাধারণ নির্দেশনা — সঠিক সীমা ও ফি আপনার এয়ারলাইন থেকে নিশ্চিত করুন।",
       "carryOn": "ক্যারি-অন",
       "checked": "চেক করা ব্যাগেজ",
-      "airlines": "ভিত্তি: {{airlines}}"
+      "airlines": "ভিত্তি: {{airlines}}",
+      "sourcesTitle": "সূত্র",
+      "sourceAirline": "এয়ারলাইন",
+      "sourceAuthority": "কর্তৃপক্ষ"
     }
   },
   "page": {

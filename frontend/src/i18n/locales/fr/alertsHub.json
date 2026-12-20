@@ -2,7 +2,8 @@
   "title": "Aperçu des alertes",
   "paused": {
     "title": "Vérifications en direct en pause",
-    "body": "Vos suivis gardent leurs derniers prix ; chacun indique quand il a été vérifié."
+    "body": "Vos suivis gardent leurs derniers prix ; chacun indique quand il a été vérifié.",
+    "create": "Vous pourrez suivre vols, hôtels, activités et voyages entiers dès que les prix en direct seront activés."
   },
   "prefs": {
     "button": "Préférences d’alertes"

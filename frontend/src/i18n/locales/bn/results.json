@@ -377,7 +377,20 @@
     "sourceN": "সূত্র {{n}}"
   },
   "confidence": {
-    "title": "ভ্রমণ সহজতার স্কোর"
+    "title": "ভ্রমণ সহজতার স্কোর",
+    "overall": "সামগ্রিক ভ্রমণ সহজতা",
+    "perDestination": "গন্তব্য অনুসারে",
+    "weightPct": "স্কোরের {{pct}}%",
+    "tip": "পরামর্শ",
+    "methodology": "এই স্কোর কীভাবে কাজ করে",
+    "formula": "সূত্র",
+    "thresholds": "গ্রেড সীমা",
+    "unknownDestinations": "এখনও মূল্যায়ন করা হয়নি: {{list}}",
+    "grade": {
+      "green": "সহজ",
+      "amber": "মাঝারি",
+      "red": "কঠিন"
+    }
   },
   "pricing": {
     "now": "এখন",

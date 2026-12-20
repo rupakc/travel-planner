@@ -370,7 +370,20 @@
     "sourceN": "来源 {{n}}"
   },
   "confidence": {
-    "title": "出行便利度"
+    "title": "出行便利度",
+    "overall": "整体出行便利度",
+    "perDestination": "按目的地",
+    "weightPct": "占评分的 {{pct}}%",
+    "tip": "提示",
+    "methodology": "评分计算方式",
+    "formula": "公式",
+    "thresholds": "评级阈值",
+    "unknownDestinations": "尚未评级：{{list}}",
+    "grade": {
+      "green": "轻松",
+      "amber": "中等",
+      "red": "有挑战"
+    }
   },
   "pricing": {
     "now": "现在",

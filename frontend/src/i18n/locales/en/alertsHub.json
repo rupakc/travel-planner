@@ -2,7 +2,8 @@
   "title": "Alerts overview",
   "paused": {
     "title": "Live checks paused",
-    "body": "Your watches keep their last prices; each shows when it was checked."
+    "body": "Your watches keep their last prices; each shows when it was checked.",
+    "create": "You can start watching flights, hotels, activities and whole trips once live pricing is turned on."
   },
   "prefs": {
     "button": "Alert preferences"

@@ -4,7 +4,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 
 const auth = { token: 'tok', user: { id: 5 } }
-const v2 = { on: true, livePrices: true }
+const v2 = { on: true, livePrices: true, get canCreate() { return this.on && this.livePrices } }
 const changed = vi.fn()
 vi.mock('../../context/AuthContext', () => ({ useOptionalAuth: () => auth }))
 vi.mock('../../context/AlertsContext', () => ({ useAlerts: () => ({ watchesChanged: changed }) }))
