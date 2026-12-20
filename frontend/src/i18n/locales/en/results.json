@@ -197,7 +197,8 @@
   "budget": {
     "overFlight": "Over your flight budget",
     "overStay": "Over your stay budget",
-    "hiddenShowAll": "{{count}} hidden — show all"
+    "hiddenShowAll": "{{count}} hidden — show all",
+    "overActivity": "Over your activities budget"
   },
   "weather": {
     "estimate": "Historical climate estimate — actual conditions may vary",
@@ -206,7 +207,13 @@
     "days_other": "{{count}} days",
     "poorDays_one": "{{count}} day with poor weather — outdoor activities may be affected",
     "poorDays_other": "{{count}} days with poor weather — outdoor activities may be affected",
-    "precip": "💧{{mm}} mm"
+    "precip": "💧{{mm}} mm",
+    "advice": {
+      "title": "When to go",
+      "seasonal": "This time of year",
+      "adjacent": "Nearby months",
+      "bestTime": "Best time to visit"
+    }
   },
   "flights": {
     "duration": "{{h}}h {{min}}m",

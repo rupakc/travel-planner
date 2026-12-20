@@ -55,4 +55,36 @@ describe('TimelineView', () => {
     expect(ask).toHaveBeenCalledTimes(1)
     expect(ask.mock.calls[0][0]).toContain('Castle')
   })
+
+  it('shows each card\'s "more" details expanded by default and toggles closed on click', () => {
+    const itineraryData = { days: [{
+      day_number: 1, date: '2027-05-01', slots: [
+        { key: '1-morning', time_of_day: 'morning', activity: 'Castle', notes: 'Bring a hat and water' },
+      ],
+    }] }
+    act(() => root.render(<TimelineView itineraryData={itineraryData} />))
+    const hasNotes = () => [...container.querySelectorAll('p')].some((p) => p.textContent.includes('Bring a hat and water'))
+    // Open by default (task #11)
+    expect(hasNotes()).toBe(true)
+    // Toggle still works: clicking the card collapses the details
+    const card = container.querySelector('[title="Castle"]')
+    act(() => card.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    expect(hasNotes()).toBe(false)
+  })
+
+  it('styles the day header with the theme teal→cyan gradient, not weather colours', () => {
+    act(() => root.render(
+      <TimelineView
+        itineraryData={ITIN}
+        weatherData={{ days: [{ date: '2027-05-01', weather_code: 0, temp_high_c: 20, temp_low_c: 10 }] }}
+      />
+    ))
+    const header = container.querySelector('[data-tid="timeline.day-toggle"]')
+    expect(header).toBeTruthy()
+    expect(header.className).toContain('from-teal-600')
+    expect(header.className).toContain('to-cyan-700')
+    // Old weather-driven gradient (clear sky → amber/orange) must be gone
+    expect(header.className).not.toContain('amber')
+    expect(header.className).not.toContain('orange')
+  })
 })

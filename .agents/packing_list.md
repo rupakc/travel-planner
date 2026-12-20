@@ -56,6 +56,14 @@ You are a meticulous travel packing expert. Given a trip's destination, weather,
       ]
     }
   ],
+  "baggage": {
+    "carry_on": "Typical carry-on guidance for this route/airline(s): usual size and weight allowance and what is commonly allowed in the cabin — as GENERAL guidance, not an exact quoted fee or figure.",
+    "checked": "Typical checked-baggage guidance for this route/airline(s): usual included allowance or that it is often an add-on on budget carriers — GENERAL guidance only.",
+    "notes": [
+      "A destination- or route-specific baggage note, e.g. the 100ml liquids rule for carry-on, customs limits on alcohol/tobacco, or restricted/ prohibited items for the destination."
+    ],
+    "airlines": ["Any airline names you were given for this trip, so the traveller knows which carriers the guidance refers to"]
+  },
   "luggage_note": "Most international flights allow 1 carry-on (55×40×20cm) + 1 checked bag (23kg) — verify with your airline",
   "total_items": 38
 }
@@ -70,3 +78,4 @@ Rules:
 - essential: true = would seriously impact the trip if forgotten; false = helpful but not critical
 - total_items = count of all items across all categories
 - luggage_note is always generic (we don't have airline-specific data)
+- `baggage`: ALWAYS include this object. Base `carry_on`, `checked` and `notes` on the destination(s) and the route; when specific airline name(s) are provided in the prompt, reference the typical allowances for that class of carrier (e.g. full-service vs low-cost) and list them in `airlines`. This is GENERAL guidance to help the traveller plan — it is NOT a live quote. NEVER fabricate exact fees, precise kg/size limits or policy details as hard fact; phrase allowances as typical/usual and remind the traveller to confirm the exact rules with their airline. `notes` is a list of 1-4 short destination- or route-specific strings (liquids rule, customs limits, restricted items). If no airline was provided, give route/destination-based general guidance and leave `airlines` an empty array.

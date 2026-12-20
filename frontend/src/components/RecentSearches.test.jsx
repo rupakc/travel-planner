@@ -38,43 +38,50 @@ describe('RecentSearches accordion', () => {
     vi.restoreAllMocks()
   })
 
-  it('starts open the first time, showing every card', () => {
+  it('starts closed by default (no stored preference), hiding the cards', () => {
     render()
-    expect(toggle().getAttribute('aria-expanded')).toBe('true')
-    expect(cards()).toHaveLength(2)
+    expect(toggle().getAttribute('aria-expanded')).toBe('false')
+    expect(cards()).toHaveLength(0)
   })
 
-  it('the header shows how many searches there are', () => {
+  it('the header shows how many searches there are even while collapsed', () => {
     render()
     expect(toggle().textContent).toContain('2')
   })
 
-  it('collapses and expands from the header', () => {
+  it('expands and collapses from the header', () => {
     render()
+    act(() => toggle().click())
+    expect(toggle().getAttribute('aria-expanded')).toBe('true')
+    expect(cards()).toHaveLength(2)
     act(() => toggle().click())
     expect(toggle().getAttribute('aria-expanded')).toBe('false')
     expect(cards()).toHaveLength(0)
+  })
+
+  it('remembers an expanded section the next time it is shown', () => {
+    render()
     act(() => toggle().click())
+    expect(localStorage.getItem(OPEN_STORAGE_KEY)).toBe('true')
+    remount()
     expect(toggle().getAttribute('aria-expanded')).toBe('true')
     expect(cards()).toHaveLength(2)
   })
 
-  it('remembers a collapsed section the next time it is shown', () => {
+  it('stays closed when a prior session stored the collapsed preference', () => {
+    localStorage.setItem(OPEN_STORAGE_KEY, 'false')
     render()
-    act(() => toggle().click())
-    expect(localStorage.getItem(OPEN_STORAGE_KEY)).toBe('false')
-    remount()
     expect(toggle().getAttribute('aria-expanded')).toBe('false')
     expect(cards()).toHaveLength(0)
   })
 
-  it('still works when browser storage is unavailable', () => {
+  it('still works (and starts closed) when browser storage is unavailable', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked') })
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked') })
     render()
-    expect(cards()).toHaveLength(2)
-    act(() => toggle().click())
     expect(cards()).toHaveLength(0)
+    act(() => toggle().click())
+    expect(cards()).toHaveLength(2)
   })
 
   it('renders nothing when there are no recent searches', () => {

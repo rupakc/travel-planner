@@ -143,5 +143,26 @@ describe('budget planner on result cards', () => {
       expect(cardOf('Tram ride').textContent).toContain('Fits your budget')
       expect(cardOf('Balloon').textContent).not.toContain('Fits your budget')
     })
+
+    it('dims and tags over-budget activities, and hides them under "show only what fits"', () => {
+      const data = { results: [{ name: 'Tram ride', category: 'culture', price_usd: 5 }, { name: 'Balloon', category: 'adventure', price_usd: 300 }] }
+      const budget = { picked: new Set(['Tram ride']), over: new Set(['Balloon']), hideOver: false, onShowAll: () => {} }
+      render(<ActivitiesSection data={data} selections={emptySel} onSelect={() => {}} budget={budget} />)
+      expect(isDimmed(cardOf('Balloon'))).toBe(true)
+      expect(cardOf('Balloon').textContent).toContain('Over your activities budget')
+      expect(isDimmed(cardOf('Tram ride'))).toBe(false)
+      // Show-only-fits hides the over-budget one behind a "show all" row
+      render(<ActivitiesSection data={data} selections={emptySel} onSelect={() => {}} budget={{ ...budget, hideOver: true }} />)
+      expect(text()).not.toContain('Balloon')
+      expect(text()).toContain('Tram ride')
+      expect(text()).toContain('1 hidden — show all')
+    })
+
+    it('keeps a selected over-budget activity visible even when hiding', () => {
+      const data = { results: [{ name: 'Balloon', category: 'adventure', price_usd: 300 }] }
+      const budget = { picked: new Set(), over: new Set(['Balloon']), hideOver: true, onShowAll: () => {} }
+      render(<ActivitiesSection data={data} selections={{ ...emptySel, activities: [data.results[0]] }} onSelect={() => {}} budget={budget} />)
+      expect(text()).toContain('Balloon')
+    })
   })
 })

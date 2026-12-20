@@ -136,7 +136,14 @@
     "save": "Im Plan speichern",
     "savedRemove": "Im Plan gespeichert · Entfernen",
     "title": "Packliste",
-    "unavailable": "Packliste nicht verfügbar – starte die Suche erneut."
+    "unavailable": "Packliste nicht verfügbar – starte die Suche erneut.",
+    "baggage": {
+      "title": "Gepäckhinweise",
+      "disclaimer": "Allgemeine Hinweise für deine Route – bestätige die genauen Freigrenzen und Gebühren bei deiner Airline.",
+      "carryOn": "Handgepäck",
+      "checked": "Aufgegebenes Gepäck",
+      "airlines": "Basierend auf: {{airlines}}"
+    }
   },
   "page": {
     "almostThere": "Fast geschafft! {{done}} von {{total}} Bereichen fertig.",

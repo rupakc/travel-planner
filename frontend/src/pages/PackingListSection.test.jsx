@@ -83,3 +83,31 @@ describe('PackingListSection — removing suggested items', () => {
     expect(saved.checked_count).toBe(0)
   })
 })
+
+describe('PackingListSection — baggage guidance', () => {
+  const withBaggage = {
+    ...data,
+    baggage: {
+      carry_on: 'One cabin bag up to ~7kg is usually allowed',
+      checked: 'One checked bag often included on full-service carriers',
+      notes: ['Liquids in carry-on limited to 100ml containers'],
+      airlines: ['ANA', 'JAL'],
+    },
+  }
+
+  it('renders the baggage block at the top, labelled as general guidance', () => {
+    render({ data: withBaggage })
+    expect(text()).toContain('Baggage guidance')
+    expect(text()).toContain('Carry-on')
+    expect(text()).toContain('Checked baggage')
+    expect(text()).toContain('One cabin bag up to ~7kg is usually allowed')
+    expect(text()).toContain('Liquids in carry-on limited to 100ml containers')
+    expect(text()).toContain('confirm exact allowances and fees with your airline')
+    expect(text()).toContain('ANA, JAL')
+  })
+
+  it('renders nothing for the baggage block when the backend omits it (old backend)', () => {
+    render()
+    expect(text()).not.toContain('Baggage guidance')
+  })
+})

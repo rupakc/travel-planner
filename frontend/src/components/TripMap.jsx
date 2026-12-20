@@ -15,15 +15,39 @@ L.Icon.Default.mergeOptions({
   shadowUrl: markerShadowUrl,
 })
 
+// Zoom used when there is a single point (no bounds to fit).
+export const SINGLE_POINT_ZOOM = 13
+// Cap on the fit-bounds zoom so a tight cluster of points (one compact
+// destination) never zooms in uncomfortably far.
+export const MAX_FIT_ZOOM = 15
+
+// Pure decision for how to frame a set of [lat, lng] positions:
+//   empty  → leave the map where it is
+//   single → centre on the one point at a sensible default zoom
+//   bounds → fit every point (and, since the route polyline reuses the same
+//            positions, the whole route) into view
+export function mapViewForPositions(positions) {
+  if (!positions || positions.length === 0) return { kind: 'empty' }
+  if (positions.length === 1) return { kind: 'single', center: positions[0] }
+  return { kind: 'bounds', bounds: positions }
+}
+
 function FitBounds({ positions }) {
   const map = useMap()
+  // A stable signature of the point set. Keying the effect to it means the map
+  // frames every marker on mount and RE-FITS whenever the set of points
+  // changes (e.g. switching days or destinations / adding stopovers), yet never
+  // snaps back while the user pans or zooms within an unchanged set.
+  const sig = positions.map((p) => `${p[0]},${p[1]}`).join('|')
   useEffect(() => {
-    if (positions.length >= 2) {
-      map.fitBounds(positions, { padding: [30, 30] })
-    } else if (positions.length === 1) {
-      map.setView(positions[0], 13)
+    const view = mapViewForPositions(positions)
+    if (view.kind === 'empty') return
+    if (view.kind === 'single') {
+      map.setView(view.center, SINGLE_POINT_ZOOM)
+      return
     }
-  }, []) // intentional: fit bounds once on mount
+    map.fitBounds(L.latLngBounds(view.bounds), { padding: [40, 40], maxZoom: MAX_FIT_ZOOM })
+  }, [sig, map])
   return null
 }
 

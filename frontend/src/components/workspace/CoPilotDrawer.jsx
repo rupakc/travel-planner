@@ -124,7 +124,11 @@ export default function CoPilotDrawer({
         aria-modal="true"
         aria-label={t('page.copilot.title')}
         data-tid="workspace.copilot"
-        className="fixed right-0 top-0 z-50 flex h-full w-full max-w-md flex-col bg-white shadow-2xl dark:bg-gray-900"
+        // Mobile: a contained bottom sheet (rounded top, capped height) so it
+        // never covers the whole viewport — the same "it's a drawer, not a page"
+        // feel as the My Plan drawer. Desktop (sm+): the right-side panel,
+        // unchanged.
+        className="fixed inset-x-0 bottom-0 z-50 flex max-h-[85vh] flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl dark:bg-gray-900 sm:inset-x-auto sm:right-0 sm:top-0 sm:bottom-auto sm:h-full sm:max-h-none sm:w-full sm:max-w-md sm:rounded-none"
       >
         <header className="flex items-center justify-between border-b border-gray-200 px-4 py-3 dark:border-gray-700">
           <h2 className="flex items-center gap-2 font-semibold text-gray-900 dark:text-gray-100">

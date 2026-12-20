@@ -190,6 +190,18 @@ describe('BudgetPlanner', () => {
     expect(onReset).toHaveBeenCalledTimes(1)
   })
 
+  it('shows a Re-plan trip button only when onReplan is given, and calls it', () => {
+    render()
+    expect(button('Re-plan trip')).toBeUndefined()
+    const onReplan = vi.fn()
+    render({ onReplan })
+    const b = button('Re-plan trip')
+    expect(b).toBeDefined()
+    expect(b.getAttribute('data-tid')).toBe('plan.budget-replan')
+    act(() => b.click())
+    expect(onReplan).toHaveBeenCalledTimes(1)
+  })
+
   it('is expanded by default and collapses from its header', () => {
     render()
     const toggle = container.querySelector('button[aria-expanded]')

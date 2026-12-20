@@ -24,17 +24,6 @@ const WMO_EMOJI = {
   95: '⛈️', 96: '⛈️', 99: '⛈️',
 }
 
-function getWeatherGradient(code) {
-  if (code == null) return 'from-teal-600 to-teal-700'
-  if (code <= 2)  return 'from-amber-400 to-orange-400'
-  if (code === 3) return 'from-slate-400 to-slate-500'
-  if (code <= 48) return 'from-gray-400 to-gray-500'
-  if (code <= 67) return 'from-blue-500 to-blue-600'
-  if (code <= 77) return 'from-indigo-400 to-indigo-500'
-  if (code <= 82) return 'from-blue-400 to-sky-500'
-  return 'from-gray-600 to-gray-700'
-}
-
 function normalizeTimeOfDay(str) {
   if (!str) return 'other'
   const s = str.toLowerCase()
@@ -47,7 +36,8 @@ function normalizeTimeOfDay(str) {
 function ActivityCard({ slot, col }) {
   const { t } = useTranslation('itinerary')
   const askCoPilot = useCoPilot()
-  const [expanded, setExpanded] = useState(false)
+  // Details ("more") are shown by default; the user can collapse them.
+  const [expanded, setExpanded] = useState(true)
   const hasDetails = slot.notes || slot.duration_hours || slot.estimated_cost_usd != null
   const range = timeRange(slot)
 
@@ -118,7 +108,6 @@ function DayCard({ dayData, weatherDay }) {
   const { t } = useTranslation('itinerary')
   const [collapsed, setCollapsed] = useState(false)
   const wCode = weatherDay?.weather_code
-  const gradient = getWeatherGradient(wCode)
 
   const byTime = useMemo(() => {
     const m = { morning: null, afternoon: null, evening: null }
@@ -134,13 +123,13 @@ function DayCard({ dayData, weatherDay }) {
   })
 
   return (
-    <div className="rounded-2xl overflow-hidden border border-gray-200 shadow-sm">
-      {/* Day header */}
+    <div className="rounded-2xl overflow-hidden border border-teal-100 bg-surface shadow-sm">
+      {/* Day header — soft, theme-consistent teal→cyan gradient (both modes) */}
       <button
         type="button"
         data-tid="timeline.day-toggle"
         onClick={() => setCollapsed(c => !c)}
-        className={`w-full bg-gradient-to-r ${gradient} text-white px-4 py-3 flex items-center justify-between gap-2 hover:brightness-95 transition-all`}
+        className="w-full bg-gradient-to-r from-teal-600 to-cyan-700 text-white px-4 py-3 flex items-center justify-between gap-2 hover:brightness-110 transition-all"
       >
         <div className="flex items-center gap-3 min-w-0">
           <span className="bg-white/20 text-white text-xs font-bold w-7 h-7 rounded-full flex items-center justify-center shrink-0">
@@ -155,7 +144,7 @@ function DayCard({ dayData, weatherDay }) {
         </div>
         <div className="flex items-center gap-2 shrink-0">
           {weatherDay && (
-            <span className="text-xs text-white/90 flex items-center gap-1">
+            <span className="text-xs text-white/95 flex items-center gap-1 bg-white/15 rounded-full px-2 py-0.5">
               {WMO_EMOJI[wCode] || '🌡️'} {Math.round(weatherDay.temp_high_c ?? 0)}°/{Math.round(weatherDay.temp_low_c ?? 0)}°C
             </span>
           )}
@@ -168,12 +157,12 @@ function DayCard({ dayData, weatherDay }) {
 
       {/* Content */}
       {!collapsed && (
-        <div className="bg-white">
-          {/* Column headers */}
-          <div className="grid grid-cols-3 border-b border-gray-100">
+        <div className="bg-surface">
+          {/* Column headers — gentle per-period tint with an accent underline */}
+          <div className="grid grid-cols-3">
             {TIME_COLS.map(col => (
-              <div key={col.key} className="px-2 py-1.5 text-center">
-                <span className="text-sm font-medium text-gray-500">{col.icon} {t(`time.${col.key}`)}</span>
+              <div key={col.key} className={`px-2 py-2 text-center ${col.bg} border-b-2 ${col.border}`}>
+                <span className={`text-xs font-semibold ${col.text}`}>{col.icon} {t(`time.${col.key}`)}</span>
               </div>
             ))}
           </div>

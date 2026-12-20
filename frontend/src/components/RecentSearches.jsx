@@ -45,12 +45,14 @@ function RecentSearchCard({ entry, today, onLoad, onRerun, onRemove }) {
   )
 }
 
-// Whether the section is expanded is a per-browser convenience; storage can
-// be blocked (private mode), in which case it simply starts open each time.
+// Whether the section is expanded is a per-browser convenience. It starts
+// collapsed by default (the form is the focus of the page); only an explicit
+// "expanded" preference reopens it. Storage can be blocked (private mode), in
+// which case it simply starts closed each time.
 export const OPEN_STORAGE_KEY = 'tp_recent_searches_open'
 
 const readOpen = () => {
-  try { return localStorage.getItem(OPEN_STORAGE_KEY) !== 'false' } catch { return true }
+  try { return localStorage.getItem(OPEN_STORAGE_KEY) === 'true' } catch { return false }
 }
 const writeOpen = (open) => {
   try { localStorage.setItem(OPEN_STORAGE_KEY, String(open)) } catch { /* not persisted */ }

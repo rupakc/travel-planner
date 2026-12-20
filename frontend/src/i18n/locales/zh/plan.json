@@ -115,7 +115,9 @@
       "flights_other": "{{count}} 个航班中 {{fits}} 个合适",
       "hotels_other": "{{count}} 家酒店中 {{fits}} 家合适",
       "activities_other": "可安排 {{count}} 项活动（{{spent}}）"
-    }
+    },
+    "replan": "重新规划行程",
+    "replanHint": "使用您调整后的预算重新搜索"
   },
   "best": {
     "title": "超值套餐",

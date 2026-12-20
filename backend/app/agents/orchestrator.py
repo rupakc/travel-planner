@@ -427,6 +427,7 @@ class TravelOrchestrator:
                         request,
                         weather=results.get("weather"),
                         activities=results.get("activities"),
+                        flights=results.get("flights"),
                     )
                 )
 
@@ -468,6 +469,7 @@ class TravelOrchestrator:
                     request,
                     weather=results.get("weather"),
                     activities=results.get("activities", {}),
+                    flights=results.get("flights"),
                 )
             )
 

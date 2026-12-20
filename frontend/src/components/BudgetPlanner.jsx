@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import { Wallet, ChevronDown, RotateCcw, Loader2 } from 'lucide-react'
+import { Wallet, ChevronDown, RotateCcw, Loader2, RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { fmtNumber } from '../i18n/format'
 
@@ -52,6 +52,7 @@ export default function BudgetPlanner({
   onShowOnlyFitsChange,
   onFindCheaperHotels,
   findingCheaperHotels,
+  onReplan,
   embedded = false,
 }) {
   const { t } = useTranslation('plan')
@@ -213,7 +214,7 @@ export default function BudgetPlanner({
             <span className="text-sm font-bold text-gray-900 tabular-nums">{usd(allocation.other)}</span>
           </div>
 
-          <div className="mt-3 flex items-center gap-2">
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             <button
               type="button"
               role="switch"
@@ -227,7 +228,20 @@ export default function BudgetPlanner({
               </span>
               {t('budget.onlyFits')}
             </button>
+            {onReplan && (
+              <button
+                type="button"
+                data-tid="plan.budget-replan"
+                onClick={onReplan}
+                className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-teal-700 text-teal-50 hover:bg-teal-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
+              >
+                <RefreshCw size={12} /> {t('budget.replan')}
+              </button>
+            )}
           </div>
+          {onReplan && (
+            <p className="mt-1.5 text-[11px] text-gray-400">{t('budget.replanHint')}</p>
+          )}
         </div>
       )}
 

@@ -159,15 +159,21 @@ function pickActivities(section, share) {
     return x.p - y.p || x.i - y.i
   })
   const picked = new Set()
+  // Priced activities that didn't make the budget cut — the "over" set lets the
+  // UI dim or hide them when "Show only what fits" is on. Free and unknown-price
+  // activities are never "over" (free always fit; unknown prices are not judged).
+  const over = new Set()
   let spent = 0
   for (const { a, p } of priced) {
     if (p === 0) picked.add(a.name)
     else if (fitsWithin(spent + p, share)) {
       picked.add(a.name)
       spent += p
+    } else {
+      over.add(a.name)
     }
   }
-  return { picked, spent: Math.round(spent * 100) / 100 }
+  return { picked, over, spent: Math.round(spent * 100) / 100 }
 }
 
 export function fitResults(results, allocation, searchData) {

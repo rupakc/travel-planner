@@ -36,3 +36,35 @@ Rules:
 - `temp_high_c` and `temp_low_c`: realistic seasonal temperatures in Celsius
 - `poor_weather_day_count`: integer count of days where `is_poor` is true
 - `source`: always `"llm-estimate"` for LLM responses
+
+## Travel-advice mode (separate request)
+
+Sometimes the user prompt asks ONLY for general seasonal travel advice for a destination (or several), with no day-by-day forecast. In that case DO NOT return a `days` array — return only the advice object(s) below.
+
+Single destination — return exactly:
+
+```json
+{
+  "advice": {
+    "seasonal": "What the weather is generally like at this destination during the travel dates / this time of year (1-2 sentences).",
+    "adjacent": "What the preceding and succeeding months are typically like, so the traveller knows how the season is trending.",
+    "best_time": "The best time of year to visit this destination and a short why (1 sentence)."
+  }
+}
+```
+
+Multiple destinations — the prompt lists several cities. Return one advice object PER city, keyed by the exact city name as given in the prompt:
+
+```json
+{
+  "advice_by_city": {
+    "Paris, France": { "seasonal": "...", "adjacent": "...", "best_time": "..." },
+    "Rome, Italy":   { "seasonal": "...", "adjacent": "...", "best_time": "..." }
+  }
+}
+```
+
+Advice rules:
+- `seasonal`, `adjacent` and `best_time` are each short, factual, non-promotional prose grounded in historical climate norms — no fabricated precise figures presented as hard fact; general patterns only.
+- Key every city in `advice_by_city` with the city name spelled exactly as it appears in the prompt.
+- Return valid JSON only, no prose outside the object.

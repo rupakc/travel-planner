@@ -133,7 +133,14 @@
     "save": "存入计划",
     "savedRemove": "已存入计划 · 移除",
     "title": "行李清单",
-    "unavailable": "暂无行李清单——请重新搜索。"
+    "unavailable": "暂无行李清单——请重新搜索。",
+    "baggage": {
+      "title": "行李须知",
+      "disclaimer": "针对您行程的一般性指南——请向您的航空公司确认具体额度和费用。",
+      "carryOn": "随身行李",
+      "checked": "托运行李",
+      "airlines": "依据：{{airlines}}"
+    }
   },
   "page": {
     "almostThere": "快好了！已就绪 {{done}}/{{total}} 个板块。",
