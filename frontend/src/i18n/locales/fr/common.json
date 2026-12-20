@@ -53,5 +53,12 @@
   },
   "error": {
     "network": "Impossible de joindre le serveur. Vérifiez votre connexion et réessayez."
+  },
+  "itemModal": {
+    "dialog": "Détails",
+    "addToPlan": "Ajouter au plan",
+    "added": "Ajouté — retirer",
+    "book": "Réserver",
+    "close": "Fermer"
   }
 }

@@ -550,5 +550,38 @@
       "unbelievable": "অবিশ্বাস্য",
       "little_known": "কম জানা"
     }
+  },
+  "detail": {
+    "view": "বিস্তারিত দেখুন",
+    "book": "বুক করুন",
+    "visitSite": "সাইট দেখুন",
+    "tickets": "টিকিট",
+    "flight": "ফ্লাইট",
+    "price": "মূল্য",
+    "free": "বিনামূল্যে",
+    "duration": "সময়কাল",
+    "stops": "স্টপ",
+    "airline": "এয়ারলাইন",
+    "departs": "ছাড়ে",
+    "arrives": "পৌঁছায়",
+    "layovers": "লেওভার",
+    "rating": "রেটিং",
+    "neighborhood": "এলাকা",
+    "amenities": "সুযোগ-সুবিধা",
+    "whyPick": "কেন আমরা এটি বেছে নিলাম",
+    "bestTime": "সেরা সময়",
+    "category": "বিভাগ",
+    "location": "অবস্থান",
+    "highlights": "আকর্ষণ",
+    "included": "যা অন্তর্ভুক্ত",
+    "about": "সম্পর্কে",
+    "whyVisit": "কেন যাবেন",
+    "visitDuration": "ভ্রমণের সময়কাল",
+    "dates": "তারিখ",
+    "venue": "স্থান",
+    "meetingPoint": "মিলনস্থল",
+    "languages": "ভাষা",
+    "provider": "প্রদানকারী",
+    "perNight": "{{price}}/রাত"
   }
 }

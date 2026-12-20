@@ -30,6 +30,7 @@ import { defaultAllocation, reallocate, withTotal, fitResults, capsFromFit, flig
 import { buildEmergencyCardHtml } from '../utils/emergencyCardPrint'
 import WalkingToursSection, { WalkingTourPlanRow } from '../components/WalkingToursSection'
 import PlaceFactsSection, { hasPlaceFacts, SelectedFact } from '../components/PlaceFactsSection'
+import ItemDetailModal from '../components/ItemDetailModal'
 import EmissionsChip from '../components/EmissionsChip'
 import { RateSource, EmergencyOfficial, PhoneUnverified, VisaOfficial, HolidayNotice, TypicalFares } from '../components/OfficialData'
 import { orderSectionByCity } from '../utils/orderSectionByCity'
@@ -386,6 +387,131 @@ const LONG_LAYOVER_HOURS = 5
 // "2h 30m"
 const durationLabel = (t, mins) => t('flights.duration', { h: Math.floor(mins / 60), min: mins % 60 })
 
+// ─── Item detail modal (per-item "View details") ─────────────────────────────
+// Only http(s) links are ever surfaced as Book/Visit affordances.
+const isHttpUrl = (u) => typeof u === 'string' && /^https?:\/\//i.test(u.trim())
+
+// A small, keyboard-accessible "View details" trigger used across result cards.
+// Stops propagation so it never toggles the card's select handler.
+function DetailsButton({ onClick, tid, className = '' }) {
+  const { t } = useTranslation('results')
+  return (
+    <button type="button" data-tid={tid}
+      onClick={e => { e.stopPropagation(); onClick() }}
+      className={`flex items-center gap-1 text-xs text-gray-500 hover:text-gray-800 font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 rounded ${className}`}>
+      <Info size={11} /> {t('detail.view')}
+    </button>
+  )
+}
+
+const fact = (label, value) => ({ label, value })
+
+// Build the detail-modal `content` descriptor for each kind. Every field is
+// feature-detected: rows render only when the data is present.
+function flightModalContent(f, t) {
+  const leg = f.outbound || f
+  const airline = [leg.airline, leg.flight_number].filter(Boolean).join(' ')
+  const price = f.price_usd != null ? `$${fmtNumber(Number(f.price_usd))}` : null
+  const stops = leg.stops === 0 ? t('flights.nonStop') : (leg.stops != null ? t('flights.stops', { count: leg.stops }) : null)
+  const rows = [{ type: 'facts', items: [
+    fact(t('detail.airline'), airline || null),
+    fact(t('detail.price'), price),
+    fact(t('detail.duration'), leg.duration_minutes ? durationLabel(t, leg.duration_minutes) : null),
+    fact(t('detail.stops'), stops),
+    fact(t('detail.departs'), leg.departure_time),
+    fact(t('detail.arrives'), leg.arrival_time),
+  ] }]
+  const layovers = (leg.layovers || []).filter(lv => lv && (lv.city || lv.airport))
+  if (layovers.length) {
+    rows.push({ type: 'chips', title: t('detail.layovers'), items: layovers.map(lv => {
+      const place = lv.city || lv.airport
+      return lv.duration_hours ? t('flights.layoverIn', { hours: lv.duration_hours, place }) : t('flights.stopIn', { place })
+    }) })
+  }
+  if (f.return) {
+    const r = f.return
+    const line = [[r.airline, r.flight_number].filter(Boolean).join(' '), [r.departure_time, r.arrival_time].filter(Boolean).join(' – ')].filter(Boolean).join(' · ')
+    if (line) rows.push({ type: 'paragraph', title: t('flights.return'), text: line })
+  }
+  if (f.fare_note) rows.push({ type: 'paragraph', text: f.fare_note })
+  return {
+    title: airline || t('detail.flight'),
+    subtitle: [price, f.trip_type === 'one_way' || !f.return ? t('flights.oneWay') : t('flights.roundTrip')].filter(Boolean).join(' · ') || null,
+    kind: 'flight', accent: 'sky', rows,
+    bookingUrl: f.booking_url, bookingLabel: t('detail.book'),
+  }
+}
+
+function hotelModalContent(h, t) {
+  const price = h.price_per_night_usd != null ? t('detail.perNight', { price: `$${fmtNumber(h.price_per_night_usd)}` }) : null
+  const rating = h.review_score ? `${h.review_score}/10` : (h.star_rating ? '★'.repeat(Math.round(h.star_rating)) : null)
+  const rows = [{ type: 'facts', items: [
+    fact(t('detail.price'), price),
+    fact(t('detail.rating'), rating),
+    fact(t('detail.neighborhood'), h.location),
+  ] }]
+  if (h.amenities?.length) rows.push({ type: 'chips', title: t('detail.amenities'), items: h.amenities })
+  const why = h.why_pick || h.why_recommended || h.description
+  if (why) rows.push({ type: 'paragraph', title: t('detail.whyPick'), text: why })
+  return {
+    title: h.name, subtitle: price, kind: 'hotel', accent: 'purple', rows,
+    bookingUrl: h.booking_url, bookingLabel: t('detail.book'),
+  }
+}
+
+function activityModalContent(a, t) {
+  const price = a.price_usd != null ? (Number(a.price_usd) === 0 ? t('detail.free') : `$${fmtNumber(a.price_usd)}`) : null
+  const rows = [{ type: 'facts', items: [
+    fact(t('detail.price'), price),
+    fact(t('detail.duration'), a.duration_hours ? t('activities.hours', { h: a.duration_hours }) : null),
+    fact(t('detail.bestTime'), a.best_time || a.best_time_to_visit),
+    fact(t('detail.category'), a.category),
+    fact(t('detail.location'), a.location),
+    fact(t('detail.rating'), a.rating != null ? `${a.rating}${a.review_count ? ` (${fmtNumber(a.review_count)})` : ''}` : null),
+  ] }]
+  if (a.highlights?.length) rows.push({ type: 'bullets', title: t('detail.highlights'), items: a.highlights })
+  if (a.whats_included?.length) rows.push({ type: 'bullets', title: t('detail.included'), items: a.whats_included })
+  if (a.description) rows.push({ type: 'paragraph', title: t('detail.about'), text: a.description })
+  return {
+    title: a.name, subtitle: price, kind: 'activity', accent: 'green', rows,
+    bookingUrl: a.booking_url, bookingLabel: t('detail.book'),
+  }
+}
+
+function placeModalContent(p, t) {
+  const fee = p.admission_fee_usd === 0 ? t('places.freeEntry') : (p.admission_fee_usd ? `~$${p.admission_fee_usd}` : null)
+  const rows = [{ type: 'facts', items: [
+    fact(t('detail.visitDuration'), p.visit_duration_hours ? t('places.approxHours', { h: p.visit_duration_hours }) : null),
+    fact(t('detail.bestTime'), p.best_time_to_visit),
+    fact(t('detail.category'), p.category),
+    fact(t('detail.price'), fee),
+    fact(t('detail.location'), p.neighbourhood || p.address),
+    fact(t('detail.rating'), p.rating != null ? `${p.rating.toFixed(1)}${p.review_count ? ` (${fmtNumber(p.review_count)})` : ''}` : null),
+  ] }]
+  if (p.why_visit) rows.push({ type: 'paragraph', title: t('detail.whyVisit'), text: p.why_visit })
+  if (p.highlights?.length) rows.push({ type: 'bullets', title: t('detail.highlights'), items: p.highlights })
+  if (p.description) rows.push({ type: 'paragraph', title: t('detail.about'), text: p.description })
+  return {
+    title: p.name, subtitle: p.category || p.neighbourhood || null, kind: 'place', accent: 'green', rows,
+    bookingUrl: p.info_url, bookingLabel: t('detail.visitSite'),
+  }
+}
+
+function eventModalContent(ev, t) {
+  const dates = formatEventDates(ev.start_date, ev.end_date)
+  const rows = [{ type: 'facts', items: [
+    fact(t('detail.dates'), dates),
+    fact(t('detail.venue'), ev.location || ev.venue),
+    fact(t('detail.category'), ev.category),
+    fact(t('detail.price'), ev.price),
+  ] }]
+  if (ev.description) rows.push({ type: 'paragraph', title: t('detail.about'), text: ev.description })
+  return {
+    title: ev.name, subtitle: dates, kind: 'event', accent: 'fuchsia', rows,
+    bookingUrl: ev.url, bookingLabel: t('detail.tickets'),
+  }
+}
+
 function FlightLeg({ leg, direction, onLayover }) {
   const { t } = useTranslation('results')
   if (!leg) return null
@@ -490,10 +616,16 @@ function budgetView(items, budget, keyOf, isSelected) {
 
 function MultiCityFlightsSection({ legs, selections, onSelect, pricingData, departureDate, onLayover, budget = null }) {
   const { t } = useTranslation('results')
+  const [detail, setDetail] = useState(null)
   const chosen = selections.flights || []
   const chosenTotal = chosen.reduce((sum, f) => sum + (Number(f.price_usd) || 0), 0)
+  const detailChosen = !!detail && chosen.some(x => sameFlight(x, detail))
   return (
     <div className="p-4 space-y-5">
+      <ItemDetailModal open={!!detail} content={detail ? flightModalContent(detail, t) : null}
+        isSelected={detailChosen}
+        onAddToPlan={() => { if (detail) onSelect('flights', detail) }}
+        onClose={() => setDetail(null)} />
       {pricingData && <PricingAdvisorBanner data={pricingData} departureDate={departureDate} />}
       <div className="flex items-center justify-between bg-sky-50 border border-sky-200 rounded-lg px-3 py-2 text-sm">
         <span className="text-sky-800 font-medium">✈️ {t('flights.multiCity', { chosen: chosen.length, total: legs.length })}</span>
@@ -534,8 +666,9 @@ function MultiCityFlightsSection({ legs, selections, onSelect, pricingData, depa
                           </div>
                         </div>
                         <div className="mt-2 pt-2 border-t border-gray-100 flex items-center justify-between">
-                          <div className="flex flex-wrap items-center gap-2">
-                            {f.booking_url && (
+                          <div className="flex flex-wrap items-center gap-3">
+                            <DetailsButton tid="results.flight.details" onClick={() => setDetail(f)} />
+                            {isHttpUrl(f.booking_url) && (
                               <a href={f.booking_url} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} data-tid="results.flight.book"
                                 className="flex items-center gap-1 text-xs text-teal-600 hover:text-teal-800 font-medium">
                                 <ExternalLink size={11} /> {t('flights.book')}
@@ -586,6 +719,13 @@ export function FlightsSection({ data, selections, onSelect, pricingData, depart
 
 function FlightResults({ data, selections, onSelect, onLayover, budget = null, hasHeader }) {
   const { t } = useTranslation('results')
+  const [detail, setDetail] = useState(null)
+  const flightModal = (isSel) => (
+    <ItemDetailModal open={!!detail} content={detail ? flightModalContent(detail, t) : null}
+      isSelected={!!detail && isSel(detail)}
+      onAddToPlan={() => { if (detail) onSelect('flight', isSel(detail) ? null : detail) }}
+      onClose={() => setDetail(null)} />
+  )
   if (!data?.results?.length) return <div className="p-4 text-sm text-gray-500">{t('flights.none')}</div>
   const selected = selections.flight
 
@@ -635,7 +775,12 @@ function FlightResults({ data, selections, onSelect, onLayover, budget = null, h
                   <td className={`px-4 py-3 text-center text-gray-500 text-xs${dimCell}`}>{f.departure_time || '—'} → {f.arrival_time || '—'}</td>
                   <td className={`px-4 py-3 text-center${dimCell}`}>{f.source && <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-sky-50 text-sky-600 border border-sky-200">{f.source.replace(/_/g,' ')}</span>}</td>
                   <td className={`px-4 py-3 text-center${dimCell}`}>
-                    {f.booking_url && <a href={f.booking_url} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} data-tid="results.flight.book-link" className="text-teal-500 hover:text-teal-700"><ExternalLink size={13} /></a>}
+                    <div className="flex items-center justify-center gap-2">
+                      <button type="button" data-tid="results.flight.details" aria-label={t('detail.view')}
+                        onClick={e => { e.stopPropagation(); setDetail(f) }}
+                        className="text-gray-400 hover:text-gray-700"><Info size={13} /></button>
+                      {isHttpUrl(f.booking_url) && <a href={f.booking_url} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} data-tid="results.flight.book-link" aria-label={t('detail.book')} className="text-teal-500 hover:text-teal-700"><ExternalLink size={13} /></a>}
+                    </div>
                   </td>
                 </tr>
               )
@@ -644,6 +789,7 @@ function FlightResults({ data, selections, onSelect, onLayover, budget = null, h
         </table>
       </div>
       {legacyView.hidden > 0 && <div className="p-4"><HiddenByBudgetRow count={legacyView.hidden} onShowAll={budget?.onShowAll} /></div>}
+      {flightModal(isLegacySelected)}
       </div>
     )
   }
@@ -691,21 +837,25 @@ function FlightResults({ data, selections, onSelect, onLayover, budget = null, h
                 </>
               )}
 
-              {/* Booking link */}
-              {f.booking_url && (
-                <div className="mt-2 pt-2 border-t border-gray-100 flex items-center justify-between">
-                  <a href={f.booking_url} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} data-tid="results.flight.book-this"
-                    className="flex items-center gap-1 text-xs text-teal-600 hover:text-teal-800 font-medium">
-                    <ExternalLink size={11} /> {t('flights.bookThis')}
-                  </a>
-                  {isSelected && <span className="flex items-center gap-1 text-xs font-semibold text-teal-700"><Check size={12} /> {t('plan.addedToPlan')}</span>}
+              {/* View details + booking link */}
+              <div className="mt-2 pt-2 border-t border-gray-100 flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-3 flex-wrap">
+                  <DetailsButton tid="results.flight.details" onClick={() => setDetail(f)} />
+                  {isHttpUrl(f.booking_url) && (
+                    <a href={f.booking_url} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} data-tid="results.flight.book-this"
+                      className="flex items-center gap-1 text-xs text-teal-600 hover:text-teal-800 font-medium">
+                      <ExternalLink size={11} /> {t('flights.bookThis')}
+                    </a>
+                  )}
                 </div>
-              )}
+                {isSelected && <span className="flex items-center gap-1 text-xs font-semibold text-teal-700"><Check size={12} /> {t('plan.addedToPlan')}</span>}
+              </div>
             </div>
           </div>
         )
       })}
       <HiddenByBudgetRow count={roundTripView.hidden} onShowAll={budget?.onShowAll} />
+      {flightModal(isRoundTripSelected)}
     </div>
   )
 }
@@ -887,12 +1037,17 @@ function FlightFilterModal({ isOpen, onClose, onApply, currentResults, isLoading
 
 export function HotelsSection({ data, selections, onSelect, budget = null, searchData = null }) {
   const { t } = useTranslation('results')
-  if (!data?.results?.length) return <div className="p-4 text-sm text-gray-500">{t('hotels.none')}</div>
+  const [detail, setDetail] = useState(null)
   const selected = selections.hotel
   const isHotelSelected = (h) => !!selected && selected.name === h.name
+  if (!data?.results?.length) return <div className="p-4 text-sm text-gray-500">{t('hotels.none')}</div>
   const { shown, hidden } = budgetView(data.results, budget, h => h.name, isHotelSelected)
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4">
+      <ItemDetailModal open={!!detail} content={detail ? hotelModalContent(detail, t) : null}
+        isSelected={!!detail && isHotelSelected(detail)}
+        onAddToPlan={() => { if (detail) onSelect('hotel', isHotelSelected(detail) ? null : detail) }}
+        onClose={() => setDetail(null)} />
       {shown.map(({ item: h, i, over, dim }) => {
         const isSelected = isHotelSelected(h)
         return (
@@ -925,8 +1080,9 @@ export function HotelsSection({ data, selections, onSelect, budget = null, searc
                 </div>
               )}
               <div className="flex flex-wrap items-center justify-between gap-2 mt-2">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
-                  {h.booking_url && <a href={h.booking_url} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} data-tid="results.hotel.book" className="flex items-center gap-1 text-xs text-purple-600 hover:text-purple-800 font-medium"><ExternalLink size={11} /> {t('hotels.viewBook')}</a>}
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
+                  <DetailsButton tid="results.hotel.details" onClick={() => setDetail(h)} />
+                  {isHttpUrl(h.booking_url) && <a href={h.booking_url} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} data-tid="results.hotel.book" className="flex items-center gap-1 text-xs text-purple-600 hover:text-purple-800 font-medium"><ExternalLink size={11} /> {t('hotels.viewBook')}</a>}
                   {h.source && <span className="px-1.5 py-0.5 rounded text-xs bg-violet-50 text-violet-500 border border-violet-200">{h.source}</span>}
                   <FoundOnlineBadge item={h} />
                   <WatchHotelButton hotel={h} searchData={searchData} source="results" />
@@ -1111,16 +1267,21 @@ function HotelFilterModal({ isOpen, onClose, onApply, currentResults, isLoading 
 
 export function ActivitiesSection({ data, selections, onSelect, weatherData, budget = null }) {
   const { t } = useTranslation('results')
+  const [detail, setDetail] = useState(null)
+  const isActivitySelected = (a) => selections.activities.some(x => x.name === a.name)
   if (!data?.results?.length) return <div className="p-4 text-sm text-gray-500">{t('activities.none')}</div>
   const catColors = { food:'bg-orange-100 text-orange-700',history:'bg-amber-100 text-amber-700',adventure:'bg-red-100 text-red-700',culture:'bg-purple-100 text-purple-700',nature:'bg-green-100 text-green-700',shopping:'bg-pink-100 text-pink-700',nightlife:'bg-indigo-100 text-indigo-700',wellness:'bg-teal-100 text-teal-700',art:'bg-violet-100 text-violet-700',family:'bg-blue-100 text-blue-700',general:'bg-gray-100 text-gray-700' }
   const poorDays = weatherData?.poor_weather_day_count ?? 0
   const weatherLoaded = !!weatherData?.days?.length
-  const isActivitySelected = (a) => selections.activities.some(x => x.name === a.name)
   // Over-budget activities (priced, didn't fit the planner's activities share)
   // are dimmed+tagged, and hidden when "Show only what fits" is on.
   const { shown, hidden } = budgetView(data.results, budget, a => a.name, isActivitySelected)
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4">
+      <ItemDetailModal open={!!detail} content={detail ? activityModalContent(detail, t) : null}
+        isSelected={!!detail && isActivitySelected(detail)}
+        onAddToPlan={() => { if (detail) onSelect('activities', detail) }}
+        onClose={() => setDetail(null)} />
       {shown.map(({ item: a, i, over, dim }) => {
         const isSelected = isActivitySelected(a)
         const isOutdoor = OUTDOOR_CATS.some(c => (a.category || '').toLowerCase().includes(c))
@@ -1151,9 +1312,10 @@ export function ActivitiesSection({ data, selections, onSelect, weatherData, bud
               {a.location && <span className="flex items-center gap-1"><MapPin size={10} />{a.location}</span>}
               {a.rating && <span className="flex items-center gap-1"><Star size={10} className="text-yellow-400 fill-yellow-400" />{a.rating}{a.review_count ? ` (${fmtNumber(a.review_count)})` : ''}</span>}
             </div>
-            <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-1.5">
               {a.city && <CityChip city={a.city} />}
-              {a.booking_url && <a href={a.booking_url} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} data-tid="results.activity.book" className="flex items-center gap-1 text-xs text-green-600 hover:text-green-800 font-medium"><ExternalLink size={10} /> {t('activities.bookNow')}</a>}
+              <DetailsButton tid="results.activity.details" onClick={() => setDetail(a)} />
+              {isHttpUrl(a.booking_url) && <a href={a.booking_url} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} data-tid="results.activity.book" className="flex items-center gap-1 text-xs text-green-600 hover:text-green-800 font-medium"><ExternalLink size={10} /> {t('activities.bookNow')}</a>}
               <WatchActivityButton activity={a} source="results_activity" />
               <QuickWatchActivity activity={a} surface="results" />
               {a.source && !a.from_link && <span className="px-1.5 py-0.5 rounded text-xs bg-emerald-50 text-emerald-500 border border-emerald-200">{a.source}</span>}
@@ -1176,14 +1338,20 @@ export function ActivitiesSection({ data, selections, onSelect, weatherData, bud
 
 export function PlacesToSeeSection({ data, selections, onSelect, weatherData }) {
   const { t } = useTranslation('results')
+  const [detail, setDetail] = useState(null)
+  const isPlaceSelected = (p) => (selections.places_to_see || []).some(x => x.name === p.name)
   if (!data?.results?.length) return <div className="p-4 text-sm text-gray-500">{t('places.none')}</div>
   const catColors = { Landmark:'bg-lime-100 text-lime-700', 'Temple/Mosque/Church':'bg-violet-100 text-violet-700', Museum:'bg-sky-100 text-sky-700', Viewpoint:'bg-cyan-100 text-cyan-700', 'Park/Garden':'bg-green-100 text-green-700', Market:'bg-orange-100 text-orange-700', 'Palace/Castle':'bg-amber-100 text-amber-700', 'Natural Wonder':'bg-teal-100 text-teal-700', 'Historic District':'bg-rose-100 text-rose-700', Monument:'bg-gray-100 text-gray-700' }
   const poorDays = weatherData?.poor_weather_day_count ?? 0
   const weatherLoaded = !!weatherData?.days?.length
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4">
+      <ItemDetailModal open={!!detail} content={detail ? placeModalContent(detail, t) : null}
+        isSelected={!!detail && isPlaceSelected(detail)}
+        onAddToPlan={() => { if (detail) onSelect('places_to_see', detail) }}
+        onClose={() => setDetail(null)} />
       {data.results.map((place, i) => {
-        const isSelected = (selections.places_to_see || []).some(p => p.name === place.name)
+        const isSelected = isPlaceSelected(place)
         return (
           <div key={i}
             onClick={() => onSelect('places_to_see', place)}
@@ -1230,13 +1398,14 @@ export function PlacesToSeeSection({ data, selections, onSelect, weatherData }) 
                 ))}
               </div>
             )}
-            <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-1.5">
               {place.city && <CityChip city={place.city} />}
-              {place.info_url && (
+              <DetailsButton tid="results.place.details" onClick={() => setDetail(place)} />
+              {isHttpUrl(place.info_url) && (
                 <a href={place.info_url} target="_blank" rel="noopener noreferrer"
-                  onClick={e => e.stopPropagation()} data-tid="results.place.details"
+                  onClick={e => e.stopPropagation()} data-tid="results.place.visit"
                   className="flex items-center gap-1 text-xs text-lime-600 hover:text-lime-700 font-medium">
-                  <ExternalLink size={10} /> {t('places.viewDetails')}
+                  <ExternalLink size={10} /> {t('detail.visitSite')}
                 </a>
               )}
               <FoundOnlineBadge item={place} />
@@ -1437,6 +1606,8 @@ function formatEventDates(start, end) {
 
 export function EventsSection({ data, selections, onSelect }) {
   const { t } = useTranslation('results')
+  const [detail, setDetail] = useState(null)
+  const isSelected = (ev) => (selections?.events || []).some(e => e.name === ev.name)
   if (data?.error) return <div className="p-4 text-sm text-gray-500">{t('events.error')}</div>
   if (!data?.results?.length) return (
     <div className="p-4 space-y-4">
@@ -1446,9 +1617,12 @@ export function EventsSection({ data, selections, onSelect }) {
   )
   const highlights = data.results.filter(e => e.impact !== 'consider')
   const disruptions = data.results.filter(e => e.impact === 'consider')
-  const isSelected = (ev) => (selections?.events || []).some(e => e.name === ev.name)
   return (
     <div className="p-4 space-y-4">
+      <ItemDetailModal open={!!detail} content={detail ? eventModalContent(detail, t) : null}
+        isSelected={!!detail && isSelected(detail)}
+        onAddToPlan={() => { if (detail) onSelect?.('events', detail) }}
+        onClose={() => setDetail(null)} />
       <HolidayNotice holidays={data.public_holidays} />
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {highlights.map((ev, i) => {
@@ -1485,6 +1659,15 @@ export function EventsSection({ data, selections, onSelect }) {
                 {(ev.interest_match || []).map(m => (
                   <span key={m} className="px-1.5 py-0.5 rounded bg-teal-50 text-teal-600 border border-teal-100">{INTEREST_LABELS[m] || m}</span>
                 ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-2">
+                <DetailsButton tid="results.event.details" onClick={() => setDetail(ev)} />
+                {isHttpUrl(ev.url) && (
+                  <a href={ev.url} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} data-tid="results.event.book"
+                    className="flex items-center gap-1 text-xs text-fuchsia-600 hover:text-fuchsia-800 font-medium">
+                    <ExternalLink size={10} /> {t('detail.tickets')}
+                  </a>
+                )}
               </div>
             </div>
           )
@@ -4399,7 +4582,7 @@ export default function ResultsPage() {
       if (isDone && bestValue) extras.push(
         <CollapsibleCard key="best-value" id="best_value" title={t('plan:best.title')} Icon={Package} color="teal"
           tid="results.best_value.toggle" isOpen={collapsedSections.best_value === false} onToggle={() => toggleSection('best_value')}>
-          <BestValuePackage embedded pkg={bestValue} selections={selections}
+          <BestValuePackage embedded pkg={bestValue} selections={selections} onSelect={handleSelect}
             searchData={searchData} onApply={handleApplyPackage} onUndo={handleUndoPackage} canUndo={!!packageUndo}
             disabledReason={loadedPlanSearchData ? t('page.packageDisabled') : null} />
         </CollapsibleCard>)

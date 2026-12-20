@@ -557,5 +557,38 @@
       "unbelievable": "Incroyables",
       "little_known": "Méconnus"
     }
+  },
+  "detail": {
+    "view": "Voir les détails",
+    "book": "Réserver",
+    "visitSite": "Visiter le site",
+    "tickets": "Billets",
+    "flight": "Vol",
+    "price": "Prix",
+    "free": "Gratuit",
+    "duration": "Durée",
+    "stops": "Escales",
+    "airline": "Compagnie aérienne",
+    "departs": "Départ",
+    "arrives": "Arrivée",
+    "layovers": "Escales",
+    "rating": "Note",
+    "neighborhood": "Quartier",
+    "amenities": "Équipements",
+    "whyPick": "Pourquoi notre choix",
+    "bestTime": "Meilleur moment",
+    "category": "Catégorie",
+    "location": "Emplacement",
+    "highlights": "Points forts",
+    "included": "Ce qui est inclus",
+    "about": "À propos",
+    "whyVisit": "Pourquoi visiter",
+    "visitDuration": "Durée de la visite",
+    "dates": "Dates",
+    "venue": "Lieu",
+    "meetingPoint": "Point de rencontre",
+    "languages": "Langues",
+    "provider": "Prestataire",
+    "perNight": "{{price}}/nuit"
   }
 }

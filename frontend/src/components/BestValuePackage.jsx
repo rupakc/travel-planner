@@ -1,9 +1,11 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { fmtNumber } from '../i18n/format'
-import { Package, Plane, Hotel, MapPin, Smartphone, Footprints, Landmark, Check, Undo2 } from 'lucide-react'
+import { Package, Plane, Hotel, MapPin, Smartphone, Footprints, Landmark, Check, Undo2, Info } from 'lucide-react'
 import { safeUrl } from '../utils/planPrint'
-import { computePlanCost } from '../utils/planHelpers'
+import { computePlanCost, sameFlight } from '../utils/planHelpers'
 import { isPackageApplied, packageConflicts } from '../utils/bestValuePackage'
+import ItemDetailModal from './ItemDetailModal'
 
 const usd = (n) => fmtNumber(Number(n), { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
 
@@ -64,8 +66,83 @@ const joinLabels = (labels, t) =>
     ? labels.join('')
     : t('best.listAnd', { head: labels.slice(0, -1).join(t('best.listSep')), last: labels[labels.length - 1] })
 
-function Row({ entry }) {
+// package entry type → modal kind / accent
+const KIND_OF = { flight: 'flight', flights: 'flight', hotel: 'hotel', activities: 'activity', walking_tours: 'walkingTour', places_to_see: 'place', sim: 'place' }
+const ACCENT_OF = { flight: 'sky', flights: 'sky', hotel: 'purple', activities: 'green', walking_tours: 'green', places_to_see: 'green', sim: 'teal' }
+
+// Is this package entry already in My Plan?
+function entrySelected(entry, selections) {
+  const it = entry.item || {}
+  switch (entry.type) {
+    case 'flight': return !!selections.flight && (selections.flight === it || (!!it.booking_url && selections.flight.booking_url === it.booking_url))
+    case 'flights': return (selections.flights || []).some((f) => f === it || sameFlight(f, it))
+    case 'hotel': return !!selections.hotel && selections.hotel.name === it.name
+    case 'activities': return (selections.activities || []).some((a) => a.name === it.name)
+    case 'walking_tours': return (selections.walking_tours || []).some((x) => x.url === it.url)
+    case 'places_to_see': return (selections.places_to_see || []).some((p) => p.name === it.name)
+    case 'sim': return !!selections.sim && (selections.sim === it || selections.sim.plan_name === it.plan_name)
+    default: return false
+  }
+}
+
+// Build the detail-modal `content` for one package entry. `t` = plan ns,
+// `tr` = results ns (shared detail.* labels). Every row is feature-detected.
+function entryModalContent(entry, t, tr) {
+  const it = entry.item || {}
+  const { name, href, price } = describe(entry, t)
+  const facts = []
+  const pushF = (label, value) => { if (value != null && value !== '') facts.push({ label, value }) }
+  switch (entry.type) {
+    case 'flight':
+    case 'flights': {
+      const leg = it.outbound || it
+      pushF(tr('detail.airline'), [leg.airline, leg.flight_number].filter(Boolean).join(' ') || null)
+      pushF(tr('detail.price'), known(it.price_usd) ? usd(it.price_usd) : null)
+      pushF(tr('detail.departs'), leg.departure_time)
+      pushF(tr('detail.arrives'), leg.arrival_time)
+      break
+    }
+    case 'hotel':
+      pushF(tr('detail.price'), price)
+      pushF(tr('detail.rating'), it.review_score ? `${it.review_score}/10` : null)
+      pushF(tr('detail.neighborhood'), it.location)
+      break
+    case 'activities':
+      pushF(tr('detail.price'), price)
+      pushF(tr('detail.duration'), it.duration_hours ? tr('activities.hours', { h: it.duration_hours }) : null)
+      pushF(tr('detail.category'), it.category)
+      break
+    case 'walking_tours':
+      pushF(tr('detail.duration'), it.duration)
+      pushF(tr('detail.provider'), it.provider)
+      break
+    case 'places_to_see':
+      pushF(tr('detail.category'), it.category)
+      pushF(tr('detail.visitDuration'), it.visit_duration_hours ? tr('places.approxHours', { h: it.visit_duration_hours }) : null)
+      break
+    case 'sim':
+      pushF(tr('detail.price'), known(it.price_usd) ? usd(it.price_usd) : null)
+      break
+    default:
+      pushF(tr('detail.price'), price)
+  }
+  const rows = []
+  if (facts.length) rows.push({ type: 'facts', items: facts })
+  if (it.amenities?.length) rows.push({ type: 'chips', title: tr('detail.amenities'), items: it.amenities })
+  if (it.highlights?.length) rows.push({ type: 'bullets', title: tr('detail.highlights'), items: it.highlights })
+  const desc = it.description || it.why_pick || it.why_visit
+  if (desc) rows.push({ type: 'paragraph', title: tr('detail.about'), text: desc })
+  if (entry.reason) rows.push({ type: 'paragraph', title: tr('detail.whyPick'), text: entry.reason })
+  const informational = entry.type === 'places_to_see' || entry.type === 'sim'
+  return {
+    title: name, subtitle: price, kind: KIND_OF[entry.type] || 'package', accent: ACCENT_OF[entry.type] || 'teal', rows,
+    bookingUrl: href, bookingLabel: informational ? tr('detail.visitSite') : tr('detail.book'),
+  }
+}
+
+function Row({ entry, onDetails }) {
   const { t } = useTranslation('plan')
+  const { t: tr } = useTranslation('results')
   const Icon = ICONS[entry.type] || MapPin
   const { name, href, price } = describe(entry, t)
   const safe = href ? safeUrl(href) : null
@@ -96,13 +173,23 @@ function Row({ entry }) {
           {price && <span className="text-xs font-semibold text-teal-700">{price}</span>}
         </div>
         <p className="text-xs text-gray-500">{entry.reason}</p>
+        <button
+          type="button"
+          data-tid="plan.best-details"
+          onClick={() => onDetails(entry)}
+          className="mt-1 inline-flex items-center gap-1 text-xs text-teal-600 hover:text-teal-800 font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 rounded"
+        >
+          <Info size={12} /> {tr('detail.view')}
+        </button>
       </div>
     </li>
   )
 }
 
-export default function BestValuePackage({ pkg, selections, searchData, onApply, onUndo, canUndo, disabledReason, embedded = false }) {
+export default function BestValuePackage({ pkg, selections, searchData, onApply, onUndo, canUndo, disabledReason, embedded = false, onSelect }) {
   const { t } = useTranslation('plan')
+  const { t: tr } = useTranslation('results')
+  const [detail, setDetail] = useState(null)
   if (!pkg) return null
   const applied = isPackageApplied(selections, pkg)
   const conflicts = applied ? [] : packageConflicts(selections, pkg)
@@ -112,8 +199,27 @@ export default function BestValuePackage({ pkg, selections, searchData, onApply,
   const showPlanTotal = planTotal !== null && Math.round(planTotal) !== Math.round(pkg.total)
   const over = pkg.budget?.status === 'over'
 
+  // Toggle one package entry into My Plan. Single-slot kinds (flight/hotel/sim)
+  // take an explicit null to deselect; list kinds toggle internally.
+  const addEntry = (entry) => {
+    if (!onSelect || !entry) return
+    const sel = entrySelected(entry, selections)
+    if (entry.type === 'flight' || entry.type === 'hotel' || entry.type === 'sim') {
+      onSelect(entry.type, sel ? null : entry.item)
+    } else {
+      onSelect(entry.type, entry.item)
+    }
+  }
+
   return (
     <div className={embedded ? 'p-4' : 'bg-white rounded-xl shadow-md border border-gray-100 ring-1 ring-black/5 p-4'}>
+      <ItemDetailModal
+        open={!!detail}
+        content={detail ? entryModalContent(detail, t, tr) : null}
+        isSelected={!!detail && entrySelected(detail, selections)}
+        onAddToPlan={() => addEntry(detail)}
+        onClose={() => setDetail(null)}
+      />
       {embedded ? (
         <p className="text-xs text-gray-500 mb-2">{t('best.subtitle')}</p>
       ) : (
@@ -130,7 +236,7 @@ export default function BestValuePackage({ pkg, selections, searchData, onApply,
 
       <ul className="divide-y divide-gray-100">
         {pkg.items.map((entry, i) => (
-          <Row key={`${entry.type}-${i}`} entry={entry} />
+          <Row key={`${entry.type}-${i}`} entry={entry} onDetails={setDetail} />
         ))}
       </ul>
 

@@ -51,5 +51,12 @@
   },
   "error": {
     "network": "Der Server ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut."
+  },
+  "itemModal": {
+    "dialog": "Details",
+    "addToPlan": "Zum Plan hinzufügen",
+    "added": "Hinzugefügt — entfernen",
+    "book": "Buchen",
+    "close": "Schließen"
   }
 }

@@ -550,5 +550,38 @@
       "unbelievable": "Unglaublich",
       "little_known": "Wenig bekannt"
     }
+  },
+  "detail": {
+    "view": "Details ansehen",
+    "book": "Buchen",
+    "visitSite": "Website besuchen",
+    "tickets": "Tickets",
+    "flight": "Flug",
+    "price": "Preis",
+    "free": "Kostenlos",
+    "duration": "Dauer",
+    "stops": "Stopps",
+    "airline": "Fluggesellschaft",
+    "departs": "Abflug",
+    "arrives": "Ankunft",
+    "layovers": "Zwischenstopps",
+    "rating": "Bewertung",
+    "neighborhood": "Gegend",
+    "amenities": "Ausstattung",
+    "whyPick": "Warum wir es gewählt haben",
+    "bestTime": "Beste Zeit",
+    "category": "Kategorie",
+    "location": "Ort",
+    "highlights": "Highlights",
+    "included": "Inklusive",
+    "about": "Über",
+    "whyVisit": "Warum besuchen",
+    "visitDuration": "Besuchsdauer",
+    "dates": "Termine",
+    "venue": "Veranstaltungsort",
+    "meetingPoint": "Treffpunkt",
+    "languages": "Sprachen",
+    "provider": "Anbieter",
+    "perNight": "{{price}}/Nacht"
   }
 }

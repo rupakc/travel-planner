@@ -550,5 +550,38 @@
       "unbelievable": "अविश्वसनीय",
       "little_known": "कम ज्ञात"
     }
+  },
+  "detail": {
+    "view": "विवरण देखें",
+    "book": "बुक करें",
+    "visitSite": "साइट देखें",
+    "tickets": "टिकट",
+    "flight": "उड़ान",
+    "price": "कीमत",
+    "free": "निःशुल्क",
+    "duration": "अवधि",
+    "stops": "पड़ाव",
+    "airline": "एयरलाइन",
+    "departs": "प्रस्थान",
+    "arrives": "आगमन",
+    "layovers": "पड़ाव",
+    "rating": "रेटिंग",
+    "neighborhood": "इलाका",
+    "amenities": "सुविधाएं",
+    "whyPick": "हमने इसे क्यों चुना",
+    "bestTime": "सबसे अच्छा समय",
+    "category": "श्रेणी",
+    "location": "स्थान",
+    "highlights": "मुख्य आकर्षण",
+    "included": "क्या शामिल है",
+    "about": "परिचय",
+    "whyVisit": "क्यों जाएं",
+    "visitDuration": "भ्रमण अवधि",
+    "dates": "तारीखें",
+    "venue": "स्थल",
+    "meetingPoint": "मिलन स्थान",
+    "languages": "भाषाएं",
+    "provider": "प्रदाता",
+    "perNight": "{{price}}/रात"
   }
 }
