@@ -122,7 +122,9 @@ class WeatherAgent(BaseAgent):
             # Tolerate a model that returned the three fields at top level.
             advice = {k: result.get(k) for k in ("seasonal", "adjacent", "best_time")}
         advice = {
-            k: v for k, v in advice.items() if k in ("seasonal", "adjacent", "best_time") and v
+            k: v
+            for k, v in advice.items()
+            if k in ("seasonal", "adjacent", "best_time") and v
         }
         return advice or None
 

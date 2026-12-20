@@ -57,11 +57,21 @@ class TestWeatherAdviceMerge:
             return_value={"days": [{"date": "2026-09-01"}], "source": "open-meteo"}
         )
         agent.execute = AsyncMock(
-            return_value={"advice": {"seasonal": "Mild", "adjacent": "Cooler", "best_time": "Spring"}}
+            return_value={
+                "advice": {
+                    "seasonal": "Mild",
+                    "adjacent": "Cooler",
+                    "best_time": "Spring",
+                }
+            }
         )
         result = await agent.run(_req())
         assert result["source"] == "open-meteo"
-        assert result["advice"] == {"seasonal": "Mild", "adjacent": "Cooler", "best_time": "Spring"}
+        assert result["advice"] == {
+            "seasonal": "Mild",
+            "adjacent": "Cooler",
+            "best_time": "Spring",
+        }
 
     @pytest.mark.anyio
     async def test_multi_city_advice_by_city_merged(self):
@@ -82,7 +92,9 @@ class TestWeatherAdviceMerge:
     async def test_advice_error_is_omitted(self):
         agent = WeatherAgent.__new__(WeatherAgent)
         agent.definition = object()
-        agent._run_single = AsyncMock(return_value={"days": [], "source": "llm-estimate"})
+        agent._run_single = AsyncMock(
+            return_value={"days": [], "source": "llm-estimate"}
+        )
         agent.execute = AsyncMock(return_value={"error": "boom"})
         result = await agent.run(_req())
         assert "advice" not in result
