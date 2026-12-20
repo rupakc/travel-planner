@@ -72,7 +72,7 @@ export default function FeedbackWidget() {
       <button
         onClick={open ? handleClose : handleOpen}
         data-tid="feedback.toggle"
-        className="fixed bottom-20 sm:bottom-6 left-6 z-50 flex items-center gap-2 px-3.5 py-2.5 bg-teal-700 hover:bg-teal-800 text-white text-sm font-medium rounded-full shadow-lg transition-all"
+        className="fixed bottom-20 sm:bottom-6 left-6 z-50 flex h-10 items-center gap-2 px-3.5 bg-teal-700 hover:bg-teal-800 text-white text-sm font-medium rounded-full shadow-lg transition-all"
         title={t('feedback.triggerTitle')}
       >
         {open ? <X size={15} /> : <MessageSquarePlus size={15} />}
