@@ -23,6 +23,9 @@ Output JSON only. No prose, no markdown, no explanation. Return exactly this sha
       "best_time_to_visit": "Early morning before 8am to avoid crowds",
       "admission_fee_usd": 0,
       "highlights": ["Kaminarimon Thunder Gate", "Five-storey pagoda", "Nakamise shopping street", "Hozomon gate"],
+      "why_visit": "It is Tokyo's oldest temple and the spiritual heart of the city. The approach through Nakamise street and the giant lantern gate are an essential first taste of old Tokyo.",
+      "visit_duration": "~1.5 hours",
+      "best_time": "Early morning",
       "info_url": null,
       "source": null,
       "accessibility_features": ["wheelchair_ramp", "accessible_toilet"],
@@ -38,6 +41,9 @@ Rules:
 - category must be exactly one of: Landmark, Temple/Mosque/Church, Museum, Viewpoint, Park/Garden, Market, Palace/Castle, Natural Wonder, Historic District, Monument
 - admission_fee_usd: 0 if free entry, null if unknown or varies
 - highlights: 2–4 specific, concrete highlights (not generic words like "beautiful views" or "amazing architecture")
+- why_visit: OPTIONAL — one or two sentences on why the place is worth a traveler's time (what makes it special / unmissable). Omit the key if you cannot say something concrete and true; never pad with filler.
+- visit_duration: OPTIONAL — short human string for how long to budget, e.g. `"~1.5 hours"`, `"Half day"`. Omit if genuinely unsure. (This complements the numeric `visit_duration_hours`; keep both when you emit them.)
+- best_time: OPTIONAL — short string for the best time to visit, e.g. `"Early morning"`, `"Sunset"`. Omit if unknown. (Complements the fuller `best_time_to_visit`.)
 - info_url: always null — set server-side
 - source: always null — set server-side
 - accessibility_features: list known accessibility provisions (e.g. `wheelchair_ramp`, `elevator`, `accessible_toilet`, `audio_guide`, `tactile_path`); empty list if none known
@@ -48,3 +54,4 @@ Rules:
 - Use the Google data provided in the prompt — it contains real ratings and official websites
 - Weight results toward the traveler's stated interests where possible
 - Do NOT fetch any URLs — synthesise from the injected Google data and your internal knowledge only
+- NO FABRICATION: never invent admission fees or URLs. `info_url` stays null (server-set). Descriptive detail (`why_visit`, `highlights`) from your own knowledge is fine, but omit any optional key you cannot fill truthfully rather than guessing. The optional detail keys above (`why_visit`, `visit_duration`, `best_time`) are additive — keep all existing fields exactly as specified.

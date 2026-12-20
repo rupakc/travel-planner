@@ -543,5 +543,38 @@
       "unbelievable": "难以置信",
       "little_known": "鲜为人知"
     }
+  },
+  "detail": {
+    "view": "查看详情",
+    "book": "预订",
+    "visitSite": "访问网站",
+    "tickets": "购票",
+    "flight": "航班",
+    "price": "价格",
+    "free": "免费",
+    "duration": "时长",
+    "stops": "经停",
+    "airline": "航空公司",
+    "departs": "出发",
+    "arrives": "到达",
+    "layovers": "中转",
+    "rating": "评分",
+    "neighborhood": "区域",
+    "amenities": "设施",
+    "whyPick": "推荐理由",
+    "bestTime": "最佳时间",
+    "category": "类别",
+    "location": "地点",
+    "highlights": "亮点",
+    "included": "包含内容",
+    "about": "简介",
+    "whyVisit": "参观理由",
+    "visitDuration": "游览时长",
+    "dates": "日期",
+    "venue": "场地",
+    "meetingPoint": "集合地点",
+    "languages": "语言",
+    "provider": "供应商",
+    "perNight": "{{price}}/晚"
   }
 }

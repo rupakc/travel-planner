@@ -1,11 +1,32 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Star, Clock, Check, Plus, ExternalLink, MapPin, X } from 'lucide-react'
+import { Star, Clock, Check, Plus, ExternalLink, MapPin, X, Info } from 'lucide-react'
 import { safeUrl } from '../utils/planPrint'
 import { fmtNumber } from '../i18n/format'
+import ItemDetailModal from './ItemDetailModal'
 
 const LINK_REL = 'noopener noreferrer'
 const cityName = (c) => String(c || '').split(',')[0].trim()
+
+// Build the detail-modal `content` for a walking tour. Labels come from the
+// shared `results:detail.*` block (tr); every row is feature-detected.
+function tourModalContent(tour, tr) {
+  const rows = [{ type: 'facts', items: [
+    { label: tr('detail.duration'), value: tour.duration },
+    { label: tr('detail.meetingPoint'), value: tour.meeting_point },
+    { label: tr('detail.price'), value: tour.price_note || (tour.is_free ? tr('detail.free') : null) },
+    { label: tr('detail.rating'), value: tour.rating != null ? Number(tour.rating).toFixed(1) : null },
+    { label: tr('detail.provider'), value: tour.provider },
+  ] }]
+  if (tour.languages?.length) rows.push({ type: 'chips', title: tr('detail.languages'), items: tour.languages })
+  if (tour.highlights?.length) rows.push({ type: 'bullets', title: tr('detail.highlights'), items: tour.highlights })
+  const desc = tour.description || tour.reason
+  if (desc) rows.push({ type: 'paragraph', title: tr('detail.about'), text: desc })
+  return {
+    title: tour.name, subtitle: tour.provider, kind: 'walkingTour', accent: 'green', rows,
+    bookingUrl: tour.url, bookingLabel: tr('detail.book'),
+  }
+}
 
 function CityChip({ city }) {
   if (!city) return null
@@ -27,8 +48,9 @@ function TourImage({ src }) {
   )
 }
 
-function TourCard({ tour, isSelected, showCity, onSelect }) {
+function TourCard({ tour, isSelected, showCity, onSelect, onDetails }) {
   const { t } = useTranslation('itinerary')
+  const { t: tr } = useTranslation('results')
   const href = safeUrl(tour.url)
   const stop = e => e.stopPropagation()
   return (
@@ -66,8 +88,13 @@ function TourCard({ tour, isSelected, showCity, onSelect }) {
         {tour.price_note && <span className="text-green-600 font-medium">{tour.price_note}</span>}
       </div>
       {tour.reason && <p className="text-xs italic text-gray-600 mb-2">{tour.reason}</p>}
-      <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-1.5">
         {showCity && <CityChip city={tour.city} />}
+        <button type="button" data-tid="results.tour.details"
+          onClick={e => { e.stopPropagation(); onDetails(tour) }}
+          className="flex items-center gap-1 text-xs text-gray-500 hover:text-gray-800 font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 rounded">
+          <Info size={10} /> {tr('detail.view')}
+        </button>
         {href && (
           <a data-tid="tours.booking-link" href={href} target="_blank" rel={LINK_REL} onClick={stop}
             className="flex items-center gap-1 text-xs text-lime-600 hover:text-lime-700 font-medium">
@@ -121,6 +148,10 @@ export function WalkingTourPlanRow({ tour, onRemove }) {
 
 export default function WalkingToursSection({ data, selections, onSelect }) {
   const { t } = useTranslation('itinerary')
+  const { t: tr } = useTranslation('results')
+  const [detail, setDetail] = useState(null)
+  const selected = selections?.walking_tours || []
+  const isTourSelected = (tour) => selected.some(s => s.url === tour.url)
   if (data?.error) {
     return <div className="p-4 text-sm text-gray-500">{t('tours.unreachable')}</div>
   }
@@ -130,15 +161,18 @@ export default function WalkingToursSection({ data, selections, onSelect }) {
   }
   const sorted = sortTopPicksPerCity(results)
   const showCity = new Set(results.map(t => cityName(t.city)).filter(Boolean)).size > 1
-  const selected = selections?.walking_tours || []
   const sources = data?.sources || []
   const multiCitySources = showCity || new Set(sources.map(s => cityName(s.city)).filter(Boolean)).size > 1
   return (
     <div className="p-4">
+      <ItemDetailModal open={!!detail} content={detail ? tourModalContent(detail, tr) : null}
+        isSelected={!!detail && isTourSelected(detail)}
+        onAddToPlan={() => { if (detail) onSelect('walking_tours', detail) }}
+        onClose={() => setDetail(null)} />
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {sorted.map((tour, i) => (
           <TourCard key={tour.id || tour.url || i} tour={tour} showCity={showCity}
-            isSelected={selected.some(s => s.url === tour.url)} onSelect={onSelect} />
+            isSelected={isTourSelected(tour)} onSelect={onSelect} onDetails={setDetail} />
         ))}
       </div>
       {sources.length > 0 && (

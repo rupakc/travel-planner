@@ -550,5 +550,38 @@
       "unbelievable": "Unbelievable",
       "little_known": "Little-known"
     }
+  },
+  "detail": {
+    "view": "View details",
+    "book": "Book",
+    "visitSite": "Visit site",
+    "tickets": "Tickets",
+    "flight": "Flight",
+    "price": "Price",
+    "free": "Free",
+    "duration": "Duration",
+    "stops": "Stops",
+    "airline": "Airline",
+    "departs": "Departs",
+    "arrives": "Arrives",
+    "layovers": "Layovers",
+    "rating": "Rating",
+    "neighborhood": "Neighborhood",
+    "amenities": "Amenities",
+    "whyPick": "Why we picked it",
+    "bestTime": "Best time",
+    "category": "Category",
+    "location": "Location",
+    "highlights": "Highlights",
+    "included": "What's included",
+    "about": "About",
+    "whyVisit": "Why visit",
+    "visitDuration": "Visit duration",
+    "dates": "Dates",
+    "venue": "Venue",
+    "meetingPoint": "Meeting point",
+    "languages": "Languages",
+    "provider": "Provider",
+    "perNight": "{{price}}/night"
   }
 }

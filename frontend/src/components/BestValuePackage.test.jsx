@@ -154,6 +154,19 @@ describe('BestValuePackage', () => {
     expect(container.textContent).toContain('My Plan total: $')
   })
 
+  it('opens the detail modal from "View details" and adds that item via onSelect', () => {
+    const onSelect = vi.fn()
+    render({ onSelect })
+    const details = [...container.querySelectorAll('[data-tid="plan.best-details"]')]
+    expect(details.length).toBe(pkg.items.length)
+    act(() => details[0].click())
+    const dialog = container.querySelector('[role="dialog"]')
+    expect(dialog).not.toBeNull()
+    expect(dialog.textContent).toContain(pkg.items[0].item.name || 'TestAir')
+    act(() => dialog.querySelector('[data-tid="modal.add-to-plan"]').click())
+    expect(onSelect).toHaveBeenCalledWith(pkg.items[0].type, pkg.items[0].item)
+  })
+
   it('keeps the live region mounted', () => {
     render()
     const live = container.querySelector('[aria-live]')

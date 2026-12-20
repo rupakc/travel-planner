@@ -103,6 +103,24 @@ describe('WalkingToursSection', () => {
     expect(container.querySelector('button').textContent).toContain('Added')
   })
 
+  it('"View details" opens the detail modal with a Book link to the tour', () => {
+    const onSelect = vi.fn()
+    const t = tour({ meeting_point: 'Plaça Reial', languages: ['English', 'Spanish'] })
+    render({ data: { results: [t], sources: [] }, onSelect })
+    const detailsBtn = container.querySelector('[data-tid="results.tour.details"]')
+    expect(detailsBtn).not.toBeNull()
+    act(() => detailsBtn.click())
+    const dialog = container.querySelector('[role="dialog"]')
+    expect(dialog).not.toBeNull()
+    expect(dialog.textContent).toContain(t.name)
+    expect(dialog.textContent).toContain('Plaça Reial')
+    const book = dialog.querySelector('[data-tid="modal.book"]')
+    expect(book.getAttribute('href')).toBe(t.url)
+    expect(book.getAttribute('target')).toBe('_blank')
+    act(() => dialog.querySelector('[data-tid="modal.add-to-plan"]').click())
+    expect(onSelect).toHaveBeenCalledWith('walking_tours', t)
+  })
+
   it('error and empty states', () => {
     render({ data: { error: 'boom' } })
     expect(container.textContent).toContain("Couldn't reach the walking-tour sites this time — the rest of your plan is unaffected.")

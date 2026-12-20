@@ -62,7 +62,7 @@ describe('budget planner on result cards', () => {
       expect(isDimmed(cardOf('Fits Inn'))).toBe(false)
       expect(isDimmed(cardOf('Mystery Lodge'))).toBe(false)
       expect((text().match(/Over your stay budget/g) || []).length).toBe(1)
-      act(() => cardOf('Pricey Palace').querySelector('button').click())
+      act(() => cardOf('Pricey Palace').querySelector('[data-tid="results.hotel.add"]').click())
       expect(onSelect).toHaveBeenCalledWith('hotel', data.results[1])
     })
 

@@ -49,5 +49,12 @@
   },
   "error": {
     "network": "无法连接到服务器。请检查网络连接后重试。"
+  },
+  "itemModal": {
+    "dialog": "详情",
+    "addToPlan": "加入计划",
+    "added": "已加入 — 移除",
+    "book": "预订",
+    "close": "关闭"
   }
 }

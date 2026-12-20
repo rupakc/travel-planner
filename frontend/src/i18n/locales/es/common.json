@@ -53,5 +53,12 @@
   },
   "error": {
     "network": "No se puede conectar con el servidor. Comprueba tu conexión e inténtalo de nuevo."
+  },
+  "itemModal": {
+    "dialog": "Detalles",
+    "addToPlan": "Añadir al plan",
+    "added": "Añadido — quitar",
+    "book": "Reservar",
+    "close": "Cerrar"
   }
 }
