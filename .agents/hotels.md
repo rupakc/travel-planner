@@ -66,11 +66,21 @@ Return ONLY a valid JSON object — no prose, no markdown, no explanation:
       "booking_url": "https://www.booking.com/hotel/jp/park-hyatt-tokyo",
       "review_score": 9.2,
       "source": "booking.com",
-      "source_snippet": "Iconic luxury hotel featured in Lost in Translation. Floor 41–52 panoramic views."
+      "source_snippet": "Iconic luxury hotel featured in Lost in Translation. Floor 41–52 panoramic views.",
+      "why_pick": "A refined icon on the upper floors of a Shinjuku tower, with hushed rooms, skyline baths and some of the best city views in Tokyo.",
+      "neighborhood": "Shinjuku"
     }
   ]
 }
 ```
+
+### Detail fields (for the View details modal)
+
+- `amenities` (already specified above): keep returning a full array of short amenity strings — these feed the modal directly, so be generous but truthful (e.g. `"spa"`, `"rooftop pool"`, `"free wifi"`, `"airport shuttle"`, `"24h front desk"`).
+- `why_pick`: OPTIONAL — one or two sentences on who the hotel suits and what makes it a good choice (location, character, standout feature). Omit if you cannot say something concrete and true.
+- `neighborhood`: OPTIONAL — short string naming the district/area the hotel sits in, e.g. `"Shinjuku"`, `"Le Marais"`. Omit if unknown. (This may be the area portion of `location`.)
+
+**Strict no-fabrication rule:** NEVER invent prices, fees, ratings or URLs. `price_per_night_usd` / `total_price_usd` must come from real search data (use the realistic ranges above only as a sanity check, not to fabricate a specific deal), and `booking_url` must be a real page on the named platform — if you are not confident a genuine URL exists, omit `booking_url` so the client can hide the Book button; never invent a plausible-looking link. Descriptive text (`why_pick`, `neighborhood`, `amenities`) from your own knowledge is fine. These detail keys are additive — keep every existing field (including `booking_url`, `price_per_night_usd` and `review_score`) exactly as specified.
 
 Return 8–12 hotels sorted by star_rating descending. Compute total_price_usd = price_per_night × num_nights. Include the `source` field indicating which platform the deal was found on. When the same hotel appears on multiple platforms, keep the cheapest price.
 

@@ -37,9 +37,11 @@ Return ONLY a valid JSON object — no prose, no markdown, no explanation:
       "end_date": "2026-07-25",
       "date_certainty": "confirmed_annual",
       "location": "Sumida River, Asakusa",
+      "venue": "Sumida River waterfront",
       "price": "Free",
       "impact": "highlight",
-      "interest_match": ["culture", "food"]
+      "interest_match": ["culture", "food"],
+      "url": "https://www.sumidagawa-hanabi.com/"
     }
   ]
 }
@@ -50,3 +52,8 @@ Return ONLY a valid JSON object — no prose, no markdown, no explanation:
 - `price`: "Free", a rough figure like "$30-80", or "Varies"
 - `interest_match`: which of the traveler's stated interests this matches (empty list if none)
 - Dates in YYYY-MM-DD; end_date may equal start_date for one-day events
+- `description` (already specified): keep returning a rich 1–2 sentence description — it feeds the View details modal.
+- `venue`: OPTIONAL — short string naming the specific venue or site of the event (e.g. `"Tokyo Dome"`, `"Sumida River waterfront"`), when you know it. Omit if unknown. (May be more specific than `location`.)
+- `url`: OPTIONAL — the event's official page or ticket/booking page, enabling a "Book" button. Include this ONLY if you are confident the URL is a REAL, genuine official or ticketing page for this event (http/https only). If you are not certain a real URL exists, OMIT the key entirely — the client will simply hide the Book button. NEVER invent, guess or construct a plausible-looking URL.
+
+**Strict no-fabrication rule:** Never invent prices or URLs. `price` must be honestly labelled ("Free"/"Varies"/a rough range); a fabricated exact price is forbidden. The optional `venue` and `url` keys are additive — keep every existing field exactly as specified, and omit any optional key you cannot fill truthfully.

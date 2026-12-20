@@ -105,3 +105,11 @@ Return ONLY a valid JSON object — no prose, no markdown, no explanation:
 Include 8–12 options (aim for 10 or more when the route has them) from different airlines and sources. **Sort by price_usd ascending** (cheapest first). Set fields to null if unknown. Deduplicate: if the same flight combo appears on multiple platforms, keep the cheapest price and note the source.
 
 `layovers` must have exactly one entry per stop (empty list for non-stop). Each entry: `city` ("City, Country"), `airport` (IATA code), `duration_hours` (decimal hours between arrival and connecting departure). Use the typical/realistic connection for that route and airline when the exact layover is not stated.
+
+## No fabrication (for the View details & Book buttons)
+
+Flights are factual data, not descriptive copy — do NOT add invented detail fields here. Keep the schema exactly as above and keep emitting the full factual detail (segments/legs, times, durations, stops, layovers, price) that the View details modal relies on.
+
+- `booking_url`: keep emitting it whenever a real booking/search page is available (e.g. the platform's flights page). It powers the "Book" button and opens in a new tab. It must be a REAL http/https page — never invent or hand-construct a plausible-looking deep link. If you are not confident of a genuine URL, set it to null and the client will hide the Book button.
+- Do NOT fabricate prices, airlines, flight numbers or times. Set any field you do not know to null rather than guessing.
+- Cabin/fare detail: ONLY if the underlying search data already contains it may you surface it under an existing key; never invent cabin class, fare rules or baggage allowances.

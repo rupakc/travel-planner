@@ -64,11 +64,26 @@ Return ONLY a valid JSON object — no prose, no markdown, no explanation:
       "accessibility_features": ["wheelchair_accessible", "audio_guide"],
       "family_friendly": true,
       "age_suitability": "all ages",
-      "hidden_gem": false
+      "hidden_gem": false,
+      "highlights": ["Taste fresh tuna sushi at the source", "Meet third-generation vendors", "Try tamagoyaki hot off the griddle"],
+      "duration": "~3 hours",
+      "best_time": "Morning",
+      "whats_included": ["English-speaking local guide", "Food tastings at 5+ stalls", "Small group (max 10)"]
     }
   ]
 }
 ```
+
+### Detail fields (OPTIONAL, additive — for the View details modal)
+
+Populate these extra keys only when you can do so genuinely from your own knowledge of the activity; otherwise OMIT the key entirely (do not emit an empty string or placeholder):
+
+- `highlights`: array of 2–5 short strings — the concrete standout moments of the experience (not generic filler like "fun for everyone").
+- `duration`: short human string, e.g. `"~2 hours"`, `"Half day"`, `"Full day"`.
+- `best_time`: short string for when it is best done, e.g. `"Morning"`, `"Evening"`, `"Sunset"`.
+- `whats_included`: array of short strings naming what the booking includes, e.g. `"Hotel pickup"`, `"Entrance tickets"`, `"Local guide"`.
+
+**Strict no-fabrication rule:** NEVER invent prices, fees or URLs. Descriptive text (highlights, what's-included) drawn from your own knowledge is fine, but anything you are unsure of must be omitted rather than guessed. Do NOT add `booking_url` — it stays server-generated. If any figure is an approximation, keep the `~` or label it as approximate. These keys are additive — keep every existing field (including `price_usd`) exactly as specified.
 
 Return 15–20 activities (aim for 18 or more) sorted by similarity_score descending. Write rich 2-sentence descriptions. Include `source` to indicate which platform the activity was found on (one of: getyourguide / viator / klook / tripadvisor / tiqets / musement / web). Include `rating` and `review_count` when available (set to null if unknown). Prefer activities with high ratings (4.0+) and many reviews. Do NOT include `booking_url` — it is generated server-side from the activity name and destination.
 
