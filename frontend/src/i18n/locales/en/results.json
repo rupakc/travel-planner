@@ -337,7 +337,8 @@
     "none": "No travel tips available yet",
     "source": "Source",
     "other": "Other",
-    "tabsLabel": "Tip categories"
+    "filterLabel": "Filter by category",
+    "all": "All"
   },
   "transport": {
     "none": "No transport info available — check local transit apps on arrival",

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { fmtNumber } from '../i18n/format'
 import {
@@ -398,7 +399,7 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
                 {sel.place_facts.map((f) => (
                   <div key={f.id} className="flex items-start justify-between py-1.5 border-b border-gray-100 last:border-0">
                     <div className="flex-1 min-w-0 mr-2">
-                      <SelectedFact fact={f} aiLabel={t('modal.factAi')} className="text-sm" />
+                      <SelectedFact fact={f} className="text-sm" />
                     </div>
                     <button data-tid="plan.remove-place-facts" aria-label={t('modal.delete')} onClick={() => removeItem('place_facts', f)} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors shrink-0">
                       <Trash2 size={13} />
@@ -559,8 +560,10 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
     )
   }
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4">
+  // Body portal + z-[100] top-tier so the modal floats above the app chrome
+  // (FABs and bottom nav are z-50) instead of being occluded by it.
+  return createPortal(
+    <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4">
       {/* Backdrop */}
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
 
@@ -568,6 +571,7 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
       <div className="relative bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl w-full sm:max-w-2xl h-[92vh] sm:h-auto sm:max-h-[90vh] flex flex-col overflow-hidden">
         {card}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

@@ -1826,33 +1826,47 @@ export function SimSection({ data, selections, onSelect }) {
 
 export function TipsSection({ data, selections, onSelect }) {
   const { t } = useTranslation('results')
-  // Tips are organised into a tabbed panel, one tab per category (the outer
-  // collapsible accordion is provided by the section card). The active tab is
-  // local state; a single category just shows its tips without a tab row.
-  const [activeCat, setActiveCat] = useState(null)
+  // Tips carry a category each. The filter row mirrors the Flights/Hotels
+  // filter pattern — a set of toggle chips — but runs entirely client-side
+  // since every tip is already loaded. Selecting categories narrows the list
+  // to tips in ANY selected category (multi-select); an empty selection (the
+  // "All" chip) shows every tip. The outer collapsible accordion is provided
+  // by the section card.
+  const [selectedCats, setSelectedCats] = useState([])
   if (!data?.tips?.length) return <div className="p-4 text-sm text-gray-500">{t('tips.none')}</div>
   const sc = { danger:{ icon:AlertCircle, bg:'bg-red-50', border:'border-red-200', text:'text-red-800', ic:'text-red-500', badge:'bg-red-100 text-red-700' }, warning:{ icon:AlertTriangle, bg:'bg-yellow-50', border:'border-yellow-200', text:'text-yellow-800', ic:'text-yellow-500', badge:'bg-yellow-100 text-yellow-700' }, info:{ icon:Info, bg:'bg-blue-50', border:'border-blue-200', text:'text-blue-800', ic:'text-blue-400', badge:'bg-blue-100 text-blue-700' } }
   const selectedTips = selections?.tips || []
   // Group tips by category, preserving first-seen order.
+  const catOf = (tip) => (tip.category && String(tip.category).trim()) || t('tips.other')
   const cats = []
   const byCat = {}
   for (const tip of data.tips) {
-    const cat = (tip.category && String(tip.category).trim()) || t('tips.other')
+    const cat = catOf(tip)
     if (!byCat[cat]) { byCat[cat] = []; cats.push(cat) }
     byCat[cat].push(tip)
   }
-  const current = (activeCat && byCat[activeCat]) ? activeCat : cats[0]
-  const shown = byCat[current] || []
+  // Drop any stale selections (e.g. a category that is no longer present).
+  const activeCats = selectedCats.filter(c => byCat[c])
+  const toggleCat = (cat) => setSelectedCats(prev => prev.includes(cat) ? prev.filter(c => c !== cat) : [...prev, cat])
+  const showAll = activeCats.length === 0
+  // Preserve the original tip order while filtering by the selected categories.
+  const shown = showAll ? data.tips : data.tips.filter(tip => activeCats.includes(catOf(tip)))
+  const chip = 'inline-flex items-center justify-center min-h-[44px] rounded-full px-3 py-2 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-1'
   return (
     <div className="p-4 space-y-3">
       {cats.length > 1 && (
-        <div role="tablist" aria-label={t('tips.tabsLabel')} data-tid="results.tips.tabs" className="flex flex-wrap gap-1.5 pb-1">
+        <div role="group" aria-label={t('tips.filterLabel')} data-tid="results.tips.filters" className="flex flex-wrap gap-1.5 pb-1">
+          <button type="button" aria-pressed={showAll} data-tid="results.tips.filter-all"
+            onClick={() => setSelectedCats([])}
+            className={`${chip} ${showAll ? 'bg-teal-700 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}>
+            {t('tips.all')}<span className={`ml-1.5 ${showAll ? 'text-white/70' : 'text-gray-400'}`}>{data.tips.length}</span>
+          </button>
           {cats.map((cat) => {
-            const active = cat === current
+            const active = activeCats.includes(cat)
             return (
-              <button key={cat} type="button" role="tab" aria-selected={active} data-tid="results.tips.tab"
-                onClick={() => setActiveCat(cat)}
-                className={`rounded-full px-2.5 py-1 text-xs font-semibold transition-colors ${active ? 'bg-teal-700 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}>
+              <button key={cat} type="button" aria-pressed={active} data-tid="results.tips.filter"
+                onClick={() => toggleCat(cat)}
+                className={`${chip} ${active ? 'bg-teal-700 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}>
                 {cat}<span className={`ml-1.5 ${active ? 'text-white/70' : 'text-gray-400'}`}>{byCat[cat].length}</span>
               </button>
             )
@@ -3229,7 +3243,7 @@ export function MyPlanDrawer({ isOpen, onClose, selections, planName, onPlanName
                 {selections.place_facts.map((fact) => (
                   <div key={fact.id} className="flex items-start justify-between border-b border-orange-100 last:border-0 pb-1.5 last:pb-0">
                     <div className="flex-1 min-w-0 mr-2">
-                      <SelectedFact fact={fact} aiLabel={t('drawer.factAi')} />
+                      <SelectedFact fact={fact} />
                     </div>
                     <button data-tid="drawer.remove.place_facts" aria-label={t('drawer.removeFact')} onClick={() => onRemoveSelection('place_facts', fact)} className="text-gray-400 hover:text-red-500 shrink-0 mt-0.5"><X size={12}/></button>
                   </div>

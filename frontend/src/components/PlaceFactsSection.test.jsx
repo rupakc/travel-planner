@@ -67,7 +67,9 @@ describe('PlaceFactsSection', () => {
 
     click(groups[3])
     expect(container.textContent).toContain('Berlin has more bridges than Venice.')
-    expect(container.querySelector('[data-testid="fact-ai-label"]').textContent).toContain('AI-suggested, not verified')
+    // no AI-origin tag is ever shown
+    expect(container.querySelector('[data-testid="fact-ai-label"]')).toBeNull()
+    expect(container.textContent).not.toContain('AI-suggested')
     // an AI fact never shows a link
     expect(container.querySelector('[data-testid="place-fact"] a')).toBeNull()
   })
@@ -80,11 +82,12 @@ describe('PlaceFactsSection', () => {
     expect(container.textContent).toContain('Germany has about 83 million people.')
   })
 
-  it('the fun group is AI-suggested', () => {
+  it('shows a fun-group fact with no AI-origin tag', () => {
     render(<PlaceFactsSection data={section()} />)
     click(container.querySelectorAll('[data-tid="results.facts.group"]')[1])
     expect(container.textContent).toContain('Berlin has a museum just for currywurst.')
-    expect(container.querySelector('[data-testid="fact-ai-label"]').textContent).toContain('AI-suggested, not verified')
+    expect(container.querySelector('[data-testid="fact-ai-label"]')).toBeNull()
+    expect(container.textContent).not.toContain('AI-suggested')
     expect(container.querySelector('[data-testid="place-fact"] a')).toBeNull()
   })
 
@@ -124,7 +127,7 @@ describe('PlaceFactsSection', () => {
     const kept = factSelection(motto, { name: 'Berlin' })
     expect(kept).toEqual(expect.objectContaining({ lang: 'en', value_lang: 'de' }))
     expect(kept).not.toHaveProperty('quote')
-    render(<SelectedFact fact={kept} aiLabel="AI-suggested" />)
+    render(<SelectedFact fact={kept} />)
     expect(container.querySelector('[data-testid="selected-fact"] [lang="de"]').textContent).toBe('Berlin bleibt doch Berlin')
     const hrefs = [...container.querySelectorAll('a')].map((a) => a.getAttribute('href'))
     expect(hrefs).toContain('https://www.wikidata.org/wiki/Q64#P1451')
@@ -137,14 +140,14 @@ describe('PlaceFactsSection', () => {
   })
 
   it('a stored fact with a script link gets no link (drawer)', () => {
-    render(<SelectedFact fact={{ id: 'c:9', text: 'Some fact text here.', origin: 'crawler', citation: { name: 'X', url: 'javascript:alert(1)', licence_url: 'javascript:alert(2)', attribution: 'X (CC0)' } }} aiLabel="AI" />)
+    render(<SelectedFact fact={{ id: 'c:9', text: 'Some fact text here.', origin: 'crawler', citation: { name: 'X', url: 'javascript:alert(1)', licence_url: 'javascript:alert(2)', attribution: 'X (CC0)' } }} />)
     expect(container.querySelector('a')).toBeNull()
     expect(container.textContent).toContain('X (CC0)')
   })
 
-  it('an AI fact in My Plan shows the AI label and no link (drawer)', () => {
-    render(<SelectedFact fact={factSelection(aiFact, { name: 'Berlin' })} aiLabel="AI-suggested, not verified" />)
+  it('an AI fact in My Plan shows no AI tag and no link (drawer)', () => {
+    render(<SelectedFact fact={factSelection(aiFact, { name: 'Berlin' })} />)
     expect(container.querySelector('a')).toBeNull()
-    expect(container.textContent).toContain('AI-suggested, not verified')
+    expect(container.textContent).not.toContain('AI-suggested')
   })
 })

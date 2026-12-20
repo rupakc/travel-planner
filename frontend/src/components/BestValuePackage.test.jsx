@@ -37,7 +37,7 @@ describe('BestValuePackage', () => {
   const render = (props) => act(() => root.render(
     <BestValuePackage pkg={pkg} selections={{}} onApply={() => {}} onUndo={() => {}} canUndo={false} disabledReason={null} {...props} />,
   ))
-  const button = (text) => [...container.querySelectorAll('button')].find((b) => b.textContent.includes(text))
+  const button = (text) => [...document.body.querySelectorAll('button')].find((b) => b.textContent.includes(text))
 
   beforeEach(() => {
     container = document.createElement('div')
@@ -56,9 +56,9 @@ describe('BestValuePackage', () => {
 
   it('renders one row per item with name and reason', () => {
     render()
-    const rows = container.querySelectorAll('li')
+    const rows = document.body.querySelectorAll('li')
     expect(rows).toHaveLength(pkg.items.length)
-    const text = container.textContent
+    const text = document.body.textContent
     expect(text).toContain('TestAir TA1')
     expect(text).toContain('Hotel A')
     expect(text).toContain('Free Museum')
@@ -72,15 +72,15 @@ describe('BestValuePackage', () => {
 
   it('shows the total, budget chip and per-person flight note', () => {
     render()
-    expect(container.textContent).toContain(`$${pkg.total.toLocaleString(undefined, { maximumFractionDigits: 0 })}`)
-    expect(container.textContent).toContain(pkg.budget.label)
-    expect(container.textContent).toContain('Flight prices are per person')
+    expect(document.body.textContent).toContain(`$${pkg.total.toLocaleString(undefined, { maximumFractionDigits: 0 })}`)
+    expect(document.body.textContent).toContain(pkg.budget.label)
+    expect(document.body.textContent).toContain('Flight prices are per person')
   })
 
   it('omits the flight note when there is no flight', () => {
     const noFlight = buildBestValuePackage({ hotels: results.hotels }, searchData)
     render({ pkg: noFlight })
-    expect(container.textContent).not.toContain('Flight prices are per person')
+    expect(document.body.textContent).not.toContain('Flight prices are per person')
   })
 
   it('calls onApply once on click', () => {
@@ -106,12 +106,12 @@ describe('BestValuePackage', () => {
 
   it('warns about replaced picks', () => {
     render({ selections: { hotel: { name: 'Other Hotel' } } })
-    expect(container.textContent).toContain('Replaces your current hotel.')
+    expect(document.body.textContent).toContain('Replaces your current hotel.')
   })
 
   it('joins conflict labels naturally', () => {
     render({ selections: { hotel: { name: 'Other' }, sim: { provider: 'X', plan_name: 'Y' } } })
-    expect(container.textContent).toContain('Replaces your current hotel and SIM.')
+    expect(document.body.textContent).toContain('Replaces your current hotel and SIM.')
     render({
       selections: {
         flight: { price_usd: 1, airline: 'Z' },
@@ -119,7 +119,7 @@ describe('BestValuePackage', () => {
         sim: { provider: 'X', plan_name: 'Y' },
       },
     })
-    expect(container.textContent).toContain('Replaces your current flight, hotel and SIM.')
+    expect(document.body.textContent).toContain('Replaces your current flight, hotel and SIM.')
   })
 
   it('disables apply and shows the reason', () => {
@@ -127,14 +127,14 @@ describe('BestValuePackage', () => {
     render({ disabledReason: 'Close the open plan first', onApply })
     const btn = button('Add all to My Plan')
     expect(btn.disabled).toBe(true)
-    expect(container.textContent).toContain('Close the open plan first')
+    expect(document.body.textContent).toContain('Close the open plan first')
     act(() => btn.click())
     expect(onApply).not.toHaveBeenCalled()
   })
 
   it('links through safeUrl', () => {
     render()
-    const link = (name) => [...container.querySelectorAll('a, span')].find((e) => e.textContent === name)
+    const link = (name) => [...document.body.querySelectorAll('a, span')].find((e) => e.textContent === name)
     expect(link('Old Town Tour').getAttribute('href')).toBe('https://t.example/1')
     expect(link('TestAir TA1').getAttribute('href')).toBe('https://air.example/book')
     const hotelEl = link('Hotel A')
@@ -145,22 +145,22 @@ describe('BestValuePackage', () => {
 
   it('labels the package total and shows My Plan total only when it differs', () => {
     render({ searchData })
-    expect(container.textContent).toContain('Package total')
-    expect(container.textContent).not.toContain('My Plan total')
+    expect(document.body.textContent).toContain('Package total')
+    expect(document.body.textContent).not.toContain('My Plan total')
     const sel = applyPackage({}, pkg)
     render({ searchData, selections: sel })
-    expect(container.textContent).not.toContain('My Plan total')
+    expect(document.body.textContent).not.toContain('My Plan total')
     render({ searchData, selections: { ...sel, activities: [...sel.activities, { name: 'Extra', price_usd: 500 }] } })
-    expect(container.textContent).toContain('My Plan total: $')
+    expect(document.body.textContent).toContain('My Plan total: $')
   })
 
   it('opens the detail modal from "View details" and adds that item via onSelect', () => {
     const onSelect = vi.fn()
     render({ onSelect })
-    const details = [...container.querySelectorAll('[data-tid="plan.best-details"]')]
+    const details = [...document.body.querySelectorAll('[data-tid="plan.best-details"]')]
     expect(details.length).toBe(pkg.items.length)
     act(() => details[0].click())
-    const dialog = container.querySelector('[role="dialog"]')
+    const dialog = document.body.querySelector('[role="dialog"]')
     expect(dialog).not.toBeNull()
     expect(dialog.textContent).toContain(pkg.items[0].item.name || 'TestAir')
     act(() => dialog.querySelector('[data-tid="modal.add-to-plan"]').click())
@@ -169,7 +169,7 @@ describe('BestValuePackage', () => {
 
   it('keeps the live region mounted', () => {
     render()
-    const live = container.querySelector('[aria-live]')
+    const live = document.body.querySelector('[aria-live]')
     expect(live).not.toBeNull()
     expect(live.className).not.toContain('empty:hidden')
   })

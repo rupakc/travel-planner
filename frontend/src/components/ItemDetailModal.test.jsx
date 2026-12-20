@@ -17,7 +17,7 @@ const mount = async (el) => {
   await act(async () => root.render(el))
 }
 const rerender = async (el) => { await act(async () => root.render(el)) }
-const tid = (id) => container.querySelector(`[data-tid="${id}"]`)
+const tid = (id) => document.body.querySelector(`[data-tid="${id}"]`)
 const click = async (node) => { await act(async () => node.dispatchEvent(new MouseEvent('click', { bubbles: true }))) }
 
 const baseContent = {
@@ -45,22 +45,22 @@ afterEach(() => {
 describe('ItemDetailModal', () => {
   it('renders nothing when closed', async () => {
     await mount(<ItemDetailModal open={false} content={baseContent} onClose={() => {}} onAddToPlan={() => {}} />)
-    expect(container.querySelector('[role="dialog"]')).toBeNull()
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull()
   })
 
   it('renders nothing when open but content is null', async () => {
     await mount(<ItemDetailModal open content={null} onClose={() => {}} onAddToPlan={() => {}} />)
-    expect(container.querySelector('[role="dialog"]')).toBeNull()
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull()
   })
 
   it('renders the title, subtitle and every row type', async () => {
     await mount(<ItemDetailModal open content={baseContent} onClose={() => {}} onAddToPlan={() => {}} />)
-    const dialog = container.querySelector('[role="dialog"]')
+    const dialog = document.body.querySelector('[role="dialog"]')
     expect(dialog).not.toBeNull()
     expect(dialog.getAttribute('aria-modal')).toBe('true')
     // labelled by the title element
     const labelledBy = dialog.getAttribute('aria-labelledby')
-    expect(container.querySelector(`#${labelledBy}`).textContent).toContain('Sunset Kayak Tour')
+    expect(document.body.querySelector(`#${labelledBy}`).textContent).toContain('Sunset Kayak Tour')
     const text = dialog.textContent
     expect(text).toContain('$75 · 3 hours · 4.8★')
     expect(text).toContain('Price')            // facts label
@@ -69,6 +69,18 @@ describe('ItemDetailModal', () => {
     expect(text).toContain('Includes')         // bullets title
     expect(text).toContain('Guide')            // bullet item
     expect(text).toContain('outdoor')          // chip
+  })
+
+  it('portals the overlay to document.body at the z-[100] top tier (above app chrome)', async () => {
+    await mount(<ItemDetailModal open content={baseContent} onClose={() => {}} onAddToPlan={() => {}} />)
+    const dialog = document.body.querySelector('[role="dialog"]')
+    expect(dialog).not.toBeNull()
+    const overlay = dialog.closest('.fixed.inset-0')
+    expect(overlay).not.toBeNull()
+    // escaped the render container and mounted directly under <body>
+    expect(container.contains(dialog)).toBe(false)
+    expect(overlay.parentElement).toBe(document.body)
+    expect(overlay.className).toContain('z-[100]')
   })
 
   it('shows a Book link opening in a new tab when a http(s) url is given', async () => {
@@ -126,7 +138,7 @@ describe('ItemDetailModal', () => {
 
   it('renders gracefully with no subtitle and no rows', async () => {
     await mount(<ItemDetailModal open content={{ title: 'Bare', kind: 'place' }} onAddToPlan={() => {}} onClose={() => {}} />)
-    const dialog = container.querySelector('[role="dialog"]')
+    const dialog = document.body.querySelector('[role="dialog"]')
     expect(dialog).not.toBeNull()
     expect(dialog.textContent).toContain('Bare')
     expect(tid('modal.add-to-plan')).not.toBeNull()

@@ -344,7 +344,8 @@
     "none": "Pas encore de conseils de voyage",
     "source": "Source",
     "other": "Autres",
-    "tabsLabel": "Catégories de conseils"
+    "filterLabel": "Filtrer par catégorie",
+    "all": "Tous"
   },
   "transport": {
     "none": "Aucune info transport — utilisez les applis de transport locales à l’arrivée",

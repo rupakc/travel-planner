@@ -56,7 +56,7 @@ function factLine(f) {
   const text = factText(f)
   const head = `${f.place ? `<strong>${esc(f.place)}</strong> — ` : ''}${text}`
   const c = f.origin === 'crawler' ? f.citation : null
-  if (!c?.name) return `${head} <span class="muted">· ${esc(tr('print.factAi'))}</span>`
+  if (!c?.name) return head
   const href = safeUrl(c.url)
   const name = href ? `<a href="${esc(href)}">${esc(c.name)}</a>` : esc(c.name)
   const asOf = typeof c.as_of === 'string' && /^\d{4}-\d{2}-\d{2}/.test(c.as_of) ? ` · ${esc(c.as_of.slice(0, 10))}` : ''
