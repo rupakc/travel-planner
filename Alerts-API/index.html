@@ -1713,6 +1713,16 @@
 <p>All paths are under <code>/api</code>, with JSON in and out. Every route needs <code>Authorization: Bearer &lt;access_token&gt;</code> and acts only on the caller's watches: another user's watch answers <code>404 watch_not_found</code>. Errors use the Phase 1 envelope <code>{"detail", "error_code"}</code>, and timestamps are ISO 8601 UTC with <code>Z</code>. <code>kind</code> is one of <code>flight | hotel | activity | trip</code>. <code>flight</code> means a <code>fare_watches</code> row, and the other kinds are <code>price_watches</code> rows.</p>
 <h3 id="discovery-additive">Discovery (additive)</h3>
 <p><code>GET /config</code> gains <code>features.alerts_api: 2</code> (the routes below exist), <code>features.price_alerts_v2: bool</code> (<code>PRICE_ALERTS_V2_ENABLED</code>) and <code>features.live_prices: bool</code> (a SerpAPI key is configured).</p>
+<p>It also gains a self-contained top-level <code>alerts</code> block (additive; the scalar <code>features.*</code> flags above are unchanged for older clients):</p>
+<pre><code class="language-json">&quot;alerts&quot;: {&quot;api&quot;: 2, &quot;price_alerts_v2&quot;: true, &quot;live_prices&quot;: false,
+           &quot;kinds&quot;: [&quot;flight&quot;, &quot;hotel&quot;, &quot;activity&quot;, &quot;trip&quot;],
+           &quot;create_requires_live_prices&quot;: true}
+</code></pre>
+<ul>
+<li><code>api</code>, <code>price_alerts_v2</code>, <code>live_prices</code> mirror the <code>features.*</code> flags.</li>
+<li><code>kinds</code> is every watch kind the backend can track; it never shrinks with the flags, so a client shows all four kinds whether or not live prices are configured.</li>
+<li><code>create_requires_live_prices</code> is <code>true</code>: listing watches and the read models (<code>summary</code>, <code>story</code>, <code>savings</code>, <code>suggestions</code>, <code>preferences</code>) work with <strong>no</strong> SerpAPI key, but creating a watch — <code>POST /fare-watches</code>, <code>POST /price-watches</code> and <code>POST /alerts/quick-watch</code> — needs live prices and answers <code>503</code> (<code>live_prices_off</code> for quick-watch) when <code>live_prices</code> is false. Clients render the full Alerts UI for all four kinds regardless of <code>live_prices</code>, hiding only the one-tap / create affordances (or showing a "live prices off" state) when it is false.</li>
+</ul>
 <h3 id="shared-objects">Shared objects</h3>
 <p><code>Money</code>: <code>{"amount": 412.0, "currency": "USD"}</code>.</p>
 <p><code>PriceStory</code>:</p>
