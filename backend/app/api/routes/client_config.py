@@ -59,4 +59,20 @@ def client_config(response: Response) -> dict:
             # Place facts section + POST /place-facts (docs/Place-Facts.md)
             "place_facts": 1 if settings.place_facts_enabled else 0,
         },
+        # Price alerts 2.0 discovery block (additive; docs/Alerts-API.md).
+        # Self-contained so a client can render the full Alerts UI for all
+        # four watch kinds whether or not live prices are configured. The
+        # legacy scalar flags above (features.alerts_api / price_alerts_v2 /
+        # live_prices) stay unchanged for older clients.
+        "alerts": {
+            "api": 2,  # the /api/alerts/* routes exist
+            "price_alerts_v2": bool(settings.price_alerts_v2_enabled),
+            "live_prices": bool(settings.serpapi_key),
+            # Every watch kind the backend can track, SerpAPI or not. Clients
+            # show all four; read/list/manage work with no key, while creating
+            # a new watch (and the one-tap button / suggestions) needs live
+            # prices — see create_requires_live_prices.
+            "kinds": ["flight", "hotel", "activity", "trip"],
+            "create_requires_live_prices": True,
+        },
     }

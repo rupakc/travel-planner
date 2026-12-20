@@ -36,6 +36,13 @@ def test_config_shape(client, monkeypatch):
         "carbon": 1,
         "place_facts": 1,
     }
+    assert body["alerts"] == {
+        "api": 2,
+        "price_alerts_v2": True,
+        "live_prices": False,
+        "kinds": ["flight", "hotel", "activity", "trip"],
+        "create_requires_live_prices": True,
+    }
     assert r.headers["cache-control"] == "max-age=300"
 
 
@@ -107,6 +114,28 @@ def test_config_alert_features(client, monkeypatch):
     monkeypatch.setattr(settings, "price_alerts_v2_enabled", True)
     f = client.get("/api/config").json()["features"]
     assert f["live_prices"] is True and f["price_alerts_v2"] is True
+
+
+def test_config_alerts_block(client, monkeypatch):
+    # The dedicated alerts discovery block: all four kinds are always
+    # reported (so the UI shows them keyless), live_prices mirrors SerpAPI,
+    # and creating a watch is flagged as needing live prices.
+    monkeypatch.setattr(settings, "serpapi_key", "")
+    monkeypatch.setattr(settings, "price_alerts_v2_enabled", True)
+    alerts = client.get("/api/config").json()["alerts"]
+    assert alerts["api"] == 2
+    assert alerts["kinds"] == ["flight", "hotel", "activity", "trip"]
+    assert alerts["price_alerts_v2"] is True
+    assert alerts["live_prices"] is False
+    assert alerts["create_requires_live_prices"] is True
+
+    monkeypatch.setattr(settings, "serpapi_key", "fake-key")
+    monkeypatch.setattr(settings, "price_alerts_v2_enabled", False)
+    alerts = client.get("/api/config").json()["alerts"]
+    assert alerts["live_prices"] is True
+    assert alerts["price_alerts_v2"] is False
+    # The kinds list never shrinks with the flags.
+    assert alerts["kinds"] == ["flight", "hotel", "activity", "trip"]
 
 
 def test_social_and_play_flags(client, monkeypatch):
