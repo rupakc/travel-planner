@@ -1,4 +1,5 @@
 from ..schemas.request import TravelSearchRequest
+from ..services.baggage_sources import attach_sources
 from .base_agent import BaseAgent, locale_kw
 from .loader import load_agent_definition
 
@@ -92,4 +93,19 @@ class PackingListAgent(BaseAgent):
             "route/airline(s) — label it as guidance to confirm with the airline, "
             "never fabricate exact fees or limits as fact)."
         )
-        return await self.execute(prompt, **locale_kw(request))
+        result = await self.execute(prompt, **locale_kw(request))
+
+        # Deterministic, constitution-safe enrichment: drop any URL the model
+        # emitted inside `baggage` and attach only curated, verified official
+        # baggage-policy sources. Match against the airlines the model named
+        # AND the carriers from the flight results. Additive: `baggage.sources`
+        # is new; older clients ignore it. Always leaves ≥1 authority link.
+        if isinstance(result, dict) and not result.get("error"):
+            baggage = result.get("baggage")
+            if isinstance(baggage, dict):
+                model_airlines = baggage.get("airlines")
+                names = list(carriers)
+                if isinstance(model_airlines, list):
+                    names += [a for a in model_airlines if isinstance(a, str)]
+                attach_sources(baggage, names)
+        return result

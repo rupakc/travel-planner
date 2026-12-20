@@ -12,6 +12,18 @@ All paths are under `/api`, with JSON in and out. Every route needs `Authorizati
 
 `GET /config` gains `features.alerts_api: 2` (the routes below exist), `features.price_alerts_v2: bool` (`PRICE_ALERTS_V2_ENABLED`) and `features.live_prices: bool` (a SerpAPI key is configured).
 
+It also gains a self-contained top-level `alerts` block (additive; the scalar `features.*` flags above are unchanged for older clients):
+
+```json
+"alerts": {"api": 2, "price_alerts_v2": true, "live_prices": false,
+           "kinds": ["flight", "hotel", "activity", "trip"],
+           "create_requires_live_prices": true}
+```
+
+- `api`, `price_alerts_v2`, `live_prices` mirror the `features.*` flags.
+- `kinds` is every watch kind the backend can track; it never shrinks with the flags, so a client shows all four kinds whether or not live prices are configured.
+- `create_requires_live_prices` is `true`: listing watches and the read models (`summary`, `story`, `savings`, `suggestions`, `preferences`) work with **no** SerpAPI key, but creating a watch — `POST /fare-watches`, `POST /price-watches` and `POST /alerts/quick-watch` — needs live prices and answers `503` (`live_prices_off` for quick-watch) when `live_prices` is false. Clients render the full Alerts UI for all four kinds regardless of `live_prices`, hiding only the one-tap / create affordances (or showing a "live prices off" state) when it is false.
+
 ### Shared objects
 
 `Money`: `{"amount": 412.0, "currency": "USD"}`.

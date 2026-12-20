@@ -1671,14 +1671,87 @@ def get_destination_daily_cost(request: TravelSearchRequest) -> float | None:
     return float(cost) if cost else None
 
 
-def get_confidence_score(request: TravelSearchRequest) -> dict | None:
-    """Compute travel confidence score. Returns None if destination not in our data."""
-    dest_key = _find_dest_key(request.destination)
-    if not dest_key or dest_key not in _DESTINATION_SCORES:
-        return None
+# ── Travel-Ease (confidence) scoring ──────────────────────────────────────────
+# Weights sum to 1.0 and are chosen by travel-ease impact, NOT equally. Rationale
+# is carried per-factor in `why` and summarised in `methodology` so the UI can
+# explain the grade:
+#   safety (0.30)                 — feeling safe dominates how relaxed a trip is
+#   visa_ease (0.25)              — entry friction can delay, complicate or block a trip
+#   cost_vs_budget (0.20)         — highly personal; an unaffordable trip isn't "easy"
+#   tourist_infrastructure (0.15) — transit/signage ease daily logistics (moderator)
+#   english_friendliness (0.10)   — a language gap is mitigable with apps (moderator)
+_CONFIDENCE_WEIGHTS: dict[str, float] = {
+    "visa_ease": 0.25,
+    "safety": 0.30,
+    "english_friendliness": 0.10,
+    "cost_vs_budget": 0.20,
+    "tourist_infrastructure": 0.15,
+}
 
-    d = _DESTINATION_SCORES[dest_key]
-    days = max(
+_CONFIDENCE_LABELS: dict[str, str] = {
+    "visa_ease": "Visa Ease",
+    "safety": "Safety",
+    "english_friendliness": "English Friendliness",
+    "cost_vs_budget": "Cost vs Budget",
+    "tourist_infrastructure": "Infrastructure",
+}
+
+_CONFIDENCE_WHY: dict[str, str] = {
+    "visa_ease": (
+        "Entry requirements can delay, complicate, or outright block a trip, so "
+        "visa friction carries a heavy weight (0.25)."
+    ),
+    "safety": (
+        "Personal safety is the single biggest driver of how relaxed a trip "
+        "feels, so it carries the most weight (0.30)."
+    ),
+    "english_friendliness": (
+        "A language barrier is usually an inconvenience you can work around with "
+        "translation apps and signage, so it carries the least weight (0.10)."
+    ),
+    "cost_vs_budget": (
+        "Whether a destination fits your budget is highly personal and shapes how "
+        "comfortable the trip feels, so it carries a substantial weight (0.20)."
+    ),
+    "tourist_infrastructure": (
+        "Reliable transit and tourist services smooth daily logistics but rarely "
+        "make or break a trip, so they moderate the score (0.15)."
+    ),
+}
+
+_SUB_MAX = 20
+
+_CONFIDENCE_METHODOLOGY: dict = {
+    "summary": (
+        "Travel Ease is a 0–100 score. Each factor is rated out of 20, divided by "
+        "its max, multiplied by its weight; the weighted shares are summed and "
+        "scaled to 100. Higher means an easier trip. For a multi-destination trip "
+        "the overall score is the per-destination scores averaged together, "
+        "weighted by nights when a nightly split is given, otherwise a simple mean."
+    ),
+    "formula": "total = round(100 * sum(sub.score / sub.max * sub.weight))",
+    "weights": dict(_CONFIDENCE_WEIGHTS),
+    "grades": {
+        "green": "total >= 71",
+        "amber": "41 <= total <= 70",
+        "red": "total < 41",
+    },
+}
+
+
+def _confidence_grade(total: float) -> str:
+    return "green" if total >= 71 else "amber" if total >= 41 else "red"
+
+
+def _weighted_total(scores: dict[str, float]) -> int:
+    """0–100 weighted total from raw sub-scores, each out of ``_SUB_MAX``."""
+    return round(
+        100 * sum(scores[k] / _SUB_MAX * w for k, w in _CONFIDENCE_WEIGHTS.items())
+    )
+
+
+def _confidence_days(request: TravelSearchRequest) -> int:
+    return max(
         1,
         (
             (request.return_date - request.departure_date).days
@@ -1687,80 +1760,253 @@ def get_confidence_score(request: TravelSearchRequest) -> dict | None:
         ),
     )
 
-    # Dynamic visa_ease from _VISA_TABLE
+
+def _visa_sub(request: TravelSearchRequest, dest_key: str) -> dict:
+    """visa_ease ``score``, personalised ``note`` and a deterministic ``tip``."""
     nat_key = _normalise_nationality(request.nationality)
     visa_info = _VISA_TABLE.get((nat_key, dest_key)) or {}
     visa_type = visa_info.get("visa_type", "unknown")
-    visa_score = {
+    score = {
         "visa-free": 20,
         "visa-on-arrival": 15,
         "e-visa": 12,
         "visa-required": 6,
     }.get(visa_type, 10)
-    if visa_type == "unknown":
-        visa_note = "Unable to verify for your nationality — check destination embassy"
-    elif visa_type == "visa-free":
-        stay = visa_info.get("max_stay_days")
-        visa_note = f"Visa-free for {stay} days" if stay else "Visa-free entry"
-    else:
-        visa_note = f"Visa type: {visa_type}"
 
-    # Dynamic cost_vs_budget
-    daily_cost = d["avg_daily_cost_usd"]
+    nat_label = (request.nationality or "").strip()
+    if nat_label:
+        article = "an" if nat_label[:1].lower() in "aeiou" else "a"
+        prefix = f"As {article} {nat_label} traveler, "
+    else:
+        prefix = "For your nationality, "
+    stay = visa_info.get("max_stay_days")
+
+    if visa_type == "unknown":
+        note = (
+            "We couldn't verify entry rules for your nationality — check the "
+            "destination's official embassy page before booking."
+        )
+        tip = None
+    elif visa_type == "visa-free":
+        note = prefix + (
+            f"entry is visa-free for up to {stay} days."
+            if stay
+            else "entry is visa-free."
+        )
+        tip = None
+    elif visa_type == "visa-on-arrival":
+        note = prefix + (
+            f"a visa is issued on arrival for up to {stay} days."
+            if stay
+            else "a visa is issued on arrival."
+        )
+        tip = (
+            "Carry your passport, a return ticket and any arrival fee — the visa "
+            "is issued at the airport."
+        )
+    elif visa_type == "e-visa":
+        note = prefix + "an e-visa (applied for online) is required before travel."
+        tip = "Apply for the e-visa online a few days before you fly so it is approved in time."
+    else:  # visa-required
+        note = prefix + "a visa must be arranged in advance before travel."
+        tip = "Start the visa application well ahead — embassy processing can take a few weeks."
+    return {"score": score, "note": note, "tip": tip}
+
+
+def _cost_sub(request: TravelSearchRequest, dest_key: str, days: int) -> dict:
+    """cost_vs_budget ``score``, personalised ``note`` and a deterministic ``tip``.
+
+    The per-day budget (total budget ÷ trip days) is compared against the
+    destination's typical all-in daily spend, so multi-city destinations are
+    judged on the same per-day budget while single-city behaviour is unchanged.
+    """
+    daily_cost = _DESTINATION_SCORES[dest_key]["avg_daily_cost_usd"]
     if request.budget_usd:
         cost_ratio = request.budget_usd / (days * daily_cost)
-        cost_score = max(0, min(20, int(cost_ratio * 10)))
+        score = max(0, min(20, int(cost_ratio * 10)))
         days_covered = int(request.budget_usd / daily_cost)
-        cost_note = f"~${daily_cost}/day avg; your budget covers ~{days_covered} days"
+        note = (
+            f"~${daily_cost}/day typical all-in spend; your budget covers "
+            f"~{days_covered} day{'s' if days_covered != 1 else ''} here."
+        )
+        tip = (
+            "Your budget is tight for this trip length — consider fewer days, "
+            "cheaper lodging, or a lower-cost destination."
+            if days_covered < days
+            else None
+        )
     else:
-        cost_score = 12
-        cost_note = "Set a budget for a personalised cost score"
+        score = 12
+        note = (
+            f"~${daily_cost}/day typical all-in spend; add a budget for a "
+            "personalised cost score."
+        )
+        tip = "Set a trip budget to see how many days it comfortably covers here."
+    return {"score": score, "note": note, "tip": tip}
 
-    total = (
-        visa_score
-        + d["safety"]
-        + d["english_friendliness"]
-        + cost_score
-        + d["tourist_infrastructure"]
+
+def _score_destination(
+    request: TravelSearchRequest, dest_display: str, dest_key: str, days: int
+) -> dict:
+    """Full per-destination Travel-Ease breakdown for one resolved destination."""
+    d = _DESTINATION_SCORES[dest_key]
+    visa = _visa_sub(request, dest_key)
+    cost = _cost_sub(request, dest_key, days)
+
+    eng_tip = (
+        "Download an offline translation app before you go — English is limited here."
+        if d["english_friendliness"] < 12
+        else None
     )
-    grade = "green" if total >= 71 else "amber" if total >= 41 else "red"
+    safety_tip = (
+        "Check your government's latest travel advisory and keep valuables out of sight."
+        if d["safety"] < 12
+        else None
+    )
+    infra_tip = (
+        "Plan intercity travel in advance — public transport can be limited "
+        "outside the main hubs."
+        if d["tourist_infrastructure"] < 13
+        else None
+    )
 
+    facts = {
+        "visa_ease": (visa["score"], visa["note"], visa["tip"]),
+        "safety": (d["safety"], d["notes"]["safety"], safety_tip),
+        "english_friendliness": (
+            d["english_friendliness"],
+            d["notes"]["english_friendliness"],
+            eng_tip,
+        ),
+        "cost_vs_budget": (cost["score"], cost["note"], cost["tip"]),
+        "tourist_infrastructure": (
+            d["tourist_infrastructure"],
+            d["notes"]["tourist_infrastructure"],
+            infra_tip,
+        ),
+    }
+    sub_scores = {
+        key: {
+            "score": facts[key][0],
+            "max": _SUB_MAX,
+            "weight": _CONFIDENCE_WEIGHTS[key],
+            "label": _CONFIDENCE_LABELS[key],
+            "note": facts[key][1],
+            "tip": facts[key][2],
+            "why": _CONFIDENCE_WHY[key],
+        }
+        for key in _CONFIDENCE_WEIGHTS
+    }
+    raw = {key: facts[key][0] for key in _CONFIDENCE_WEIGHTS}
+    total = _weighted_total(raw)
     return {
+        "destination": dest_display,
+        "known": True,
         "total": total,
-        "grade": grade,
-        "destination": request.destination,
-        "sub_scores": {
-            "visa_ease": {
-                "score": visa_score,
-                "max": 20,
-                "label": "Visa Ease",
-                "note": visa_note,
-            },
-            "safety": {
-                "score": d["safety"],
-                "max": 20,
-                "label": "Safety",
-                "note": d["notes"]["safety"],
-            },
-            "english_friendliness": {
-                "score": d["english_friendliness"],
-                "max": 20,
-                "label": "English Friendliness",
-                "note": d["notes"]["english_friendliness"],
-            },
-            "cost_vs_budget": {
-                "score": cost_score,
-                "max": 20,
-                "label": "Cost vs Budget",
-                "note": cost_note,
-            },
-            "tourist_infrastructure": {
-                "score": d["tourist_infrastructure"],
-                "max": 20,
-                "label": "Infrastructure",
-                "note": d["notes"]["tourist_infrastructure"],
-            },
-        },
+        "grade": _confidence_grade(total),
+        "sub_scores": sub_scores,
+    }
+
+
+def _cumulative_scores(
+    pairs: list[tuple[dict, float]], nights_weighted: bool
+) -> tuple[dict, int]:
+    """Cumulative (overall) sub_scores + 0–100 total across resolved destinations.
+
+    ``pairs`` is a list of (per-destination result, weight). The total is the
+    weight-mean of the per-destination totals (identical, before rounding, to
+    the weighted total of these averaged sub-scores).
+    """
+    n = len(pairs)
+    wsum = sum(w for _, w in pairs) or float(n)
+    avg: dict[str, float] = {}
+    note_suffix = " (nights-weighted)." if nights_weighted else "."
+    sub_scores: dict[str, dict] = {}
+    for key in _CONFIDENCE_WEIGHTS:
+        avg[key] = sum(e["sub_scores"][key]["score"] * w for e, w in pairs) / wsum
+        sub_scores[key] = {
+            "score": round(avg[key]),
+            "max": _SUB_MAX,
+            "weight": _CONFIDENCE_WEIGHTS[key],
+            "label": _CONFIDENCE_LABELS[key],
+            "note": f"Combined across your {n} destinations" + note_suffix,
+            "tip": None,
+            "why": _CONFIDENCE_WHY[key],
+        }
+    return sub_scores, _weighted_total(avg)
+
+
+def get_confidence_score(request: TravelSearchRequest) -> dict | None:
+    """Travel-Ease score — explainable, personalised and multi-destination aware.
+
+    Backward compatible: top-level ``total``, ``grade``, ``destination`` and
+    ``sub_scores`` keep their meaning. For a single destination they describe
+    that destination (unchanged behaviour); for a multi-city trip they describe
+    the cumulative ``overall`` across resolved destinations so older clients show
+    the combined score. New additive fields: per-sub ``weight``/``why``/``tip``,
+    top-level ``methodology``, ``destinations`` (per-destination breakdown),
+    ``overall`` and ``unknown_destinations``. Returns None only when NO
+    destination resolves to our data.
+    """
+    days = _confidence_days(request)
+    requested = (
+        list(request.destinations) if request.is_multi_city else [request.destination]
+    )
+
+    stays = request.city_stays if request.is_multi_city else None
+    nights_weighted = bool(
+        request.is_multi_city and request.destination_nights and stays
+    )
+
+    scored: list[tuple[dict, float]] = []
+    unknown: list[str] = []
+    for i, dest in enumerate(requested):
+        key = _find_dest_key(dest)
+        if key and key in _DESTINATION_SCORES:
+            entry = _score_destination(request, dest, key, days)
+            weight = (
+                float(stays[i]["nights"])
+                if (nights_weighted and i < len(stays))
+                else 1.0
+            )
+            scored.append((entry, weight))
+        else:
+            unknown.append(dest)
+
+    if not scored:
+        return None
+
+    destinations = [entry for entry, _ in scored]
+
+    if not request.is_multi_city:
+        primary = destinations[0]
+        return {
+            "total": primary["total"],
+            "grade": primary["grade"],
+            "destination": primary["destination"],
+            "sub_scores": primary["sub_scores"],
+            "destinations": destinations,
+            "overall": {"total": primary["total"], "grade": primary["grade"]},
+            "methodology": dict(_CONFIDENCE_METHODOLOGY),
+            "unknown_destinations": unknown,
+        }
+
+    overall_subs, overall_total = _cumulative_scores(scored, nights_weighted)
+    overall_grade = _confidence_grade(overall_total)
+    summary = (
+        destinations[0]["destination"]
+        if len(destinations) == 1
+        else f"{len(destinations)} destinations"
+    )
+    return {
+        "total": overall_total,
+        "grade": overall_grade,
+        "destination": summary,
+        "sub_scores": overall_subs,
+        "destinations": destinations,
+        "overall": {"total": overall_total, "grade": overall_grade},
+        "methodology": dict(_CONFIDENCE_METHODOLOGY),
+        "unknown_destinations": unknown,
     }
 
 
