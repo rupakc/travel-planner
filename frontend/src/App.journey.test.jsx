@@ -107,10 +107,12 @@ describe('App with the journey off (classic shell)', () => {
     expect(container.querySelector('.min-h-screen').className).not.toContain('pb-[')
   })
 
-  it('keeps the classic routes', async () => {
+  it('/chat is no longer a route (Chat folded into the co-pilot) and redirects to /', async () => {
     await visit('/chat')
-    expect(shown('chat')).toBe(true)
-    expect(shown('search')).toBe(false)
+    expect(where()).toBe('/')
+    expect(shown('search')).toBe(true)
+    // ChatPage is not mounted until the co-pilot is expanded.
+    expect(shown('chat')).toBe(false)
   })
 })
 

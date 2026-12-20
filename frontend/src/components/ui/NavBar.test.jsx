@@ -49,8 +49,8 @@ describe('NavBar', () => {
   it('has a Near me tab; desktop tabs keep their names when the labels are icon-only', () => {
     const desktop = [...container.querySelectorAll('.bg-slate-100\\/80 button')]
     expect(desktop.map(b => b.getAttribute('aria-label'))).toEqual(
-      ['Search', 'Chat', 'Near me', 'Alerts, 2 unread', 'Preferences', 'Admin'])
-    const near = desktop[2]
+      ['Search', 'Near me', 'Alerts, 2 unread', 'Preferences', 'Admin'])
+    const near = desktop[1]
     expect(near.getAttribute('title')).toBe('Near me')
     expect(near.getAttribute('aria-current')).toBe('page')
     expect(near.getAttribute('data-tour')).toBe('nav-near-me')
@@ -86,7 +86,7 @@ describe('NavBar', () => {
     })
     await vi.waitFor(() => expect(desktopLabels()[0]).toBe('Suche'))
     expect(desktopLabels()).toEqual(
-      ['Suche', 'Chat', 'In der Nähe', 'Preisalarme, 2 ungelesen', 'Einstellungen', 'Admin'])
+      ['Suche', 'In der Nähe', 'Preisalarme, 2 ungelesen', 'Einstellungen', 'Admin'])
     expect(picker.value).toBe('de')
     expect(document.documentElement.lang).toBe('de')
     expect(localStorage.getItem('tp_lang')).toBe('de')
@@ -115,8 +115,10 @@ describe('NavBar', () => {
   it('tags interactive elements for telemetry', () => {
     const tids = [...container.querySelectorAll('[data-tid]')].map(e => e.getAttribute('data-tid'))
     expect(tids).toEqual(expect.arrayContaining([
-      'nav.search', 'nav.chat', 'nav.nearby', 'nav.alerts', 'nav.preferences', 'nav.admin',
+      'nav.search', 'nav.nearby', 'nav.alerts', 'nav.preferences', 'nav.admin',
       'nav.menu', 'nav.language', 'nav.theme', 'account.menu']))
+    // Chat is no longer a nav tab (folded into the co-pilot).
+    expect(container.querySelector('[data-tid="nav.chat"]')).toBeNull()
     // Sign out now lives in the account menu, reachable once it is open.
     expect(container.querySelector('[data-tid="nav.signOut"]')).toBeNull()
     act(() => container.querySelector('[data-tid="account.menu"]').click())
@@ -141,11 +143,11 @@ describe('NavBar with the journey on', () => {
   const desktop = () => [...container.querySelectorAll('.bg-slate-100\\/80 button')]
   const bottom = () => [...container.querySelectorAll('[data-tid="bottomTabs"] button')]
 
-  it('shows the five journey tabs (plus Admin) with tour anchors', async () => {
+  it('shows the six journey tabs (plus Admin) with tour anchors', async () => {
     await renderAt('/trips/3/today')
-    expect(desktop().map((b) => b.getAttribute('title'))).toEqual(['Trips', 'Explore', 'Alerts', 'Play', 'You', 'Admin'])
+    expect(desktop().map((b) => b.getAttribute('title'))).toEqual(['Trips', 'Explore', 'Alerts', 'Near me', 'Play', 'You', 'Admin'])
     expect(desktop().map((b) => b.getAttribute('data-tour'))).toEqual(
-      ['nav-trips', 'nav-explore', 'nav-alerts', 'nav-play', 'nav-you', 'nav-admin'])
+      ['nav-trips', 'nav-explore', 'nav-alerts', 'nav-near-me', 'nav-play', 'nav-you', 'nav-admin'])
     expect(desktop()[0].getAttribute('aria-current')).toBe('page')
     expect(desktop()[1].className).toContain('text-slate-500')
     expect(desktop()[1].className).not.toContain('text-slate-400')
@@ -161,7 +163,7 @@ describe('NavBar with the journey on', () => {
   it('hides Play when hide_game', async () => {
     settings.value = { hide_game: true }
     await renderAt('/trips')
-    expect(desktop().map((b) => b.getAttribute('title'))).toEqual(['Trips', 'Explore', 'Alerts', 'You', 'Admin'])
+    expect(desktop().map((b) => b.getAttribute('title'))).toEqual(['Trips', 'Explore', 'Alerts', 'Near me', 'You', 'Admin'])
     expect(bottom().map((b) => b.textContent)).not.toContain('Play')
   })
 
@@ -170,7 +172,7 @@ describe('NavBar with the journey on', () => {
     expect(container.querySelector('[data-tid="nav.menu"]')).toBeNull()
     const nav = container.querySelector('[data-tid="bottomTabs"]')
     expect(nav.className).toContain('sm:hidden')
-    expect(bottom().map((b) => b.textContent)).toEqual(['Trips', 'Explore', 'Alerts', 'Play', 'You', 'Admin'])
+    expect(bottom().map((b) => b.textContent)).toEqual(['Trips', 'Explore', 'Alerts', 'Near me', 'Play', 'You', 'Admin'])
     expect(bottom().every((b) => b.getAttribute('data-tid')?.startsWith('bottomTabs.'))).toBe(true)
   })
 
