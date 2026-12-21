@@ -1,33 +1,56 @@
-# Travel Planner — Product Constitution
+# Project Constitution
 
-These are the guiding principles for every change to the Travel Planner across all
-clients (web app, Android, iOS, Chrome plugin). They override convenience and apply
-to planning, implementation, testing and review.
+The standing principles for **all** work on this project (web `travel-planner` and
+Android `travel-planner-android`). Read this first, every time. These rules take
+precedence over convenience and apply to every change, large or small.
 
-## 1. Serve the whole trip journey
-Every feature must enable the user at some step of their travel journey, and we cover
-the full cycle:
-1. **Trip discovery and planning** — deciding where and how to go.
-2. **In-trip logistics** — everything the user needs during the trip and while travelling.
-3. **Post-travel** — recaps, memories and follow-up workstreams, leading back into
-   planning the next trip, completing the cycle.
+## North Star
 
-## 2. Delight the user
-All features are designed to delight our users and must be deeply user-focused. If a
-change does not make the experience better for a real traveller, it does not ship.
+**We are building the best-in-class and undeniably the world's best travel
+planner and discovery app.** Every decision is measured against that bar.
 
-## 3. Aim to be the world's best
-Our goal is the world's best user experience and travel-planning app. Hold every
-decision to that bar.
+## Mission
 
-## 4. Correctness, real-time accuracy, and friendliness come first
-The correctness, real-time nature, and user-friendliness of our features are the top
-priority. Never show stale, guessed, or fabricated data; label estimates; prefer
-observed/official/live sources; and keep the UI clear and easy.
+We are designing and developing **the most user-focused travel planner and travel
+discovery app in the world.** The user comes first in every feature, every flow,
+and every pixel.
 
-## 5. AI everywhere, with full feature parity across every channel
-Most (if not all) features carry some degree of AI. We reach users through every
-channel and moat — **web app, mobile apps (Android, iOS), and the Chrome plugin** —
-so **whenever implementing anything, feature parity MUST be maintained** across all
-clients. A change to one client is not done until the others match (or a deliberate,
-documented deprecation step is in flight).
+## Core principles
+
+1. **Delight and the wow factor.** Every feature is designed to delight our users
+   and add that wow factor — not merely to function. "It works" is the floor, not
+   the goal. Polished, responsive, mobile-first, and a joy to use on every device.
+
+2. **Self-review and self-critique, multiple times, independently.** Review and
+   critique your own work repeatedly — ideally with fresh, independent eyes
+   (separate review passes / reviewers) — so that every implementation is
+   **robust, sustainable, and future-proof.** Fix the whole class of a problem,
+   not just the instance.
+
+3. **Never invent data.** Every price, link, and fact comes from the API or a
+   verifiable source. Label estimates as estimates. Booking always opens the
+   item's real `http`/`https` URL (new tab on web, Custom Tab on Android) — never
+   a fabricated or guessed link. Never collect credentials or payment details.
+
+4. **Absolute feature parity** between web and Android for every user-visible
+   change. Neither platform is a second-class citizen.
+
+5. **Rigour, discipline, and testing.** Nothing ships unverified. Headless-browser
+   verification for web, CI-emulator verification for Android (there is no local
+   Android SDK — static checks + CI are the gate). Keep CI green.
+
+6. **Follow the project's own standards and templates with diligence.** Reuse the
+   established patterns (agentic workflows, static-first/AI-enhanced, additive and
+   backward-compatible contracts, design-system tokens, 7-locale i18n) rather than
+   inventing one-off solutions.
+
+7. **Mind the details that break trust and polish.** Z-index / stacking on
+   overlays, responsive layout at every width, accessibility, and honest
+   live-vs-estimated states.
+
+8. **Prudent autonomy.** Proceed autonomously with wise, prudent judgment: make
+   the sensible call, keep moving, integrate, verify, and deploy — and raise only
+   decisions that genuinely need the user.
+
+_Add to this document (never silently drop from it) as the project's principles
+evolve._
