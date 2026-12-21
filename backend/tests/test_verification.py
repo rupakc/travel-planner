@@ -701,6 +701,7 @@ async def test_stream_run_attaches_verification_everywhere():
     orch.itinerary = _FakeAgent({"days": [{"day": 1}]})
     orch.packing_list = _FakeAgent({"categories": []})
     orch.stress_test = _FakeAgent({"overall": "ok"})
+    orch.travel_ease = _FakeAgent({"ok": True})
 
     events = []
     async for chunk in orch.stream_run(REQ):
@@ -778,6 +779,7 @@ async def test_stream_run_noop_enrich_is_not_pending():
         "itinerary",
         "packing_list",
         "stress_test",
+        "travel_ease",
     ]:
         setattr(orch, attr, _FakeAgent({"ok": True}))
     orch.itinerary = _FakeAgent({"days": [{"day": 1}]})

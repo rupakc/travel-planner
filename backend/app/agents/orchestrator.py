@@ -22,6 +22,7 @@ from .pricing_advisor_agent import PricingAdvisorAgent
 from .sim_agent import SimAgent
 from .stress_test_agent import StressTestAgent
 from .tips_agent import TipsAgent
+from .travel_ease_agent import TravelEaseAgent
 from .visa_agent import VisaAgent
 from .walking_tours_agent import WalkingToursAgent
 from .weather_agent import WeatherAgent
@@ -85,6 +86,7 @@ class TravelOrchestrator:
         self.pricing_advisor = PricingAdvisorAgent(agents_dir)
         self.stress_test = StressTestAgent(agents_dir)
         self.place_facts = PlaceFactsAgent(agents_dir)
+        self.travel_ease = TravelEaseAgent(agents_dir)
 
     def _facts_agent(self):
         """The place facts agent when the feature is on (tests that build the
@@ -255,6 +257,7 @@ class TravelOrchestrator:
         itinerary_task = None
         packing_list_task = None
         pricing_advisor_task = None
+        travel_ease_task = None
         stress_test_task = None
         stress_started_at = None
 
@@ -431,6 +434,15 @@ class TravelOrchestrator:
                     )
                 )
 
+            # Deferred: travel_ease (agentic Travel Ease) starts once the visa
+            # specialist has answered, so its visa_ease is grounded in real
+            # entry rules. An AI error keeps the Phase-0 static score.
+            if travel_ease_task is None and "visa" in results:
+                logger.info("Starting travel_ease agent (visa ready)")
+                travel_ease_task = asyncio.create_task(
+                    self.travel_ease.run(request, visa=results.get("visa"))
+                )
+
             # Deferred: pricing_advisor starts when flights ready (with valid results)
             flights_result = results.get("flights", {})
             if (
@@ -489,9 +501,15 @@ class TravelOrchestrator:
                     )
                 )
 
+        if travel_ease_task is None:
+            travel_ease_task = asyncio.create_task(
+                self.travel_ease.run(request, visa=results.get("visa"))
+            )
+
         enriched_count = 0
         itinerary_done = False
         stress_done = False
+        travel_ease_done = travel_ease_task is None
         packing_done = packing_list_task is None
         pricing_done = pricing_advisor_task is None
         # Deferred agents share the LLM concurrency semaphore with ~12
@@ -520,6 +538,7 @@ class TravelOrchestrator:
             or not itinerary_done
             or not packing_done
             or not pricing_done
+            or not travel_ease_done
             or not stress_done
         ):
             now = asyncio.get_event_loop().time()
@@ -556,6 +575,16 @@ class TravelOrchestrator:
                     "Pricing advisor agent timed out after %ds", deferred_timeout
                 )
                 pricing_done = True
+                continue
+
+            if not travel_ease_done and elapsed > deferred_timeout:
+                if travel_ease_task:
+                    travel_ease_task.cancel()
+                logger.warning(
+                    "Travel ease agent timed out after %ds — keeping static score",
+                    deferred_timeout,
+                )
+                travel_ease_done = True
                 continue
 
             if not itinerary_done and itinerary_task.done():
@@ -634,6 +663,19 @@ class TravelOrchestrator:
                 if not pricing_result.get("error"):
                     yield f"data: {json.dumps({'type': 'pricing_advisor', 'data': _attach_verification('pricing_advisor', pricing_result, request), 'source': 'ai'})}\n\n"
                 pricing_done = True
+                continue
+
+            if not travel_ease_done and travel_ease_task and travel_ease_task.done():
+                try:
+                    ease_result = travel_ease_task.result()
+                except Exception as e:
+                    logger.warning(f"Travel ease agent failed: {e}")
+                    ease_result = {"error": str(e)}
+                # Static-first: an AI error keeps the Phase-0 static score
+                # (the frontend already shows it), so nothing is sent on error.
+                if not ease_result.get("error"):
+                    yield f"data: {json.dumps({'type': 'confidence', 'data': ease_result, 'source': 'ai'})}\n\n"
+                travel_ease_done = True
                 continue
 
             try:
