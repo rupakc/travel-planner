@@ -619,6 +619,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#map-tiles-optional" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Map tiles (optional)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#crawler-data-optional" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1012,6 +1023,34 @@
     
   
     Place Facts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Map-Tiles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Map Tiles
   
 
     
@@ -2163,6 +2202,74 @@
 <td><code>PLACE_FACTS_ENABLED</code></td>
 <td><code>true</code></td>
 <td>Feature flag (<code>features.place_facts</code> in <code>/api/config</code>). Off: <code>/api/search</code> sends no <code>facts</code> events, no model call is made, and <code>POST /api/place-facts</code> answers <code>404 place_facts_disabled</code>.</td>
+</tr>
+<tr>
+<td><code>ITEM_IMAGES_ENABLED</code></td>
+<td><code>true</code></td>
+<td>Background hero images for hotels, activities, places to see and events (<code>services/item_images.py</code>: the item page's og:image or a licensed Wikimedia photo, 24 h cache). Off: no image lookups; clients draw their labelled illustration.</td>
+</tr>
+<tr>
+<td><code>ITEM_VERIFICATION_ENABLED</code></td>
+<td><code>true</code></td>
+<td>Background per-item verification (flights, activities, places to see, events) and visa/emergency-card checks (<code>services/item_verification.py</code>, <code>services/emergency_verification.py</code>). Off: sections stream once with section-level verification only.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="map-tiles-optional">Map tiles (optional)</h3>
+<p>The tiles every client map draws (<code>map</code> block of <code>GET /api/config</code>). With <code>MAP_TILE_API_KEY</code> set, Esri's ArcGIS Static Basemap Tiles (<code>arcgis/navigation</code>, English labels, Google-Maps-like); without it, OpenStreetMap (local-language labels). See <a href="../Map-Tiles/">Map Tiles</a> for the provider choice, licences and a custom provider.</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>MAP_TILE_PROVIDER</code></td>
+<td><code>auto</code></td>
+<td><code>auto</code> (Esri with a key, else OSM), <code>esri</code>, <code>osm</code>, or a name for a custom <code>MAP_TILE_URL</code>. Misconfiguration falls back to OSM (log <code>map_tiles_fallback_osm</code>).</td>
+</tr>
+<tr>
+<td><code>MAP_TILE_API_KEY</code></td>
+<td><code>""</code></td>
+<td>ArcGIS Location Platform API key (Static basemap tiles privilege only) or a custom template's <code>{api_key}</code>. Publishable: it is sent to every client.</td>
+</tr>
+<tr>
+<td><code>MAP_TILE_STYLE</code></td>
+<td><code>arcgis/navigation</code></td>
+<td>Esri style path.</td>
+</tr>
+<tr>
+<td><code>MAP_TILE_URL</code></td>
+<td><code>""</code></td>
+<td>Custom https Leaflet template (<code>{s}</code> <code>{z}</code> <code>{x}</code> <code>{y}</code> <code>{-y}</code> <code>{r}</code> <code>{api_key}</code>).</td>
+</tr>
+<tr>
+<td><code>MAP_TILE_ATTRIBUTION</code></td>
+<td><code>""</code></td>
+<td>Overrides the provider attribution; required for a custom template.</td>
+</tr>
+<tr>
+<td><code>MAP_TILE_SUBDOMAINS</code></td>
+<td><code>""</code></td>
+<td><code>abc</code> or <code>a,b,c</code> for <code>{s}</code> templates.</td>
+</tr>
+<tr>
+<td><code>MAP_TILE_MAX_ZOOM</code></td>
+<td><code>0</code></td>
+<td>1–22; <code>0</code> = provider default (OSM 19, Esri 20).</td>
+</tr>
+<tr>
+<td><code>MAP_TILE_SIZE</code></td>
+<td><code>256</code></td>
+<td>Custom templates: <code>256</code> or <code>512</code>.</td>
+</tr>
+<tr>
+<td><code>MAP_TILE_LABELS</code></td>
+<td><code>""</code></td>
+<td>Custom templates: label language reported to clients (default <code>en</code>).</td>
 </tr>
 </tbody>
 </table>

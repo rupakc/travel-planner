@@ -720,6 +720,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../Map-Tiles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Map Tiles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../Multi-City-Trips/" class="md-nav__link">
         
   
@@ -3263,10 +3291,24 @@
   &quot;destination_nights&quot;: null,
   &quot;pace&quot;: &quot;balanced&quot;,
   &quot;serendipity&quot;: 0.5,
+  &quot;trip_type&quot;: &quot;round_trip&quot;,
+  &quot;carbon_appetite&quot;: 0.5,
+  &quot;carbon_target_kg&quot;: null,
+  &quot;carbon_targets&quot;: null,
+  &quot;optimizations&quot;: null,
   &quot;locale&quot;: &quot;de&quot;
 }
 </code></pre>
 <p><code>locale</code> is optional: one of <code>en</code>, <code>es</code>, <code>de</code>, <code>fr</code>, <code>hi</code>, <code>zh</code>, <code>bn</code> (anything else is a <code>422</code>). When it is not English, every model call for the request is told to write its human-readable text in that language (JSON keys, enum values, codes, URLs, prices, currency codes, dates and place names stay as in English), and the response cache keeps a separate entry per language. Absent or <code>en</code> behaves exactly as before. The static Phase 0 data (visa, SIM, tips, getting around, forex, emergency card) stays English until the AI result replaces it. The same field is accepted by <code>POST /api/chat</code>, <code>/api/discover</code>, <code>/api/compare/destination</code> and the single-agent and <code>/filtered</code> routes. The web app sends the UI language.</p>
+<p>Five optional trip-setting fields shape every agent (all additive; at their defaults a request behaves, prompts and caches exactly as before, and <code>GET /api/config</code> reports <code>features.trip_type</code>, <code>carbon_appetite</code>, <code>carbon_replan</code>, <code>optimization_replan</code>):</p>
+<ul>
+<li><code>trip_type</code>: <code>round_trip</code> (default) or <code>one_way</code>. One-way searches, prices and books no return flight (a multi-city trip has no final leg home); <code>return_date</code>, when given, is still the trip end used for stays, the itinerary and packing.</li>
+<li><code>carbon_appetite</code>: 0–1 (default 0.5), the Search form's Carbon footprint dial. Bands: below 0.34 <code>low</code> (minimise emissions), below 0.67 <code>balanced</code> (today's behaviour), else <code>flexible</code> (carbon is not a constraint).</li>
+<li><code>carbon_target_kg</code>: whole-trip CO₂e target in kg (≥ 0) from the Carbon planner's re-plan, or <code>null</code>.</li>
+<li><code>carbon_targets</code>: per-category kg targets from the Carbon planner sliders, keys any of <code>flights</code>, <code>stays</code>, <code>transport</code>, <code>activities</code>, <code>food</code>; unknown keys and non-numeric or negative values are dropped, and an empty object becomes <code>null</code>.</li>
+<li><code>optimizations</code>: Trip Optimization suggestions selected for a re-plan, each <code>{id, title, detail?, category?}</code> (strings whitespace-collapsed and cut to 80 / 200 / 600 / 40 characters; at most 12 kept, repeats dropped).</li>
+</ul>
+<p>The server turns them into agent-specific guidance (<code>backend/app/agents/trip_context.py</code>) appended to each agent's system prompt: one-way rules for flights, pricing, itinerary, stress test, visa and packing; low-carbon or flexible ranking for flights, hotels, activities, places, walking tours, events, getting around, itinerary, packing and tips; the carbon targets for the agents of each category; and the selected optimizations, which the itinerary must apply and the stress test checks. No agent is asked to state emissions figures: the app computes CO₂e itself.</p>
 <p>Two optional fields carry a trip imported with <code>POST /api/import/extract</code>:</p>
 <ul>
 <li><code>must_include</code> (at most 25): places the plan must contain, each <code>{name, kind, city, town?, lat?, lng?, note?, quote?, verified}</code>. <code>city</code> is the trip stop the place belongs to, and <code>town</code> is its own town when that differs (a day trip). They lead the <code>activities</code> results as <code>source: "your_link"</code>, <code>from_link: true</code> items, folding in the agent's own copy of the same place, and they stay even when the activities agent fails. Each item's <code>verification_note</code> is "Located on Google Maps" or "From your link — not independently checked". After the itinerary (AI or template) is built, a deterministic check marks the slots that name each place (<code>from_link</code>, <code>link_place</code>, <code>link_places</code>, <code>link_quote</code>, <code>link_note</code>). A slot counts only if the place's name appears in its activity or location text as one contiguous, ordered phrase. The match ignores accents and filler words ("the", "de"), treats hyphens, spaces and apostrophes alike, and drops a possessive "'s". Run-together spellings count only on whole tokens ("Senso-ji" ~ "Sensoji", "Time Out" ~ "TimeOut"). So "Tokyo Tower" is not "Tokyo Skytree … tallest tower", and "Ark Hills" is not "Park Hills". On multi-city trips, the slot must also be on a day in the place's own city. Travel slots may <em>name</em> a place through their activity text ("Train to Sintra for Pena Palace", "Hop on Tram 28"), but are never replaced. Arrival, departure and hotel slots never stand for a place. Missing places go into the most replaceable slot on a day in the right city: free time first, food at lunch or dinner, and never a logistics slot on any day. Logistics means arrivals, departures, check-in/out, flights, trains, Shinkansen, buses, ferries, drives, transfers, "→", "to <stop>", two of the trip's stops joined by "–", "⇒" or "to", or a transport category. Each stop's travel-in day is skipped when that city has another day. A place of kind <code>transport</code> is never put into a slot: unmatched, it becomes a note on one of its city's days. A replaced slot drops the old activity's cost, booking link and times, and that cost is taken off the day's and the trip's totals. When every such slot already holds a link place, the place goes into the day's <code>link_extras</code>. The itinerary also carries <code>link_coverage: {total, scheduled, extras, missing}</code>.</li>
@@ -3541,9 +3583,9 @@
 <p>Trips are plans with dates and a phase (Dreaming, Planning, Ready, On the road, Memories). Every <code>/api/trips*</code> route needs sign-in and acts only on the caller's own trips. The full contract (frozen, additive changes only) is <a href="../Trips-API/">Trips API</a>: <code>GET/POST /trips</code>, <code>GET/PATCH/DELETE /trips/{id}</code>, <code>GET /trips/stats</code>, prep (<code>/trips/{id}/prep</code>), <code>PUT /trips/{id}/snapshot</code>, <code>GET /trips/{id}/offline-pack</code>, expenses, journal, places, check-ins and recap.</p>
 <h2 id="preferences-recent-searches-taste-profile">Preferences, recent searches, taste profile</h2>
 <h3 id="get-put-apipreferences">GET, PUT /api/preferences</h3>
-<p>The caller's preferences: <code>budget_category</code>, <code>nationality</code>, <code>current_residence</code>, <code>residence_permits</code>, <code>existing_visas</code>, <code>interests</code>, <code>num_travelers</code>, <code>adults</code>, <code>children</code>, <code>seniors</code>, <code>infants</code>, <code>accessibility_needs</code>. They pre-fill the Search form, and the Search form writes back to them.</p>
+<p>The caller's preferences: <code>budget_category</code>, <code>nationality</code>, <code>current_residence</code>, <code>residence_permits</code>, <code>existing_visas</code>, <code>interests</code>, <code>num_travelers</code>, <code>adults</code>, <code>children</code>, <code>seniors</code>, <code>infants</code>, <code>accessibility_needs</code>, <code>trip_type</code> (<code>round_trip</code> or <code>one_way</code>, default <code>round_trip</code>) and <code>carbon_appetite</code> (0–1, default 0.5). They pre-fill the Search form, and the Search form writes back to them. A <code>PUT</code> without <code>trip_type</code> or <code>carbon_appetite</code> keeps their stored values.</p>
 <h3 id="get-post-apirecent-searches-delete-apirecent-searchesid">GET, POST /api/recent-searches; DELETE /api/recent-searches/{id}</h3>
-<p><code>GET</code> returns the caller's last 8 searches, newest first, each <code>{ "id", "search", "last_used_at" }</code>, where <code>search</code> is the Search form as submitted (route with multi-city <code>stops</code> and optional <code>nights</code>, dates, nationality, permits, visas, interests, budget, traveller mix, accessibility needs, serendipity). <code>POST</code> records one: an identical search (interests in any order) is moved back to the top instead of duplicated, and only the newest 8 are kept. <code>DELETE</code> returns <code>204</code>, or <code>404</code> if the entry does not exist or belongs to someone else.</p>
+<p><code>GET</code> returns the caller's last 8 searches, newest first, each <code>{ "id", "search", "last_used_at" }</code>, where <code>search</code> is the Search form as submitted (route with multi-city <code>stops</code> and optional <code>nights</code>, dates, nationality, permits, visas, interests, budget, traveller mix, accessibility needs, serendipity, <code>trip_type</code> (default <code>round_trip</code>), <code>carbon_appetite</code> (default 0.5)). <code>POST</code> records one: an identical search (interests in any order) is moved back to the top instead of duplicated, and only the newest 8 are kept. <code>DELETE</code> returns <code>204</code>, or <code>404</code> if the entry does not exist or belongs to someone else.</p>
 <h3 id="get-delete-apitaste-profile">GET, DELETE /api/taste-profile</h3>
 <p><code>GET</code> returns the learned signals (flight style, hotel tier, activity categories, budget band) and the summary injected into agent prompts. <code>DELETE</code> resets them.</p>
 <hr />
@@ -3557,7 +3599,7 @@
 <h3 id="post-apitelemetry">POST /api/telemetry</h3>
 <p>Body <code>{"client": {anon_id, session_id, platform, app_version, locale}, "events": [{event, ts, screen, props}]}</code>. Auth is optional (a signed-in caller's user id is stored). Each event and prop is checked against a closed registry; unknown events, unknown props and values that are not short tokens, numbers, booleans or listed enums are dropped silently, so a well-formed batch always returns <code>204</code>. <code>422</code> for a malformed envelope or more than 100 events; <code>413</code> when the body exceeds 64 KB (or 256 KB once gunzipped; <code>Content-Encoding: gzip</code> is accepted); <code>404</code> when <code>TELEMETRY_ENABLED=false</code>. Own rate bucket <code>telemetry</code> (600 per 10 minutes); never behind <code>ALLOW_ANONYMOUS_AI</code>.</p>
 <h3 id="get-apiconfig">GET /api/config</h3>
-<p>Public, <code>Cache-Control: max-age=300</code>. Returns <code>{"public_base_url", "telemetry": {"enabled", "flush_interval_s", "max_batch"}, "features": {"telemetry", …}, "alerts": {…}}</code>. Clients treat a <code>404</code> as "telemetry off". The top-level <code>alerts</code> block (<code>{"api": 2, "price_alerts_v2", "live_prices", "kinds": ["flight","hotel","activity","trip"], "create_requires_live_prices": true}</code>) lets a client render the full Alerts UI for all four watch kinds regardless of SerpAPI — listing and the read models work keyless, while creating a watch needs <code>live_prices</code> (<a href="../Alerts-API/#discovery-additive">Alerts API</a>). <code>features.crawler_data</code> is true when the crawler read API is configured (<a href="../Crawler-Data/">Crawler Data</a>): sections may then carry the optional fields <code>crawler_sources</code>, <code>exchange_rates[].rate_source</code>, <code>emergency_numbers_source</code>, <code>official_numbers</code>, <code>embassy.verified</code> / <code>embassy.source</code> / <code>embassy.phone_unverified</code>, <code>embassies</code>, <code>hospitals[].phone_unverified</code>, <code>medical_facilities</code>, <code>official_entry</code> (visa), <code>public_holidays</code> (events, itinerary) and <code>typical_fares</code> (pricing advisor).</p>
+<p>Public, <code>Cache-Control: max-age=300</code>. Returns <code>{"public_base_url", "telemetry": {"enabled", "flush_interval_s", "max_batch"}, "features": {"telemetry", …}, "alerts": {…}}</code>. Clients treat a <code>404</code> as "telemetry off". The top-level <code>map</code> block (<code>{"provider", "tile_url", "url", "attribution", "subdomains", "max_zoom", "tile_size", "zoom_offset", "labels"}</code>) names the map tiles every client map draws: English Esri tiles when <code>MAP_TILE_API_KEY</code> is set, else OpenStreetMap (<a href="../Map-Tiles/">Map Tiles</a>). The top-level <code>alerts</code> block (<code>{"api": 2, "price_alerts_v2", "live_prices", "kinds": ["flight","hotel","activity","trip"], "create_requires_live_prices": true}</code>) lets a client render the full Alerts UI for all four watch kinds regardless of SerpAPI — listing and the read models work keyless, while creating a watch needs <code>live_prices</code> (<a href="../Alerts-API/#discovery-additive">Alerts API</a>). <code>features.crawler_data</code> is true when the crawler read API is configured (<a href="../Crawler-Data/">Crawler Data</a>): sections may then carry the optional fields <code>crawler_sources</code>, <code>exchange_rates[].rate_source</code>, <code>emergency_numbers_source</code>, <code>official_numbers</code>, <code>embassy.verified</code> / <code>embassy.source</code> / <code>embassy.phone_unverified</code>, <code>embassies</code>, <code>hospitals[].phone_unverified</code>, <code>medical_facilities</code>, <code>official_entry</code> (visa), <code>public_holidays</code> (events, itinerary) and <code>typical_fares</code> (pricing advisor).</p>
 <h3 id="get-apiadmintelemetrysummarydays30">GET /api/admin/telemetry/summary?days=30</h3>
 <p>Admin only. Returns <code>{"days": [{day, users, sessions, events}], "top_events": [{event, events}], "top_screens": [{route, views}], "users_7d"}</code> from the daily rollups plus today's live numbers. <code>users</code> (signed-in user, else anonymous id) and <code>sessions</code> are exact distinct counts across all events and platforms, read from <code>telemetry_daily_totals</code>. <code>users_7d</code> is the distinct users over the trailing 7 UTC days, today included, counted from raw events. Rolled-up days are re-rolled for the trailing 7 days, so late events from offline clients are included.</p>
 <hr />

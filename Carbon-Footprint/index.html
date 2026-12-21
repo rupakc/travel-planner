@@ -825,6 +825,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="API">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#carbon-planner-hints-additive" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Carbon planner hints (additive)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#daily-footprint-on-the-itinerary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Daily footprint on the itinerary
+      
+    </span>
+  </a>
+  
 </li>
       
         <li class="md-nav__item">
@@ -890,6 +918,34 @@
     
   
     Place Facts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Map-Tiles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Map Tiles
   
 
     
@@ -1969,6 +2025,35 @@
 </code></pre>
 <p>With crawler data, lines that used it also carry <code>crawler_source</code>, and the answer has <code>crawler_sources</code> (see <a href="#crawler-data">Crawler data</a>).</p>
 <p>Categories always come in the order <code>flights</code>, <code>stays</code>, <code>ground</code>, <code>food</code>, <code>activities</code>. <code>included</code> is false when nothing in the category was counted. Lines and assumptions carry an English <code>label</code> / <code>text</code> plus a stable <code>kind</code> / <code>code</code> and <code>params</code>, so clients can translate them (the web app does, in all 7 languages).</p>
+<h3 id="carbon-planner-hints-additive">Carbon planner hints (additive)</h3>
+<p>Every answer also carries <code>targets_hint</code>, the ranges the Carbon planner's per-category sliders use. It is worked out from the same lines and the same factor table; it adds no factor of its own:</p>
+<pre><code class="language-json">&quot;targets_hint&quot;: {
+  &quot;current_kg&quot;: 245.1, &quot;floor_kg&quot;: 61.0, &quot;method&quot;: &quot;estimate&quot;,
+  &quot;categories&quot;: [
+    {&quot;key&quot;: &quot;flights&quot;, &quot;target_key&quot;: &quot;flights&quot;, &quot;current_kg&quot;: 159.4, &quot;floor_kg&quot;: 9.5,
+     &quot;levers&quot;: [{&quot;code&quot;: &quot;economy_cabin&quot;, &quot;label&quot;: &quot;Fly economy&quot;, &quot;kg_after&quot;: 120.2, &quot;saving_kg&quot;: 39.2, &quot;params&quot;: {}},
+                {&quot;code&quot;: &quot;nonstop&quot;, …}, {&quot;code&quot;: &quot;rail&quot;, …}]},
+    {&quot;key&quot;: &quot;stays&quot;, &quot;target_key&quot;: &quot;stays&quot;, …, &quot;note_code&quot;: &quot;hotel_country_average&quot;},
+    {&quot;key&quot;: &quot;ground&quot;, &quot;target_key&quot;: &quot;transport&quot;, …}, {&quot;key&quot;: &quot;food&quot;, …}, {&quot;key&quot;: &quot;activities&quot;, …}
+  ]
+}
+</code></pre>
+<ul>
+<li><code>target_key</code> is the matching <code>carbon_targets</code> key of the search request (<code>ground</code> → <code>transport</code>).</li>
+<li>Each lever is applied on its own (<code>kg_after</code>, <code>saving_kg</code>, <code>code</code> + <code>params</code> for translation); <code>floor_kg</code> applies every lever of the category at once and is never above <code>current_kg</code>.</li>
+<li><strong>Flights:</strong> <code>economy_cabin</code> (DESNZ economy rows, or the TIM economy figure of the same flight), <code>nonstop</code> (great-circle origin → destination, only when the connection is longer by the band factors) and <code>rail</code> (the <code>lower_carbon</code> train figure for the same route).</li>
+<li><strong>Stays:</strong> <code>share_rooms</code> (one room per two travellers) only. DESNZ hotel factors are country averages, so a greener hotel cannot be measured and the floor stays at the current figure otherwise.</li>
+<li><strong>Ground:</strong> <code>public_transport</code> (local km by metro, the lowest city public-transport factor), <code>walk_cycle</code> (local trips at zero; this is the floor) and <code>intercity_rail</code> (moves between cities by national rail).</li>
+<li><strong>Food:</strong> one <code>diet</code> lever per lower-carbon diet basket; the floor is the vegan basket.</li>
+<li><strong>Activities:</strong> <code>skip_motorised</code> (the floor is 0).</li>
+</ul>
+<p>Post <code>target_kg</code> (0 – 1,000,000) to also get <code>suggested_appetite</code>: the search <code>carbon_appetite</code> a re-plan should send, from <code>carbon_appetite_from_targets(current, target)</code> = <code>1 − cut / 0.45</code> clamped to 0..1, where <code>cut = 1 − target / current</code>. No cut keeps 1.0 (flexible), a 15 % cut gives 0.67 (balanced), 30 % gives 0.33 (low), 45 % or more 0.0. The mapping is ours, not a published figure; it is <code>null</code> when the current footprint is 0.</p>
+<h2 id="daily-footprint-on-the-itinerary">Daily footprint on the itinerary</h2>
+<p><code>backend/app/services/carbon_daily.py</code> <code>attach_daily_carbon(itinerary, request, flights=None)</code> adds an "Estimated daily carbon footprint" to every itinerary day, the way the daily spend is shown:</p>
+<pre><code class="language-json">&quot;carbon&quot;: {&quot;kg&quot;: 41.3, &quot;breakdown&quot;: {&quot;transport&quot;: 1.2, &quot;activities&quot;: 0.7, &quot;stay&quot;: 13.4, &quot;flights&quot;: 26.0},
+           &quot;method&quot;: &quot;estimate&quot;, &quot;basis&quot;: &quot;Flight LHR–CDG · hotel night (FR, 1 room) · 11.1 km local trips · 2 travellers · meals not included&quot;}
+</code></pre>
+<p>plus <code>carbon_total_kg</code> on the itinerary (the sum of the days; each day's <code>kg</code> is the sum of its rounded parts). Same rules and factors as the trip card, per day: straight-line km between the day's located slots (hops over 150 km are not local) by the mode a slot states ("take the metro", "by taxi", "walk to", or a <code>transport</code> field), else the default 40/40/20 mix; 10 km a day when the day has fewer than two located slots; the move to the next city by train unless a flight leg covers it; the transport-heavy activity rules only (anything else counts 0); one hotel night per day before the trip end; flights on the travel days (outbound on the first day, the return on the trip end, multi-city legs on the day the city changes, matched by <code>date</code> when the days have one; one-way trips have no return), from the cheapest result of the flights section, TIM when present. Meals are left to the trip card. Pure, no network, never raises.</p>
 <h2 id="known-limits">Known limits</h2>
 <ul>
 <li>Hotel factors are country averages: they don't vary with the hotel's class or size.</li>
