@@ -1,0 +1,145 @@
+/* Google-Maps-like chrome for our Leaflet maps (TripMap, RecapMap, ImportMap).
+   Colours come from the theme tokens only (tokens.css). Tiles stay light: the
+   only tile treatment is the dark-mode dimming in index.css. */
+
+.tp-gmap.leaflet-container {
+  font-family: Roboto, Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  background: rgb(var(--c-gray-100));
+}
+
+/* Zoom: one white rounded card, 40 px buttons, soft shadow (Google's +/-). */
+.tp-gmap.leaflet-container .leaflet-control-zoom {
+  border: none;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 1px 4px -1px rgba(0, 0, 0, .3);
+  margin: 0 10px 22px 0;
+}
+.tp-gmap.leaflet-container .leaflet-control-zoom a {
+  width: 40px;
+  height: 40px;
+  line-height: 40px;
+  font: 400 22px/40px Roboto, Inter, system-ui, sans-serif;
+  color: rgb(var(--c-gray-600));
+  background: rgb(var(--c-white));
+  border: none;
+  border-radius: 0;
+}
+.tp-gmap.leaflet-container .leaflet-control-zoom a + a {
+  border-top: 1px solid rgb(var(--c-gray-200));
+}
+.tp-gmap.leaflet-container .leaflet-control-zoom a:hover {
+  color: rgb(var(--c-gray-900));
+  background: rgb(var(--c-gray-50));
+}
+.tp-gmap.leaflet-container .leaflet-control-zoom a:focus-visible {
+  outline: 2px solid rgb(var(--c-blue-500));
+  outline-offset: -2px;
+}
+.tp-gmap.leaflet-container .leaflet-control-zoom a.leaflet-disabled {
+  color: rgb(var(--c-gray-300));
+  background: rgb(var(--c-white));
+}
+
+/* Attribution: compact, always present and never cut (every credit the tile
+   licence requires stays readable; it wraps on narrow phones). */
+.tp-gmap.leaflet-container .leaflet-control-attribution {
+  font-size: 10px;
+  line-height: 1.5;
+  padding: 0 6px;
+  max-width: calc(100% - 8px);
+  color: rgb(var(--c-gray-700));
+  background: rgb(var(--c-white) / .8);
+  border-top-left-radius: 4px;
+}
+.tp-gmap.leaflet-container .leaflet-control-attribution a {
+  color: rgb(var(--c-gray-700));
+  text-decoration: none;
+}
+.tp-gmap.leaflet-container .leaflet-control-attribution a:hover { text-decoration: underline; }
+
+/* Route: Google's blue line over a white casing. Set here as well as on the
+   path so the colour holds where SVG attributes ignore var(). */
+.tp-gmap path.tp-route-casing { stroke: rgb(var(--c-white)); }
+.tp-gmap path.tp-route { stroke: rgb(var(--c-blue-500)); }
+
+/* Teardrop pins with the stop number. Leaflet moves the icon element with a
+   transform, so every effect goes on the inner .tp-pin. */
+.tp-pin-icon { background: none; border: none; }
+.tp-pin-icon:focus-visible { outline: 2px solid rgb(var(--c-blue-500)); outline-offset: 2px; border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%; }
+.tp-pin {
+  position: relative;
+  width: 28px;
+  height: 40px;
+  transform-origin: 50% 100%;
+  transition: transform .15s ease-out;
+  animation: tp-pin-drop .35s cubic-bezier(.2, .9, .3, 1.2) both;
+}
+.tp-pin svg {
+  display: block;
+  overflow: visible;
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .35));
+}
+.tp-pin-icon:hover .tp-pin,
+.tp-pin-icon:focus-visible .tp-pin { transform: scale(1.12); }
+.tp-pin-num {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 700 12px/1 Roboto, Inter, system-ui, sans-serif;
+  letter-spacing: -.02em;
+  pointer-events: none;
+}
+.tp-pin-num--sm { font-size: 10px; }
+/* Dark mode: the -600 stops turn pastel, so pins use the saturated -500 stop
+   (the same in both themes) to stay map-red on the light tiles. */
+html.dark .tp-pin[data-pin~="red"] path { fill: rgb(var(--c-red-500)) !important; }
+html.dark .tp-pin[data-pin~="violet"] path { fill: rgb(var(--c-violet-500)) !important; }
+html.dark .tp-pin[data-pin~="emerald"] path { fill: rgb(var(--c-emerald-500)) !important; }
+html.dark .tp-pin[data-pin~="orange"] path { fill: rgb(var(--c-orange-500)) !important; }
+html.dark .tp-pin[data-pin~="pink"] path { fill: rgb(var(--c-pink-500)) !important; }
+html.dark .tp-pin:not([data-pin~="link"]) path { stroke: rgb(0 0 0 / .35) !important; }
+@keyframes tp-pin-drop {
+  from { opacity: 0; transform: translateY(-12px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tp-pin { animation: none; transition: none; }
+}
+
+/* Popups as Google place cards: title, subtitle, meta line, one action. */
+.tp-gmap .tp-gcard-popup .leaflet-popup-content-wrapper {
+  border-radius: 10px;
+  padding: 0;
+  box-shadow: 0 2px 7px 1px rgba(0, 0, 0, .3);
+}
+.tp-gmap .tp-gcard-popup .leaflet-popup-content { margin: 12px 30px 12px 14px; min-width: 170px; max-width: 240px; }
+.tp-gmap .tp-gcard-popup .leaflet-popup-tip { box-shadow: 0 2px 7px 1px rgba(0, 0, 0, .3); }
+.tp-gmap .tp-gcard-popup a.leaflet-popup-close-button { color: rgb(var(--c-gray-500)); top: 6px; right: 6px; }
+.tp-gcard { font-family: Roboto, Inter, system-ui, sans-serif; }
+.tp-gcard p { margin: 0; }
+.tp-gcard-title { font-size: 15px; line-height: 1.3; font-weight: 500; color: rgb(var(--c-gray-900)); }
+.tp-gcard-sub { margin-top: 2px !important; font-size: 13px; line-height: 1.35; color: rgb(var(--c-gray-600)); }
+.tp-gcard-link { margin-top: 4px !important; font-size: 12px; font-weight: 600; color: rgb(var(--c-amber-700)); }
+.tp-gcard-meta { margin-top: 4px !important; font-size: 12px; color: rgb(var(--c-gray-600)); }
+.tp-gcard-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 6px 14px;
+  min-height: 32px;
+  border-radius: 9999px;
+  font-size: 13px;
+  font-weight: 500;
+  color: rgb(var(--c-white)) !important;
+  background: rgb(var(--c-blue-600));
+  text-decoration: none;
+}
+.tp-gcard-action:hover { background: rgb(var(--c-blue-700)); }
+.tp-gcard-action:focus-visible { outline: 2px solid rgb(var(--c-blue-500)); outline-offset: 2px; }

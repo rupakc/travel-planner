@@ -728,15 +728,26 @@ async def test_stream_run_attaches_verification_everywhere():
     assert of("places_to_see")[0]["pending"] is True
     assert of("places_to_see")[-1]["pending"] is False
     visa = of("visa")
-    assert visa[0]["level"] == "verified"  # Phase-0 static
+    # Phase-0 static is shown as "Checking…" while the independent checks run
+    assert visa[0]["pending"] is True
+    assert visa[-1]["pending"] is False
     assert visa[-1]["level"] == "conflict"  # AI disagrees
     assert (
         of("sim")[0]["level"] == "verified" and of("sim")[-1]["level"] == "unverified"
     )
     for t in ["itinerary", "packing_list", "stress_test", "pricing_advisor", "flights"]:
         assert of(t), t
-    # emergency AI errored → only the static yield, verified
-    assert [v["level"] for v in of("emergency_card")] == ["verified"]
+    # emergency AI errored → the retained static card is still independently
+    # checked: "Checking…" first, then re-streamed as static. Offline (tests)
+    # only the reference table confirms the numbers — one source, so partial:
+    # "verified" needs two independent confirmations.
+    emergency = of("emergency_card")
+    assert [v["pending"] for v in emergency] == [True, False]
+    assert emergency[-1]["level"] == "partial"
+    assert [e["source"] for e in sections if e["type"] == "emergency_card"] == [
+        "static",
+        "static",
+    ]
 
     # downstream agents never see the UI-only verification object
     for agent in (orch.itinerary, orch.stress_test, orch.packing_list):

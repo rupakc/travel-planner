@@ -118,5 +118,20 @@
     "searched": "Durchsucht:",
     "sourceUnavailable": "{{name}} (nicht verfügbar)",
     "sourceCount": "{{name}} ({{n}})"
+  },
+  "tripMap": {
+    "aria": "Karte der Stopps deiner Reise",
+    "pinLabel": "Stopp {{n}}: {{name}}",
+    "directions": "Route",
+    "zoomIn": "Vergrößern",
+    "zoomOut": "Verkleinern"
+  },
+  "dailyCarbon": {
+    "label": "Geschätzter CO₂-Fußabdruck pro Tag",
+    "value": "~{{kg}} kg CO₂e",
+    "est": "~{{kg}} kg CO₂e geschätzt",
+    "estimate": "Schätzung",
+    "basis": "Wie das berechnet wird",
+    "basisFallback": "Geschätzt aus den Wegen, Aktivitäten und der Unterkunft des Tages mit offiziellen Emissionsfaktoren."
   }
 }

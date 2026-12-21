@@ -13,14 +13,17 @@ import math
 import re
 import unicodedata
 import urllib.parse
+import warnings
 from collections.abc import Callable
 from typing import Any
 
 import httpx
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, MarkupResemblesLocatorWarning
+from cachetools import TTLCache
 from ddgs import DDGS
 
 from app.core.cache import get_cache
+from app.services import link_fetch
 
 logger = logging.getLogger(__name__)
 
@@ -139,6 +142,84 @@ def _tour(
     }
 
 
+# ---------------------------------------------------------------------------
+# Provider text cleaning — complete text, never truncated
+# ---------------------------------------------------------------------------
+
+_TAG_RE = re.compile(r"</?[a-zA-Z][^<>]*>")
+_BLOCK_TAGS = (
+    "p",
+    "div",
+    "li",
+    "ul",
+    "ol",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "section",
+    "article",
+    "blockquote",
+    "tr",
+    "table",
+)
+_INVISIBLE_RE = re.compile("[\u200b\u200c\u200d\u2060\ufeff\u00ad]")
+_SPACES_RE = re.compile(r"[^\S\n]+")
+_MANY_NEWLINES_RE = re.compile(r"\n{3,}")
+# "Read more" / "Show more" link text left at the end of a teaser.
+_READ_MORE_RE = re.compile(
+    r"\s*[\[(]?\b(?:read|show|see|view)\s+(?:more|less|all|full\s+description)\b"
+    r"[\])]?\s*[.…>»]*\s*$",
+    re.I,
+)
+_ELLIPSIS_END_RE = re.compile(r"(?:\.{3,}|…)\s*$")
+_TERMINAL_END_RE = re.compile(r"[.!?。！？\"'”’»)\]]\s*$")
+
+
+def _html_to_text(value: str) -> str:
+    with warnings.catch_warnings():
+        # Plain text that looks like a URL or file name is still just text.
+        warnings.simplefilter("ignore", MarkupResemblesLocatorWarning)
+        soup = BeautifulSoup(value, "html.parser")
+    for br in soup.find_all("br"):
+        br.replace_with("\n")
+    for tag in soup.find_all(_BLOCK_TAGS):
+        tag.insert_after("\n\n")
+    return soup.get_text()
+
+
+def clean_text(value: Any) -> str | None:
+    """Provider text as plain text: HTML stripped (also HTML-escaped HTML),
+    entities decoded, whitespace normalised, paragraph breaks kept, trailing
+    "Read more" link text dropped. NEVER shortened: every word the provider
+    wrote is kept. None when nothing is left."""
+    if not isinstance(value, str):
+        return None
+    text = value
+    # JSON-LD often carries HTML, sometimes HTML-escaped HTML: two passes.
+    for _ in range(2):
+        if "<" in text or "&" in text:
+            text = _html_to_text(text)
+    text = _INVISIBLE_RE.sub("", text.replace("\r\n", "\n").replace("\r", "\n"))
+    lines = [_SPACES_RE.sub(" ", line).strip() for line in text.split("\n")]
+    text = _MANY_NEWLINES_RE.sub("\n\n", "\n".join(lines)).strip()
+    text = _READ_MORE_RE.sub("", text).strip()
+    return text or None
+
+
+def looks_truncated(text: str | None) -> bool:
+    """True when a listing description is missing or is a cut-off teaser."""
+    if not text:
+        return True
+    return bool(_ELLIPSIS_END_RE.search(text)) or not _TERMINAL_END_RE.search(text)
+
+
+def _comparable(text: str) -> str:
+    return " ".join(_ELLIPSIS_END_RE.sub("", text).split()).casefold()
+
+
 def _iter_events(node: Any):
     if isinstance(node, list):
         for item in node:
@@ -189,7 +270,7 @@ def parse_jsonld_tours(html: str, provider_key: str, city: str) -> list[dict]:
                         name=name,
                         url=url,
                         image_url=_first_str(ev.get("image")),
-                        description=_first_str(ev.get("description")),
+                        description=clean_text(_first_str(ev.get("description"))),
                         rating=_rating_5(agg),
                         review_count=_num(agg.get("reviewCount"), int),
                     )
@@ -529,3 +610,294 @@ async def fetch_city_tours(
         else:
             results.append(task.result())
     return [t for ts, _ in results for t in ts], [src for _, src in results]
+
+
+# ---------------------------------------------------------------------------
+# Tour detail pages — the complete "About" text when the listing has a teaser
+# ---------------------------------------------------------------------------
+
+# Only the tours actually shown are enriched (at most 8 per city), a few at a
+# time, inside one overall budget, each page once per cache TTL: polite.
+_DETAIL_CONCURRENCY = 3
+_DETAIL_BUDGET = 9.0
+_DETAIL_MAX_TOURS = 24
+_DETAIL_MIN_CHARS = 40
+# A larger block is a page wrapper, not a description.
+_DETAIL_MAX_CHARS = 12_000
+_DETAIL_LD_TYPES = frozenset(
+    {"Event", "Product", "TouristTrip", "Trip", "Tour", "TouristAttraction", "Service"}
+)
+_DETAIL_CLASS_RE = re.compile(
+    r"(?:^|[-_\s])(?:description|about|overview|summary)(?:$|[-_\s])", re.I
+)
+_DETAIL_SKIP_RE = re.compile(
+    r"footer|header|nav|cookie|newsletter|review|rating|comment|author|guide|"
+    r"host|meeting|related|similar|breadcrumb|modal|faq|policy|company",
+    re.I,
+)
+_DETAIL_SKIP_PARENTS = ("footer", "nav", "header", "aside", "form")
+# Other tours' teasers live in cards, carousels and lists of related tours.
+_DETAIL_SKIP_ANCESTOR_RE = re.compile(
+    r"related|similar|recommend|other-tours|more-tours|card|carousel|slider|swiper|"
+    r"review|footer|cookie|modal",
+    re.I,
+)
+# Detail pages get their own cache so up to 24 pages per search never evict
+# search results from the shared cache; a tour's text changes rarely.
+_DETAIL_CACHE: TTLCache = TTLCache(maxsize=1024, ttl=6 * 3600)
+
+
+def clear_detail_cache() -> None:
+    _DETAIL_CACHE.clear()
+
+
+def _ld_nodes(node: Any, depth: int = 0):
+    if depth > 8:
+        return
+    if isinstance(node, list):
+        for item in node:
+            yield from _ld_nodes(item, depth + 1)
+    elif isinstance(node, dict):
+        yield node
+        for value in node.values():
+            if isinstance(value, (list, dict)):
+                yield from _ld_nodes(value, depth + 1)
+
+
+def _ld_types(node: dict) -> set[str]:
+    types = node.get("@type")
+    if isinstance(types, str):
+        return {types}
+    return (
+        {t for t in types if isinstance(t, str)} if isinstance(types, list) else set()
+    )
+
+
+def _attr_text(el: Any) -> str:
+    classes = el.get("class") or []
+    if isinstance(classes, str):
+        classes = [classes]
+    return " ".join([str(el.get("id") or ""), *map(str, classes)])
+
+
+def _url_path(url: Any) -> str:
+    try:
+        return urllib.parse.urlparse(str(url)).path.rstrip("/").casefold()
+    except ValueError:
+        return ""
+
+
+def _ld_matches(node: dict, tour: dict | None) -> bool:
+    if not tour:
+        return False
+    url, name = _first_str(node.get("url")), _first_str(node.get("name"))
+    if url and _url_path(url) and _url_path(url) == _url_path(tour.get("url")):
+        return True
+    want = " ".join(str(tour.get("name") or "").split()).casefold()
+    return bool(name and want and " ".join(name.split()).casefold() == want)
+
+
+def _ld_descriptions(soup: BeautifulSoup, tour: dict | None) -> list[str]:
+    """JSON-LD descriptions of THIS tour. With several tour-like nodes (a page
+    that also lists other tours), only one naming this tour's URL or name."""
+    nodes: list[dict] = []
+    for script in soup.find_all("script", type="application/ld+json"):
+        try:
+            data = json.loads(script.string or script.get_text())
+        except ValueError:
+            continue
+        nodes += [
+            n
+            for n in _ld_nodes(data)
+            if _ld_types(n) & _DETAIL_LD_TYPES and _first_str(n.get("description"))
+        ]
+    if len(nodes) > 1:
+        nodes = [n for n in nodes if _ld_matches(n, tour)]
+    return [t for n in nodes if (t := clean_text(_first_str(n.get("description"))))]
+
+
+def _in_skipped_block(el: Any) -> bool:
+    if el.find_parent(_DETAIL_SKIP_PARENTS):
+        return True
+    return any(
+        _DETAIL_SKIP_ANCESTOR_RE.search(_attr_text(p))
+        for p in el.parents
+        if getattr(p, "attrs", None) is not None
+        and p.name not in ("[document]", "html", "body")
+    )
+
+
+def _detail_candidates(soup: BeautifulSoup, tour: dict | None = None) -> list[str]:
+    """Every plausible full description on a tour page, provider text only."""
+    found: list[str] = _ld_descriptions(soup, tour)
+    for el in soup.find_all(True):
+        attrs = _attr_text(el)
+        if not _DETAIL_CLASS_RE.search(attrs) or _DETAIL_SKIP_RE.search(attrs):
+            continue
+        if el.name in ("script", "style", "meta", "link", "img", "button", "a"):
+            continue
+        if _in_skipped_block(el):
+            continue
+        blocks = el.find_all(["p", "li"])
+        if blocks:
+            raw = "\n\n".join(b.get_text(" ") for b in blocks)
+        else:
+            raw = el.get_text(" ")
+        text = clean_text(raw)
+        if text and len(text) <= _DETAIL_MAX_CHARS:
+            found.append(text)
+    for key in ("og:description", "description", "twitter:description"):
+        meta = soup.find("meta", attrs={"property": key}) or soup.find(
+            "meta", attrs={"name": key}
+        )
+        content = meta.get("content") if meta else None
+        text = clean_text(content) if isinstance(content, str) else None
+        if text:
+            found.append(text)
+    return [t for t in found if len(t) >= _DETAIL_MIN_CHARS]
+
+
+def extract_tour_about(html: str, tour: dict | None = None) -> str | None:
+    """The longest complete provider description on a tour's detail page.
+
+    Crawled text only: nothing is generated, summarised or shortened.
+    """
+    try:
+        soup = BeautifulSoup(html, "html.parser")
+        for tag in soup.find_all(["style", "noscript", "template", "svg"]):
+            tag.decompose()
+        candidates = _detail_candidates(soup, tour)
+    except Exception:
+        logger.warning("walking-tour detail parse failed", exc_info=True)
+        return None
+    # Prefer complete text over a cut-off one of similar length.
+    candidates.sort(key=lambda t: (len(t), not looks_truncated(t)), reverse=True)
+    return candidates[0] if candidates else None
+
+
+def merge_about(tour: dict, about: str | None) -> dict:
+    """Apply detail-page text to a tour (a new dict; ``tour`` is untouched).
+
+    ``about`` is set only when it says more than the listing. A missing or
+    cut-off listing ``description`` that the detail text continues becomes the
+    complete text too, so every client shows the full description.
+    """
+    out = dict(tour)
+    if not about:
+        return out
+    desc = out.get("description")
+    if desc and len(_comparable(about)) <= len(_comparable(desc)):
+        return out
+    out["about"] = about
+    if not desc:
+        out["description"] = about
+    elif looks_truncated(desc):
+        stem = _comparable(desc)[:120]
+        if stem and _comparable(about).startswith(stem):
+            out["description"] = about
+    return out
+
+
+def _detail_cache_key(url: str) -> str:
+    return f"walking_tours:detail:{url}"
+
+
+async def _with_honest_agent(request: httpx.Request) -> None:
+    request.headers["User-Agent"] = _USER_AGENT
+
+
+async def _fetch_about(
+    tour: dict, client: httpx.AsyncClient, resolver: Any
+) -> str | None:
+    """Detail-page text for one tour, SSRF-safe, cached (also when empty)."""
+    url = tour.get("url")
+    provider = PROVIDERS.get(tour.get("provider_key") or "")
+    if (
+        not isinstance(url, str)
+        or not provider
+        or not _host_ok(url, provider["domain"])
+    ):
+        return None
+    cache = _DETAIL_CACHE
+    key = _detail_cache_key(url)
+    if key in cache:
+        return cache[key] or None
+    try:
+        page = await link_fetch.fetch_url(url, client=client, resolver=resolver)
+    except link_fetch.LinkFetchError as exc:
+        # A missing page is a definite answer; transient failures are retried later.
+        if exc.code == "not_found":
+            cache[key] = ""
+        logger.info("walking-tour detail %s: %s", url, exc.code)
+        return None
+    # A redirect off the provider's site is not that provider's tour text.
+    if (
+        not _host_ok(page.final_url, provider["domain"])
+        or "html" not in page.content_type
+    ):
+        cache[key] = ""
+        return None
+    about = extract_tour_about(page.text, tour)
+    cache[key] = about or ""
+    return about
+
+
+async def enrich_tour_details(
+    tours: list[dict],
+    *,
+    client: httpx.AsyncClient | None = None,
+    resolver: Any = None,
+) -> list[dict]:
+    """Fill ``about`` (and a missing/cut-off ``description``) from each tour's
+    own detail page on the provider's site. Returns new dicts in the same order.
+
+    Only tours whose listing text is missing or a teaser are fetched, at most
+    ``_DETAIL_MAX_TOURS``, ``_DETAIL_CONCURRENCY`` at a time, within
+    ``_DETAIL_BUDGET`` seconds; anything not done in time keeps its listing
+    text. Never raises.
+    """
+    wanted = [
+        i
+        for i, t in enumerate(tours)
+        if isinstance(t, dict) and looks_truncated(t.get("description"))
+    ][:_DETAIL_MAX_TOURS]
+    if not wanted:
+        return [dict(t) for t in tours]
+    own_client = client is None
+    if client is None:
+        client = httpx.AsyncClient(
+            timeout=link_fetch.TIMEOUT_SECONDS,
+            follow_redirects=False,
+            trust_env=False,
+            event_hooks={"request": [_with_honest_agent]},
+        )
+    sem = asyncio.Semaphore(_DETAIL_CONCURRENCY)
+
+    async def one(tour: dict) -> str | None:
+        async with sem:
+            return await _fetch_about(tour, client, resolver)
+
+    tasks = {i: asyncio.create_task(one(tours[i])) for i in wanted}
+    try:
+        _, pending = await asyncio.wait(tasks.values(), timeout=_DETAIL_BUDGET)
+        for task in pending:
+            task.cancel()
+        if pending:
+            await asyncio.gather(*pending, return_exceptions=True)
+            logger.info("walking-tour details: %d page(s) hit the budget", len(pending))
+    finally:
+        for task in tasks.values():
+            task.cancel()
+        if own_client:
+            await client.aclose()
+    out = []
+    for i, tour in enumerate(tours):
+        task = tasks.get(i)
+        about = None
+        if task is not None and task.done() and not task.cancelled():
+            if task.exception() is None:
+                about = task.result()
+            else:
+                logger.warning("walking-tour detail failed", exc_info=task.exception())
+        out.append(merge_about(tour, about) if isinstance(tour, dict) else tour)
+    return out

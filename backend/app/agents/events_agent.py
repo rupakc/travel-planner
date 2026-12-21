@@ -1,9 +1,80 @@
+import re
 from datetime import timedelta
 
 from ..schemas.request import TravelSearchRequest
 from ..services import crawler_client, crawler_facts
+from ..services.item_images import strip_model_images
 from .base_agent import BaseAgent, locale_kw
 from .loader import load_agent_definition
+
+ABOUT_MAX_CHARS = 1200
+# The about text must say clearly more than the card's description.
+_ABOUT_MIN_EXTRA_CHARS = 40
+_MD_LINK_RE = re.compile(r"\[([^\]]*)\]\((?:[^()\s]|\([^()\s]*\))*\)")
+_URL_RE = re.compile(r"(?:https?://|www\.)[^\s<>()\[\]\"']+", re.I)
+_BARE_DOMAIN_RE = re.compile(
+    r"\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|org|net|info|io|co|gov|edu|eu|uk|jp|de|fr)"
+    r"(?:/[^\s]*)?\b",
+    re.I,
+)
+_EMPTY_PARENS_RE = re.compile(r"\(\s*[,;:]?\s*\)")
+_SPACE_RE = re.compile(r"[^\S\n]+")
+_SENTENCE_END_RE = re.compile(r"[.!?。！？](?=\s|$)")
+
+
+def _squash(text: str) -> str:
+    return " ".join(text.split()).casefold()
+
+
+def clean_about(about: object, description: object = None) -> str | None:
+    """The event's longer "About" text, or None when unusable.
+
+    URLs (and markdown links) are removed — links come only from ``url``;
+    whitespace is normalised; text over ``ABOUT_MAX_CHARS`` is cut at the last
+    full sentence that fits. Dropped when it merely repeats the card's
+    ``description`` or says no more than it.
+    """
+    if not isinstance(about, str):
+        return None
+    text = _MD_LINK_RE.sub(r"\1", about)
+    text = _URL_RE.sub("", text)
+    text = _BARE_DOMAIN_RE.sub("", text)
+    text = _EMPTY_PARENS_RE.sub("", text)
+    lines = [_SPACE_RE.sub(" ", line).strip() for line in text.splitlines()]
+    text = "\n".join(line for line in lines if line)
+    text = re.sub(r"\s+([,.;:!?])", r"\1", text).strip()
+    if len(text) > ABOUT_MAX_CHARS:
+        head = text[:ABOUT_MAX_CHARS]
+        ends = [m.end() for m in _SENTENCE_END_RE.finditer(head)]
+        if ends and ends[-1] >= ABOUT_MAX_CHARS // 2:
+            text = head[: ends[-1]].rstrip()
+        else:
+            text = head.rsplit(" ", 1)[0].rstrip(" ,;:") + "…"
+    if not text:
+        return None
+    if isinstance(description, str) and description.strip():
+        desc = _squash(description)
+        if (
+            _squash(text) == desc
+            or len(_squash(text)) < len(desc) + _ABOUT_MIN_EXTRA_CHARS
+        ):
+            return None
+    return text
+
+
+def normalize_events(result: object) -> object:
+    """Keep each event's ``about`` only in its cleaned form (see ``clean_about``)."""
+    if not isinstance(result, dict) or not isinstance(result.get("results"), list):
+        return result
+    events = []
+    for ev in result["results"]:
+        if isinstance(ev, dict) and "about" in ev:
+            ev = dict(ev)
+            about = clean_about(ev.pop("about"), ev.get("description"))
+            if about:
+                ev["about"] = about
+        events.append(ev)
+    return {**result, "results": events}
 
 
 class EventsAgent(BaseAgent):
@@ -40,12 +111,16 @@ class EventsAgent(BaseAgent):
             "worth planning around."
         )
         if not crawler_client.configured():
-            return await self.execute(prompt, **locale_kw(request))
+            return normalize_events(
+                strip_model_images(await self.execute(prompt, **locale_kw(request)))
+            )
         # Public holidays during the trip from the crawler: their own
         # attributed list (docs/Crawler-Data.md); only open-licence ones are
         # also given to the model as context
         holidays = await crawler_facts.trip_holidays(request)
         if holidays:
             prompt += crawler_facts.holidays_prompt(holidays)
-        result = await self.execute(prompt, **locale_kw(request))
+        result = normalize_events(
+            strip_model_images(await self.execute(prompt, **locale_kw(request)))
+        )
         return crawler_facts.apply_holidays(result, holidays)

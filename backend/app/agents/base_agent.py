@@ -11,6 +11,7 @@ from ..services.name_match import (
     min_matches,
 )
 from .loader import AgentDefinition
+from .trip_context import TripGuidance, has_trip_settings, resolve_trip_context
 
 logger = logging.getLogger(__name__)
 
@@ -65,10 +66,18 @@ def language_instruction(locale: str | None) -> str:
 
 
 def locale_kw(request) -> dict:
-    """``execute()`` kwargs for ``request``: empty for English/absent, so
-    English calls are exactly ``execute(prompt)``."""
+    """``execute()`` kwargs for ``request``: the UI language and the trip
+    settings (``trip_context``: trip type, carbon dial and targets, selected
+    optimizations — resolved per agent by ``execute``). Empty for an
+    English/absent locale with default trip settings, so those calls are
+    exactly ``execute(prompt)``."""
+    kw: dict = {}
     loc = getattr(request, "locale", None)
-    return {"locale": loc} if loc and loc != "en" else {}
+    if loc and loc != "en":
+        kw["locale"] = loc
+    if has_trip_settings(request):
+        kw["trip_context"] = TripGuidance(request)
+    return kw
 
 
 def with_language(system: str, locale: str | None) -> str:
@@ -76,18 +85,38 @@ def with_language(system: str, locale: str | None) -> str:
     return f"{system}\n\n{extra}" if extra else system
 
 
+def with_trip_guidance(system: str, guidance: str | None) -> str:
+    """``system`` plus the trip-settings guidance (unchanged for ``None``)."""
+    return f"{system}\n\n{guidance}" if guidance else system
+
+
 class BaseAgent:
     def __init__(self, definition: AgentDefinition):
         self.definition = definition
 
+    @property
+    def agent_name(self) -> str:
+        """The agent's name from its definition ("" when it has none)."""
+        return str(getattr(self.definition, "name", "") or "")
+
+    def trip_guidance(self, trip_context) -> str | None:
+        """``execute``'s ``trip_context`` resolved for this agent."""
+        return resolve_trip_context(trip_context, self.agent_name)
+
     async def execute(
-        self, prompt: str | list[dict], locale: str | None = None
+        self,
+        prompt: str | list[dict],
+        locale: str | None = None,
+        trip_context: "TripGuidance | str | None" = None,
     ) -> dict:
         """Execute the agent with one model call per attempt (``core.llm``,
         JSON output) and return parsed JSON.
 
         ``prompt`` is the user message: a string, or a list of content blocks
-        (text and base64 image blocks for vision)."""
+        (text and base64 image blocks for vision). ``trip_context`` (from
+        ``locale_kw``) adds this agent's trip-settings guidance to the system
+        prompt; ``None`` leaves the prompt unchanged."""
+        guidance = self.trip_guidance(trip_context)
         compact_nudge = ""
         for attempt in range(1, _MAX_RETRIES + 1):
             try:
@@ -96,6 +125,7 @@ class BaseAgent:
                     + "\n\nReturn ONLY valid JSON. No prose, no tool calls, no markdown."
                     + compact_nudge
                 )
+                system = with_trip_guidance(system, guidance)
                 system = with_language(system, locale)
                 async with _get_semaphore():
                     response = await llm.generate(

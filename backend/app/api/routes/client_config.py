@@ -6,7 +6,7 @@ from ...core.config import settings
 from ...core.passwords import MIN_PASSWORD_LENGTH_V2
 from ...core.urls import public_base_url
 from ...db.telemetry_db import telemetry_active
-from ...services import crawler_client, tripadvisor
+from ...services import crawler_client, map_tiles, tripadvisor
 from ...services.account_email import email_delivery_available
 from ...services.notify_settings import apns_configured
 
@@ -58,6 +58,12 @@ def client_config(response: Response) -> dict:
             "carbon": 1 if settings.carbon_footprint_enabled else 0,
             # Place facts section + POST /place-facts (docs/Place-Facts.md)
             "place_facts": 1 if settings.place_facts_enabled else 0,
+            # Search request fields + re-plan buttons (TravelSearchRequest:
+            # trip_type, carbon_appetite, carbon_target_kg/targets, optimizations)
+            "trip_type": True,
+            "carbon_appetite": True,
+            "carbon_replan": True,
+            "optimization_replan": True,
         },
         # Price alerts 2.0 discovery block (additive; docs/Alerts-API.md).
         # Self-contained so a client can render the full Alerts UI for all
@@ -75,4 +81,7 @@ def client_config(response: Response) -> dict:
             "kinds": ["flight", "hotel", "activity", "trip"],
             "create_requires_live_prices": True,
         },
+        # Map tiles for every client map (additive; docs/Map-Tiles.md):
+        # English, Google-Maps-like tiles when configured, else OSM.
+        "map": map_tiles.map_block(),
     }

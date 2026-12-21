@@ -3,6 +3,9 @@ import { MapContainer, TileLayer, Marker, Tooltip, useMap } from 'react-leaflet'
 import L from 'leaflet'
 import { useTranslation } from 'react-i18next'
 import { kindOf } from './kinds'
+import { useMapTiles } from '../../hooks/useMapTiles'
+import { tileLayerKey, tileLayerProps } from '../../utils/mapTiles'
+import '../mapLook.css'
 
 // The preview map: one numbered pin per selected place, coloured by kind.
 // Exact (Google-located) places get solid pins; places only known to their
@@ -72,6 +75,7 @@ export function spreadPins(places) {
 
 export default function ImportMap({ places }) {
   const { t } = useTranslation('search')
+  const { tiles, ready } = useMapTiles()
   // Pins drop in once, when the preview first appears; later edits (ticking,
   // renaming) reuse the same icons so nothing jumps.
   const icons = useRef(new Map())
@@ -92,11 +96,8 @@ export default function ImportMap({ places }) {
   const points = pins.map((p) => [p.pinLat, p.pinLng])
   return (
     <div className="h-64 overflow-hidden rounded-2xl ring-1 ring-gray-200 sm:h-80" role="region" aria-label={t('map.aria')}>
-      <MapContainer center={points[0]} zoom={12} style={{ height: '100%', width: '100%' }} scrollWheelZoom={false}>
-        <TileLayer
-          attribution='&copy; <a data-tid="search.import-map-attribution" href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-        />
+      <MapContainer center={points[0]} zoom={12} className="tp-gmap" style={{ height: '100%', width: '100%' }} scrollWheelZoom={false}>
+        {ready && <TileLayer key={tileLayerKey(tiles)} {...tileLayerProps(tiles, 'search.import-map-attribution')} />}
         <FitBounds points={points} />
         {pins.map((p, i) => (
           <Marker key={p.id} position={[p.pinLat, p.pinLng]} icon={iconFor(p, i)}

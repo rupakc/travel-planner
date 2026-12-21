@@ -118,5 +118,20 @@
     "searched": "Searched:",
     "sourceUnavailable": "{{name}} (unavailable)",
     "sourceCount": "{{name}} ({{n}})"
+  },
+  "tripMap": {
+    "aria": "Map of your trip's stops",
+    "pinLabel": "Stop {{n}}: {{name}}",
+    "directions": "Directions",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out"
+  },
+  "dailyCarbon": {
+    "label": "Est. daily carbon footprint",
+    "value": "~{{kg}} kg CO₂e",
+    "est": "~{{kg}} kg CO₂e est.",
+    "estimate": "Estimate",
+    "basis": "How this is worked out",
+    "basisFallback": "Estimated from this day's travel, activities and stay using official emission factors."
   }
 }

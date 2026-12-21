@@ -2,6 +2,7 @@ from datetime import date
 
 from ..schemas.request import TravelSearchRequest
 from ..services import crawler_client, crawler_facts
+from ..services.serp_flights import flight_return_date
 from .base_agent import BaseAgent, locale_kw
 from .loader import load_agent_definition
 
@@ -26,8 +27,16 @@ class PricingAdvisorAgent(BaseAgent):
         else:
             price_context = "Current flight prices: not available\n"
 
+        # One way (trip_type, or no return date): the fares are outbound-only
+        one_way = flight_return_date(request) is None
+        trip_line = (
+            "Trip type: one-way (no return flight; prices are one-way fares)\n"
+            if one_way
+            else f"Trip type: round trip (return flight on {request.return_date})\n"
+        )
         prompt = (
             f"Route: {request.origin} → {request.destination}\n"
+            f"{trip_line}"
             f"Departure date: {request.departure_date}\n"
             f"Days until departure: {days_until}\n"
             f"{price_context}"

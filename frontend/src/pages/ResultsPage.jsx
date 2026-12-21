@@ -27,10 +27,15 @@ import { buildBestValuePackage, applyPackage } from '../utils/bestValuePackage'
 import BestValuePackage from '../components/BestValuePackage'
 import BudgetPlanner from '../components/BudgetPlanner'
 import { defaultAllocation, reallocate, withTotal, fitResults, capsFromFit, flightKey } from '../utils/budgetPlanner'
+import { cleanReplanPatch, mergeReplanPatch } from '../utils/replan'
 import { buildEmergencyCardHtml } from '../utils/emergencyCardPrint'
 import WalkingToursSection, { WalkingTourPlanRow } from '../components/WalkingToursSection'
 import PlaceFactsSection, { hasPlaceFacts, SelectedFact } from '../components/PlaceFactsSection'
 import ItemDetailModal from '../components/ItemDetailModal'
+import ItemHero from '../components/items/ItemHero'
+import ItemVerifiedBadge, { numberVerification } from '../components/items/ItemVerifiedBadge'
+import { WeatherSection, WeatherAdvice } from '../components/results/WeatherForecast'
+import { FlightBookButton, FlightCompareLinks } from '../components/results/FlightBookLinks'
 import EmissionsChip from '../components/EmissionsChip'
 import { RateSource, EmergencyOfficial, PhoneUnverified, VisaOfficial, HolidayNotice, TypicalFares } from '../components/OfficialData'
 import { orderSectionByCity } from '../utils/orderSectionByCity'
@@ -43,6 +48,9 @@ import { selectionsHaveTravel } from '../utils/carbon'
 import PlanExport from '../components/PlanExport'
 import { toRecentSearch } from '../utils/recentSearches'
 import { apiReturnDate } from '../utils/compare'
+import TripTypeToggle from '../components/search/TripTypeToggle'
+import CarbonAppetiteSlider from '../components/search/CarbonAppetiteSlider'
+import { tripOptionsPayload, tripTypeForSearch } from '../utils/tripOptions'
 import { responseErrorMessage, axiosErrorDetail } from '../utils/httpError'
 import { snapshotFromResults, hasSnapshotData, searchMatchesPlan } from '../utils/tripSnapshot'
 import { putSnapshot } from '../services/tripsApi'
@@ -59,8 +67,9 @@ import PlanViewModal from '../components/PlanViewModal'
 import ShareDialog from '../components/share/ShareDialog'
 import PublishIdeaButton from '../components/social/PublishIdeaButton'
 import { sharingEnabled } from '../utils/share'
-import { useClientConfig } from '../hooks/useClientConfig'
+import { useClientConfig, featureOn } from '../hooks/useClientConfig'
 import ItinerarySection from '../components/ItinerarySection'
+import { StressTestSection } from '../components/results/TripOptimization'
 import FromLinkChip, { InspiredBy } from '../components/FromLinkChip'
 import LinkPlanBanner from '../components/LinkPlanBanner'
 import { ensureMustInclude, cityForDay } from '../utils/mustInclude'
@@ -188,7 +197,7 @@ export function SectionHeader({ agent, status, isOpen, onToggle, actions, verifi
         </button>
       </h2>
       {actions}
-      <VerificationBadge verification={verification} />
+      <VerificationBadge verification={verification} showUnverified={agent === 'visa' || agent === 'emergency_card'} />
       {status === 'loading'   && <Loader2 size={15} className="animate-spin text-gray-400" />}
       {status === 'enhancing' && <span title={t('status.enhancingTitle')} className="flex items-center gap-1.5 text-xs bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded-full"><Loader2 size={11} className="animate-spin" /> {t('status.enhancing')}</span>}
       {status === 'done'      && <CheckCircle2 size={15} className="text-teal-500 opacity-70" />}
@@ -225,17 +234,6 @@ export function CollapsibleCard({ id, title, Icon, color = 'indigo', tid, isOpen
   )
 }
 
-const WMO_EMOJI = {
-  0:'☀️', 1:'🌤️', 2:'⛅', 3:'☁️',
-  45:'🌫️', 48:'🌫️',
-  51:'🌦️', 53:'🌧️', 55:'🌧️',
-  61:'🌧️', 63:'🌧️', 65:'🌧️',
-  71:'🌨️', 73:'❄️', 75:'❄️', 77:'❄️',
-  80:'🌦️', 81:'🌧️', 82:'⛈️',
-  85:'🌨️', 86:'❄️',
-  95:'⛈️', 96:'⛈️', 99:'⛈️',
-}
-
 const OUTDOOR_CATS = ['adventure', 'nature', 'outdoor', 'sports', 'hiking', 'beach']
 
 // Three rotating messages per section: loading.<agent>.m1..m3 in the catalogue.
@@ -268,119 +266,9 @@ function Skeleton({ agent }) {
 
 // ─── Section renderers ────────────────────────────────────────────────────────
 
-function WeatherDayCard({ day }) {
-  const { t } = useTranslation('results')
-  const emoji = WMO_EMOJI[day.weather_code] ?? '🌡️'
-  return (
-    <div className={`flex-shrink-0 w-28 rounded-xl border p-3 text-center ${day.is_poor ? 'border-amber-200 bg-amber-50' : 'border-gray-200 bg-white'}`}>
-      {day.city && <p className="text-[10px] font-bold text-indigo-500 truncate mb-0.5">{(day.city || '').split(',')[0]}</p>}
-      <p className="text-xs text-gray-400 mb-1">
-        {fmtDate(new Date(day.date + 'T00:00:00'), { month: 'short', day: 'numeric' })}
-      </p>
-      <div className="text-3xl mb-1">{emoji}</div>
-      <p className="font-medium text-gray-700 leading-tight text-xs">{day.description}</p>
-      {day.temp_high_c != null && (
-        <p className="mt-1 text-xs text-gray-500">
-          {Math.round(day.temp_high_c)}°/{Math.round(day.temp_low_c)}°C
-        </p>
-      )}
-      {day.precipitation_mm > 0 && (
-        <p className="text-xs text-blue-500 mt-0.5">💧{t('weather.precip', { mm: fmtNumber(day.precipitation_mm, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}</p>
-      )}
-    </div>
-  )
-}
-
-// Soft, theme-consistent "when to go" advice for a destination.
-// Feature-detected: renders nothing unless the backend sent an advice object.
-export function WeatherAdvice({ advice }) {
-  const { t } = useTranslation('results')
-  if (!advice || typeof advice !== 'object') return null
-  const rows = [
-    ['seasonal', advice.seasonal],
-    ['adjacent', advice.adjacent],
-    ['best_time', advice.best_time],
-  ].filter(([, v]) => typeof v === 'string' && v.trim())
-  if (!rows.length) return null
-  const labelKey = { seasonal: 'weather.advice.seasonal', adjacent: 'weather.advice.adjacent', best_time: 'weather.advice.bestTime' }
-  return (
-    <div className="rounded-xl border border-sky-100 bg-gradient-to-br from-sky-50 to-indigo-50 px-3 py-2.5">
-      <p className="flex items-center gap-1.5 text-xs font-semibold text-sky-800 mb-1.5">
-        <CalendarDays size={13} aria-hidden="true" /> {t('weather.advice.title')}
-      </p>
-      <dl className="grid gap-2 sm:grid-cols-3">
-        {rows.map(([key, value]) => (
-          <div key={key}>
-            <dt className="text-[11px] font-semibold uppercase tracking-wide text-indigo-500/90">{t(labelKey[key])}</dt>
-            <dd className="text-xs text-gray-600 leading-snug mt-0.5">{value}</dd>
-          </div>
-        ))}
-      </dl>
-    </div>
-  )
-}
-
-// First-segment, lower-cased city key so "Paris, France" (advice_by_city key)
-// matches the "Paris" group label.
-const cityAdviceKey = (c) => String(c || '').split(',')[0].trim().toLowerCase()
-
-export function WeatherSection({ data }) {
-  const { t } = useTranslation('results')
-  if (!data?.days?.length) return null
-  const poor = data.poor_weather_day_count ?? 0
-  const isEstimate = (data.source || '').includes('llm-estimate')
-  // Group consecutive days by city (multi-city trips) so each stop gets a
-  // clearly-labelled row in journey order; single-city trips stay one strip.
-  const groups = []
-  for (const day of data.days) {
-    const city = (day.city || '').split(',')[0].trim()
-    const last = groups[groups.length - 1]
-    if (last && last.city === city) last.days.push(day)
-    else groups.push({ city, days: [day] })
-  }
-  const multiCity = groups.filter(g => g.city).length > 1
-  // advice_by_city is keyed by the full destination name; index by first segment.
-  const adviceByCity = {}
-  if (data.advice_by_city && typeof data.advice_by_city === 'object') {
-    for (const [name, adv] of Object.entries(data.advice_by_city)) adviceByCity[cityAdviceKey(name)] = adv
-  }
-  return (
-    <div className="p-4 space-y-3">
-      {isEstimate && (
-        <p className="text-xs text-gray-500 italic">{t('weather.estimate')}</p>
-      )}
-      {multiCity ? (
-        groups.map((g, gi) => (
-          <div key={`${g.city}-${gi}`} className="space-y-1.5">
-            <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 text-xs font-bold">📍 {g.city || t('weather.enRoute')}</span>
-              <span className="text-[11px] text-gray-400">
-                {t('weather.days', { count: g.days.length })}
-              </span>
-            </div>
-            <div className="flex gap-3 overflow-x-auto pb-1">
-              {g.days.map(day => <WeatherDayCard key={`${g.city}-${day.date}`} day={day} />)}
-            </div>
-            <WeatherAdvice advice={adviceByCity[cityAdviceKey(g.city)]} />
-          </div>
-        ))
-      ) : (
-        <>
-          <div className="flex gap-3 overflow-x-auto pb-1">
-            {data.days.map(day => <WeatherDayCard key={`${day.city || ''}-${day.date}`} day={day} />)}
-          </div>
-          <WeatherAdvice advice={data.advice} />
-        </>
-      )}
-      {poor > 0 && (
-        <div className="flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-sm text-amber-700">
-          <AlertTriangle size={14} />
-          <span>{t('weather.poorDays', { count: poor })}</span>
-        </div>
-      )}
-    </div>
-  )
-}
+// Weather: WeatherSection / WeatherAdvice live in components/results/WeatherForecast.jsx
+// (re-exported below for existing importers).
+export { WeatherSection, WeatherAdvice }
 
 const LONG_LAYOVER_HOURS = 5
 
@@ -405,6 +293,8 @@ function DetailsButton({ onClick, tid, className = '' }) {
 }
 
 const fact = (label, value) => ({ label, value })
+// Trimmed string or null (feature-detects optional text fields like `about`).
+const textOf = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null)
 
 // Build the detail-modal `content` descriptor for each kind. Every field is
 // feature-detected: rows render only when the data is present.
@@ -428,7 +318,7 @@ function flightModalContent(f, t) {
       return lv.duration_hours ? t('flights.layoverIn', { hours: lv.duration_hours, place }) : t('flights.stopIn', { place })
     }) })
   }
-  if (f.return) {
+  if (f.return && f.trip_type !== 'one_way') {
     const r = f.return
     const line = [[r.airline, r.flight_number].filter(Boolean).join(' '), [r.departure_time, r.arrival_time].filter(Boolean).join(' – ')].filter(Boolean).join(' · ')
     if (line) rows.push({ type: 'paragraph', title: t('flights.return'), text: line })
@@ -437,12 +327,15 @@ function flightModalContent(f, t) {
   return {
     title: airline || t('detail.flight'),
     subtitle: [price, f.trip_type === 'one_way' || !f.return ? t('flights.oneWay') : t('flights.roundTrip')].filter(Boolean).join(' · ') || null,
-    kind: 'flight', accent: 'sky', rows,
+    kind: 'flight', accent: 'sky', rows: Array.isArray(f.booking_links) && f.booking_links.length
+      ? [...rows, { type: 'links', title: i18n.t('common:detailLinks.title'), newTabLabel: i18n.t('common:detailLinks.newTab'), items: f.booking_links }]
+      : rows,
     bookingUrl: f.booking_url, bookingLabel: t('detail.book'),
+    verification: f.verification, verificationKind: 'flight', liveFare: f.live_fare === true,
   }
 }
 
-function hotelModalContent(h, t) {
+function hotelModalContent(h, t, destination) {
   const price = h.price_per_night_usd != null ? t('detail.perNight', { price: `$${fmtNumber(h.price_per_night_usd)}` }) : null
   const rating = h.review_score ? `${h.review_score}/10` : (h.star_rating ? '★'.repeat(Math.round(h.star_rating)) : null)
   const rows = [{ type: 'facts', items: [
@@ -456,10 +349,11 @@ function hotelModalContent(h, t) {
   return {
     title: h.name, subtitle: price, kind: 'hotel', accent: 'purple', rows,
     bookingUrl: h.booking_url, bookingLabel: t('detail.book'),
+    hero: { item: h, category: 'hotel', destination: h.city || destination },
   }
 }
 
-function activityModalContent(a, t) {
+function activityModalContent(a, t, destination) {
   const price = a.price_usd != null ? (Number(a.price_usd) === 0 ? t('detail.free') : `$${fmtNumber(a.price_usd)}`) : null
   const rows = [{ type: 'facts', items: [
     fact(t('detail.price'), price),
@@ -475,10 +369,12 @@ function activityModalContent(a, t) {
   return {
     title: a.name, subtitle: price, kind: 'activity', accent: 'green', rows,
     bookingUrl: a.booking_url, bookingLabel: t('detail.book'),
+    hero: { item: a, category: 'activity', destination: a.city || destination },
+    verification: a.verification,
   }
 }
 
-function placeModalContent(p, t) {
+function placeModalContent(p, t, destination) {
   const fee = p.admission_fee_usd === 0 ? t('places.freeEntry') : (p.admission_fee_usd ? `~$${p.admission_fee_usd}` : null)
   const rows = [{ type: 'facts', items: [
     fact(t('detail.visitDuration'), p.visit_duration_hours ? t('places.approxHours', { h: p.visit_duration_hours }) : null),
@@ -494,10 +390,12 @@ function placeModalContent(p, t) {
   return {
     title: p.name, subtitle: p.category || p.neighbourhood || null, kind: 'place', accent: 'green', rows,
     bookingUrl: p.info_url, bookingLabel: t('detail.visitSite'),
+    hero: { item: p, category: 'place', destination: p.city || destination },
+    verification: p.verification,
   }
 }
 
-function eventModalContent(ev, t) {
+function eventModalContent(ev, t, destination) {
   const dates = formatEventDates(ev.start_date, ev.end_date)
   const rows = [{ type: 'facts', items: [
     fact(t('detail.dates'), dates),
@@ -505,10 +403,15 @@ function eventModalContent(ev, t) {
     fact(t('detail.category'), ev.category),
     fact(t('detail.price'), ev.price),
   ] }]
-  if (ev.description) rows.push({ type: 'paragraph', title: t('detail.about'), text: ev.description })
+  // C4: the modal's About is the longer `about` text when the backend sent it
+  // (3–6 sentences), else the card description — never clamped in the modal.
+  const about = textOf(ev.about) || textOf(ev.description)
+  if (about) rows.push({ type: 'paragraph', title: t('detail.about'), text: about })
   return {
     title: ev.name, subtitle: dates, kind: 'event', accent: 'fuchsia', rows,
     bookingUrl: ev.url, bookingLabel: t('detail.tickets'),
+    hero: { item: ev, category: 'event', destination: ev.city || destination },
+    verification: ev.verification,
   }
 }
 
@@ -668,12 +571,8 @@ function MultiCityFlightsSection({ legs, selections, onSelect, pricingData, depa
                         <div className="mt-2 pt-2 border-t border-gray-100 flex items-center justify-between">
                           <div className="flex flex-wrap items-center gap-3">
                             <DetailsButton tid="results.flight.details" onClick={() => setDetail(f)} />
-                            {isHttpUrl(f.booking_url) && (
-                              <a href={f.booking_url} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} data-tid="results.flight.book"
-                                className="flex items-center gap-1 text-xs text-teal-600 hover:text-teal-800 font-medium">
-                                <ExternalLink size={11} /> {t('flights.book')}
-                              </a>
-                            )}
+                            <FlightBookButton flight={f} tid="results.flight.book" />
+                            <FlightCompareLinks flight={f} />
                             {f.source && <span className="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-sky-50 text-sky-600 border border-sky-200">{f.source.replace(/_/g, ' ')}</span>}
                           </div>
                           <button type="button" data-tid="results.flight.add" onClick={e => { e.stopPropagation(); onSelect('flights', f) }}
@@ -779,7 +678,7 @@ function FlightResults({ data, selections, onSelect, onLayover, budget = null, h
                       <button type="button" data-tid="results.flight.details" aria-label={t('detail.view')}
                         onClick={e => { e.stopPropagation(); setDetail(f) }}
                         className="text-gray-400 hover:text-gray-700"><Info size={13} /></button>
-                      {isHttpUrl(f.booking_url) && <a href={f.booking_url} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} data-tid="results.flight.book-link" aria-label={t('detail.book')} className="text-teal-500 hover:text-teal-700"><ExternalLink size={13} /></a>}
+                      <FlightBookButton flight={f} tid="results.flight.book-link" variant="icon" />
                     </div>
                   </td>
                 </tr>
@@ -819,6 +718,7 @@ function FlightResults({ data, selections, onSelect, onLayover, budget = null, h
                   </span>
                   {f.source && <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-sky-50 text-sky-600 border border-sky-200">{f.source.replace(/_/g,' ')}</span>}
                   <EmissionsChip emissions={f.emissions} />
+                  <ItemVerifiedBadge verification={f.verification} kind="flight" liveFare={f.live_fare === true} subject={f.outbound?.airline} />
                 </div>
                 <div className="text-right">
                   <p className="text-lg font-bold text-teal-700">{f.price_usd ? `$${fmtNumber(f.price_usd)}` : '—'}</p>
@@ -829,8 +729,8 @@ function FlightResults({ data, selections, onSelect, onLayover, budget = null, h
               {/* Outbound leg */}
               <FlightLeg leg={f.outbound} direction="outbound" onLayover={onLayover} />
 
-              {/* Return leg */}
-              {f.return && (
+              {/* Return leg — never for a one-way trip (outbound only) */}
+              {!isOneWay && f.return && (
                 <>
                   <div className="border-t border-dashed border-gray-200 my-2" />
                   <FlightLeg leg={f.return} direction="return" onLayover={onLayover} />
@@ -841,12 +741,8 @@ function FlightResults({ data, selections, onSelect, onLayover, budget = null, h
               <div className="mt-2 pt-2 border-t border-gray-100 flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-3 flex-wrap">
                   <DetailsButton tid="results.flight.details" onClick={() => setDetail(f)} />
-                  {isHttpUrl(f.booking_url) && (
-                    <a href={f.booking_url} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} data-tid="results.flight.book-this"
-                      className="flex items-center gap-1 text-xs text-teal-600 hover:text-teal-800 font-medium">
-                      <ExternalLink size={11} /> {t('flights.bookThis')}
-                    </a>
-                  )}
+                  <FlightBookButton flight={f} tid="results.flight.book-this" label={t('flights.bookThis')} />
+                  <FlightCompareLinks flight={f} />
                 </div>
                 {isSelected && <span className="flex items-center gap-1 text-xs font-semibold text-teal-700"><Check size={12} /> {t('plan.addedToPlan')}</span>}
               </div>
@@ -1036,6 +932,7 @@ function FlightFilterModal({ isOpen, onClose, onApply, currentResults, isLoading
 }
 
 export function HotelsSection({ data, selections, onSelect, budget = null, searchData = null }) {
+  const destination = searchData?.destination
   const { t } = useTranslation('results')
   const [detail, setDetail] = useState(null)
   const selected = selections.hotel
@@ -1044,7 +941,7 @@ export function HotelsSection({ data, selections, onSelect, budget = null, searc
   const { shown, hidden } = budgetView(data.results, budget, h => h.name, isHotelSelected)
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4">
-      <ItemDetailModal open={!!detail} content={detail ? hotelModalContent(detail, t) : null}
+      <ItemDetailModal open={!!detail} content={detail ? hotelModalContent(detail, t, destination) : null}
         isSelected={!!detail && isHotelSelected(detail)}
         onAddToPlan={() => { if (detail) onSelect('hotel', isHotelSelected(detail) ? null : detail) }}
         onClose={() => setDetail(null)} />
@@ -1053,7 +950,8 @@ export function HotelsSection({ data, selections, onSelect, budget = null, searc
         return (
           <div key={i}
             onClick={() => onSelect('hotel', isSelected ? null : h)}
-            className={`border rounded-xl p-4 transition-all cursor-pointer ${isSelected ? 'border-purple-400 ring-2 ring-purple-300 bg-purple-50' : 'border-gray-200 hover:shadow-md'} group/budget`}>
+            className={`border rounded-xl p-4 transition-all cursor-pointer min-w-0 ${isSelected ? 'border-purple-400 ring-2 ring-purple-300 bg-purple-50' : 'border-gray-200 hover:shadow-md'} group/budget`}>
+            <ItemHero item={h} category="hotel" destination={h.city || destination} className="mb-3" />
             {over && <div className="mb-2"><OverBudgetTag>{t('budget.overStay')}</OverBudgetTag></div>}
             <div className={dim ? OVER_BUDGET_DIM : undefined}>
               <div className="flex justify-between items-start mb-2">
@@ -1265,7 +1163,7 @@ function HotelFilterModal({ isOpen, onClose, onApply, currentResults, isLoading 
   )
 }
 
-export function ActivitiesSection({ data, selections, onSelect, weatherData, budget = null }) {
+export function ActivitiesSection({ data, selections, onSelect, weatherData, budget = null, destination }) {
   const { t } = useTranslation('results')
   const [detail, setDetail] = useState(null)
   const isActivitySelected = (a) => selections.activities.some(x => x.name === a.name)
@@ -1278,7 +1176,7 @@ export function ActivitiesSection({ data, selections, onSelect, weatherData, bud
   const { shown, hidden } = budgetView(data.results, budget, a => a.name, isActivitySelected)
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4">
-      <ItemDetailModal open={!!detail} content={detail ? activityModalContent(detail, t) : null}
+      <ItemDetailModal open={!!detail} content={detail ? activityModalContent(detail, t, destination) : null}
         isSelected={!!detail && isActivitySelected(detail)}
         onAddToPlan={() => { if (detail) onSelect('activities', detail) }}
         onClose={() => setDetail(null)} />
@@ -1288,13 +1186,15 @@ export function ActivitiesSection({ data, selections, onSelect, weatherData, bud
         return (
           <div key={i} data-activity-card
             onClick={() => onSelect('activities', a)}
-            className={`border rounded-xl p-4 transition-all cursor-pointer group/budget ${isSelected ? 'border-green-400 ring-2 ring-green-300 bg-green-50' : a.from_link ? 'border-amber-200 bg-amber-50/30 hover:shadow-md' : 'border-gray-200 hover:shadow-md'}`}>
+            className={`border rounded-xl p-4 transition-all cursor-pointer min-w-0 group/budget ${isSelected ? 'border-green-400 ring-2 ring-green-300 bg-green-50' : a.from_link ? 'border-amber-200 bg-amber-50/30 hover:shadow-md' : 'border-gray-200 hover:shadow-md'}`}>
+            <ItemHero item={a} category="activity" destination={a.city || destination} className="mb-3" />
             {over && <div className="mb-2"><OverBudgetTag>{t('budget.overActivity')}</OverBudgetTag></div>}
             <div className={dim ? OVER_BUDGET_DIM : undefined}>
             <div className="flex justify-between items-start mb-2">
               <span className="flex flex-wrap items-start gap-1.5">
                 <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${catColors[a.category] || catColors.general}`}>{a.category}</span>
                 {a.from_link && <FromLinkChip quote={a.link_quote} note={a.verification_note} />}
+                <ItemVerifiedBadge verification={a.verification} subject={a.name} />
               </span>
               <div className="flex items-center gap-2">
                 {a.similarity_score && !a.from_link && <span className="text-xs text-gray-400">{t('activities.match', { percent: Math.round(a.similarity_score*100) })}</span>}
@@ -1336,7 +1236,7 @@ export function ActivitiesSection({ data, selections, onSelect, weatherData, bud
   )
 }
 
-export function PlacesToSeeSection({ data, selections, onSelect, weatherData }) {
+export function PlacesToSeeSection({ data, selections, onSelect, weatherData, destination }) {
   const { t } = useTranslation('results')
   const [detail, setDetail] = useState(null)
   const isPlaceSelected = (p) => (selections.places_to_see || []).some(x => x.name === p.name)
@@ -1346,7 +1246,7 @@ export function PlacesToSeeSection({ data, selections, onSelect, weatherData }) 
   const weatherLoaded = !!weatherData?.days?.length
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4">
-      <ItemDetailModal open={!!detail} content={detail ? placeModalContent(detail, t) : null}
+      <ItemDetailModal open={!!detail} content={detail ? placeModalContent(detail, t, destination) : null}
         isSelected={!!detail && isPlaceSelected(detail)}
         onAddToPlan={() => { if (detail) onSelect('places_to_see', detail) }}
         onClose={() => setDetail(null)} />
@@ -1355,11 +1255,15 @@ export function PlacesToSeeSection({ data, selections, onSelect, weatherData }) 
         return (
           <div key={i}
             onClick={() => onSelect('places_to_see', place)}
-            className={`border rounded-xl p-4 cursor-pointer transition-all ${isSelected ? 'border-lime-400 ring-2 ring-lime-300 bg-lime-50' : 'border-gray-200 hover:shadow-md'}`}
+            className={`border rounded-xl p-4 cursor-pointer transition-all min-w-0 ${isSelected ? 'border-lime-400 ring-2 ring-lime-300 bg-lime-50' : 'border-gray-200 hover:shadow-md'}`}
           >
-            <div className="flex items-start justify-between mb-2">
-              <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${catColors[place.category] || catColors.Landmark}`}>
-                {place.category || t('places.landmark')}
+            <ItemHero item={place} category="place" destination={place.city || destination} className="mb-3" />
+            <div className="flex items-start justify-between gap-2 mb-2">
+              <span className="flex flex-wrap items-center gap-1.5 min-w-0">
+                <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${catColors[place.category] || catColors.Landmark}`}>
+                  {place.category || t('places.landmark')}
+                </span>
+                <ItemVerifiedBadge verification={place.verification} subject={place.name} />
               </span>
               <div className="flex items-center gap-2">
                 {place.rating != null && (
@@ -1604,7 +1508,7 @@ function formatEventDates(start, end) {
   }
 }
 
-export function EventsSection({ data, selections, onSelect }) {
+export function EventsSection({ data, selections, onSelect, destination }) {
   const { t } = useTranslation('results')
   const [detail, setDetail] = useState(null)
   const isSelected = (ev) => (selections?.events || []).some(e => e.name === ev.name)
@@ -1619,7 +1523,7 @@ export function EventsSection({ data, selections, onSelect }) {
   const disruptions = data.results.filter(e => e.impact === 'consider')
   return (
     <div className="p-4 space-y-4">
-      <ItemDetailModal open={!!detail} content={detail ? eventModalContent(detail, t) : null}
+      <ItemDetailModal open={!!detail} content={detail ? eventModalContent(detail, t, destination) : null}
         isSelected={!!detail && isSelected(detail)}
         onAddToPlan={() => { if (detail) onSelect?.('events', detail) }}
         onClose={() => setDetail(null)} />
@@ -1632,9 +1536,13 @@ export function EventsSection({ data, selections, onSelect }) {
           return (
             <div key={i}
               onClick={() => onSelect?.('events', ev)}
-              className={`border rounded-xl p-4 transition-all cursor-pointer ${added ? 'border-fuchsia-400 ring-2 ring-fuchsia-300 bg-fuchsia-50' : 'border-gray-200 hover:shadow-md'}`}>
+              className={`border rounded-xl p-4 transition-all cursor-pointer min-w-0 ${added ? 'border-fuchsia-400 ring-2 ring-fuchsia-300 bg-fuchsia-50' : 'border-gray-200 hover:shadow-md'}`}>
+              <ItemHero item={ev} category="event" destination={ev.city || destination} className="mb-3" />
               <div className="flex items-start justify-between gap-2 mb-2">
-                <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${style.chip}`}>{style.emoji} {ev.category}</span>
+                <span className="flex flex-wrap items-center gap-1.5 min-w-0">
+                  <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${style.chip}`}>{style.emoji} {ev.category}</span>
+                  <ItemVerifiedBadge verification={ev.verification} subject={ev.name} />
+                </span>
                 <div className="flex items-center gap-2 shrink-0">
                   {dates && (
                     <span className="text-xs font-semibold text-fuchsia-600 flex items-center gap-1">
@@ -2435,23 +2343,33 @@ function EmergencyCityCard({ card }) {
   const hospitals = card.hospitals || []
   const embassy = card.embassy
 
+  // C3 (#13): per-number checks against official/government sources, keyed by
+  // number (`verified_by.police` …). Feature-detected: absent → no badge.
+  const verifiedBy = (card.verified_by && typeof card.verified_by === 'object') ? card.verified_by
+    : (card.emergency_numbers_verified_by && typeof card.emergency_numbers_verified_by === 'object') ? card.emergency_numbers_verified_by : {}
   const numButtons = [
-    { label: t('emergency.police'), value: numbers.police, color: 'bg-blue-100 text-blue-800' },
-    { label: t('emergency.ambulance'), value: numbers.ambulance, color: 'bg-red-100 text-red-800' },
-    { label: t('emergency.fire'), value: numbers.fire, color: 'bg-orange-100 text-orange-800' },
-    { label: t('emergency.touristPolice'), value: numbers.tourist_police, color: 'bg-purple-100 text-purple-800' },
+    { key: 'police', label: t('emergency.police'), value: numbers.police, color: 'bg-blue-100 text-blue-800' },
+    { key: 'ambulance', label: t('emergency.ambulance'), value: numbers.ambulance, color: 'bg-red-100 text-red-800' },
+    { key: 'fire', label: t('emergency.fire'), value: numbers.fire, color: 'bg-orange-100 text-orange-800' },
+    { key: 'tourist_police', label: t('emergency.touristPolice'), value: numbers.tourist_police, color: 'bg-purple-100 text-purple-800' },
   ]
 
   return (
     <div className="space-y-4">
       {/* Emergency numbers */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-        {numButtons.map(({ label, value, color }) => (
-          <div key={label} className={`${color} rounded-lg px-3 py-2 text-center`}>
-            <p className="text-xs font-medium opacity-70">{label}</p>
-            <p className="text-xl font-bold">{value || '—'}</p>
-          </div>
-        ))}
+        {numButtons.map(({ key, label, value, color }) => {
+          const check = value ? numberVerification(verifiedBy[key]) : null
+          return (
+            <div key={key} data-testid={`emergency-number-${key}`} className={`${color} rounded-lg px-3 py-2 text-center min-w-0 flex flex-col items-center`}>
+              <p className="text-xs font-medium opacity-70">{label}</p>
+              <p className="text-xl font-bold break-words max-w-full">{value || '—'}</p>
+              {check && (
+                <ItemVerifiedBadge verification={check} kind="emergencyNumber" subject={`${label} ${value}`} className="mt-1 max-w-full" />
+              )}
+            </div>
+          )
+        })}
       </div>
 
       {/* Embassy */}
@@ -2889,119 +2807,9 @@ export function buildClientItinerary(activities, hotels, searchData) {
 
 // ─── My Plan Drawer ───────────────────────────────────────────────────────────
 
-// ─── Trip Stress-Test (Trip Health Check) ────────────────────────────────────
-
-const STRESS_OVERALL_STYLES = {
-  green: { ring: 'text-emerald-500', chip: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-  amber: { ring: 'text-amber-500',   chip: 'bg-amber-50 text-amber-700 border-amber-200' },
-  red:   { ring: 'text-red-500',     chip: 'bg-red-50 text-red-700 border-red-200' },
-}
-
-const STRESS_SEVERITY_STYLES = {
-  high:   { chip: 'bg-red-50 text-red-700 border-red-200',          icon: AlertCircle },
-  medium: { chip: 'bg-amber-50 text-amber-700 border-amber-200',    icon: AlertTriangle },
-  low:    { chip: 'bg-sky-50 text-sky-700 border-sky-200',          icon: Info },
-}
-
-const STRESS_CATEGORY_EMOJI = { pacing: '🏃', timing: '⏰', visa: '🛂', weather: '🌧️', budget: '💸', logistics: '🧭' }
-
-function StressScoreRing({ score, overall }) {
-  const safeScore = Math.max(0, Math.min(100, Number(score) || 0))
-  const style = STRESS_OVERALL_STYLES[overall] || STRESS_OVERALL_STYLES.amber
-  const r = 26
-  const circ = 2 * Math.PI * r
-  return (
-    <div className="relative w-16 h-16 shrink-0">
-      <svg viewBox="0 0 64 64" className="w-16 h-16 -rotate-90">
-        <circle cx="32" cy="32" r={r} fill="none" stroke="currentColor" strokeWidth="6" className="text-gray-100" />
-        <circle cx="32" cy="32" r={r} fill="none" stroke="currentColor" strokeWidth="6" strokeLinecap="round"
-          className={style.ring} strokeDasharray={circ} strokeDashoffset={circ * (1 - safeScore / 100)} />
-      </svg>
-      <span className="absolute inset-0 flex items-center justify-center text-sm font-bold text-slate-800">{safeScore}</span>
-    </div>
-  )
-}
-
-// `recheck` ({ data, stale }) is a re-run against the edited itinerary; it
-// only applies while the layout differs from the original.
-export function StressTestSection({ data: original, layoutMoved = false, recheck = null, rechecking = false, recheckError = null, onRecheck }) {
-  const { t } = useTranslation('sections')
-  const rechecked = layoutMoved && recheck?.data ? recheck : null
-  const data = rechecked ? rechecked.data : original
-  // A rendered section with no data means the stream finished without a
-  // stress-test result — say so instead of showing an empty card.
-  if (!data || data.error) return (
-    <div className="p-4 text-sm text-gray-500">{t('stress.unavailable')}</div>
-  )
-
-  const overall = ['green', 'amber', 'red'].includes(data.overall) ? data.overall : 'amber'
-  const style = STRESS_OVERALL_STYLES[overall]
-  const severityRank = { high: 0, medium: 1, low: 2 }
-  const findings = Array.isArray(data.findings)
-    ? [...data.findings].sort((a, b) => (severityRank[a?.severity] ?? 3) - (severityRank[b?.severity] ?? 3))
-    : []
-
-  return (
-    <div className="p-4 space-y-4">
-      <div className="flex items-center gap-4 p-3 rounded-xl border border-gray-100 bg-gray-50/60">
-        <StressScoreRing score={data.score} overall={overall} />
-        <div className="min-w-0">
-          <span className={`inline-block text-xs font-semibold px-2 py-0.5 rounded-full border ${style.chip}`}>{t(`stress.overall.${overall}`)}</span>
-          {data.summary && <p className="text-sm text-slate-700 mt-1.5">{data.summary}</p>}
-          <p className="text-[11px] text-gray-400 mt-1">{t('stress.blurb')}</p>
-          {layoutMoved && (rechecked ? (
-            rechecked.stale
-              ? <p className="text-[11px] text-amber-600 mt-1">{t('stress.staleNote')}</p>
-              : <p className="text-[11px] text-teal-700 mt-1">{t('stress.checkedEdited')}</p>
-          ) : (
-            <p className="text-[11px] text-amber-600 mt-1">{t('stress.checkedOriginal')}</p>
-          ))}
-          {layoutMoved && (!rechecked || rechecked.stale) && (
-            <button type="button" data-tid="stress.recheck" onClick={onRecheck} disabled={rechecking}
-              className="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 disabled:opacity-60 disabled:cursor-default">
-              {rechecking
-                ? <><Loader2 size={12} className="animate-spin" aria-hidden="true" />{t('stress.rechecking')}</>
-                : <><RefreshCw size={12} aria-hidden="true" />{t('stress.recheck')}</>}
-            </button>
-          )}
-          {layoutMoved && recheckError && <p role="alert" className="text-[11px] text-rose-600 mt-1">{recheckError}</p>}
-        </div>
-      </div>
-
-      {findings.length === 0 ? (
-        <p className="text-sm text-gray-500">{t('stress.none')}</p>
-      ) : (
-        <ul className="space-y-3">
-          {findings.map((f, i) => {
-            const sev = STRESS_SEVERITY_STYLES[f?.severity] || STRESS_SEVERITY_STYLES.low
-            const SevIcon = sev.icon
-            return (
-              <li key={i} className="border border-gray-100 rounded-xl p-3 bg-white shadow-sm">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full border ${sev.chip}`}>
-                    <SevIcon size={11} /> {t(`stress.severity.${STRESS_SEVERITY_STYLES[f?.severity] ? f.severity : 'low'}`)}
-                  </span>
-                  {f?.category && (
-                    <span className="text-[11px] text-gray-500 font-medium">
-                      {STRESS_CATEGORY_EMOJI[f.category] || '🔎'} {t(`stress.category.${f.category}`, { defaultValue: f.category })}
-                    </span>
-                  )}
-                  {(f?.day_number || f?.day_number === 0) && (
-                    <span className="text-[11px] bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full font-medium">{t('stress.day', { n: f.day_number })}</span>
-                  )}
-                </div>
-                <p className="text-sm text-slate-800 mt-1.5">{f?.issue}</p>
-                {f?.suggestion && (
-                  <p className="text-sm text-teal-700 mt-1 flex gap-1.5"><span className="shrink-0">💡</span><span>{f.suggestion}</span></p>
-                )}
-              </li>
-            )
-          })}
-        </ul>
-      )}
-    </div>
-  )
-}
+// ─── Trip Stress-Test (Trip Optimization) ────────────────────────────────────
+// Lives in components/results/TripOptimization.jsx; re-exported for callers/tests.
+export { StressTestSection }
 
 export function MyPlanDrawer({ isOpen, onClose, selections, planName, onPlanNameChange, onRemoveSelection, onViewPlan, token, searchData, screenSearchData, results, loadedPlanId, onLoadPlan, onClearLoadedPlan, onClearSelections }) {
   const { t } = useTranslation('sections')
@@ -3705,7 +3513,14 @@ function SearchPanel({ searchData, isOpen, onToggle, onUpdateSearch }) {
     children: searchData.children ?? 0,
     infants: searchData.infants ?? 0,
     accessibility_needs: searchData.accessibility_needs ?? [],
+    // A search from before trip types existed: no return date = one way
+    trip_type: tripTypeForSearch(searchData),
   })
+  const { t: tSearch } = useTranslation('search')
+  const { config: cfg } = useClientConfig()
+  const tripOptionsOn = featureOn(cfg, 'trip_type')
+  const carbonDialOn = featureOn(cfg, 'carbon_appetite')
+  const oneWay = tripOptionsOn && form.trip_type === 'one_way'
   const INTEREST_LIST = ['food','history','adventure','culture','nature','shopping','nightlife','wellness','art','family']
   const toggle = (id) => setForm(f => ({ ...f, interests: f.interests.includes(id) ? f.interests.filter(i=>i!==id) : [...f.interests, id] }))
   const inputClass = "w-full px-2.5 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-400 text-sm bg-white"
@@ -3715,7 +3530,7 @@ function SearchPanel({ searchData, isOpen, onToggle, onUpdateSearch }) {
     // The To field is the FINAL destination — keep it in the last slot of the
     // journey-ordered list when edited (stops on the way stay in front)
     const destinations = form.destinations?.length > 1 ? [...form.destinations.slice(0, -1), form.destination] : null
-    onUpdateSearch({ ...form, num_travelers, destinations, return_date: apiReturnDate(form.return_date), budget_usd: form.budget_usd ? parseFloat(form.budget_usd) : null })
+    onUpdateSearch({ ...form, ...tripOptionsPayload(form), num_travelers, destinations, return_date: apiReturnDate(form.return_date), budget_usd: form.budget_usd ? parseFloat(form.budget_usd) : null })
   }
 
   return (
@@ -3725,7 +3540,7 @@ function SearchPanel({ searchData, isOpen, onToggle, onUpdateSearch }) {
           <RefreshCw size={14} className="text-teal-500 shrink-0" />
           <span className="shrink-0">{t('searchPanel.title')}</span>
           <span className="text-gray-400 font-normal text-xs truncate hidden sm:inline">
-            {searchData.origin} → {searchData.destination} · {fmtDay(searchData.departure_date)} · {t('searchPanel.travelersCount', { count: searchData.num_travelers })}
+            {searchData.origin} {searchData.trip_type === 'one_way' ? '→' : '⇄'} {searchData.destination} · {fmtDay(searchData.departure_date)}{searchData.trip_type === 'one_way' ? ` · ${tSearch('tripOptions.tripType.oneWay')}` : ''} · {t('searchPanel.travelersCount', { count: searchData.num_travelers })}
           </span>
         </div>
         {isOpen ? <ChevronUp size={16} className="text-gray-400 shrink-0" /> : <ChevronDown size={16} className="text-gray-400 shrink-0" />}
@@ -3733,11 +3548,18 @@ function SearchPanel({ searchData, isOpen, onToggle, onUpdateSearch }) {
 
       {isOpen && (
         <form onSubmit={handleSubmit} className="px-4 pb-4 space-y-3 border-t border-gray-100">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-3">
+          {tripOptionsOn && <TripTypeToggle tidPrefix="searchPanel" className="pt-3" value={form.trip_type} onChange={v => setForm(f => ({ ...f, trip_type: v }))} />}
+          <div className={`grid grid-cols-2 md:grid-cols-4 gap-3${tripOptionsOn ? '' : ' pt-3'}`}>
             <AirportSearch label={t('searchPanel.from')} value={form.origin} onChange={v=>setForm(f=>({...f,origin:v}))} placeholder={t('searchPanel.originPh')} required />
             <AirportSearch label={t('searchPanel.to')} value={form.destination} onChange={v=>setForm(f=>({...f,destination:v}))} placeholder={t('searchPanel.destPh')} required />
             <div><label className="block text-xs font-medium text-gray-600 mb-1">{t('searchPanel.departure')}</label><input type="date" data-tid="searchPanel.departure" value={form.departure_date} min={today} onChange={e=>setForm(f=>({...f,departure_date:e.target.value}))} className={inputClass} /></div>
-            <div><label className="block text-xs font-medium text-gray-600 mb-1">{t('searchPanel.return')}</label><input type="date" data-tid="searchPanel.return" value={form.return_date} min={form.departure_date} onChange={e=>setForm(f=>({...f,return_date:e.target.value}))} className={inputClass} /></div>
+            <div>
+              <label htmlFor="searchPanel-return" className="block text-xs font-medium text-gray-600 mb-1">{oneWay ? tSearch('tripOptions.tripType.tripEnds') : t('searchPanel.return')}</label>
+              <input id="searchPanel-return" type="date" data-tid="searchPanel.return" value={form.return_date} min={form.departure_date} required={tripOptionsOn && !oneWay}
+                aria-describedby={oneWay ? 'searchPanel-return-hint' : undefined}
+                onChange={e=>setForm(f=>({...f,return_date:e.target.value}))} className={inputClass} />
+              {oneWay && <p id="searchPanel-return-hint" className="mt-1 text-[11px] leading-snug text-gray-500">{tSearch('tripOptions.tripType.tripEndsHint')}</p>}
+            </div>
           </div>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <div>
@@ -3769,6 +3591,12 @@ function SearchPanel({ searchData, isOpen, onToggle, onUpdateSearch }) {
               ))}
             </div>
           </div>
+          {carbonDialOn && (
+            <div className="max-w-md">
+              <CarbonAppetiteSlider tidPrefix="searchPanel" labelClass="block text-xs font-medium text-gray-600"
+                value={form.carbon_appetite} onChange={v => setForm(f => ({ ...f, carbon_appetite: v }))} />
+            </div>
+          )}
           <button type="submit" data-tid="searchPanel.update" className="flex items-center gap-2 px-5 py-2 bg-teal-700 text-white text-sm font-semibold rounded-lg hover:bg-teal-800 transition-colors">
             <RefreshCw size={14} /> {t('searchPanel.update')}
           </button>
@@ -4205,6 +4033,22 @@ export default function ResultsPage() {
     runSearch({ ...searchData, budget_usd: total })
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
+  // Generic re-plan (CONTRACTS C1/C7), shared by the Carbon planner and Trip
+  // Optimization: merge a patch of C1 request fields (carbon_target_kg,
+  // carbon_targets, carbon_appetite, optimizations, trip_type) into the
+  // current search and start a fresh search exactly like the budget re-plan.
+  // Unknown keys and invalid values are dropped (utils/replan.js); an empty
+  // patch does nothing. Callers gate their button on features.carbon_replan /
+  // features.optimization_replan.
+  const handleReplanWith = (patch) => {
+    const clean = cleanReplanPatch(patch)
+    const keys = Object.keys(clean)
+    if (!searchData || !keys.length) return
+    track('replan_with', 'results', { keys: keys.join(','), optimizations: clean.optimizations?.length || 0 })
+    setRemixInfo(null)
+    runSearch(mergeReplanPatch(searchData, clean))
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
   // Cards react once the planner is in use: touched, or "Show only what fits" on
   const budgetCards = budgetFit && (budgetTouched || budgetShowOnlyFits)
   const showAllBudget = () => setBudgetShowOnlyFits(false)
@@ -4628,10 +4472,10 @@ export default function ResultsPage() {
         fareCalendar={canShowFareCalendar && isFareCalendarOpen ? <FareCalendarStrip searchData={searchData} token={token} onReplan={handleFareReplan} /> : null} />,
       weather:        () => <WeatherSection    data={data} />,
       hotels:         () => <HotelsSection     data={data} {...sectionProps} budget={hotelBudget} searchData={searchData} />,
-      activities:     () => <ActivitiesSection   data={data} {...sectionProps} weatherData={results.weather} budget={activityBudget} />,
-      places_to_see:  () => <PlacesToSeeSection  data={data} {...sectionProps} weatherData={results.weather} />,
+      activities:     () => <ActivitiesSection   data={data} {...sectionProps} weatherData={results.weather} budget={activityBudget} destination={searchData?.destination} />,
+      places_to_see:  () => <PlacesToSeeSection  data={data} {...sectionProps} weatherData={results.weather} destination={searchData?.destination} />,
       walking_tours:  () => <WalkingToursSection data={data} {...sectionProps} />,
-      events:         () => <EventsSection data={data} {...sectionProps} />,
+      events:         () => <EventsSection data={data} {...sectionProps} destination={searchData?.destination} />,
       visa:           () => <VisaSection         data={data} />,
       sim:            () => <SimSection        data={data} {...sectionProps} />,
       tips:           () => <TipsSection       data={data} {...sectionProps} />,
@@ -4647,7 +4491,8 @@ export default function ResultsPage() {
         })} /></>,
       stress_test:    () => <StressTestSection data={data} layoutMoved={layoutChangeCount(results.itinerary, selections.itinerary_layout) > 0}
         recheck={recheck ? { data: recheck.data, stale: recheckStale } : null}
-        rechecking={recheckRun.running} recheckError={recheckError} onRecheck={handleRecheck} />,
+        rechecking={recheckRun.running} recheckError={recheckError} onRecheck={handleRecheck}
+        onReplan={handleReplanWith} />,
       packing_list:   () => <PackingListSection data={data} status={status} selections={selections} onSavePacking={(state) => setSelections(s => ({ ...s, packing_list: state }))} />,
     }
     const isOpen = collapsedSections[agent] === false
@@ -4785,7 +4630,7 @@ export default function ResultsPage() {
       if (isDone) extras.push(
         <CollapsibleCard key="carbon" id="carbon" title={t('results:carbon.title')} Icon={Leaf} color="emerald"
           tid="results.carbon.toggle" isOpen={collapsedSections.carbon === false} onToggle={() => toggleSection('carbon')}>
-          <CarbonFootprint embedded mode="results" searchData={searchData} results={results} />
+          <CarbonFootprint embedded mode="results" searchData={searchData} results={results} onReplan={handleReplanWith} />
         </CollapsibleCard>)
       return [
         <ItineraryStudio key="itinerary-studio" itineraryData={arrangedItinerary}

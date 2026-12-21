@@ -158,6 +158,44 @@ With crawler data, lines that used it also carry `crawler_source`, and the answe
 
 Categories always come in the order `flights`, `stays`, `ground`, `food`, `activities`. `included` is false when nothing in the category was counted. Lines and assumptions carry an English `label` / `text` plus a stable `kind` / `code` and `params`, so clients can translate them (the web app does, in all 7 languages).
 
+### Carbon planner hints (additive)
+
+Every answer also carries `targets_hint`, the ranges the Carbon planner's per-category sliders use. It is worked out from the same lines and the same factor table; it adds no factor of its own:
+
+```json
+"targets_hint": {
+  "current_kg": 245.1, "floor_kg": 61.0, "method": "estimate",
+  "categories": [
+    {"key": "flights", "target_key": "flights", "current_kg": 159.4, "floor_kg": 9.5,
+     "levers": [{"code": "economy_cabin", "label": "Fly economy", "kg_after": 120.2, "saving_kg": 39.2, "params": {}},
+                {"code": "nonstop", …}, {"code": "rail", …}]},
+    {"key": "stays", "target_key": "stays", …, "note_code": "hotel_country_average"},
+    {"key": "ground", "target_key": "transport", …}, {"key": "food", …}, {"key": "activities", …}
+  ]
+}
+```
+
+- `target_key` is the matching `carbon_targets` key of the search request (`ground` → `transport`).
+- Each lever is applied on its own (`kg_after`, `saving_kg`, `code` + `params` for translation); `floor_kg` applies every lever of the category at once and is never above `current_kg`.
+- **Flights:** `economy_cabin` (DESNZ economy rows, or the TIM economy figure of the same flight), `nonstop` (great-circle origin → destination, only when the connection is longer by the band factors) and `rail` (the `lower_carbon` train figure for the same route).
+- **Stays:** `share_rooms` (one room per two travellers) only. DESNZ hotel factors are country averages, so a greener hotel cannot be measured and the floor stays at the current figure otherwise.
+- **Ground:** `public_transport` (local km by metro, the lowest city public-transport factor), `walk_cycle` (local trips at zero; this is the floor) and `intercity_rail` (moves between cities by national rail).
+- **Food:** one `diet` lever per lower-carbon diet basket; the floor is the vegan basket.
+- **Activities:** `skip_motorised` (the floor is 0).
+
+Post `target_kg` (0 – 1,000,000) to also get `suggested_appetite`: the search `carbon_appetite` a re-plan should send, from `carbon_appetite_from_targets(current, target)` = `1 − cut / 0.45` clamped to 0..1, where `cut = 1 − target / current`. No cut keeps 1.0 (flexible), a 15 % cut gives 0.67 (balanced), 30 % gives 0.33 (low), 45 % or more 0.0. The mapping is ours, not a published figure; it is `null` when the current footprint is 0.
+
+## Daily footprint on the itinerary
+
+`backend/app/services/carbon_daily.py` `attach_daily_carbon(itinerary, request, flights=None)` adds an "Estimated daily carbon footprint" to every itinerary day, the way the daily spend is shown:
+
+```json
+"carbon": {"kg": 41.3, "breakdown": {"transport": 1.2, "activities": 0.7, "stay": 13.4, "flights": 26.0},
+           "method": "estimate", "basis": "Flight LHR–CDG · hotel night (FR, 1 room) · 11.1 km local trips · 2 travellers · meals not included"}
+```
+
+plus `carbon_total_kg` on the itinerary (the sum of the days; each day's `kg` is the sum of its rounded parts). Same rules and factors as the trip card, per day: straight-line km between the day's located slots (hops over 150 km are not local) by the mode a slot states ("take the metro", "by taxi", "walk to", or a `transport` field), else the default 40/40/20 mix; 10 km a day when the day has fewer than two located slots; the move to the next city by train unless a flight leg covers it; the transport-heavy activity rules only (anything else counts 0); one hotel night per day before the trip end; flights on the travel days (outbound on the first day, the return on the trip end, multi-city legs on the day the city changes, matched by `date` when the days have one; one-way trips have no return), from the cheapest result of the flights section, TIM when present. Meals are left to the trip card. Pure, no network, never raises.
+
 ## Known limits
 
 - Hotel factors are country averages: they don't vary with the hotel's class or size.

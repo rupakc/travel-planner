@@ -39,6 +39,8 @@ Legend: ✅ shipped · ⏳ Phase N planned · — not offered · ? not stated in
 | Multi-city trips | ✅ | ? | ⏳ Phase 7 |
 | Traveller panel and accessibility needs | ✅ | ? | ⏳ Phase 7 |
 | Recent searches | ✅ | ? | ⏳ Phase 7 |
+| Round trip / One way (`trip_type`; one way searches no return flight, the second date becomes the optional "Trip ends"; reaches every agent) | ✅ Search, Results search panel, Compare, Preferences | ✅ | ⏳ Phase 7 |
+| Carbon footprint dial (`carbon_appetite` 0–1, low-carbon / balanced / flexible; shapes flights, stays, getting around, activities and the itinerary) | ✅ Search, Results search panel, Preferences | ✅ | ⏳ Phase 7 |
 
 ## Results
 
@@ -54,6 +56,16 @@ Legend: ✅ shipped · ⏳ Phase N planned · — not offered · ? not stated in
 | Fare calendar and price insights | ✅ | ? | ⏳ Phase 7 |
 | Trip Remix | ✅ | ? | ⏳ Phase 7 |
 | Trip map | ✅ | ? | ⏳ Phase 7 |
+| Flight Book links open the real route + dates search (Google Flights / airline / OTA deep links, one-way aware) | ✅ | ✅ | ⏳ Phase 7 |
+| Per-item Verified badge (flights, activities, places to see, What's On) from independent multi-verifier checks; "Checking…" while they run | ✅ | ✅ | ⏳ Phase 7 |
+| Verified badge on Visa and Emergency card, per emergency number | ✅ | ✅ | ⏳ Phase 7 |
+| Hero images on hotels, activities, places to see and events (real photos with attribution, else a labelled generated illustration) | ✅ | ✅ | ⏳ Phase 7 |
+| Full About text for walking tours (provider page) and richer What's On details | ✅ | ✅ | ⏳ Phase 7 |
+| Full-width daily weather rows | ✅ | ✅ | ⏳ Phase 7 |
+| Carbon planner (per-category sliders + total, Re-plan with carbon targets) | ✅ | ✅ | ⏳ Phase 7 |
+| Estimated daily carbon on each itinerary day card | ✅ | ✅ | ⏳ Phase 7 |
+| Trip Optimization: high-risk findings mitigated automatically (iterative stress test), medium/low multi-select + Re-plan | ✅ | ✅ | ⏳ Phase 7 |
+| Map tiles with English labels and a Google-Maps-like look (`/api/config` `map`, OSM fallback) | ✅ trip, chat, recap, import maps | ✅ Itinerary Studio map | ⏳ Phase 7 |
 | Workspace v2 (4-tab results: Discover / Itinerary Studio / Logistics & Wallet / Deals & Budget) — tabs, Itinerary Studio split-screen timeline+map, "Book this trip" deep-links, traffic-light wallet summary + progressive disclosure, On-Trip "Right Now" card | ✅ **default on** (`features.workspace_v2`; `WORKSPACE_V2_ENABLED=false` forces classic Results) | ⏳ to mirror | ⏳ Phase 7 |
 | Workspace co-pilot drawer (docked, context-aware chat over the live results; reuses `/api/chat` + `chatWorker`, passes current results+selections as context; quick-action prompts; "open in full chat" hand-off) | ✅ (Workspace v2 only) | ⏳ to mirror | ⏳ Phase 7 |
 

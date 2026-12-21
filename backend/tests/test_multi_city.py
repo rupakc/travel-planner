@@ -446,4 +446,4 @@ class TestOrchestratorWiring:
         # Every itinerary.run call site must forward request.destinations
         call_count = source.count("self.itinerary.run(")
         forwarded = source.count("destinations=request.destinations")
-        assert call_count == forwarded == 3
+        assert call_count == forwarded == 4  # + the optimisation-loop revision

@@ -12,6 +12,7 @@ import {
   TIMES, slotKey, slotRanks, arrangeItinerary, moveTargets, restoreSlot, layoutChangeCount,
 } from '../utils/itineraryLayout'
 import { listedInScheduleOrder, pickedTimes, scheduleDays, timeRange, transitLabel } from '../utils/schedule'
+import { dailyCarbonKg, dailyCarbonBasis, fmtCarbonKg } from '../utils/dailyCarbon'
 
 // Custom MIME so the drawer (which treats application/json as a plan) never
 // mistakes an itinerary drag for a plan drop.
@@ -345,6 +346,12 @@ export default function ItinerarySection({
             <div className="text-right">
               {day.theme && <p className="text-sm font-medium">{day.theme}</p>}
               {day.daily_estimated_cost_usd > 0 && <p className="text-xs text-teal-200">{t('cost.est', { cost: usd(day.daily_estimated_cost_usd) })}</p>}
+              {dailyCarbonKg(day) != null && (
+                <p data-testid="daily-carbon" className="text-xs text-teal-200"
+                  title={`${t('dailyCarbon.estimate')}: ${dailyCarbonBasis(day) || t('dailyCarbon.basisFallback')}`}>
+                  {t('dailyCarbon.est', { kg: fmtCarbonKg(dailyCarbonKg(day)) })}
+                </p>
+              )}
             </div>
           </div>
 

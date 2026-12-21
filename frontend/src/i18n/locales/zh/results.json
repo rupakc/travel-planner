@@ -1,4 +1,33 @@
 {
+  "detailAbout": {
+    "summary": "我们为何推荐"
+  },
+  "weatherForecast": {
+    "tempUnit": "温度单位为 °C",
+    "poorDay": "天气可能影响户外计划",
+    "rainMm": "{{mm}} 毫米",
+    "windKmh": "{{kmh}} 公里/小时",
+    "srHigh": "最高 {{deg}}°C",
+    "srLow": "最低 {{deg}}°C",
+    "srRain": "降水 {{amount}}",
+    "srChance": "降雨概率 {{pct}}%",
+    "srWind": "风速 {{speed}}",
+    "unknownDay": "未知日期",
+    "colDay": "日期",
+    "colConditions": "天气",
+    "colLow": "最低",
+    "colHigh": "最高",
+    "colRain": "降水",
+    "colWind": "风",
+    "listLabel": "每日预报",
+    "listLabelCity": "{{city}} 每日预报"
+  },
+  "flightLinks": {
+    "onProvider": "在 {{provider}}",
+    "bookOnAria": "在 {{provider}} 预订（在新标签页中打开）",
+    "compareOn": "比较：",
+    "compareOnAria": "在 {{provider}} 比较（在新标签页中打开）"
+  },
   "agents": {
     "flights": {
       "label": "航班",
@@ -558,6 +587,12 @@
       "little_known": "鲜为人知"
     }
   },
+  "itemHero": {
+    "illustration": "插画",
+    "illustrationAria": "插画 — 暂无照片",
+    "credit": "照片：{{credit}}",
+    "photoAlt": "照片"
+  },
   "detail": {
     "view": "查看详情",
     "book": "预订",
@@ -590,5 +625,35 @@
     "languages": "语言",
     "provider": "供应商",
     "perNight": "{{price}}/晚"
+  },
+  "carbonPlanner": {
+    "title": "碳排放规划器",
+    "subtitle": "为行程的每个部分设定 CO₂e 目标，然后据此重新规划。",
+    "total": "整个行程",
+    "reset": "重置",
+    "delta": "较当前 {{pct}}",
+    "atCurrent": "当前估算",
+    "floor": "现实最低 ≈ {{kg}} kg",
+    "now": "当前 ≈ {{kg}} kg",
+    "range": "{{min}}–{{max}} kg",
+    "valueText": "{{name}}：{{kg}} kg CO₂e，较当前估算 {{delta}}",
+    "announce": "{{name}}目标 {{kg}} kg CO₂e（{{delta}}）",
+    "resetDone": "目标已重置为当前估算",
+    "saves": "约减少 {{kg}} kg CO₂e",
+    "savesCar": "约减少 {{kg}} kg CO₂e，相当于少开普通汽车 {{km}} km",
+    "replan": "重新规划行程",
+    "replanHint": "以这些目标重新搜索，优先选择低碳的航班、住宿和活动（按“{{band}}”重新规划）。你的已选项会被重置。",
+    "noChange": "将任一滑块调到当前估算以下即可设定目标。",
+    "estimateNote": "目标和减排量均为估算：新计划会尽量达到，但无法保证。",
+    "band": {
+      "low": "低碳",
+      "balanced": "均衡",
+      "flexible": "灵活"
+    },
+    "howTo": "如何实现",
+    "leverSaving": "−{{kg}} kg",
+    "note": {
+      "hotel_country_average": "酒店排放系数是国家平均值，因此换酒店不会降低此估算。"
+    }
   }
 }

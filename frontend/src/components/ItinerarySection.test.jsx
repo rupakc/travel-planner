@@ -741,4 +741,21 @@ describe('ItinerarySection', () => {
     expect(document.querySelector('[role="menu"]')).toBeNull()
     expect(button('Move', row('1-morning')).getAttribute('aria-expanded')).toBe('false')
   })
+
+  it('shows each day\'s estimated carbon in the header only when the day has one (#12)', () => {
+    const withCarbon = {
+      ...ITIN,
+      days: [
+        { ...ITIN.days[0], carbon: { kg: 18.4, method: 'estimate', basis: 'Metro trips and one hotel night', breakdown: {} } },
+        ITIN.days[1],
+      ],
+    }
+    render({ data: withCarbon })
+    const rows = container.querySelectorAll('[data-testid="daily-carbon"]')
+    expect(rows).toHaveLength(1)
+    expect(rows[0].textContent).toBe('~18 kg CO₂e est.')
+    expect(rows[0].getAttribute('title')).toBe('Estimate: Metro trips and one hotel night')
+    expect(rows[0].closest('[data-day]').getAttribute('data-day')).toBe('1')
+  })
 })
+

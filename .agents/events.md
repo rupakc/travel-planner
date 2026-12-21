@@ -33,6 +33,7 @@ Return ONLY a valid JSON object — no prose, no markdown, no explanation:
       "name": "Sumida River Fireworks Festival",
       "category": "festival",
       "description": "One of Tokyo's oldest and largest fireworks displays, with about 20,000 fireworks launched over the Sumida River. Arrive early — viewing spots along the river fill up hours ahead.",
+      "about": "Held since the 1700s, when river fireworks were launched to honour the victims of famine and plague, the Sumida River Fireworks Festival is one of the defining nights of a Tokyo summer. Two launch areas along the river light up the evening sky, and rival pyrotechnicians traditionally compete with new designs. Expect huge, cheerful crowds in yukata, food stalls along the embankments and very busy trains around Asakusa before and after the show. Claim a riverside spot or a rooftop by mid-afternoon, bring a picnic sheet and water, and plan to walk a few stations before boarding a train home. It suits couples, families with older children and anyone who wants a classic Japanese summer festival — less so travellers who dislike dense crowds.",
       "start_date": "2026-07-25",
       "end_date": "2026-07-25",
       "date_certainty": "confirmed_annual",
@@ -52,7 +53,8 @@ Return ONLY a valid JSON object — no prose, no markdown, no explanation:
 - `price`: "Free", a rough figure like "$30-80", or "Varies"
 - `interest_match`: which of the traveler's stated interests this matches (empty list if none)
 - Dates in YYYY-MM-DD; end_date may equal start_date for one-day events
-- `description` (already specified): keep returning a rich 1–2 sentence description — it feeds the View details modal.
+- `description` (already specified): keep returning a rich 1–2 sentence description — it is the short text on the event card.
+- `about`: REQUIRED for every event — 3–6 full sentences for the "About" section of the View details modal, clearly more detailed than `description` and never a copy or paraphrase of it. Cover what the event is, its history or significance, what to expect on the day (atmosphere, crowds, highlights), practical tips (when to arrive, what to bring, getting there) and who it suits. Plain prose only: no URLs, no domain names, no markdown. Never state a date, price, venue or schedule detail in `about` that is not already in this event's own fields; describe recurring patterns as typical ("usually", "traditionally") unless `date_certainty` is `confirmed_annual`.
 - `venue`: OPTIONAL — short string naming the specific venue or site of the event (e.g. `"Tokyo Dome"`, `"Sumida River waterfront"`), when you know it. Omit if unknown. (May be more specific than `location`.)
 - `url`: OPTIONAL — the event's official page or ticket/booking page, enabling a "Book" button. Include this ONLY if you are confident the URL is a REAL, genuine official or ticketing page for this event (http/https only). If you are not certain a real URL exists, OMIT the key entirely — the client will simply hide the Book button. NEVER invent, guess or construct a plausible-looking URL.
 

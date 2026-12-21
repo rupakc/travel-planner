@@ -23,6 +23,10 @@ import { buildCompareRequests, compareErrorReason, apiReturnDate } from '../util
 import { axiosErrorDetail } from '../utils/httpError'
 import { toRecentSearch, recentSearchToForm, describeRecentSearch } from '../utils/recentSearches'
 import { fmtNumber } from '../i18n/format'
+import TripTypeToggle from '../components/search/TripTypeToggle'
+import CarbonAppetiteSlider from '../components/search/CarbonAppetiteSlider'
+import { useClientConfig, featureOn } from '../hooks/useClientConfig'
+import { DEFAULT_CARBON_APPETITE, DEFAULT_TRIP_TYPE, normalizeCarbonAppetite, normalizeTripType, tripOptionsPayload } from '../utils/tripOptions'
 
 const INTEREST_IDS = ['food', 'history', 'adventure', 'culture', 'nature', 'shopping', 'nightlife', 'wellness', 'art', 'family']
 
@@ -105,6 +109,25 @@ function DestinationCard({ dest, onSelect }) {
   )
 }
 
+// The second date of a trip. Round trip: the return flight's date
+// (required). One way: no return flight is searched, so it becomes the
+// optional "Trip ends" date that sizes the stays and the itinerary.
+function ReturnDateField({ id, tid, oneWay, required, value, min, onChange, labelClass, inputClass }) {
+  const { t } = useTranslation('search')
+  const hintId = `${id}-hint`
+  return (
+    <div>
+      <label htmlFor={id} className={labelClass}>
+        <span className="inline-flex items-center gap-1.5"><Calendar size={13} /> {oneWay ? t('tripOptions.tripType.tripEnds') : t('form.return')}</span>
+      </label>
+      <input id={id} data-tid={tid} type="date" value={value} min={min} required={required}
+        aria-describedby={oneWay ? hintId : undefined}
+        onChange={e => onChange(e.target.value)} className={inputClass} />
+      {oneWay && <p id={hintId} className="alert-pop mt-1 text-xs text-gray-500">{t('tripOptions.tripType.tripEndsHint')}</p>}
+    </div>
+  )
+}
+
 export default function SearchPage() {
   const { t } = useTranslation('search')
   const { t: tx } = useTranslation('explore')
@@ -113,6 +136,12 @@ export default function SearchPage() {
   const interestOptions = INTEREST_IDS.map(id => ({ id, label: t(`interests.${id}`) }))
   const { preferences, updatePreferences, token, user } = useAuth()
   const { setPendingSearchData, hasSearchResults, clearSearchResults } = useSearchData()
+  const { config } = useClientConfig()
+  // Feature-detect: against an older backend (no flags) these controls hide and
+  // the form keeps the legacy "blank return = one way" behaviour, so we never
+  // promise "no return flight" to a server that would still price a round trip.
+  const tripOptionsOn = featureOn(config, 'trip_type')
+  const carbonDialOn = featureOn(config, 'carbon_appetite')
   const location = useLocation()
   const navigate = useNavigate()
 
@@ -151,6 +180,8 @@ export default function SearchPage() {
     adults: 1, children: 0, seniors: 0, infants: 0,
     accessibility_needs: [],
     serendipity: 0.5,
+    trip_type: DEFAULT_TRIP_TYPE,
+    carbon_appetite: DEFAULT_CARBON_APPETITE,
   })
   // Multi-city: up to 3 additional cities after the primary destination
   // Intermediate stops on the way to the final destination (the To field).
@@ -233,6 +264,9 @@ export default function SearchPage() {
       seniors: preferences.seniors ?? f.seniors,
       infants: preferences.infants ?? f.infants,
       accessibility_needs: preferences.accessibility_needs?.length ? preferences.accessibility_needs : f.accessibility_needs,
+      // Trip options: only when the backend stores them (older ones don't)
+      trip_type: normalizeTripType(preferences.trip_type, f.trip_type),
+      carbon_appetite: preferences.carbon_appetite != null ? normalizeCarbonAppetite(preferences.carbon_appetite) : f.carbon_appetite,
     }))
     setDiscoverForm(f => ({
       ...f,
@@ -255,6 +289,8 @@ export default function SearchPage() {
       seniors: preferences.seniors ?? c.seniors,
       infants: preferences.infants ?? c.infants,
       accessibility_needs: preferences.accessibility_needs?.length ? preferences.accessibility_needs : c.accessibility_needs,
+      trip_type: normalizeTripType(preferences.trip_type, c.trip_type),
+      carbon_appetite: preferences.carbon_appetite != null ? normalizeCarbonAppetite(preferences.carbon_appetite) : c.carbon_appetite,
     }))
   }, [preferences])
 
@@ -272,6 +308,9 @@ export default function SearchPage() {
     }
     const searchData = {
       ...form,
+      // trip_type (one way = no return flight; return_date stays the trip
+      // end) and the carbon footprint dial, normalised for the API
+      ...tripOptionsPayload(form),
       num_travelers: totalTravelers,
       budget_usd: form.budget_usd ? parseFloat(form.budget_usd) : null,
       return_date: apiReturnDate(form.return_date),
@@ -295,6 +334,7 @@ export default function SearchPage() {
       seniors: form.seniors,
       infants: form.infants,
       accessibility_needs: form.accessibility_needs,
+      ...tripOptionsPayload(form),
     })
 
     track('search_submit', 'search', {
@@ -358,6 +398,7 @@ export default function SearchPage() {
       budget_usd: form.budget_usd,
       adults: form.adults, children: form.children, seniors: form.seniors, infants: form.infants,
       accessibility_needs: form.accessibility_needs, serendipity: form.serendipity,
+      trip_type: form.trip_type, carbon_appetite: form.carbon_appetite,
     })
   }
 
@@ -407,12 +448,13 @@ export default function SearchPage() {
     const request = compareRequests.current[index]
     if (!request) return
     // Only the fields Compare shows come from the compared request; the rest
-    // (permits, visas, accessibility, serendipity) stay as in the known form
+    // (permits, visas, accessibility, serendipity, carbon dial) stay as in the known form
     const { destination, origin, departure_date, return_date, nationality, interests,
-      budget_usd, adults, children, seniors, infants } = request
+      budget_usd, adults, children, seniors, infants, trip_type } = request
     // The compared request carries nulls; the form's inputs want ''
     const planForm = { ...form, destination, origin, departure_date, return_date: return_date ?? '',
-      nationality, interests, budget_usd: budget_usd ?? '', adults, children, seniors, infants }
+      nationality, interests, budget_usd: budget_usd ?? '', adults, children, seniors, infants,
+      trip_type: normalizeTripType(trip_type, form.trip_type) }
     setForm(planForm)
     setExtraStops([])
     setMode('known')
@@ -648,17 +690,22 @@ export default function SearchPage() {
               )}
             </div>
 
-            {/* Dates */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className={labelClass}><span className="inline-flex items-center gap-1.5"><Calendar size={13} /> {t('form.departure')}</span></label>
-                <input data-tid="search.departure-date" type="date" required value={form.departure_date} min={today}
-                  onChange={e => setForm(f => ({ ...f, departure_date: e.target.value }))} className={inputClass} />
-              </div>
-              <div>
-                <label className={labelClass}><span className="inline-flex items-center gap-1.5"><Calendar size={13} /> {t('form.return')}</span></label>
-                <input data-tid="search.return-date" type="date" value={form.return_date} min={form.departure_date}
-                  onChange={e => setForm(f => ({ ...f, return_date: e.target.value }))} className={inputClass} />
+            {/* Trip type + Dates. One way: no return flight; the second date
+                is the (optional) trip end used for stays and the itinerary */}
+            <div className="space-y-3">
+              {tripOptionsOn && <TripTypeToggle value={form.trip_type} onChange={v => setForm(f => ({ ...f, trip_type: v }))} />}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className={labelClass}><span className="inline-flex items-center gap-1.5"><Calendar size={13} /> {t('form.departure')}</span></label>
+                  <input data-tid="search.departure-date" type="date" required value={form.departure_date} min={today}
+                    onChange={e => setForm(f => ({ ...f, departure_date: e.target.value }))} className={inputClass} />
+                </div>
+                <ReturnDateField id="search-return-date" tid="search.return-date"
+                  oneWay={tripOptionsOn && form.trip_type === 'one_way'}
+                  required={tripOptionsOn ? form.trip_type !== 'one_way' : false}
+                  value={form.return_date} min={form.departure_date}
+                  onChange={v => setForm(f => ({ ...f, return_date: v }))}
+                  labelClass={labelClass} inputClass={inputClass} />
               </div>
             </div>
 
@@ -724,6 +771,12 @@ export default function SearchPage() {
                 <span>{t('dial.offBeaten')}</span>
               </div>
             </div>
+
+            {/* Carbon footprint dial: shapes flights, stays, getting around and the itinerary */}
+            {carbonDialOn && (
+              <CarbonAppetiteSlider value={form.carbon_appetite} labelClass={labelClass}
+                onChange={v => setForm(f => ({ ...f, carbon_appetite: v }))} />
+            )}
 
             <button type="submit" data-tour="plan-button" data-tid="search.plan"
               className="w-full flex items-center justify-center gap-2 py-3.5 px-6 bg-gradient-to-r from-teal-600 to-teal-700 hover:from-teal-700 hover:to-teal-800 text-white font-semibold rounded-xl shadow-lg hover:shadow-xl active:scale-[0.99] transition-all text-base">
@@ -872,16 +925,21 @@ export default function SearchPage() {
                   )}
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className={labelClass}><span className="inline-flex items-center gap-1.5"><Calendar size={13} /> {t('form.departure')}</span></label>
-                    <input data-tid="search.compare-departure" type="date" required value={compareForm.departure_date} min={today}
-                      onChange={e => setCompareForm(c => ({ ...c, departure_date: e.target.value }))} className={inputClass} />
-                  </div>
-                  <div>
-                    <label className={labelClass}><span className="inline-flex items-center gap-1.5"><Calendar size={13} /> {t('form.return')}</span></label>
-                    <input data-tid="search.compare-return" type="date" value={compareForm.return_date} min={compareForm.departure_date}
-                      onChange={e => setCompareForm(c => ({ ...c, return_date: e.target.value }))} className={inputClass} />
+                <div className="space-y-3">
+                  {tripOptionsOn && <TripTypeToggle tidPrefix="search.compare" value={compareForm.trip_type}
+                    onChange={v => setCompareForm(c => ({ ...c, trip_type: v }))} />}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className={labelClass}><span className="inline-flex items-center gap-1.5"><Calendar size={13} /> {t('form.departure')}</span></label>
+                      <input data-tid="search.compare-departure" type="date" required value={compareForm.departure_date} min={today}
+                        onChange={e => setCompareForm(c => ({ ...c, departure_date: e.target.value }))} className={inputClass} />
+                    </div>
+                    <ReturnDateField id="search-compare-return" tid="search.compare-return"
+                      oneWay={tripOptionsOn && compareForm.trip_type === 'one_way'}
+                      required={tripOptionsOn ? compareForm.trip_type !== 'one_way' : false}
+                      value={compareForm.return_date} min={compareForm.departure_date}
+                      onChange={v => setCompareForm(c => ({ ...c, return_date: v }))}
+                      labelClass={labelClass} inputClass={inputClass} />
                   </div>
                 </div>
 

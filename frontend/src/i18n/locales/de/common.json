@@ -1,4 +1,8 @@
 {
+  "detailLinks": {
+    "title": "Buchen oder vergleichen auf",
+    "newTab": "(öffnet in einem neuen Tab)"
+  },
   "nav": {
     "search": "Suche",
     "chat": "Chat",

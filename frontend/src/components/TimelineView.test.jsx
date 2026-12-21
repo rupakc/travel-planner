@@ -87,4 +87,47 @@ describe('TimelineView', () => {
     expect(header.className).not.toContain('amber')
     expect(header.className).not.toContain('orange')
   })
+
+  describe('daily carbon (#12)', () => {
+    const day = (n, extra) => ({ day_number: n, date: `2027-05-0${n}`, daily_estimated_cost_usd: 120, slots: [
+      { key: `${n}-morning`, time_of_day: 'morning', activity: 'Castle' },
+    ], ...extra })
+
+    it('renders nothing for days without carbon (older backend)', () => {
+      act(() => root.render(<TimelineView itineraryData={{ days: [day(1)] }} />))
+      expect(container.textContent).toContain('Est. daily spend')
+      expect(container.querySelector('[data-testid="daily-carbon"]')).toBeNull()
+    })
+
+    it('shows "~N kg CO₂e" like the daily spend, scaled to the heaviest day, with an estimate tag and basis', () => {
+      const days = [
+        day(1, { carbon: { kg: 3.25, method: 'estimate', basis: 'Two metro rides', breakdown: { transport: 3.25 } } }),
+        day(2, { carbon: { kg: 40, method: 'estimate', basis: '', breakdown: {} } }),
+        day(3, { carbon: { kg: 'junk' } }),
+      ]
+      act(() => root.render(<TimelineView itineraryData={{ days }} />))
+      const rows = container.querySelectorAll('[data-testid="daily-carbon"]')
+      expect(rows).toHaveLength(2)
+      expect(rows[0].textContent).toContain('Est. daily carbon footprint')
+      expect(rows[0].textContent).toContain('Estimate')
+      expect(rows[0].querySelector('[data-testid="daily-carbon-value"]').textContent).toBe('~3.3 kg CO₂e')
+      expect(rows[1].querySelector('[data-testid="daily-carbon-value"]').textContent).toBe('~40 kg CO₂e')
+      const bar = (r) => r.querySelector('.bg-gradient-to-r').style.width
+      expect(bar(rows[0])).toBe('8.125%')
+      expect(bar(rows[1])).toBe('100%')
+      // placed right under the daily spend row
+      const spend = [...container.querySelectorAll('span')].find((s) => s.textContent === 'Est. daily spend').closest('.px-3')
+      expect(spend.nextElementSibling).toBe(rows[0])
+      // basis toggle: the backend's text, else a generic explanation
+      const info = rows[0].querySelector('[data-tid="timeline.daily-carbon-basis"]')
+      expect(info.getAttribute('title')).toBe('Two metro rides')
+      expect(info.getAttribute('aria-expanded')).toBe('false')
+      act(() => info.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+      expect(info.getAttribute('aria-expanded')).toBe('true')
+      expect(rows[0].textContent).toContain('Two metro rides')
+      expect(rows[1].querySelector('[data-tid="timeline.daily-carbon-basis"]').getAttribute('title'))
+        .toContain('official emission factors')
+    })
+  })
 })
+

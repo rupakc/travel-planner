@@ -231,6 +231,9 @@ class _Run:
         self.assumptions: list[dict] = []
         self.used: set[str] = set()
         self.hints: list[dict] = []
+        # Per flight line (index into ``lines``): what the same flight would
+        # emit in economy / non-stop, for ``targets_hint``. Never sent.
+        self.flight_meta: dict[int, dict] = {}
 
     def src(self, *facs: dict) -> str:
         """The source id of a line worked out from ``facs`` (all of them
@@ -381,6 +384,10 @@ class _Run:
                     f"{_code(lg.get('origin')) or '?'}–{_code(lg.get('destination')) or '?'}"
                     for lg in legs
                 )
+                econ = self.tim_kg(r.get("emissions"), "economy")
+                self.flight_meta[len(self.lines)] = {
+                    "economy_kg": econ * n if econ is not None else None
+                }
                 self.line(
                     "flights",
                     "flight_tim",
@@ -402,6 +409,12 @@ class _Run:
         o, d = _code(leg.get("origin")), _code(leg.get("destination"))
         route = f"{o or '?'}–{d or '?'}"
         if tim is not None:
+            econ = self.tim_kg(leg.get("emissions"), "economy")
+            self.flight_meta[len(self.lines)] = {
+                "from": o,
+                "to": d,
+                "economy_kg": econ * n if econ is not None else None,
+            }
             ln = self.line(
                 "flights",
                 "flight_tim",
@@ -445,6 +458,24 @@ class _Run:
             "Flights without a TIM figure: great-circle distance × the DESNZ "
             "factor for the distance band and cabin, with radiative forcing.",
         )
+        econ_pp = sum(
+            _km(a, b) * self.flight_factor(_km(a, b), "economy")[1]["value"]
+            for a, b in zip(pts, pts[1:])
+        )
+        direct = _km(pts[0], pts[-1])
+        self.flight_meta[len(self.lines)] = {
+            "from": o,
+            "to": d,
+            "economy_kg": econ_pp * n,
+            "nonstop_kg": (
+                direct * self.flight_factor(direct, cabin)[1]["value"] * n
+                if len(pts) > 2
+                else None
+            ),
+            "nonstop_economy_kg": (
+                direct * self.flight_factor(direct, "economy")[1]["value"] * n
+            ),
+        }
         ln = self.line(
             "flights",
             "flight_factor",
@@ -887,6 +918,224 @@ def _activity_names(itinerary, selected: list) -> list[tuple[str, bool]]:
     return names
 
 
+# ── Carbon planner hints (#8) ───────────────────────────────────────────────
+
+# The search request's ``carbon_targets`` keys (schemas/request.py) per
+# response category: the planner's "transport" slider is our "ground".
+TARGET_KEY = {
+    "flights": "flights",
+    "stays": "stays",
+    "ground": "transport",
+    "food": "food",
+    "activities": "activities",
+}
+# Cutting this share of the trip's CO2e moves the Carbon footprint dial from
+# "flexible" (1.0) down to "low" (0.0): every 15 % is one band (0.33).
+APPETITE_FULL_CUT = 0.45
+
+
+def carbon_appetite_from_targets(current_total, target_total) -> float | None:
+    """The search ``carbon_appetite`` (0 minimise … 1 flexible) a re-plan
+    should send for a whole-trip ``target_total`` against the plan's
+    ``current_total`` (both kg CO2e).
+
+    Linear in the cut asked for: ``1 - cut / 0.45``, clamped to 0..1, where
+    ``cut = 1 - target / current``. No cut (target at or above the current
+    footprint) keeps the dial at 1.0 (flexible); a 15 % cut lands on the
+    balanced band's upper edge (0.67), 30 % on the low band's (0.33), 45 % or
+    more at 0.0. Our own mapping (a ``voyager`` assumption), not a published
+    figure. None when either number is missing, not finite or the current
+    footprint is not positive."""
+    cur, tgt = _num(current_total), _num(target_total)
+    if cur is None or tgt is None or cur <= 0 or tgt < 0:
+        return None
+    cut = max(0.0, min(1.0, 1 - tgt / cur))
+    return round(max(0.0, min(1.0, 1 - cut / APPETITE_FULL_CUT)), 2)
+
+
+def _lever(code: str, label: str, current: float, after: float, **params) -> dict:
+    after = min(current, after)
+    return {
+        "code": code,
+        "label": label,
+        "kg_after": round(after, 1),
+        "saving_kg": round(current - after, 1),
+        "params": params,
+    }
+
+
+def _targets_hint(run: _Run, n: int) -> dict:
+    """Per category: the current kg, a realistic floor (every lever below
+    applied at once) and each lever on its own, worked out from the same
+    lines and factors as the answer. Nothing here is a new factor: cabins,
+    non-stop distances, rail (the ``lower_carbon`` hints), public transport,
+    diets and rooms all come from ``carbon_factors.json``. A category with no
+    published lever (hotel class: DESNZ hotel factors are country averages)
+    keeps its floor at the current figure."""
+    f, a = run.f, run.a
+    by_cat: dict[str, list[tuple[int, dict]]] = {c: [] for c in CATEGORIES}
+    for i, ln in enumerate(run.lines):
+        by_cat.setdefault(ln["category"], []).append((i, ln))
+
+    def cur(c: str) -> float:
+        return sum(ln["kg"] for _, ln in by_cat[c])
+
+    out: dict[str, dict] = {}
+
+    # flights: economy cabin, non-stop routing, a train where plausible
+    rail_leg = {
+        frozenset((h["from"], h["to"])): h["rail_kg"] / max(1, h["legs"])
+        for h in run.hints
+    }
+    c_fl = cur("flights")
+    econ = nonstop = rail = floor = 0.0
+    has_econ = has_nonstop = False
+    for i, ln in by_cat["flights"]:
+        m = run.flight_meta.get(i) or {}
+        kg = ln["kg"]
+        e = m.get("economy_kg")
+        e = kg if e is None else min(kg, e)
+        has_econ = has_econ or e < kg
+        econ += e
+        ns = m.get("nonstop_kg")
+        ns = kg if ns is None else min(kg, ns)
+        has_nonstop = has_nonstop or ns < kg
+        nonstop += ns
+        r = rail_leg.get(frozenset((m.get("from"), m.get("to"))))
+        rail += kg if r is None else min(kg, r)
+        best = min(
+            e, kg if m.get("nonstop_economy_kg") is None else m["nonstop_economy_kg"]
+        )
+        floor += min(best, kg) if r is None else min(best, kg, r)
+    levers = []
+    if has_econ:
+        levers.append(_lever("economy_cabin", "Fly economy", c_fl, econ))
+    if has_nonstop:
+        levers.append(_lever("nonstop", "Fly non-stop", c_fl, nonstop))
+    if rail < c_fl:
+        levers.append(_lever("rail", "Take the train where one could work", c_fl, rail))
+    out["flights"] = {"current_kg": c_fl, "floor_kg": floor, "levers": levers}
+
+    # stays: share rooms (one per two travellers); no hotel-class factor
+    c_st = cur("stays")
+    min_rooms = max(1, math.ceil(n * a["rooms_per_traveller"]))
+    st_after = 0.0
+    for _, ln in by_cat["stays"]:
+        rooms = ln["params"].get("rooms") or min_rooms
+        st_after += ln["kg"] * min(1.0, min_rooms / rooms)
+    levers = []
+    if st_after < c_st:
+        levers.append(
+            _lever("share_rooms", "Share rooms", c_st, st_after, rooms=min_rooms)
+        )
+    out["stays"] = {
+        "current_kg": c_st,
+        "floor_kg": min(c_st, st_after),
+        "levers": levers,
+        "note_code": "hotel_country_average",
+    }
+
+    # ground: local trips by metro (the lowest public-transport factor for
+    # city trips) or on foot / by bike (zero); moves between cities by train
+    g = f["ground"]
+    c_gr = cur("ground")
+    local_km = sum(
+        ln["params"].get("km") or 0
+        for _, ln in by_cat["ground"]
+        if ln["kind"] in ("local_measured", "local_estimate")
+    )
+    local_kg = sum(
+        ln["kg"]
+        for _, ln in by_cat["ground"]
+        if ln["kind"] in ("local_measured", "local_estimate")
+    )
+    inter_kg = c_gr - local_kg
+    inter_floor = 0.0
+    for _, ln in by_cat["ground"]:
+        if ln["kind"] == "intercity":
+            km = ln["params"].get("km") or 0
+            inter_floor += min(ln["kg"], km * g["rail_national"]["value"] * n)
+    transit = min(local_kg, local_km * g["metro"]["value"] * n)
+    levers = []
+    if local_kg > transit:
+        levers.append(
+            _lever("public_transport", "Use public transport", c_gr, transit + inter_kg)
+        )
+    if local_kg > 0:
+        levers.append(_lever("walk_cycle", "Walk or cycle", c_gr, inter_kg))
+    if inter_floor < inter_kg:
+        levers.append(
+            _lever(
+                "intercity_rail",
+                "Go between cities by train",
+                c_gr,
+                local_kg + inter_floor,
+            )
+        )
+    out["ground"] = {
+        "current_kg": c_gr,
+        # Every local trip on foot or by bike, moves between cities by train
+        "floor_kg": min(c_gr, inter_floor),
+        "levers": levers,
+    }
+
+    # food: the diet baskets
+    c_fd = cur("food")
+    products = f["food"]["products"]
+    levers = []
+    floor_fd = c_fd
+    for _, ln in by_cat["food"]:
+        p = ln["params"]
+        days, trav = p.get("days") or 0, p.get("travellers") or n
+        for diet in DIETS:
+            basket = f["food"]["diets"][diet]["basket_g_per_day"]
+            per = sum(products[k]["value"] * gr / 1000 for k, gr in basket.items())
+            after = per * days * trav
+            if after < c_fd - 0.05:
+                levers.append(
+                    _lever(
+                        "diet",
+                        f"Eat {diet.replace('_', ' ')}",
+                        c_fd,
+                        after,
+                        diet=diet,
+                    )
+                )
+                floor_fd = min(floor_fd, after)
+    levers.sort(key=lambda lv: -lv["kg_after"])
+    out["food"] = {"current_kg": c_fd, "floor_kg": floor_fd, "levers": levers}
+
+    # activities: the motorised ones are each a choice
+    c_ac = cur("activities")
+    levers = (
+        [_lever("skip_motorised", "Skip boat trips, coach tours and drives", c_ac, 0.0)]
+        if c_ac > 0
+        else []
+    )
+    out["activities"] = {"current_kg": c_ac, "floor_kg": 0.0, "levers": levers}
+
+    cats = []
+    for c in CATEGORIES:
+        h = out[c]
+        cats.append(
+            {
+                "key": c,
+                "target_key": TARGET_KEY[c],
+                **h,
+                "current_kg": round(h["current_kg"], 1),
+                "floor_kg": round(min(h["floor_kg"], h["current_kg"]), 1),
+            }
+        )
+    return {
+        "categories": cats,
+        "current_kg": round(sum(cur(c) for c in CATEGORIES), 1),
+        "floor_kg": round(
+            sum(min(out[c]["floor_kg"], out[c]["current_kg"]) for c in CATEGORIES), 1
+        ),
+        "method": "estimate",
+    }
+
+
 def _price(r: dict) -> float:
     v = _num(r.get("price_usd"))
     if v is None:
@@ -995,6 +1244,7 @@ def compute(req: dict, live: dict | None = None) -> dict:
 
     total = sum(ln["kg"] for ln in run.lines)
     per_person = total / n
+    hint = _targets_hint(run, n)
     cats = []
     for c in CATEGORIES:
         kg = sum(ln["kg"] for ln in run.lines if ln["category"] == c)
@@ -1051,6 +1301,14 @@ def compute(req: dict, live: dict | None = None) -> dict:
             dict.fromkeys(s["attribution"] for s in sources if s.get("attribution"))
         ),
     }
+    # Carbon planner (#8), additive: slider ranges per category, and the
+    # dial a re-plan to ``target_kg`` should use.
+    out["targets_hint"] = hint
+    target = _num(req.get("target_kg"))
+    if target is not None:
+        out["suggested_appetite"] = carbon_appetite_from_targets(
+            out["total_kg"], target
+        )
     if live_used:
         # Only when a crawler number was used: a response without the crawler
         # stays exactly what it was (older clients never see the key).

@@ -1,4 +1,35 @@
 {
+  "tripOptimization": {
+    "legend": "Ajusta tu viaje",
+    "hint": "Elige las sugerencias que te gusten y replanificaremos tu itinerario en torno a ellas.",
+    "selectAll": "Seleccionar todo",
+    "selectNone": "Borrar",
+    "noneSelected": "Selecciona sugerencias para replanificar",
+    "selectedCount_many": "{{count}} sugerencias seleccionadas",
+    "selectedCount_one": "{{count}} sugerencia seleccionada",
+    "selectedCount_other": "{{count}} sugerencias seleccionadas",
+    "cap": "Hasta {{max}} sugerencias por replanificación",
+    "replan_many": "Replanificar con {{count}} seleccionadas",
+    "replan_one": "Replanificar con {{count}} seleccionada",
+    "replan_other": "Replanificar con {{count}} seleccionadas",
+    "replanning": "Replanificando tu viaje…",
+    "groupHigh": "Aún requiere tu atención",
+    "group": {
+      "medium": "Vale la pena revisar",
+      "low": "Opcional"
+    },
+    "unresolved": "No se pudo corregir automáticamente",
+    "resolvedTitle": "Resuelto automáticamente ({{count}})",
+    "resolvedBlurb": "Detectamos estos problemas de alto riesgo y los corregimos en tu itinerario antes de que lo vieras.",
+    "fixedLabel": "Corregido:",
+    "fixedChip_many": "{{count}} riesgos altos corregidos",
+    "fixedChip_one": "{{count}} riesgo alto corregido",
+    "fixedChip_other": "{{count}} riesgos altos corregidos",
+    "iterations_many": "Refinado en {{count}} rondas de revisión adversarial",
+    "iterations_one": "Refinado en {{count}} ronda de revisión adversarial",
+    "iterations_other": "Refinado en {{count}} rondas de revisión adversarial",
+    "allClear": "No queda nada por ajustar: todos los problemas de alto riesgo ya están corregidos."
+  },
   "clientItinerary": {
     "airport": "Aeropuerto",
     "arrive": "Llegada a {{dest}} y traslado a {{hotel}}",

@@ -68,6 +68,9 @@ def _flight(plan: dict, sd: dict, dep: str | None, ret: str | None) -> dict | No
                 departure_date=dep,
                 return_date=ret,
                 num_travelers=n,
+                trip_type=(
+                    "one_way" if sd.get("trip_type") == "one_way" else "round_trip"
+                ),
             )
         )
     except (HTTPException, ValueError):  # unresolvable airports, bad fields
@@ -83,7 +86,7 @@ def _flight(plan: dict, sd: dict, dep: str | None, ret: str | None) -> dict | No
         req.origin_iata,
         req.destination_iata,
         dep,
-        ret,
+        str(req.return_date) if req.return_date else None,  # None when one way
         req.num_travelers,
     )
     spec = {
@@ -93,6 +96,8 @@ def _flight(plan: dict, sd: dict, dep: str | None, ret: str | None) -> dict | No
         "return_date": ret,
         "num_travelers": n,
     }
+    if sd.get("trip_type") == "one_way":
+        spec["trip_type"] = "one_way"
     return {
         "kind": "flight",
         "title": f"{req.origin_iata} to {req.destination_iata}"[:120],

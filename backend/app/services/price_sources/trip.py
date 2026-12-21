@@ -311,12 +311,15 @@ def _fare_subject(ctx: dict) -> dict | None:
     sd = ctx["sd"]
     if ctx["multi_city"] or not sd.get("origin") or not sd.get("destination"):
         return None
+    # A one-way trip has no return flight: its trip end (ctx["ret"]) still
+    # prices the stay, but the fare is the outbound flight only
+    ret = None if sd.get("trip_type") == "one_way" else ctx["ret"]
     try:
         req = TravelSearchRequest(
             origin=sd["origin"],
             destination=sd["destination"],
             departure_date=ctx["dep"],
-            return_date=ctx["ret"],
+            return_date=ret,
             num_travelers=ctx["n"],
             nationality="",
         )
@@ -330,7 +333,7 @@ def _fare_subject(ctx: dict) -> dict | None:
         "origin_code": req.origin_iata,
         "destination_code": req.destination_iata,
         "departure_date": ctx["dep"],
-        "return_date": ctx["ret"],
+        "return_date": ret,
         "num_travelers": ctx["n"],
     }
 

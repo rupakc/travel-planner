@@ -122,5 +122,20 @@
     "searched": "Buscado en:",
     "sourceUnavailable": "{{name}} (no disponible)",
     "sourceCount": "{{name}} ({{n}})"
+  },
+  "tripMap": {
+    "aria": "Mapa de las paradas de tu viaje",
+    "pinLabel": "Parada {{n}}: {{name}}",
+    "directions": "Cómo llegar",
+    "zoomIn": "Acercar",
+    "zoomOut": "Alejar"
+  },
+  "dailyCarbon": {
+    "label": "Huella de carbono diaria est.",
+    "value": "~{{kg}} kg CO₂e",
+    "est": "~{{kg}} kg CO₂e est.",
+    "estimate": "Estimación",
+    "basis": "Cómo se calcula",
+    "basisFallback": "Estimada a partir de los desplazamientos, actividades y alojamiento del día con factores de emisión oficiales."
   }
 }

@@ -1,4 +1,33 @@
 {
+  "detailAbout": {
+    "summary": "Por qué lo elegimos"
+  },
+  "weatherForecast": {
+    "tempUnit": "Temperaturas en °C",
+    "poorDay": "El tiempo puede afectar los planes al aire libre",
+    "rainMm": "{{mm}} mm",
+    "windKmh": "{{kmh}} km/h",
+    "srHigh": "máxima {{deg}} °C",
+    "srLow": "mínima {{deg}} °C",
+    "srRain": "lluvia {{amount}}",
+    "srChance": "{{pct}} % de probabilidad de lluvia",
+    "srWind": "viento {{speed}}",
+    "unknownDay": "Día desconocido",
+    "colDay": "Día",
+    "colConditions": "Condiciones",
+    "colLow": "Mín.",
+    "colHigh": "Máx.",
+    "colRain": "Lluvia",
+    "colWind": "Viento",
+    "listLabel": "Pronóstico diario",
+    "listLabelCity": "Pronóstico diario para {{city}}"
+  },
+  "flightLinks": {
+    "onProvider": "en {{provider}}",
+    "bookOnAria": "Reservar en {{provider}} (se abre en una pestaña nueva)",
+    "compareOn": "Comparar en",
+    "compareOnAria": "Comparar en {{provider}} (se abre en una pestaña nueva)"
+  },
   "agents": {
     "flights": {
       "label": "Vuelos",
@@ -572,6 +601,12 @@
       "little_known": "Poco conocidos"
     }
   },
+  "itemHero": {
+    "illustration": "Ilustración",
+    "illustrationAria": "Ilustración — no hay foto disponible",
+    "credit": "Foto: {{credit}}",
+    "photoAlt": "Foto"
+  },
   "detail": {
     "view": "Ver detalles",
     "book": "Reservar",
@@ -604,5 +639,35 @@
     "languages": "Idiomas",
     "provider": "Proveedor",
     "perNight": "{{price}}/noche"
+  },
+  "carbonPlanner": {
+    "title": "Planificador de carbono",
+    "subtitle": "Fija un objetivo de CO₂e para cada parte del viaje y vuelve a planificar en torno a él.",
+    "total": "Viaje completo",
+    "reset": "Restablecer",
+    "delta": "{{pct}} frente a ahora",
+    "atCurrent": "Estimación actual",
+    "floor": "Mínimo realista ≈ {{kg}} kg",
+    "now": "Ahora ≈ {{kg}} kg",
+    "range": "{{min}}–{{max}} kg",
+    "valueText": "{{name}}: {{kg}} kg CO₂e, {{delta}} respecto a la estimación actual",
+    "announce": "Objetivo de {{name}}: {{kg}} kg CO₂e ({{delta}})",
+    "resetDone": "Objetivos restablecidos a la estimación actual",
+    "saves": "Ahorra unos {{kg}} kg CO₂e",
+    "savesCar": "Ahorra unos {{kg}} kg CO₂e, como no conducir {{km}} km en un coche medio",
+    "replan": "Volver a planificar",
+    "replanHint": "Hace una nueva búsqueda orientada a estos objetivos y favorece vuelos, alojamientos y actividades con menos carbono (se planifica como {{band}}). Tus selecciones se borran.",
+    "noChange": "Baja un control por debajo de la estimación actual para fijar un objetivo.",
+    "estimateNote": "Los objetivos y ahorros son estimaciones: el nuevo plan intenta alcanzarlos, pero no puede garantizarlos.",
+    "band": {
+      "low": "Bajo en carbono",
+      "balanced": "Equilibrado",
+      "flexible": "Flexible"
+    },
+    "howTo": "Cómo lograrlo",
+    "leverSaving": "−{{kg}} kg",
+    "note": {
+      "hotel_country_average": "Los factores de hotel son promedios por país, así que otro hotel no reduce esta estimación."
+    }
   }
 }

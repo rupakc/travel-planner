@@ -35,6 +35,10 @@ def test_config_shape(client, monkeypatch):
         "crawler_data": False,
         "carbon": 1,
         "place_facts": 1,
+        "trip_type": True,
+        "carbon_appetite": True,
+        "carbon_replan": True,
+        "optimization_replan": True,
     }
     assert body["alerts"] == {
         "api": 2,

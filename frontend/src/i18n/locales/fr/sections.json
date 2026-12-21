@@ -1,4 +1,35 @@
 {
+  "tripOptimization": {
+    "legend": "Peaufinez votre voyage",
+    "hint": "Choisissez les suggestions qui vous plaisent et nous replanifierons votre itinéraire en conséquence.",
+    "selectAll": "Tout sélectionner",
+    "selectNone": "Effacer",
+    "noneSelected": "Sélectionnez des suggestions pour replanifier",
+    "selectedCount_many": "{{count}} suggestions sélectionnées",
+    "selectedCount_one": "{{count}} suggestion sélectionnée",
+    "selectedCount_other": "{{count}} suggestions sélectionnées",
+    "cap": "Jusqu'à {{max}} suggestions par replanification",
+    "replan_many": "Replanifier avec {{count}} sélections",
+    "replan_one": "Replanifier avec {{count}} sélection",
+    "replan_other": "Replanifier avec {{count}} sélections",
+    "replanning": "Replanification de votre voyage…",
+    "groupHigh": "Demande encore votre attention",
+    "group": {
+      "medium": "À examiner",
+      "low": "Facultatif"
+    },
+    "unresolved": "Impossible à corriger automatiquement",
+    "resolvedTitle": "Résolu automatiquement ({{count}})",
+    "resolvedBlurb": "Nous avons repéré ces problèmes à risque élevé et les avons corrigés dans votre itinéraire avant que vous ne le voyiez.",
+    "fixedLabel": "Corrigé :",
+    "fixedChip_many": "{{count}} risques élevés corrigés",
+    "fixedChip_one": "{{count}} risque élevé corrigé",
+    "fixedChip_other": "{{count}} risques élevés corrigés",
+    "iterations_many": "Affiné en {{count}} tours de revue critique",
+    "iterations_one": "Affiné en {{count}} tour de revue critique",
+    "iterations_other": "Affiné en {{count}} tours de revue critique",
+    "allClear": "Plus rien à ajuster : tous les problèmes à risque élevé sont déjà corrigés."
+  },
   "clientItinerary": {
     "airport": "Aéroport",
     "arrive": "Arrivée à {{dest}}, transfert vers {{hotel}}",

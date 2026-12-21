@@ -1,4 +1,30 @@
 {
+  "itemVerify": {
+    "status": {
+      "verified": "Verified",
+      "partial": "Partly verified",
+      "unverified": "Unverified",
+      "conflict": "Check details"
+    },
+    "checking": "Checking…",
+    "count": "{{passed}} of {{total}} checks passed",
+    "showHow": "show how this was checked",
+    "dialogTitle": "How we checked this",
+    "flightNote": "These checks confirm the route and airline exist. The price is an estimate until you open a booking site.",
+    "flightNoteLive": "These checks confirm the route and airline exist. The price is a live fare from Google Flights.",
+    "numberNote": "Checked against official and government sources.",
+    "unverifiedNote": "We couldn’t independently confirm this yet — double-check before you book or go.",
+    "conflictNote": "Sources disagree about this — check the details before relying on it.",
+    "independentNote": "Each check ran independently; an AI check alone never marks an item verified.",
+    "verifier": {
+      "link": "Its own website",
+      "web_search": "Independent web search",
+      "ai_crosscheck": "AI cross-check",
+      "reference": "Reference table",
+      "official_source": "Official source",
+      "other": "Check"
+    }
+  },
   "feedback": {
     "trigger": "Feedback",
     "triggerTitle": "Give feedback",

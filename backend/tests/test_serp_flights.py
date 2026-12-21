@@ -199,7 +199,8 @@ class TestSearchOneway:
         assert r["outbound"]["airline"] == "British Airways"
         assert r["outbound"]["origin"] == "LHR"
         assert r["return"] is None
-        assert "google.com/flights" in r["booking_url"]
+        assert r["booking_url"].startswith("https://www.google.com/travel/flights?q=")
+        assert "oneway" in r["booking_url"]
 
     @pytest.mark.asyncio
     async def test_serp_error_raises_exception(self):
@@ -289,5 +290,8 @@ def test_booking_url_uses_first_code_of_a_list():
     from app.services.serp_flights import google_flights_url
 
     url = google_flights_url("LHR,LGW,STN", "BER", "2026-12-01", "2026-12-08")
-    assert "flt=LHR.BER.2026-12-01*BER.LHR.2026-12-08" in url
-    assert "," not in url.split("#flt=")[1].split(";")[0]
+    assert url == (
+        "https://www.google.com/travel/flights?q=Flights%20to%20BER%20from%20LHR"
+        "%20on%202026-12-01%20through%202026-12-08&hl=en"
+    )
+    assert "%2C" not in url and "," not in url

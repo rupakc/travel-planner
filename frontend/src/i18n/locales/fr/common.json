@@ -1,4 +1,8 @@
 {
+  "detailLinks": {
+    "title": "Réserver ou comparer sur",
+    "newTab": "(s’ouvre dans un nouvel onglet)"
+  },
   "nav": {
     "search": "Rechercher",
     "chat": "Chat",

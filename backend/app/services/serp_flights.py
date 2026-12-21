@@ -14,6 +14,7 @@ import httpx
 
 from ..core.cache import get_cache
 from ..schemas.request import TravelSearchRequest
+from . import flight_links
 
 logger = logging.getLogger(__name__)
 
@@ -61,13 +62,27 @@ class SerpAPIError(Exception):
 # ── Internal helpers ──────────────────────────────────────────────────────────
 
 
+def flight_return_date(request: TravelSearchRequest) -> date | None:
+    """The return FLIGHT date, or None for a one-way search.
+
+    ``trip_type == "one_way"`` means no return flight is searched, priced or
+    booked even when ``return_date`` is set (it is then only the trip end, for
+    stays, the itinerary and packing). ``getattr`` keeps this working for
+    request objects built before ``trip_type`` existed.
+    """
+    if getattr(request, "trip_type", "round_trip") == "one_way":
+        return None
+    return request.return_date
+
+
 def _build_params(
     api_key: str,
     request: TravelSearchRequest,
     filters: dict | None,
     departure_token: str | None = None,
 ) -> dict:
-    is_round_trip = request.return_date is not None
+    ret = flight_return_date(request)
+    is_round_trip = ret is not None
     origin_id = request.origin_iata or request.origin
     dest_id = request.destination_iata or request.destination
 
@@ -84,7 +99,7 @@ def _build_params(
     }
 
     if is_round_trip:
-        params["return_date"] = str(request.return_date)
+        params["return_date"] = str(ret)
 
     if departure_token:
         params["departure_token"] = departure_token
@@ -157,14 +172,21 @@ def _segment(seg: dict, date_str: str) -> dict:
 
 
 def google_flights_url(
-    origin: str, destination: str, dep_date: str, ret_date: str | None
-) -> str:
-    # A resolved city can carry several codes ("LHR,LGW,STN"); the link takes one
-    origin, destination = origin.split(",")[0], destination.split(",")[0]
-    base = f"https://www.google.com/flights#flt={origin}.{destination}.{dep_date}"
-    if ret_date:
-        base += f"*{destination}.{origin}.{ret_date}"
-    return base + ";c:USD;e:1;sd:1;t:f"
+    origin: str,
+    destination: str,
+    dep_date: str,
+    ret_date: str | None,
+    adults: int = 1,
+) -> str | None:
+    """Google Flights search for the route and dates (one way without
+    ``ret_date``), in the verified ``?q=`` form of ``services/flight_links``.
+
+    The legacy ``/flights#flt=...`` fragment form used before now opens the
+    generic Google Flights home page. A resolved city can carry several codes
+    ("LHR,LGW,STN"); the link takes the first. None when the codes or dates
+    are unusable (never a guessed link).
+    """
+    return flight_links.google_flights(origin, destination, dep_date, ret_date, adults)
 
 
 def _map_result(
@@ -175,6 +197,7 @@ def _map_result(
     ret_date: str | None,
     origin: str,
     destination: str,
+    adults: int = 1,
 ) -> dict:
     return_leg = None
     if trip_type == "round_trip":
@@ -192,7 +215,12 @@ def _map_result(
         "trip_type": trip_type,
         "outbound": outbound_leg,
         "return": return_leg,
-        "booking_url": google_flights_url(origin, destination, dep_date, ret_date),
+        "booking_url": google_flights_url(
+            origin, destination, dep_date, ret_date, adults
+        ),
+        "booking_links": flight_links.booking_links(
+            origin, destination, dep_date, ret_date, adults
+        ),
         "source": "google_flights",
         # Evidence for the verification label — set only here, never by the LLM
         "live_fare": True,
@@ -337,7 +365,8 @@ async def search(
     origin_id = request.origin_iata or request.origin
     dest_id = request.destination_iata or request.destination
     dep_date = str(request.departure_date)
-    ret_date = str(request.return_date) if request.return_date else None
+    ret = flight_return_date(request)
+    ret_date = str(ret) if ret else None
 
     # Cache key — deterministic from search params
     filters_key = tuple(sorted((filters or {}).items()))
@@ -351,7 +380,7 @@ async def search(
 
     base_params = _build_params(api_key, request, filters)
 
-    if not request.return_date:
+    if ret is None:
         # ── One-way: single call ────────────────────────────────────────
         data = await _call(base_params)
         _record_calendar_price(cache, request, filters, origin_id, dest_id, data)
@@ -362,7 +391,16 @@ async def search(
         for item in items[:12]:
             leg = _map_leg(item.get("flights", []), item.get("layovers", []), dep_date)
             results.append(
-                _map_result(item, trip_type, leg, dep_date, None, origin_id, dest_id)
+                _map_result(
+                    item,
+                    trip_type,
+                    leg,
+                    dep_date,
+                    None,
+                    origin_id,
+                    dest_id,
+                    request.num_travelers,
+                )
             )
     else:
         # ── Round-trip: call 1 (outbounds) + 3 parallel calls (returns) ─
@@ -408,6 +446,7 @@ async def search(
                         ret_date,
                         origin_id,
                         dest_id,
+                        request.num_travelers,
                     )
                 )
 
@@ -473,7 +512,7 @@ def _record_calendar_price(
         origin_id,
         dest_id,
         request.departure_date,
-        request.return_date,
+        flight_return_date(request),
         request.num_travelers,
     )
     cache[key] = cheapest
@@ -522,11 +561,13 @@ async def search_calendar(
     tomorrow = _today() + timedelta(days=1)
     cache = get_cache()
     sem = asyncio.Semaphore(4)
+    base_ret = flight_return_date(request)
 
     async def price_for(offset: int) -> dict:
         shift = timedelta(days=offset)
         dep = request.departure_date + shift
-        ret = request.return_date + shift if request.return_date else None
+        # Same trip length for round trips; one way shifts the departure only
+        ret = base_ret + shift if base_ret else None
         entry = {
             "departure_date": str(dep),
             "return_date": str(ret) if ret else None,
@@ -594,7 +635,11 @@ def _cached_snapshot(request: TravelSearchRequest) -> dict | None:
     """The selected dates' price (+ insights) from cache alone, or None."""
     origin_id = request.origin_iata or request.origin
     dest_id = request.destination_iata or request.destination
-    dep, ret, n = request.departure_date, request.return_date, request.num_travelers
+    dep, ret, n = (
+        request.departure_date,
+        flight_return_date(request),
+        request.num_travelers,
+    )
     cache = get_cache()
     snap = cache.get(_watch_key(origin_id, dest_id, dep, ret, n))
     if snap is not None:
@@ -629,7 +674,8 @@ def watch_call_estimate(request: TravelSearchRequest, window: int = 0) -> int:
             if dep == request.departure_date:
                 continue  # the selected date comes from the snapshot
             shift = dep - request.departure_date
-            ret = request.return_date + shift if request.return_date else None
+            base_ret = flight_return_date(request)
+            ret = base_ret + shift if base_ret else None
             key = _calendar_key(origin_id, dest_id, dep, ret, request.num_travelers)
             if key not in cache:
                 calls += 1
@@ -665,7 +711,7 @@ async def watch_fares(
                 origin_id,
                 dest_id,
                 request.departure_date,
-                request.return_date,
+                flight_return_date(request),
                 request.num_travelers,
             )
         ] = snap
@@ -757,6 +803,7 @@ async def search_multi_city(
                 None,
                 dep_id.split(",")[0],
                 arr_id.split(",")[0],
+                request.num_travelers,
             )
             mapped.update(
                 {

@@ -11,6 +11,9 @@ import {
   ChevronDown, ChevronUp, PenLine, Bus, RefreshCw, Wifi, Share2, Link2
 } from 'lucide-react'
 import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from 'react-leaflet'
+import { useMapTiles } from '../hooks/useMapTiles'
+import { tileLayerKey, tileLayerProps } from '../utils/mapTiles'
+import '../components/mapLook.css'
 import L from 'leaflet'
 import markerIconUrl from 'leaflet/dist/images/marker-icon.png'
 import markerIcon2xUrl from 'leaflet/dist/images/marker-icon-2x.png'
@@ -1870,6 +1873,7 @@ function DayCardSkeleton() {
 
 function TripPlanView({ tripMap, itinerary, generating }) {
   const { t } = useTranslation('chat')
+  const { tiles: mapTiles, ready: mapTilesReady } = useMapTiles()
   const [allOpen, setAllOpen] = useState(true)
   const days = itinerary?.days || []
   const summary = itinerary?.trip_summary
@@ -1934,14 +1938,13 @@ function TripPlanView({ tripMap, itinerary, generating }) {
           <MapContainer
             center={destCityPoints[0]}
             zoom={12}
+            className="tp-gmap"
             style={{ height: '300px', width: '100%' }}
             scrollWheelZoom={false}
             zoomControl={true}
           >
-            <TileLayer
-              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-              attribution='© <a data-tid="chat.map-attribution" href="https://osm.org/copyright">OpenStreetMap</a>'
-            />
+            {/* Same English-labelled, Google-Maps-like tiles as every other map (/api/config `map`) */}
+            {mapTilesReady && <TileLayer key={tileLayerKey(mapTiles)} {...tileLayerProps(mapTiles, 'chat.map-attribution')} />}
             <FitBoundsUpdatable positions={destPoints.length >= 2 ? destPoints : destCityPoints} />
 
             {/* Destination-city route polyline */}

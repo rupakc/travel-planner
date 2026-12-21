@@ -1,4 +1,33 @@
 {
+  "detailAbout": {
+    "summary": "Why we picked it"
+  },
+  "weatherForecast": {
+    "tempUnit": "Temperatures in °C",
+    "poorDay": "Weather may affect outdoor plans",
+    "rainMm": "{{mm}} mm",
+    "windKmh": "{{kmh}} km/h",
+    "srHigh": "high {{deg}}°C",
+    "srLow": "low {{deg}}°C",
+    "srRain": "rain {{amount}}",
+    "srChance": "{{pct}}% chance of rain",
+    "srWind": "wind {{speed}}",
+    "unknownDay": "Unknown day",
+    "colDay": "Day",
+    "colConditions": "Conditions",
+    "colLow": "Low",
+    "colHigh": "High",
+    "colRain": "Rain",
+    "colWind": "Wind",
+    "listLabel": "Daily forecast",
+    "listLabelCity": "Daily forecast for {{city}}"
+  },
+  "flightLinks": {
+    "onProvider": "on {{provider}}",
+    "bookOnAria": "Book on {{provider}} (opens in a new tab)",
+    "compareOn": "Compare on",
+    "compareOnAria": "Compare on {{provider}} (opens in a new tab)"
+  },
   "agents": {
     "flights": {
       "label": "Flights",
@@ -565,6 +594,12 @@
       "little_known": "Little-known"
     }
   },
+  "itemHero": {
+    "illustration": "Illustration",
+    "illustrationAria": "Illustration — no photo available",
+    "credit": "Photo: {{credit}}",
+    "photoAlt": "Photo"
+  },
   "detail": {
     "view": "View details",
     "book": "Book",
@@ -597,5 +632,35 @@
     "languages": "Languages",
     "provider": "Provider",
     "perNight": "{{price}}/night"
+  },
+  "carbonPlanner": {
+    "title": "Carbon planner",
+    "subtitle": "Set a CO₂e target for each part of your trip, then re-plan around it.",
+    "total": "Whole trip",
+    "reset": "Reset",
+    "delta": "{{pct}} vs now",
+    "atCurrent": "Current estimate",
+    "floor": "Lowest realistic ≈ {{kg}} kg",
+    "now": "Now ≈ {{kg}} kg",
+    "range": "{{min}}–{{max}} kg",
+    "valueText": "{{name}}: {{kg}} kg CO₂e, {{delta}} versus the current estimate",
+    "announce": "{{name}} target {{kg}} kg CO₂e ({{delta}})",
+    "resetDone": "Targets reset to the current estimate",
+    "saves": "Saves about {{kg}} kg CO₂e",
+    "savesCar": "Saves about {{kg}} kg CO₂e, like not driving {{km}} km in an average car",
+    "replan": "Re-plan trip",
+    "replanHint": "Runs a new search aiming for these targets and favouring lower-carbon flights, stays and activities (re-plans as {{band}}). Your selections reset.",
+    "noChange": "Lower a slider below the current estimate to set a target.",
+    "estimateNote": "Targets and savings are estimates: the new plan aims for them but can't guarantee them.",
+    "band": {
+      "low": "Low-carbon",
+      "balanced": "Balanced",
+      "flexible": "Flexible"
+    },
+    "howTo": "How to get there",
+    "leverSaving": "−{{kg}} kg",
+    "note": {
+      "hotel_country_average": "Hotel factors are country averages, so a different hotel can't lower this estimate."
+    }
   }
 }

@@ -6,6 +6,7 @@ the autouse guard in conftest fails any test that would reach the network."""
 import logging
 import sqlite3
 import threading
+import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 
@@ -344,6 +345,12 @@ def test_owner_is_emailed_when_smtp_is_configured(client, terra, monkeypatch):
     terra.nearby_count = 20
     _, h = _user()
     _post(client, h)
+    # The notice is fire-and-forget (a background task on the app's loop, so
+    # the user's request never waits on SMTP): give it a moment to land rather
+    # than racing it — under a full-suite run the loop thread can lag.
+    deadline = time.monotonic() + 5
+    while len(sent) < 2 and time.monotonic() < deadline:
+        time.sleep(0.02)
     subjects = sorted(m["Subject"] for m in sent)
     assert subjects == [
         "Tripadvisor API budget at 80%",

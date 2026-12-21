@@ -1,5 +1,5 @@
 from datetime import date
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field, StringConstraints, model_validator
@@ -40,6 +40,12 @@ class RecentSearchIn(BaseModel):
     infants: int = Field(0, ge=0, le=20)
     accessibility_needs: list[_Tag] = Field(default_factory=list, max_length=20)
     serendipity: float = Field(0.5, ge=0, le=1)
+    # None (not "round_trip") when omitted, so a search posted by an older
+    # client (which sends no trip_type) is stored unset. The client then infers
+    # one way from a blank return date, instead of reopening as a round trip
+    # with an empty, now-required return it cannot submit.
+    trip_type: Literal["round_trip", "one_way"] | None = None
+    carbon_appetite: float = Field(0.5, ge=0, le=1, allow_inf_nan=False)
 
     @model_validator(mode="after")
     def _return_not_before_departure(self):

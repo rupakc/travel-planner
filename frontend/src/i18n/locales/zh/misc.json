@@ -1,4 +1,30 @@
 {
+  "itemVerify": {
+    "status": {
+      "verified": "已验证",
+      "partial": "部分验证",
+      "unverified": "未验证",
+      "conflict": "请核对详情"
+    },
+    "checking": "正在核查…",
+    "count": "{{total}} 项检查中通过 {{passed}} 项",
+    "showHow": "查看我们如何核查",
+    "dialogTitle": "我们如何核查",
+    "flightNote": "这些检查确认该航线和航空公司真实存在。在打开预订网站之前，价格仅为估算。",
+    "flightNoteLive": "这些检查确认该航线和航空公司真实存在。价格为来自 Google Flights 的实时票价。",
+    "numberNote": "已对照官方和政府来源核查。",
+    "unverifiedNote": "我们尚未能独立确认此项——预订或前往前请再次核实。",
+    "conflictNote": "各来源说法不一——依赖之前请核对详情。",
+    "independentNote": "每项检查均独立进行；仅凭 AI 检查绝不会将项目标记为已验证。",
+    "verifier": {
+      "link": "其官方网站",
+      "web_search": "独立网络搜索",
+      "ai_crosscheck": "AI 交叉核对",
+      "reference": "参考表",
+      "official_source": "官方来源",
+      "other": "检查"
+    }
+  },
   "feedback": {
     "trigger": "反馈",
     "triggerTitle": "提交反馈",

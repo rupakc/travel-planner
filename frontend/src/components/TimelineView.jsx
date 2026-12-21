@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, Info } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { fmtDate, fmtNumber } from '../i18n/format'
 import { scheduleDays, timeRange } from '../utils/schedule'
 import { useCoPilot } from '../context/CoPilotContext'
+import { dailyCarbonKg, dailyCarbonBasis, fmtCarbonKg } from '../utils/dailyCarbon'
 
 const usd = (n) => fmtNumber(n, { style: 'currency', currency: 'USD', minimumFractionDigits: 0, maximumFractionDigits: 2 })
 
@@ -104,7 +105,45 @@ function EmptySlot() {
   )
 }
 
-function DayCard({ dayData, weatherDay }) {
+/**
+ * "Est. daily carbon footprint ~N kg CO₂e" (#12), styled like the daily spend
+ * row: label + value + a bar (scaled to the trip's heaviest day), an
+ * "Estimate" tag and a toggle with how it was worked out (`carbon.basis`).
+ */
+function DailyCarbon({ dayData, maxKg }) {
+  const { t } = useTranslation('itinerary')
+  const [showBasis, setShowBasis] = useState(false)
+  const kg = dailyCarbonKg(dayData)
+  if (kg == null) return null
+  const basis = dailyCarbonBasis(dayData) || t('dailyCarbon.basisFallback')
+  const basisId = `daily-carbon-basis-${dayData.day_number ?? dayData.date}`
+  return (
+    <div data-testid="daily-carbon" className="px-3 pb-3">
+      <div className="flex items-center justify-between gap-2 text-xs text-gray-400 mb-1">
+        <span className="flex flex-wrap items-center gap-1 min-w-0">
+          <span>{t('dailyCarbon.label')}</span>
+          <span className="shrink-0 px-1 rounded border border-amber-200 bg-amber-50 text-amber-700 text-[10px] font-medium">{t('dailyCarbon.estimate')}</span>
+          <button type="button" data-tid="timeline.daily-carbon-basis" aria-expanded={showBasis} aria-controls={basisId}
+            aria-label={t('dailyCarbon.basis')} title={basis}
+            onClick={() => setShowBasis((v) => !v)}
+            className="shrink-0 p-1 -m-1 rounded-full text-gray-400 hover:text-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
+            <Info size={12} aria-hidden="true" />
+          </button>
+        </span>
+        <span data-testid="daily-carbon-value" className="font-medium text-gray-600 tabular-nums shrink-0">{t('dailyCarbon.value', { kg: fmtCarbonKg(kg) })}</span>
+      </div>
+      <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
+        <div
+          className="h-full bg-gradient-to-r from-emerald-400 to-emerald-500 rounded-full transition-all"
+          style={{ width: `${maxKg > 0 ? Math.min(100, (kg / maxKg) * 100) : 0}%` }}
+        />
+      </div>
+      {showBasis && <p id={basisId} className="mt-1 text-[11px] text-gray-500">{basis}</p>}
+    </div>
+  )
+}
+
+function DayCard({ dayData, weatherDay, maxCarbonKg }) {
   const { t } = useTranslation('itinerary')
   const [collapsed, setCollapsed] = useState(false)
   const wCode = weatherDay?.weather_code
@@ -193,6 +232,8 @@ function DayCard({ dayData, weatherDay }) {
               </div>
             </div>
           )}
+
+          <DailyCarbon dayData={dayData} maxKg={maxCarbonKg} />
         </div>
       )}
     </div>
@@ -209,6 +250,8 @@ export default function TimelineView({ itineraryData, weatherData }) {
     return m
   }, [weatherDays])
 
+  const maxCarbonKg = useMemo(() => Math.max(0, ...days.map((d) => dailyCarbonKg(d) ?? 0)), [days])
+
   if (!days.length) return null
 
   return (
@@ -218,6 +261,7 @@ export default function TimelineView({ itineraryData, weatherData }) {
           key={day.date || i}
           dayData={day}
           weatherDay={weatherMap.get(day.date)}
+          maxCarbonKg={maxCarbonKg}
           index={i}
         />
       ))}

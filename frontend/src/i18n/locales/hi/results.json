@@ -1,4 +1,33 @@
 {
+  "detailAbout": {
+    "summary": "हमने इसे क्यों चुना"
+  },
+  "weatherForecast": {
+    "tempUnit": "तापमान °C में",
+    "poorDay": "मौसम बाहरी योजनाओं को प्रभावित कर सकता है",
+    "rainMm": "{{mm}} मिमी",
+    "windKmh": "{{kmh}} किमी/घं",
+    "srHigh": "अधिकतम {{deg}}°C",
+    "srLow": "न्यूनतम {{deg}}°C",
+    "srRain": "बारिश {{amount}}",
+    "srChance": "बारिश की {{pct}}% संभावना",
+    "srWind": "हवा {{speed}}",
+    "unknownDay": "अज्ञात दिन",
+    "colDay": "दिन",
+    "colConditions": "मौसम",
+    "colLow": "न्यूनतम",
+    "colHigh": "अधिकतम",
+    "colRain": "बारिश",
+    "colWind": "हवा",
+    "listLabel": "दैनिक पूर्वानुमान",
+    "listLabelCity": "{{city}} का दैनिक पूर्वानुमान"
+  },
+  "flightLinks": {
+    "onProvider": "{{provider}} पर",
+    "bookOnAria": "{{provider}} पर बुक करें (नए टैब में खुलता है)",
+    "compareOn": "तुलना करें",
+    "compareOnAria": "{{provider}} पर तुलना करें (नए टैब में खुलता है)"
+  },
   "agents": {
     "flights": {
       "label": "फ़्लाइट",
@@ -565,6 +594,12 @@
       "little_known": "कम ज्ञात"
     }
   },
+  "itemHero": {
+    "illustration": "चित्रण",
+    "illustrationAria": "चित्रण — कोई फ़ोटो उपलब्ध नहीं",
+    "credit": "फ़ोटो: {{credit}}",
+    "photoAlt": "फ़ोटो"
+  },
   "detail": {
     "view": "विवरण देखें",
     "book": "बुक करें",
@@ -597,5 +632,35 @@
     "languages": "भाषाएं",
     "provider": "प्रदाता",
     "perNight": "{{price}}/रात"
+  },
+  "carbonPlanner": {
+    "title": "कार्बन प्लानर",
+    "subtitle": "यात्रा के हर हिस्से के लिए CO₂e लक्ष्य तय करें, फिर उसके अनुसार दोबारा योजना बनाएँ।",
+    "total": "पूरी यात्रा",
+    "reset": "रीसेट करें",
+    "delta": "अभी की तुलना में {{pct}}",
+    "atCurrent": "मौजूदा अनुमान",
+    "floor": "न्यूनतम व्यावहारिक ≈ {{kg}} kg",
+    "now": "अभी ≈ {{kg}} kg",
+    "range": "{{min}}–{{max}} kg",
+    "valueText": "{{name}}: {{kg}} kg CO₂e, मौजूदा अनुमान की तुलना में {{delta}}",
+    "announce": "{{name}} लक्ष्य {{kg}} kg CO₂e ({{delta}})",
+    "resetDone": "लक्ष्य मौजूदा अनुमान पर रीसेट हो गए",
+    "saves": "लगभग {{kg}} kg CO₂e की बचत",
+    "savesCar": "लगभग {{kg}} kg CO₂e की बचत, यानी औसत कार में {{km}} km न चलाने जितनी",
+    "replan": "यात्रा दोबारा प्लान करें",
+    "replanHint": "इन लक्ष्यों के साथ नई खोज चलाता है और कम कार्बन वाली उड़ानों, ठहरने की जगहों व गतिविधियों को प्राथमिकता देता है ({{band}} के रूप में दोबारा योजना)। आपके चयन रीसेट हो जाएँगे।",
+    "noChange": "लक्ष्य तय करने के लिए किसी स्लाइडर को मौजूदा अनुमान से नीचे करें।",
+    "estimateNote": "लक्ष्य और बचत अनुमान हैं: नई योजना इन्हें पाने की कोशिश करती है, पर गारंटी नहीं दे सकती।",
+    "band": {
+      "low": "कम कार्बन",
+      "balanced": "संतुलित",
+      "flexible": "लचीला"
+    },
+    "howTo": "यहाँ तक कैसे पहुँचें",
+    "leverSaving": "−{{kg}} kg",
+    "note": {
+      "hotel_country_average": "होटल कारक देश के औसत हैं, इसलिए दूसरा होटल चुनने से यह अनुमान कम नहीं होता।"
+    }
   }
 }

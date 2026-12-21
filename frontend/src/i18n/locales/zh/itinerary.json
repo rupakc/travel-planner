@@ -114,5 +114,20 @@
     "searched": "已搜索：",
     "sourceUnavailable": "{{name}}（不可用）",
     "sourceCount": "{{name}}（{{n}}）"
+  },
+  "tripMap": {
+    "aria": "你的行程站点地图",
+    "pinLabel": "第 {{n}} 站：{{name}}",
+    "directions": "路线",
+    "zoomIn": "放大",
+    "zoomOut": "缩小"
+  },
+  "dailyCarbon": {
+    "label": "每日碳足迹（估算）",
+    "value": "~{{kg}} kg CO₂e",
+    "est": "约 {{kg}} kg CO₂e（估算）",
+    "estimate": "估算",
+    "basis": "计算方式",
+    "basisFallback": "根据当天的交通、活动和住宿，使用官方排放系数估算。"
   }
 }

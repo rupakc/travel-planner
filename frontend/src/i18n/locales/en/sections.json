@@ -1,4 +1,31 @@
 {
+  "tripOptimization": {
+    "legend": "Fine-tune your trip",
+    "hint": "Pick the suggestions you like and we'll re-plan your itinerary around them.",
+    "selectAll": "Select all",
+    "selectNone": "Clear",
+    "noneSelected": "Select suggestions to re-plan with",
+    "selectedCount_one": "{{count}} suggestion selected",
+    "selectedCount_other": "{{count}} suggestions selected",
+    "cap": "Up to {{max}} suggestions per re-plan",
+    "replan_one": "Re-plan with {{count}} selected",
+    "replan_other": "Re-plan with {{count}} selected",
+    "replanning": "Re-planning your trip…",
+    "groupHigh": "Still needs your attention",
+    "group": {
+      "medium": "Worth a look",
+      "low": "Nice to have"
+    },
+    "unresolved": "Couldn't be fixed automatically",
+    "resolvedTitle": "Resolved automatically ({{count}})",
+    "resolvedBlurb": "We caught these high-risk issues and fixed them in your itinerary before you saw it.",
+    "fixedLabel": "Fixed:",
+    "fixedChip_one": "{{count}} high risk fixed",
+    "fixedChip_other": "{{count}} high risks fixed",
+    "iterations_one": "Refined in {{count}} round of adversarial review",
+    "iterations_other": "Refined in {{count}} rounds of adversarial review",
+    "allClear": "Nothing left to tweak — every high-risk issue has already been fixed."
+  },
   "clientItinerary": {
     "airport": "Airport",
     "arrive": "Arrive at {{dest}}, transfer to {{hotel}}",
