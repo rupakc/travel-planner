@@ -48,12 +48,37 @@ _VISA_BANDS: dict[str, tuple[int, int]] = {
 }
 
 
-def _clamp_score(value) -> int:
+def _clamp_score(value, default: int = 10) -> int:
     try:
         n = int(round(float(value)))
     except (TypeError, ValueError):
-        return 10
+        return default
     return max(0, min(_SUB_MAX, n))
+
+
+# cost_vs_budget defaults to 12 when the agent omits it, matching the static
+# scorer's no-budget default (static_results._cost_sub).
+_SCORE_DEFAULTS: dict[str, int] = {"cost_vs_budget": 12}
+
+
+def _normalize_visa_type(visa_type: str | None) -> str | None:
+    """Canonicalise a visa_type string before the band lookup so spacing /
+    casing / common synonyms don't silently skip the authoritative clamp."""
+    if not visa_type:
+        return None
+    t = visa_type.strip().lower().replace("_", "-").replace(" ", "-")
+    synonyms = {
+        "visafree": "visa-free",
+        "visa-waiver": "visa-free",
+        "visa-not-required": "visa-free",
+        "evisa": "e-visa",
+        "electronic-visa": "e-visa",
+        "voa": "visa-on-arrival",
+        "arrival-visa": "visa-on-arrival",
+        "visa-required-in-advance": "visa-required",
+        "visa-needed": "visa-required",
+    }
+    return synonyms.get(t, t)
 
 
 def _clean_text(value, limit: int) -> str | None:
@@ -94,7 +119,7 @@ class TravelEaseAgent(BaseAgent):
         req = visa.get("requirement") or {}
         if not isinstance(req, dict) or not req:
             return ("No authoritative visa data was available for this trip.", None)
-        visa_type = (req.get("visa_type") or "").strip().lower() or None
+        visa_type = _normalize_visa_type(req.get("visa_type"))
         parts: list[str] = []
         if req.get("visa_type"):
             parts.append(f"visa type: {req['visa_type']}")
@@ -176,7 +201,7 @@ class TravelEaseAgent(BaseAgent):
         for key in _CONFIDENCE_WEIGHTS:
             s = agent_subs.get(key) if isinstance(agent_subs, dict) else None
             s = s if isinstance(s, dict) else {}
-            score = _clamp_score(s.get("score"))
+            score = _clamp_score(s.get("score"), default=_SCORE_DEFAULTS.get(key, 10))
             if key == "visa_ease" and visa_clamp:
                 lo, hi = visa_clamp
                 score = max(lo, min(hi, score))
@@ -207,6 +232,15 @@ class TravelEaseAgent(BaseAgent):
         visa_type: str | None,
         baseline: dict | None,
     ) -> dict | None:
+        # Ordered agent entries + name index. Positional fallback (below) covers
+        # the common case where the model lightly reformats a destination name
+        # ("Tokyo" vs "Tokyo, Japan") — without it the whole agentic result would
+        # be silently discarded in favour of the static baseline.
+        agent_list: list[dict] = [
+            item.get("sub_scores") or {}
+            for item in (parsed.get("destinations") or [])
+            if isinstance(item, dict)
+        ]
         by_name: dict[str, dict] = {}
         for item in parsed.get("destinations") or []:
             if isinstance(item, dict) and item.get("destination"):
@@ -220,24 +254,42 @@ class TravelEaseAgent(BaseAgent):
             request.is_multi_city and request.destination_nights and stays
         )
 
+        # Positional match is trustworthy only when the agent returned exactly as
+        # many destinations as were requested (so index i lines up).
+        positional_ok = len(agent_list) == len(destinations)
+
         scored: list[tuple[dict, float]] = []
         unknown: list[str] = []
         # The structured visa_type describes a single destination, so the hard
         # authoritative clamp is applied only for a single-city trip; in a
         # multi-city trip each destination's visa_ease stays agent-grounded
         # (the prompt still feeds it the authoritative visa facts).
-        single_clamp = (
-            _VISA_BANDS.get(visa_type)
-            if (visa_type and not request.is_multi_city)
-            else None
-        )
+        single_clamp = None
+        if visa_type and not request.is_multi_city:
+            single_clamp = _VISA_BANDS.get(visa_type)
+            if single_clamp is None:
+                logger.warning(
+                    "travel_ease: visa_type %r did not map to an authoritative "
+                    "band — visa_ease left ungrounded",
+                    visa_type,
+                )
         for i, dest in enumerate(destinations):
             agent_subs = by_name.get(_norm(dest))
+            if not agent_subs and positional_ok and agent_list[i]:
+                agent_subs = agent_list[i]  # name reformatted — match by position
+                logger.info(
+                    "travel_ease: matched destination %r to agent output by "
+                    "position (name mismatch)",
+                    dest,
+                )
             clamp = single_clamp if i == 0 else None
             if agent_subs:
                 entry = self._entry(dest, agent_subs, clamp)
             elif _norm(dest) in baseline_by_name:
                 entry = baseline_by_name[_norm(dest)]  # graceful static fallback
+                logger.info(
+                    "travel_ease: no agent score for %r — kept static baseline", dest
+                )
             else:
                 unknown.append(dest)
                 continue

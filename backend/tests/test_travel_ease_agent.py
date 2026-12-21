@@ -199,6 +199,71 @@ async def test_scores_clamped_and_junk_text_cleaned():
 
 
 @pytest.mark.asyncio
+async def test_single_city_name_mismatch_uses_positional_match():
+    """Model reformats the name ("Tokyo" for "Tokyo, Japan") — the agentic
+    scores must still be used (positional), not silently reverted to static."""
+    agent = _agent()
+    payload = {
+        "destinations": [{"destination": "Tokyo", "sub_scores": _subs(safety=17)}]
+    }
+    agent.execute = AsyncMock(side_effect=[payload, payload])
+    out = await agent.run(_req(), visa={"requirement": {"visa_type": "visa-free"}})
+    assert out["destination"] == "Tokyo, Japan"  # requested name kept
+    assert out["sub_scores"]["safety"]["score"] == 17  # agent score, not static
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("vt", ["Visa Free", "visa_free", "VISA-FREE", "visafree"])
+async def test_visa_type_synonyms_and_spacing_still_clamp(vt):
+    agent = _agent()
+    draft = _draft("Tokyo, Japan", visa=3)
+    agent.execute = AsyncMock(side_effect=[draft, draft])
+    out = await agent.run(_req(), visa={"requirement": {"visa_type": vt}})
+    lo, hi = _VISA_BANDS["visa-free"]
+    assert lo <= out["sub_scores"]["visa_ease"]["score"] <= hi
+
+
+@pytest.mark.asyncio
+async def test_visa_error_dict_no_clamp_no_crash():
+    agent = _agent()
+    draft = _draft("Tokyo, Japan", visa=7)
+    agent.execute = AsyncMock(side_effect=[draft, draft])
+    out = await agent.run(_req(), visa={"error": "visa agent failed"})
+    assert out["sub_scores"]["visa_ease"]["score"] == 7  # ungrounded, not clamped
+
+
+@pytest.mark.asyncio
+async def test_no_budget_cost_defaults_to_12_when_omitted():
+    agent = _agent()
+    # Agent omits cost_vs_budget entirely
+    subs = _subs()
+    del subs["cost_vs_budget"]
+    payload = {"destinations": [{"destination": "Tokyo, Japan", "sub_scores": subs}]}
+    agent.execute = AsyncMock(side_effect=[payload, payload])
+    out = await agent.run(_req(budget_usd=None), visa={"requirement": None})
+    assert out["sub_scores"]["cost_vs_budget"]["score"] == 12
+
+
+@pytest.mark.asyncio
+async def test_unmatched_unknown_city_without_baseline_errors():
+    """Single-city unknown destination, agent output can't be matched by name
+    or position (count mismatch) and there's no static baseline → error, so the
+    orchestrator keeps the static (here: none) and never sends a broken score."""
+    agent = _agent()
+    # 2 agent entries for 1 requested dest → positional disabled; names differ;
+    # "Zzxqvv" is not in the static table → no baseline.
+    payload = {
+        "destinations": [
+            {"destination": "Aaa", "sub_scores": _subs()},
+            {"destination": "Bbb", "sub_scores": _subs()},
+        ]
+    }
+    agent.execute = AsyncMock(side_effect=[payload, payload])
+    out = await agent.run(_req(destination="Zzxqvv"), visa={"requirement": None})
+    assert out.get("error")
+
+
+@pytest.mark.asyncio
 async def test_missing_destination_falls_back_to_static_when_known():
     agent = _agent()
     multi = _req(

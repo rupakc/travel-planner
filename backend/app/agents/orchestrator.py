@@ -517,6 +517,9 @@ class TravelOrchestrator:
         # while before their first token — deadlines must absorb that.
         itinerary_timeout = 60
         deferred_timeout = 120
+        # travel_ease makes two serial model calls (draft + self-critique), so it
+        # gets a slightly larger budget than the single-call deferred agents.
+        travel_ease_timeout = 150
         stress_timeout = 90
         timer_start = asyncio.get_event_loop().time()
 
@@ -577,12 +580,12 @@ class TravelOrchestrator:
                 pricing_done = True
                 continue
 
-            if not travel_ease_done and elapsed > deferred_timeout:
+            if not travel_ease_done and elapsed > travel_ease_timeout:
                 if travel_ease_task:
                     travel_ease_task.cancel()
                 logger.warning(
                     "Travel ease agent timed out after %ds — keeping static score",
-                    deferred_timeout,
+                    travel_ease_timeout,
                 )
                 travel_ease_done = True
                 continue
