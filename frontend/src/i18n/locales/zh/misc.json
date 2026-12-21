@@ -81,7 +81,8 @@
     "officialSite": "官方网站",
     "foundOnline": "网上已找到",
     "foundOnlineTitle": "此条目已按名称在网上找到",
-    "gaveUp": "链接检查未完成——预订前请自行核实。"
+    "gaveUp": "链接检查未完成——预订前请自行核实。",
+    "confidence": "置信度：{{score}}"
   },
   "fromLink": {
     "chip": "来自你的链接",

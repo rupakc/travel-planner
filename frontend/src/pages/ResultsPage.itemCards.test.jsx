@@ -39,7 +39,7 @@ afterEach(() => {
 })
 const render = (ui) => act(() => root.render(ui))
 const chips = () => [...container.querySelectorAll('[data-tid="results.item.verified"]')]
-const heroes = () => container.querySelectorAll('[data-testid="item-hero"], [data-testid="item-hero-illustration"]')
+const heroes = () => container.querySelectorAll('[data-testid="item-hero"]')
 const dialog = () => document.body.querySelector('[role="dialog"][aria-modal="true"]')
 const props = { selections: { activities: [], places_to_see: [], events: [], hotel: null, flight: null, walking_tours: [] }, onSelect: () => {} }
 
@@ -48,23 +48,24 @@ describe('result cards: hero + per-item verification', () => {
     ['activity', (items) => <ActivitiesSection data={{ results: items }} {...props} destination="Lisbon" />, { name: 'Tram 28', category: 'culture', description: 'd' }],
     ['place', (items) => <PlacesToSeeSection data={{ results: items }} {...props} destination="Lisbon" />, { name: 'Belem Tower', description: 'd' }],
     ['event', (items) => <EventsSection data={{ results: items }} {...props} destination="Lisbon" />, { name: 'Fado Night', category: 'music', description: 'd' }],
-  ])('%s cards show a hero and the item chip (verified + unverified)', (_k, make, base) => {
+  ])('%s cards show a real-image hero and NO per-item verification chip (item 1 & 2)', (_k, make, base) => {
     render(make([{ ...base, verification: VER, image: IMG }, { ...base, name: `${base.name} 2`, verification: { status: 'unverified', passed: 0, total: 2, verifiers: [] } }]))
-    expect(heroes().length).toBe(2)
+    // Only the item with a real image shows a hero; the imageless one shows none.
+    expect(heroes().length).toBe(1)
     expect(container.querySelector('[data-testid="item-hero"] img').getAttribute('src')).toBe(IMG.url)
-    expect(chips().map((c) => c.textContent)).toEqual(['Verified', 'Unverified'])
+    // Verification now lives only in the section header, never per line item.
+    expect(chips()).toHaveLength(0)
   })
 
   it.each([
     ['activity', (items) => <ActivitiesSection data={{ results: items }} {...props} />, { name: 'A', category: 'food', description: 'd' }],
     ['place', (items) => <PlacesToSeeSection data={{ results: items }} {...props} />, { name: 'P', description: 'd' }],
     ['event', (items) => <EventsSection data={{ results: items }} {...props} />, { name: 'E', category: 'music', description: 'd' }],
-  ])('%s cards from an older backend (no verification/image) show no chip and a labelled illustration', (_k, make, base) => {
+  ])('%s cards without a real image render no hero and no chip (item 1: no placeholders/illustrations)', (_k, make, base) => {
     render(make([base]))
     expect(chips()).toHaveLength(0)
-    const ill = container.querySelector('[data-testid="item-hero-illustration"]')
-    expect(ill).not.toBeNull()
-    expect(ill.getAttribute('role')).toBe('img')
+    expect(heroes()).toHaveLength(0)
+    expect(container.querySelector('[data-testid="item-hero-illustration"]')).toBeNull()
   })
 
   it('hotel cards get a hero', () => {
@@ -85,7 +86,7 @@ describe('result cards: hero + per-item verification', () => {
       ],
     }
     render(<FlightsSection data={{ results: [f] }} {...props} onLayover={() => {}} />)
-    expect(chips().map((c) => c.textContent)).toEqual(['Verified'])
+    expect(chips()).toHaveLength(0)
     act(() => container.querySelector('[data-tid="results.flight.details"]').click())
     const links = [...dialog().querySelectorAll('[data-tid="modal.booking-link"]')].map((a) => a.getAttribute('data-provider'))
     expect(links).toEqual(['google_flights', 'skyscanner', 'kayak'])
@@ -149,7 +150,7 @@ describe('Logistics & Wallet trust badges (#13)', () => {
     expect(container.querySelector('[data-tid="verification.badge"]')).toBeNull()
   })
 
-  it('emergency numbers carry per-number checks when verified_by is present', () => {
+  it('emergency numbers no longer carry per-number chips (item 2: header-only)', () => {
     const data = {
       emergency_numbers: { police: '112', ambulance: '112', fire: '112' },
       verified_by: {
@@ -158,15 +159,8 @@ describe('Logistics & Wallet trust badges (#13)', () => {
       },
     }
     render(<EmergencyCardSection data={data} status="done" />)
-    const badge = (k) => container.querySelector(`[data-testid="emergency-number-${k}"] [data-tid="results.item.verified"]`)
-    expect(badge('police').getAttribute('data-status')).toBe('verified')
-    expect(badge('ambulance').getAttribute('data-status')).toBe('partial')
-    expect(badge('fire')).toBeNull()
-    expect(badge('tourist_police')).toBeNull() // no number → no badge
-  })
-
-  it('emergency card from an older backend renders no number badges', () => {
-    render(<EmergencyCardSection data={{ emergency_numbers: { police: '112' } }} status="done" />)
+    // The numbers still render; verification moved entirely to the section header.
+    expect(container.querySelector('[data-testid="emergency-number-police"]')).not.toBeNull()
     expect(chips()).toHaveLength(0)
   })
 })

@@ -79,8 +79,11 @@ logger = logging.getLogger(__name__)
 SECTIONS = ("flights", "activities", "places_to_see", "events")
 
 DEFAULT_BUDGET_S = 20.0
-MAX_UNITS = 16  # items (flights: distinct routes) checked per section
-CONCURRENCY = 4  # parallel units per section
+# Every listed line item is verified, not a subset (CONTRACTS batch-4 item 2):
+# the cap is only a hard ceiling against a pathological result set — real
+# sections carry far fewer items, and the time budget still bounds the work.
+MAX_UNITS = 48  # items (flights: distinct routes) checked per section
+CONCURRENCY = 6  # parallel units per section
 _SEARCH_SHARE = 0.6  # of the budget for link + search; the rest is the AI
 _MAX_AI_SNIPPETS = 4
 
@@ -1032,9 +1035,17 @@ async def _run(section: str, data: dict, request, deps: Deps, budget_s: float) -
         )
 
     shown = [i for i in lists[0] if isinstance(i, dict)]
+
+    def _count(status: str) -> int:
+        return sum(1 for i in shown if i["verification"]["status"] == status)
+
     out["item_verification"] = {
         "checked": sum(1 for i in shown if i["verification"]["total"]),
-        "verified": sum(1 for i in shown if i["verification"]["status"] == "verified"),
+        "verified": _count("verified"),
+        # Per-item pass/partial/fail tallies so the section verification
+        # (services/verification.py) can turn them into a confidence number.
+        "partial": _count("partial"),
+        "unverified": _count("unverified"),
         "removed": removed,
         "complete": all(u.complete for u in units.values()),
     }

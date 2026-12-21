@@ -265,6 +265,34 @@ def test_legacy_emergency_label_unchanged_without_verified_by():
     assert v["summary"] == "Emergency numbers match our reference table."
 
 
+# ── confidence (0.0–1.0, from the per-number tallies) ─────────────────────
+
+
+def test_emergency_confidence_full_vs_single_source():
+    verified = _run(ev.verify_emergency, _card(), _search({"emergency": [NPA]}))
+    assert verified["verification"]["level"] == "verified"
+    assert verified["verification"]["confidence"] == 1.0
+    ev.clear_cache()  # the two sub-cases reuse the same search query
+    # every number confirmed by one source only → partial, half-weight each
+    partial = _run(
+        ev.verify_emergency, _card(), _search({"emergency": RuntimeError("down")})
+    )
+    assert partial["verification"]["level"] == "partial"
+    assert partial["verification"]["confidence"] == 0.5
+
+
+def test_emergency_confidence_conflict_is_agreeing_fraction():
+    out = _run(
+        ev.verify_emergency,
+        _card(police="911", ambulance="119", fire="119"),
+        _search({"emergency": [NPA]}),
+    )
+    sec = out["verification"]
+    assert sec["level"] == "conflict"
+    # ambulance + fire agree (pass), police conflicts (fail) → 2 of 3
+    assert sec["confidence"] == 0.67
+
+
 # ── visa ─────────────────────────────────────────────────────────────────
 
 MOFA = _hit(
@@ -305,6 +333,20 @@ def test_visa_one_source_is_partial():
     out = _run(ev.verify_visa, _visa(), _search({"visa requirements": []}))
     assert out["visa_type_verification"]["status"] == "partial"
     assert out["verification"]["level"] == "partial"
+    assert out["verification"]["confidence"] == 0.5
+
+
+def test_visa_confidence_verified_and_conflict():
+    ok = _run(ev.verify_visa, _visa(), _search({"visa requirements": [MOFA]}))
+    assert ok["verification"]["level"] == "verified"
+    assert ok["verification"]["confidence"] == 1.0
+    ev.clear_cache()  # the two sub-cases reuse the same search query
+    bad = _run(
+        ev.verify_visa, _visa("visa-required"), _search({"visa requirements": [MOFA]})
+    )
+    assert bad["verification"]["level"] == "conflict"
+    # one source disagrees (reference), one matches → agreeing fraction 0.5
+    assert bad["verification"]["confidence"] == 0.5
 
 
 def test_visa_crawler_official_entry_counts_and_wins():

@@ -64,7 +64,12 @@
       "afternoon": "afternoon",
       "evening": "evening"
     },
-    "factAi": "AI-suggested, not verified"
+    "factAi": "AI-suggested, not verified",
+    "edit": {
+      "activity": "Activity",
+      "note": "Note",
+      "notePlaceholder": "Add a note…"
+    }
   },
   "export": {
     "calendar": "Add to calendar",

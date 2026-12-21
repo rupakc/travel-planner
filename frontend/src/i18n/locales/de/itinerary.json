@@ -47,7 +47,9 @@
     "reset": "Reiseverlauf auf die ursprüngliche Reihenfolge zurückgesetzt",
     "moved": "{{name}} nach {{position}} verschoben{{swap}}",
     "removed": "{{name}} von Tag {{day}} entfernt",
-    "restored": "{{name}} wiederhergestellt"
+    "restored": "{{name}} wiederhergestellt",
+    "addedAll": "Die gesamte Reiseroute wurde zu deinem Plan hinzugefügt",
+    "addedDay": "Tag {{day}} wurde zu deinem Plan hinzugefügt"
   },
   "menu": {
     "removeFromDay": "Vom Tag entfernen",
@@ -80,7 +82,9 @@
     "addNote": "Notiz zu {{name}} hinzufügen",
     "move": "{{name}} verschieben",
     "removeFromPlan": "{{name}} aus dem Plan entfernen",
-    "addToPlan": "{{name}} zum Plan hinzufügen"
+    "addToPlan": "{{name}} zum Plan hinzufügen",
+    "addAll": "Die gesamte Reiseroute zu deinem Plan hinzufügen",
+    "addDay": "Tag {{day}} zu deinem Plan hinzufügen"
   },
   "transit": {
     "walk": "{{minutes}} Min. zu Fuß",
@@ -133,5 +137,8 @@
     "estimate": "Schätzung",
     "basis": "Wie das berechnet wird",
     "basisFallback": "Geschätzt aus den Wegen, Aktivitäten und der Unterkunft des Tages mit offiziellen Emissionsfaktoren."
-  }
+  },
+  "addAll": "Alles zum Plan hinzufügen",
+  "addDay": "Tag hinzufügen",
+  "added": "Hinzugefügt"
 }

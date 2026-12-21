@@ -64,6 +64,9 @@ def client_config(response: Response) -> dict:
             "carbon_appetite": True,
             "carbon_replan": True,
             "optimization_replan": True,
+            # Catchy auto plan name, POST /plan-name (always available: the
+            # route has a deterministic non-AI fallback).
+            "plan_namer": True,
         },
         # Price alerts 2.0 discovery block (additive; docs/Alerts-API.md).
         # Self-contained so a client can render the full Alerts UI for all

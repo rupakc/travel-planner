@@ -5,8 +5,6 @@ import {
   X, Plane, Hotel, MapPin, Footprints, PartyPopper, Package,
   ExternalLink, Check, Plus, Dot,
 } from 'lucide-react'
-import ItemHero from './items/ItemHero'
-import ItemVerifiedBadge from './items/ItemVerifiedBadge'
 
 // Accent → literal Tailwind classes. Built as a static map (never a dynamic
 // `bg-${accent}-50` string) so Tailwind's JIT keeps every class. Any unknown
@@ -119,7 +117,6 @@ export default function ItemDetailModal({ open, content, isSelected, onAddToPlan
   const {
     title, subtitle, kind, accent, rows = [],
     bookingUrl, bookingLabel,
-    hero, verification, verificationKind, liveFare,
   } = content
 
   const theme = ACCENTS[accent] || ACCENTS.teal
@@ -149,14 +146,7 @@ export default function ItemDetailModal({ open, content, isSelected, onAddToPlan
         tabIndex={-1}
         className="relative w-full sm:max-w-lg bg-white dark:bg-gray-900 rounded-t-2xl sm:rounded-2xl shadow-2xl max-h-[88vh] sm:max-h-[85vh] flex flex-col overflow-hidden focus:outline-none"
       >
-        {/* Hero (photo or labelled illustration) — fixed aspect, never shifts layout */}
-        {hero?.item && (
-          <div className="shrink-0 [@media(max-height:560px)]:hidden" data-testid="item-modal-hero">
-            <ItemHero item={hero.item} category={hero.category} destination={hero.destination} size="modal" />
-          </div>
-        )}
-
-        {/* Header */}
+        {/* Header (batch 4 item 1(i): the detail modal is image-free) */}
         <div className={`shrink-0 px-5 py-4 ${theme.tint} border-b border-gray-200 dark:border-gray-700`}>
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
@@ -165,7 +155,6 @@ export default function ItemDetailModal({ open, content, isSelected, onAddToPlan
                   <KindIcon size={12} aria-hidden="true" />
                   {t(`enum.kind.${kind}`, { defaultValue: kind || '' })}
                 </span>
-                <ItemVerifiedBadge verification={verification} kind={verificationKind} liveFare={!!liveFare} subject={title} />
               </div>
               <h2 id={titleId} className="mt-1.5 text-lg font-bold text-gray-900 dark:text-gray-50 leading-snug break-words">
                 {title}

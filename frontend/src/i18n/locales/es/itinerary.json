@@ -49,7 +49,9 @@
     "reset": "Itinerario restablecido al orden original",
     "moved": "{{name}} movido a {{position}}{{swap}}",
     "removed": "{{name}} eliminado del día {{day}}",
-    "restored": "{{name}} restaurado"
+    "restored": "{{name}} restaurado",
+    "addedAll": "Se añadió todo el itinerario a tu plan",
+    "addedDay": "Se añadió el día {{day}} a tu plan"
   },
   "menu": {
     "removeFromDay": "Quitar del día",
@@ -82,7 +84,9 @@
     "addNote": "Añadir nota a {{name}}",
     "move": "Mover {{name}}",
     "removeFromPlan": "Quitar {{name}} del plan",
-    "addToPlan": "Añadir {{name}} al plan"
+    "addToPlan": "Añadir {{name}} al plan",
+    "addAll": "Añadir todo el itinerario a tu plan",
+    "addDay": "Añadir el día {{day}} a tu plan"
   },
   "transit": {
     "walk": "{{minutes}} min a pie",
@@ -137,5 +141,8 @@
     "estimate": "Estimación",
     "basis": "Cómo se calcula",
     "basisFallback": "Estimada a partir de los desplazamientos, actividades y alojamiento del día con factores de emisión oficiales."
-  }
+  },
+  "addAll": "Añadir todo al plan",
+  "addDay": "Añadir día",
+  "added": "Añadido"
 }

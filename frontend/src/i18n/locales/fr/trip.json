@@ -47,6 +47,10 @@
     "planItHint": "Trouvez vols, hébergements et activités à {{destination}}.",
     "planItHintNoPlace": "Trouvez vols, hébergements et activités.",
     "loadFailed": "Impossible de charger le plan pour le moment.",
-    "retry": "Réessayer"
+    "retry": "Réessayer",
+    "edit": "Modifier le plan",
+    "editDone": "Terminer la modification",
+    "editHint": "Supprimez n'importe quel élément, renommez le plan ou modifiez les activités et notes de l'itinéraire. Enregistrez une fois terminé.",
+    "editReadHint": "Modifiez vos vols, hébergements, activités, itinéraire et plus encore."
   }
 }

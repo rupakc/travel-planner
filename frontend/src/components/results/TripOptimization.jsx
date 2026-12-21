@@ -179,7 +179,7 @@ function ResolvedPanel({ mitigated, iterations }) {
   )
 }
 
-function SelectableFindings({ entries, selectable, onReplan }) {
+function SelectableFindings({ entries, selectable, onReplan, onPendingChange }) {
   const { t } = useTranslation('sections')
   const legendId = useId()
   const [picked, setPicked] = useState(() => new Set())
@@ -204,6 +204,12 @@ function SelectableFindings({ entries, selectable, onReplan }) {
 
   const selected = entries.filter((e) => picked.has(e.key))
   const atCap = selected.length >= MAX_OPTIMIZATIONS
+  // Item 4: report the selected optimizations to the page so any Re-plan button
+  // re-plans with them, even if the user triggers the re-plan from elsewhere.
+  const pickedKey = [...picked].join('\u0000')
+  useEffect(() => {
+    if (onPendingChange) onPendingChange(optimizationsPatch(selected))
+  }, [onPendingChange, pickedKey, selected])
   const toggle = (key) => setPicked((prev) => {
     const next = new Set(prev)
     if (next.has(key)) next.delete(key)
@@ -317,7 +323,7 @@ function SelectableFindings({ entries, selectable, onReplan }) {
  */
 export function StressTestSection({
   data: original, layoutMoved = false, recheck = null, rechecking = false, recheckError = null, onRecheck,
-  onReplan = null, replanEnabled,
+  onReplan = null, replanEnabled, onPendingChange = null,
 }) {
   const { t } = useTranslation('sections')
   const { config } = useClientConfig()
@@ -389,7 +395,7 @@ export function StressTestSection({
           {mitigated.length > 0 ? t('tripOptimization.allClear') : t('stress.none')}
         </p>
       ) : (
-        <SelectableFindings entries={entries} selectable={selectable} onReplan={onReplan} />
+        <SelectableFindings entries={entries} selectable={selectable} onReplan={onReplan} onPendingChange={onPendingChange} />
       ))}
     </div>
   )

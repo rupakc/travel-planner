@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Calendar, ChevronDown } from 'lucide-react'
 import TimelineView from '../TimelineView'
 import TripMap from '../TripMap'
+import SectionFooter from '../SectionFooter'
 
 // Itinerary Studio (Workspace v2, Itinerary tab): the interactive route map first,
 // then the day-by-day timeline below it (never side-by-side). The timeline's daily
@@ -10,7 +11,10 @@ import TripMap from '../TripMap'
 // cards (same header, accent and chevron) and is closed by default. The map sits in
 // its own stacking context (relative z-0 isolate) so its Leaflet panes/controls never
 // paint over the sections below it on scroll.
-export default function ItineraryStudio({ itineraryData, weatherData, searchData, stressTest = null }) {
+export default function ItineraryStudio({
+  itineraryData, weatherData, searchData, stressTest = null,
+  itineraryEdits, onAddItineraryAll, onAddItineraryDay, onUndoItineraryAll, onAddItinerarySlot, selectedSlotKeys,
+}) {
   const { t } = useTranslation('results')
   const [open, setOpen] = useState(false)
   const days = itineraryData?.days || []
@@ -50,7 +54,16 @@ export default function ItineraryStudio({ itineraryData, weatherData, searchData
         </div>
         {open && (
           <div id={bodyId} className="min-w-0">
-            <TimelineView itineraryData={itineraryData} weatherData={weatherData} searchData={searchData} />
+            <TimelineView itineraryData={itineraryData} weatherData={weatherData} searchData={searchData}
+              itineraryEdits={itineraryEdits} selectedSlotKeys={selectedSlotKeys}
+              onAddItineraryAll={onAddItineraryAll} onAddItineraryDay={onAddItineraryDay}
+              onUndoItineraryAll={onUndoItineraryAll} onAddItinerarySlot={onAddItinerarySlot} />
+            <div className="px-4 pb-4">
+              <SectionFooter
+                onCollapse={() => setOpen(false)}
+                onScrollTop={() => document.getElementById('section-itinerary_studio')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                tidPrefix="itinerary.studio" />
+            </div>
           </div>
         )}
       </div>

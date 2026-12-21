@@ -47,6 +47,10 @@
     "planItHint": "Find flights, stays and things to do in {{destination}}.",
     "planItHintNoPlace": "Find flights, stays and things to do.",
     "loadFailed": "Couldn't load the plan right now.",
-    "retry": "Retry"
+    "retry": "Retry",
+    "edit": "Edit plan",
+    "editDone": "Done editing",
+    "editHint": "Remove any item, rename the plan, or edit itinerary activities and notes. Save when you're done.",
+    "editReadHint": "Edit your flights, stays, activities, itinerary and more."
   }
 }

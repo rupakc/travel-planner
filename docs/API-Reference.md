@@ -24,7 +24,7 @@ Endpoints that call the AI agents are rate-limited per caller (the signed-in use
 | import | `POST /api/import/extract`, `POST /api/import/booking`, `POST /api/import/resolve-place` | 20 |
 | tripadvisor | `POST /api/tripadvisor/attractions` (signed-in only; not an AI route) | 10 |
 | carbon | `POST /api/carbon/trip` (pure computation, anonymous-friendly; not an AI route) | 120 |
-| light_ai | `POST /api/flights`, `/hotels`, `/activities` and their `/filtered` variants, `/flights/fare-calendar`, `/visa`, `/sim`, `/tips`, `/getting-around`, `/forex`, `/itinerary`, `/events`, `/place-facts`, `/walking-tours`, `/layover`, `/stress-test`, `/nearby`, `/live-check`, `/fare-watches` (create), `/fare-watches/{id}/check`, `/price-watches` (create), `/price-watches/{id}/check`, `PUT /auth/email` | 60 |
+| light_ai | `POST /api/flights`, `/hotels`, `/activities` and their `/filtered` variants, `/flights/fare-calendar`, `/visa`, `/sim`, `/tips`, `/getting-around`, `/forex`, `/itinerary`, `/events`, `/place-facts`, `/plan-name`, `/walking-tours`, `/layover`, `/stress-test`, `/nearby`, `/live-check`, `/fare-watches` (create), `/fare-watches/{id}/check`, `/price-watches` (create), `/price-watches/{id}/check`, `PUT /auth/email` | 60 |
 
 Each bucket is counted separately, with one exception: a chat turn that starts a full trip plan (including a refinement that rebuilds the itinerary) also takes one token from the caller's **search** bucket, so searches and chat-planned trips share one budget; over it, the already-open chat stream answers with a friendly `delta` saying roughly how many minutes to wait, then `done` (no `429`, no `error`). Over the limit the API answers `429 Too Many Requests` with a `Retry-After` header (seconds) and:
 
@@ -100,6 +100,7 @@ Limits are configurable (see [Configuration](Configuration.md#rate-limits)). The
 | DELETE | `/api/recent-searches/{id}` | user | Remove one (`204`, or `404`) |
 | GET, DELETE | `/api/taste-profile` | user | Learned taste profile; reset it |
 | GET | `/api/airports/search?q=&limit=` | none | Airport and place typeahead |
+| GET | `/api/airports/resolve?codes=NYC,TYO` | none | Resolve airport/metro codes to `{code, city, country}` (city names in place of codes; `max-age=86400`, ≤ 25 codes, unknown omitted) — batch-4 #6 |
 | GET | `/api/nationalities/search?q=&limit=` | none | Nationality typeahead |
 | POST | `/api/flights`, `/api/flights/filtered` | optional | Flights agent; with filters |
 | POST | `/api/flights/fare-calendar` | user | Cheapest live fare for departure ±3 days |
@@ -109,6 +110,7 @@ Limits are configurable (see [Configuration](Configuration.md#rate-limits)). The
 | POST | `/api/itinerary` | optional | Itinerary agent |
 | POST | `/api/events` | optional | Events agent (no frontend caller) |
 | POST | `/api/place-facts` | optional | Place facts: crawler facts with sources, AI-suggested facts for empty groups ([Place Facts](Place-Facts.md)) |
+| POST | `/api/plan-name` | optional | Catchy, code-free auto plan name from the trip (light_ai, deterministic fallback; `features.plan_namer`) — batch-4 #7 |
 | POST | `/api/walking-tours` | optional | Crawled free walking tours |
 | POST | `/api/layover` | optional | Layover mini-plan |
 | POST | `/api/stress-test` | optional | Audit an itinerary |

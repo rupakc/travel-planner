@@ -347,5 +347,9 @@
       "transfer": "接送",
       "other": "预订"
     }
+  },
+  "sectionFooter": {
+    "collapse": "收起此部分",
+    "top": "回到顶部"
   }
 }

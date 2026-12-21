@@ -129,5 +129,54 @@ describe('TimelineView', () => {
         .toContain('official emission factors')
     })
   })
+
+  describe('add to My Plan (all / day / slot)', () => {
+    const ITIN2 = { days: [
+      { day_number: 1, date: '2027-05-01', slots: [
+        { key: '1-morning', time_of_day: 'morning', activity: 'Castle' },
+        { key: '1-afternoon', time_of_day: 'afternoon', activity: 'Museum' },
+      ] },
+      { day_number: 2, date: '2027-05-02', slots: [
+        { key: '2-morning', time_of_day: 'morning', activity: 'Beach' },
+      ] },
+    ] }
+    const tid = (name) => container.querySelector(`[data-tid="${name}"]`)
+    const tids = (name) => [...container.querySelectorAll(`[data-tid="${name}"]`)]
+    const clk = (el) => act(() => el.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+
+    it('renders no plan controls without the callbacks', () => {
+      act(() => root.render(<TimelineView itineraryData={ITIN2} />))
+      expect(tid('itinerary.addAll')).toBeNull()
+      expect(tid('itinerary.addDay')).toBeNull()
+      expect(tid('itinerary.plan')).toBeNull()
+    })
+
+    it('adds the whole itinerary, a single day, and one slot', () => {
+      const onAddItineraryAll = vi.fn()
+      const onAddItineraryDay = vi.fn()
+      const onAddItinerarySlot = vi.fn()
+      act(() => root.render(<TimelineView itineraryData={ITIN2}
+        onAddItineraryAll={onAddItineraryAll} onAddItineraryDay={onAddItineraryDay}
+        onAddItinerarySlot={onAddItinerarySlot} selectedSlotKeys={new Set()} />))
+      clk(tid('itinerary.addAll'))
+      expect(onAddItineraryAll.mock.calls[0][0].map((s) => s.key)).toEqual(['1-morning', '1-afternoon', '2-morning'])
+      const days = tids('itinerary.addDay')
+      expect(days).toHaveLength(2)
+      clk(days[1])
+      expect(onAddItineraryDay.mock.calls[0][0]).toBe(1)
+      expect(onAddItineraryDay.mock.calls[0][1].map((s) => s.key)).toEqual(['2-morning'])
+      clk(tid('itinerary.plan'))
+      expect(onAddItinerarySlot.mock.calls[0][0].key).toBe('1-morning')
+    })
+
+    it('reflects the Added state from selectedSlotKeys', () => {
+      act(() => root.render(<TimelineView itineraryData={ITIN2}
+        onAddItineraryAll={vi.fn()} onAddItineraryDay={vi.fn()}
+        selectedSlotKeys={new Set(['1-morning', '1-afternoon', '2-morning'])} />))
+      expect(tid('itinerary.addAll').disabled).toBe(true)
+      expect(tid('itinerary.addAll').textContent.trim()).toBe('Added')
+      expect(tids('itinerary.addDay').every((b) => b.disabled)).toBe(true)
+    })
+  })
 })
 

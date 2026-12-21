@@ -113,6 +113,9 @@ export function VerificationPopover({ id, verification, anchorRef, onClose, onDi
       style={placement(rect, window.innerWidth, window.innerHeight)}
       className={`${zClass} overflow-y-auto bg-white border border-gray-200 rounded-lg shadow-lg p-3 text-left text-xs text-gray-700 focus:outline-none`}>
       <p className="font-semibold text-sm text-gray-900">{verification.label}</p>
+      {typeof verification.confidence === 'number' && verification.confidence > 0 && verification.confidence < 1 && (
+        <p className="mt-0.5 text-[11px] font-medium text-gray-500">{t('verification.confidence', { score: verification.confidence.toFixed(2) })}</p>
+      )}
       {verification.summary && <p className="mt-1 text-gray-600">{verification.summary}</p>}
       {checks.length > 0 && (
         <ul className="mt-2 space-y-2">

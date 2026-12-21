@@ -82,7 +82,8 @@
     "officialSite": "Official site",
     "foundOnline": "Found online",
     "foundOnlineTitle": "This listing was found online by name",
-    "gaveUp": "Link checks did not finish — verify before booking."
+    "gaveUp": "Link checks did not finish — verify before booking.",
+    "confidence": "Confidence: {{score}}"
   },
   "fromLink": {
     "chip": "From your link",

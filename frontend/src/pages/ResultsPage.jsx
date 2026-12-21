@@ -15,7 +15,7 @@ import {
   Package, Wallet, Leaf
 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
-import { streamSearch, searchFlightsFiltered, searchHotelsFiltered, searchActivitiesFiltered, saveRecentSearch, recheckStressTest, getSerpapiConfigured } from '../services/api'
+import { streamSearch, searchFlightsFiltered, searchHotelsFiltered, searchActivitiesFiltered, saveRecentSearch, recheckStressTest, getSerpapiConfigured, generatePlanNameRemote } from '../services/api'
 import { useAuth } from '../context/AuthContext'
 import { useSearchData } from '../context/SearchDataContext'
 import { generatePlanName, computePlanCost, getBudgetStatus, countSelections, sameFlight, EMPTY_SELECTIONS } from '../utils/planHelpers'
@@ -33,7 +33,9 @@ import WalkingToursSection, { WalkingTourPlanRow } from '../components/WalkingTo
 import PlaceFactsSection, { hasPlaceFacts, SelectedFact } from '../components/PlaceFactsSection'
 import ItemDetailModal from '../components/ItemDetailModal'
 import ItemHero from '../components/items/ItemHero'
-import ItemVerifiedBadge, { numberVerification } from '../components/items/ItemVerifiedBadge'
+import SectionFooter from '../components/SectionFooter'
+import { useAirportCities } from '../hooks/useAirportCities'
+import { mergeSlots, removeSlotsByKey } from '../utils/itineraryPlan'
 import { WeatherSection, WeatherAdvice } from '../components/results/WeatherForecast'
 import { FlightBookButton, FlightCompareLinks } from '../components/results/FlightBookLinks'
 import EmissionsChip from '../components/EmissionsChip'
@@ -210,6 +212,10 @@ export function SectionHeader({ agent, status, isOpen, onToggle, actions, verifi
 // carbon) so it matches the agent section accordions (Trip Health Check & co.):
 // same accent header, chevron, data-tid toggle and closed-by-default behaviour.
 // The embedded child renders without its own card chrome or title.
+// Scroll a section's card back to the top of the viewport (item 5 "Back to top").
+export const scrollSectionToTop = (id) =>
+  document.getElementById(`section-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+
 export function CollapsibleCard({ id, title, Icon, color = 'indigo', tid, isOpen, onToggle, children }) {
   const acc = SECTION_ACCENT[color] || SECTION_ACCENT.indigo
   const bodyId = `section-body-${id}`
@@ -229,7 +235,14 @@ export function CollapsibleCard({ id, title, Icon, color = 'indigo', tid, isOpen
         </h2>
         <ChevronDown size={16} aria-hidden="true" className={`text-slate-400 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
       </div>
-      {isOpen && <div id={bodyId}>{children}</div>}
+      {isOpen && (
+        <div id={bodyId}>
+          {children}
+          <div className="px-4 pb-4">
+            <SectionFooter onCollapse={onToggle} onScrollTop={() => scrollSectionToTop(id)} tidPrefix={tid ? tid.replace(/\.toggle$/, '') : `section.${id}`} />
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -718,7 +731,6 @@ function FlightResults({ data, selections, onSelect, onLayover, budget = null, h
                   </span>
                   {f.source && <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-sky-50 text-sky-600 border border-sky-200">{f.source.replace(/_/g,' ')}</span>}
                   <EmissionsChip emissions={f.emissions} />
-                  <ItemVerifiedBadge verification={f.verification} kind="flight" liveFare={f.live_fare === true} subject={f.outbound?.airline} />
                 </div>
                 <div className="text-right">
                   <p className="text-lg font-bold text-teal-700">{f.price_usd ? `$${fmtNumber(f.price_usd)}` : '—'}</p>
@@ -1194,7 +1206,6 @@ export function ActivitiesSection({ data, selections, onSelect, weatherData, bud
               <span className="flex flex-wrap items-start gap-1.5">
                 <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${catColors[a.category] || catColors.general}`}>{a.category}</span>
                 {a.from_link && <FromLinkChip quote={a.link_quote} note={a.verification_note} />}
-                <ItemVerifiedBadge verification={a.verification} subject={a.name} />
               </span>
               <div className="flex items-center gap-2">
                 {a.similarity_score && !a.from_link && <span className="text-xs text-gray-400">{t('activities.match', { percent: Math.round(a.similarity_score*100) })}</span>}
@@ -1263,7 +1274,6 @@ export function PlacesToSeeSection({ data, selections, onSelect, weatherData, de
                 <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${catColors[place.category] || catColors.Landmark}`}>
                   {place.category || t('places.landmark')}
                 </span>
-                <ItemVerifiedBadge verification={place.verification} subject={place.name} />
               </span>
               <div className="flex items-center gap-2">
                 {place.rating != null && (
@@ -1541,7 +1551,6 @@ export function EventsSection({ data, selections, onSelect, destination }) {
               <div className="flex items-start justify-between gap-2 mb-2">
                 <span className="flex flex-wrap items-center gap-1.5 min-w-0">
                   <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${style.chip}`}>{style.emoji} {ev.category}</span>
-                  <ItemVerifiedBadge verification={ev.verification} subject={ev.name} />
                 </span>
                 <div className="flex items-center gap-2 shrink-0">
                   {dates && (
@@ -2343,10 +2352,8 @@ function EmergencyCityCard({ card }) {
   const hospitals = card.hospitals || []
   const embassy = card.embassy
 
-  // C3 (#13): per-number checks against official/government sources, keyed by
-  // number (`verified_by.police` …). Feature-detected: absent → no badge.
-  const verifiedBy = (card.verified_by && typeof card.verified_by === 'object') ? card.verified_by
-    : (card.emergency_numbers_verified_by && typeof card.emergency_numbers_verified_by === 'object') ? card.emergency_numbers_verified_by : {}
+  // Per-number verification now lives only in the section header badge (item 2),
+  // so the emergency card no longer renders per-number chips.
   const numButtons = [
     { key: 'police', label: t('emergency.police'), value: numbers.police, color: 'bg-blue-100 text-blue-800' },
     { key: 'ambulance', label: t('emergency.ambulance'), value: numbers.ambulance, color: 'bg-red-100 text-red-800' },
@@ -2359,14 +2366,10 @@ function EmergencyCityCard({ card }) {
       {/* Emergency numbers */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         {numButtons.map(({ key, label, value, color }) => {
-          const check = value ? numberVerification(verifiedBy[key]) : null
           return (
             <div key={key} data-testid={`emergency-number-${key}`} className={`${color} rounded-lg px-3 py-2 text-center min-w-0 flex flex-col items-center`}>
               <p className="text-xs font-medium opacity-70">{label}</p>
               <p className="text-xl font-bold break-words max-w-full">{value || '—'}</p>
-              {check && (
-                <ItemVerifiedBadge verification={check} kind="emergencyNumber" subject={`${label} ${value}`} className="mt-1 max-w-full" />
-              )}
             </div>
           )
         })}
@@ -3504,6 +3507,9 @@ const fmtDay = (d) => (d ? fmtDate(`${String(d).slice(0, 10)}T12:00:00Z`, { date
 function SearchPanel({ searchData, isOpen, onToggle, onUpdateSearch }) {
   const { t } = useTranslation('sections')
   const today = new Date().toISOString().split('T')[0]
+  // Item 6: display city names, not IATA codes.
+  const cityNameFn = useAirportCities([searchData.origin, searchData.destination, ...(searchData.destinations || [])].filter(Boolean))
+  const nm = cityNameFn || ((v) => v)
   const [form, setForm] = useState({
     ...searchData,
     budget_usd: searchData.budget_usd ?? '',
@@ -3540,7 +3546,7 @@ function SearchPanel({ searchData, isOpen, onToggle, onUpdateSearch }) {
           <RefreshCw size={14} className="text-teal-500 shrink-0" />
           <span className="shrink-0">{t('searchPanel.title')}</span>
           <span className="text-gray-400 font-normal text-xs truncate hidden sm:inline">
-            {searchData.origin} {searchData.trip_type === 'one_way' ? '→' : '⇄'} {searchData.destination} · {fmtDay(searchData.departure_date)}{searchData.trip_type === 'one_way' ? ` · ${tSearch('tripOptions.tripType.oneWay')}` : ''} · {t('searchPanel.travelersCount', { count: searchData.num_travelers })}
+            {nm(searchData.origin)} {searchData.trip_type === 'one_way' ? '→' : '⇄'} {nm(searchData.destination)} · {fmtDay(searchData.departure_date)}{searchData.trip_type === 'one_way' ? ` · ${tSearch('tripOptions.tripType.oneWay')}` : ''} · {t('searchPanel.travelersCount', { count: searchData.num_travelers })}
           </span>
         </div>
         {isOpen ? <ChevronUp size={16} className="text-gray-400 shrink-0" /> : <ChevronDown size={16} className="text-gray-400 shrink-0" />}
@@ -3796,6 +3802,14 @@ export default function ResultsPage() {
   }
 
   const [searchData, setSearchData] = useState(null)
+  // Item 6: show real city names ("New York"), not IATA codes ("NYC"), everywhere
+  // a code would otherwise appear. `nm(v)` turns a code into its city, else returns v.
+  const cityNameFn = useAirportCities([searchData?.origin, searchData?.destination, ...(searchData?.destinations || [])].filter(Boolean))
+  const nm = cityNameFn || ((v) => v)
+  const { config: pageConfig } = useClientConfig()
+  // Item 7: true until the user edits the plan name, so a late catchy name
+  // from the backend only replaces an untouched auto-generated one.
+  const planNameAutoRef = useRef(true)
   const [statuses,   setStatuses]   = useState(() => Object.fromEntries(AGENT_ORDER.map(a => [a, 'waiting'])))
   const [results,    setResults]    = useState({})
   // Place facts status: null until the (optional) section arrives
@@ -3887,7 +3901,21 @@ export default function ResultsPage() {
   useEffect(() => {
     const count = countSelections(selections)
     if (prevCountRef.current === 0 && count > 0 && !loadedPlanId) {
-      setPlanName(generatePlanName(searchData?.destination, searchData?.interests, searchData?.departure_date))
+      // Local fallback uses the CITY name (never an airport code); then ask the
+      // backend for a catchy, code-free name and apply it if still untouched.
+      const city = nm(searchData?.destination) || searchData?.destination
+      setPlanName(generatePlanName(city, searchData?.interests, searchData?.departure_date))
+      planNameAutoRef.current = true
+      if (searchData && featureOn(pageConfig, 'plan_namer')) {
+        generatePlanNameRemote({
+          destination: city,
+          destinations: (searchData.destinations || []).map(nm),
+          interests: searchData.interests,
+          departure_date: searchData.departure_date,
+          return_date: searchData.return_date,
+          trip_type: searchData.trip_type,
+        }).then((name) => { if (name && planNameAutoRef.current) setPlanName(name) })
+      }
     }
     prevCountRef.current = count
   }, [selections, searchData, loadedPlanId])
@@ -3895,6 +3923,7 @@ export default function ResultsPage() {
 
   const handleLoadPlan = (plan) => {
     setSelections({ ...EMPTY_SELECTIONS, ...(plan.selections || {}) })
+    planNameAutoRef.current = false
     setPlanName(plan.name)
     setLoadedPlanId(plan.id)
     setLoadedPlanSearchData(plan.search_data || null)
@@ -4024,14 +4053,32 @@ export default function ResultsPage() {
   // search (resetting selections, exactly like Remix/fare-calendar re-plan) with
   // the adjusted total budget. The planner's total == budget_usd, so a new
   // search re-runs every agent against the new figure.
+  // Item 4: every Studio section records its pending edit here as the user
+  // changes it, so ANY "Re-plan trip" button re-runs with the UNION of all
+  // pending changes (carbon appetite/targets, selected optimizations, trip
+  // type, and the adjusted budget), not just the section that was clicked.
+  const pendingReplanRef = useRef({})
+  const recordReplan = useCallback((patch) => {
+    pendingReplanRef.current = { ...pendingReplanRef.current, ...cleanReplanPatch(patch) }
+  }, [])
+  const runReplan = (patch) => {
+    if (!searchData) return
+    const clean = { ...pendingReplanRef.current, ...cleanReplanPatch(patch) }
+    let sd = mergeReplanPatch(searchData, clean)
+    const a = budgetEdit || null
+    if (a) sd = { ...sd, budget_usd: a.flights + a.stay + a.activities + a.other }
+    const payload = { keys: Object.keys(clean).join(','), optimizations: clean.optimizations?.length || 0 }
+    if (a) payload.budget = 1
+    track('replan_with', 'results', payload)
+    setRemixInfo(null)
+    runSearch(sd)
+    pendingReplanRef.current = {}
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
   const handleBudgetReplan = () => {
     const a = budgetEdit || defaultBudget
     if (!a) return
-    const total = a.flights + a.stay + a.activities + a.other
-    track('budget_planner_replan', 'results', { total })
-    setRemixInfo(null)
-    runSearch({ ...searchData, budget_usd: total })
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    runReplan({})
   }
   // Generic re-plan (CONTRACTS C1/C7), shared by the Carbon planner and Trip
   // Optimization: merge a patch of C1 request fields (carbon_target_kg,
@@ -4041,13 +4088,10 @@ export default function ResultsPage() {
   // patch does nothing. Callers gate their button on features.carbon_replan /
   // features.optimization_replan.
   const handleReplanWith = (patch) => {
-    const clean = cleanReplanPatch(patch)
-    const keys = Object.keys(clean)
-    if (!searchData || !keys.length) return
-    track('replan_with', 'results', { keys: keys.join(','), optimizations: clean.optimizations?.length || 0 })
-    setRemixInfo(null)
-    runSearch(mergeReplanPatch(searchData, clean))
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    // Merge this section's patch with everything else pending (item 4).
+    const clean = { ...pendingReplanRef.current, ...cleanReplanPatch(patch) }
+    if (!searchData || (!Object.keys(clean).length && !budgetEdit)) return
+    runReplan(patch)
   }
   // Cards react once the planner is in use: touched, or "Show only what fits" on
   const budgetCards = budgetFit && (budgetTouched || budgetShowOnlyFits)
@@ -4292,6 +4336,10 @@ export default function ResultsPage() {
     startStream()
   }, [searchData])
 
+  // Item 3: Undo buffer for the last bulk itinerary add. Declared before the
+  // early return below so hook order stays stable across renders.
+  const [lastItinAdd, setLastItinAdd] = useState([])
+
   if (!searchData) return null
 
   const completedCount = Object.values(statuses).filter(s => s === 'done' || s === 'enhancing').length
@@ -4393,6 +4441,22 @@ export default function ResultsPage() {
     })
   }
 
+  // Item 3: add the whole itinerary or a single day to My Plan (like Best Value
+  // Package), deduped by slot key, with Undo of the last bulk add.
+  // (lastItinAdd is declared above the `if (!searchData)` early return.)
+  const addItinerarySlots = (slots) => setSelections(s => {
+    const { next, addedKeys } = mergeSlots(s.itinerary_slots, slots)
+    if (addedKeys.length) { setLastItinAdd(addedKeys); track('itinerary_add_to_plan', 'results', { added: addedKeys.length }) }
+    return { ...s, itinerary_slots: next }
+  })
+  const undoItineraryAdd = () => setSelections(s => ({ ...s, itinerary_slots: removeSlotsByKey(s.itinerary_slots, lastItinAdd) }))
+  const itineraryPlanProps = {
+    onAddItineraryAll: addItinerarySlots,
+    onAddItineraryDay: (_i, slots) => addItinerarySlots(slots),
+    onUndoItineraryAll: undoItineraryAdd,
+    selectedSlotKeys: new Set((selections.itinerary_slots || []).map(sl => sl.key)),
+  }
+
   const handleApplyFlightFilters = async (filters) => {
     const filterCount = Object.keys(filters).length
     const prevFilterCount = activeFlightFilterCount
@@ -4482,7 +4546,7 @@ export default function ResultsPage() {
       emergency_card: () => <EmergencyCardSection data={data} status={status} />,
       getting_around: () => <GettingAroundSection data={data} {...sectionProps} />,
       forex:          () => <ForexSection data={data} />,
-      itinerary:      () => <><HolidayNotice className="m-4 mb-0" holidays={data?.public_holidays || results.events?.public_holidays} /><ItinerarySection  data={data} selections={selections} onNoteChange={handleNoteChange} onSlotEdit={handleSlotEdit} onSlotPlan={handleSlotPlan}
+      itinerary:      () => <><HolidayNotice className="m-4 mb-0" holidays={data?.public_holidays || results.events?.public_holidays} /><ItinerarySection  data={data} selections={selections} onNoteChange={handleNoteChange} onSlotEdit={handleSlotEdit} onSlotPlan={handleSlotPlan} {...itineraryPlanProps}
         {...(loadedPlanId ? {
           editingDisabledReason: t('page.editingOff'),
         } : {
@@ -4492,7 +4556,7 @@ export default function ResultsPage() {
       stress_test:    () => <StressTestSection data={data} layoutMoved={layoutChangeCount(results.itinerary, selections.itinerary_layout) > 0}
         recheck={recheck ? { data: recheck.data, stale: recheckStale } : null}
         rechecking={recheckRun.running} recheckError={recheckError} onRecheck={handleRecheck}
-        onReplan={handleReplanWith} />,
+        onReplan={handleReplanWith} onPendingChange={recordReplan} />,
       packing_list:   () => <PackingListSection data={data} status={status} selections={selections} onSavePacking={(state) => setSelections(s => ({ ...s, packing_list: state }))} />,
     }
     const isOpen = collapsedSections[agent] === false
@@ -4577,6 +4641,9 @@ export default function ResultsPage() {
               <p role="alert" className="mx-4 mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">{filterErrors[agent]}</p>
             )}
             {status === 'loading' ? <Skeleton agent={agent} /> : data ? renderers[agent]() : <div className="p-4 text-sm text-gray-500">{t('page.noResults')}</div>}
+            <div className="px-4 pb-4">
+              <SectionFooter onCollapse={() => toggleSection(agent)} onScrollTop={() => scrollSectionToTop(agent)} tidPrefix={`section.${agent}`} />
+            </div>
           </div>
         )}
       </div>
@@ -4593,6 +4660,9 @@ export default function ResultsPage() {
         {isOpen && (
           <div id={sectionBodyId('facts')}>
             <PlaceFactsSection data={results.facts} {...sectionProps} />
+            <div className="px-4 pb-4">
+              <SectionFooter onCollapse={() => toggleSection('facts')} onScrollTop={() => scrollSectionToTop('facts')} tidPrefix="section.facts" />
+            </div>
           </div>
         )}
       </div>
@@ -4630,11 +4700,14 @@ export default function ResultsPage() {
       if (isDone) extras.push(
         <CollapsibleCard key="carbon" id="carbon" title={t('results:carbon.title')} Icon={Leaf} color="emerald"
           tid="results.carbon.toggle" isOpen={collapsedSections.carbon === false} onToggle={() => toggleSection('carbon')}>
-          <CarbonFootprint embedded mode="results" searchData={searchData} results={results} onReplan={handleReplanWith} />
+          <CarbonFootprint embedded mode="results" searchData={searchData} results={results} onReplan={handleReplanWith} onPendingChange={recordReplan} />
         </CollapsibleCard>)
       return [
         <ItineraryStudio key="itinerary-studio" itineraryData={arrangedItinerary}
           weatherData={results.weather} searchData={searchData}
+          itineraryEdits={selections.itinerary_edits}
+          onAddItinerarySlot={(slot) => handleSlotPlan(slot.key, slot)}
+          {...itineraryPlanProps}
           stressTest={results.stress_test ? renderSectionCard('stress_test') : null} />,
         ...extras,
       ]
@@ -4708,7 +4781,7 @@ export default function ResultsPage() {
               </button>
               <div className="text-center min-w-0 flex-1">
                 <p className="font-semibold text-xs sm:text-sm truncate">
-                  {searchData.origin} → {searchData.destinations?.length > 1 ? searchData.destinations.join(' → ') : searchData.destination}
+                  {nm(searchData.origin)} → {searchData.destinations?.length > 1 ? searchData.destinations.map(nm).join(' → ') : nm(searchData.destination)}
                 </p>
                 <p className="text-slate-300 text-[10px] sm:text-xs hidden sm:block">{fmtDay(searchData.departure_date)}{searchData.return_date ? ` – ${fmtDay(searchData.return_date)}` : ''} · {t('searchPanel.travelersCount', { count: searchData.num_travelers })}</p>
                 {searchData.budget_usd > 0 && (
@@ -4738,7 +4811,7 @@ export default function ResultsPage() {
               <Globe size={24} className="text-white" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-gray-800">{t('page.planning', { dest: searchData.destinations?.length > 1 ? searchData.destinations.join(' → ') : searchData.destination })}</h2>
+              <h2 className="text-lg font-bold text-gray-800">{t('page.planning', { dest: searchData.destinations?.length > 1 ? searchData.destinations.map(nm).join(' → ') : nm(searchData.destination) })}</h2>
               <p className="text-sm text-gray-500">
                 {completedCount === 0 ? t('page.gettingReady')
                  : completedCount < 4 ? t('page.foundSoFar', { count: completedCount })
@@ -4807,7 +4880,7 @@ export default function ResultsPage() {
         onClose={() => setIsPlanOpen(false)}
         selections={selections}
         planName={planName}
-        onPlanNameChange={setPlanName}
+        onPlanNameChange={(v) => { planNameAutoRef.current = false; setPlanName(v) }}
         onRemoveSelection={handleRemoveSelection}
         onViewPlan={(plan) => setViewingPlan(plan)}
         token={token}

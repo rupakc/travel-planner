@@ -588,8 +588,6 @@
     }
   },
   "itemHero": {
-    "illustration": "插画",
-    "illustrationAria": "插画 — 暂无照片",
     "credit": "照片：{{credit}}",
     "photoAlt": "照片"
   },

@@ -45,7 +45,9 @@
     "reset": "行程已恢复为原始顺序",
     "moved": "已将{{name}}移至{{position}}{{swap}}",
     "removed": "已从第 {{day}} 天移除{{name}}",
-    "restored": "已恢复{{name}}"
+    "restored": "已恢复{{name}}",
+    "addedAll": "已将整个行程加入你的计划",
+    "addedDay": "已将第 {{day}} 天加入你的计划"
   },
   "menu": {
     "removeFromDay": "从当天移除",
@@ -78,7 +80,9 @@
     "addNote": "为{{name}}添加备注",
     "move": "移动{{name}}",
     "removeFromPlan": "将{{name}}移出计划",
-    "addToPlan": "将{{name}}加入计划"
+    "addToPlan": "将{{name}}加入计划",
+    "addAll": "将整个行程加入你的计划",
+    "addDay": "将第 {{day}} 天加入你的计划"
   },
   "transit": {
     "walk": "步行 {{minutes}} 分钟",
@@ -129,5 +133,8 @@
     "estimate": "估算",
     "basis": "计算方式",
     "basisFallback": "根据当天的交通、活动和住宿，使用官方排放系数估算。"
-  }
+  },
+  "addAll": "全部加入计划",
+  "addDay": "添加当天",
+  "added": "已添加"
 }

@@ -241,6 +241,8 @@ EXPECTED_BUCKETS = {
     ("POST", "/api/walking-tours"): "light_ai",
     ("POST", "/api/layover"): "light_ai",
     ("POST", "/api/nearby"): "light_ai",
+    # Catchy auto plan name: one light agent call
+    ("POST", "/api/plan-name"): "light_ai",
     # "Search the web now": one Search-grounded Gemini call per click
     ("POST", "/api/live-check"): "light_ai",
     ("POST", "/api/alerts/watches/{kind}/{watch_id}/advice"): "light_ai",

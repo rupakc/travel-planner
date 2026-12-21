@@ -1,7 +1,6 @@
 import axios from 'axios'
 import { watchAxios, isSessionRevoked, reportSessionRevoked } from './sessionRevoked'
 import { errorCodeText } from '../utils/httpError'
-import { cityForCode } from '../utils/cityNames'
 import i18n from '../i18n'
 import { isSupportedLanguage } from '../i18n/languages'
 
@@ -310,10 +309,21 @@ export async function listPriceWatches(token, kind = null) {
   return (await api.get('/price-watches', { ...authHeaders(token), params })).data
 }
 
-/** The city an airport code names ("LIS" → "Lisbon"), from the local airport data, or null. */
-export async function airportCity(code) {
-  const rows = (await api.get('/airports/search', { params: { q: code, limit: 5 } })).data
-  return cityForCode(code, rows)
+// Item 6: batch code→{city,country} resolve (one call). Unknown codes omitted.
+export async function resolveAirportCodes(codes) {
+  const list = [...new Set((codes || []).filter(Boolean))]
+  if (!list.length) return {}
+  return (await api.get('/airports/resolve', { params: { codes: list.join(',') } })).data || {}
+}
+
+// Item 7: a catchy, code-free plan name from the backend (light AI with a
+// deterministic fallback). Returns a string or null (caller keeps its local name).
+export async function generatePlanNameRemote(body) {
+  try {
+    return (await api.post('/plan-name', body)).data?.name || null
+  } catch {
+    return null
+  }
 }
 
 /** The signed-in user's watch for this subject, or null (no live lookups). */

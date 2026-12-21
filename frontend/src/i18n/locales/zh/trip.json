@@ -47,6 +47,10 @@
     "planItHint": "查找 {{destination}} 的航班、住宿和活动。",
     "planItHintNoPlace": "查找航班、住宿和活动。",
     "loadFailed": "暂时无法加载计划。",
-    "retry": "重试"
+    "retry": "重试",
+    "edit": "编辑计划",
+    "editDone": "完成编辑",
+    "editHint": "删除任意项目、重命名计划，或编辑行程中的活动和备注。完成后保存。",
+    "editReadHint": "编辑您的航班、住宿、活动、行程等。"
   }
 }

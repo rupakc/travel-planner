@@ -68,7 +68,12 @@
       "afternoon": "tarde",
       "evening": "noche"
     },
-    "factAi": "Sugerido por IA, sin verificar"
+    "factAi": "Sugerido por IA, sin verificar",
+    "edit": {
+      "activity": "Actividad",
+      "note": "Nota",
+      "notePlaceholder": "Añadir una nota…"
+    }
   },
   "export": {
     "calendar": "Añadir al calendario",

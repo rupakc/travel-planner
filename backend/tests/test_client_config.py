@@ -39,6 +39,7 @@ def test_config_shape(client, monkeypatch):
         "carbon_appetite": True,
         "carbon_replan": True,
         "optimization_replan": True,
+        "plan_namer": True,
     }
     assert body["alerts"] == {
         "api": 2,

@@ -127,7 +127,7 @@ def _no_enrichment_network(monkeypatch):
     pass their own fakes explicitly (deps=, search=, _transport)."""
     import httpx
 
-    from app.services import emergency_verification, item_images
+    from app.services import emergency_verification, item_images, link_fetch
     from app.services import item_verification as iv
 
     def offline(request):
@@ -145,8 +145,20 @@ def _no_enrichment_network(monkeypatch):
     async def no_crosscheck(_units):
         return {}
 
+    async def no_image_search(*_a, **_k):
+        # The Google-Images (SerpAPI) fallback finds nothing in tests.
+        return []
+
+    async def no_rest_fetch(*_a, **_k):
+        # The Wikipedia REST fallback resolves to "not found" offline.
+        raise link_fetch.LinkFetchError("not_found", "nf")
+
     monkeypatch.setattr(item_images, "_transport", httpx.MockTransport(offline))
     monkeypatch.setattr(item_images, "_page_fetcher", no_page)
+    monkeypatch.setattr(item_images, "_image_search", no_image_search)
+    monkeypatch.setattr(item_images, "_rest_fetcher", no_rest_fetch)
+    # No SerpAPI key in tests → the search fallback is a no-op by configuration too.
+    monkeypatch.setattr(item_images.settings, "serpapi_key", "", raising=False)
     monkeypatch.setattr(
         iv,
         "default_deps",

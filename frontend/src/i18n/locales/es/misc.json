@@ -83,7 +83,8 @@
     "officialSite": "Sitio oficial",
     "foundOnline": "Encontrado online",
     "foundOnlineTitle": "Este anuncio se encontró online por su nombre",
-    "gaveUp": "Las comprobaciones de enlaces no terminaron: verifica antes de reservar."
+    "gaveUp": "Las comprobaciones de enlaces no terminaron: verifica antes de reservar.",
+    "confidence": "Confianza: {{score}}"
   },
   "fromLink": {
     "chip": "De tu enlace",

@@ -58,7 +58,13 @@ function Section({ title, tid, color, icon: Icon, children, defaultOpen = false 
 // `inline`: the plan body inside a page (the trip screen's Overview) instead
 // of a modal: no backdrop, no dialog role, no close buttons; the page owns the
 // title and Delete.
-export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted, inline = false }) {
+//
+// `editing` (inline Overview only): when it is `undefined` the component keeps
+// its legacy behaviour (inline shows the Remove buttons and Save, the name
+// input stays hidden; the modal is unchanged). `false` is a read-only view —
+// no Remove, no Save, no name or itinerary editing. `true` is the full editor:
+// the name input, per-slot itinerary note/activity editing, Remove and Save.
+export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted, inline = false, editing }) {
   const { t } = useTranslation('plan')
   const tod = (v) => t(`modal.timeOfDay.${v}`, { defaultValue: v })
   const [name, setName]           = useState(plan.name)
@@ -75,6 +81,24 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
   const sd = plan.search_data || {}
   const totalCost = computePlanCost(sel, sd)
   const budget = getBudgetStatus(totalCost, sd.budget_usd)
+
+  // Edit affordances. `canEdit` controls the Remove buttons and Save; `showName`
+  // the name input; `editItinerary` the per-slot note/activity fields.
+  const canEdit = editing !== false
+  const showName = !inline || editing === true
+  const editItinerary = editing === true
+
+  // Itinerary slot edits live in `itinerary_edits[key].activity` and notes in
+  // `itinerary_notes[key]`, exactly as the Results-page editor writes them, so
+  // display, export and share keep following them.
+  const setSlotActivity = (key, value) => setSel(s => ({
+    ...s,
+    itinerary_edits: { ...(s.itinerary_edits || {}), [key]: { ...(s.itinerary_edits?.[key] || {}), activity: value } },
+  }))
+  const setSlotNote = (key, value) => setSel(s => ({
+    ...s,
+    itinerary_notes: { ...(s.itinerary_notes || {}), [key]: value },
+  }))
 
   const removeItem = (type, value) => {
     if (type === 'activities') {
@@ -155,7 +179,7 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 bg-gradient-to-r from-slate-500 to-slate-600 text-white shrink-0">
           <div className="flex-1 min-w-0 mr-3">
-            {!inline && <input
+            {showName && <input
               value={name}
               onChange={e => setName(e.target.value)}
               data-tid="plan.name-input"
@@ -222,9 +246,11 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
                     <QuickWatchTrip plan={plan} surface="results" />
                   </div>
                 </div>
-                <button data-tid="plan.remove-flight" aria-label={t('modal.delete')} onClick={() => removeItem('flight')} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors">
-                  <Trash2 size={14} />
-                </button>
+                {canEdit && (
+                  <button data-tid="plan.remove-flight" aria-label={t('modal.delete')} onClick={() => removeItem('flight')} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors">
+                    <Trash2 size={14} />
+                  </button>
+                )}
               </div>
             </Section>
           )}
@@ -250,9 +276,11 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
                         <a data-tid="plan.flight-option-link" href={f.booking_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-xs text-sky-600 hover:text-sky-800 font-medium mt-0.5"><ExternalLink size={10} /> {t('modal.book')}</a>
                       )}
                     </div>
-                    <button data-tid="plan.remove-flights" aria-label={t('modal.delete')} onClick={() => removeItem('flights', f)} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors shrink-0">
-                      <Trash2 size={13} />
-                    </button>
+                    {canEdit && (
+                      <button data-tid="plan.remove-flights" aria-label={t('modal.delete')} onClick={() => removeItem('flights', f)} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors shrink-0">
+                        <Trash2 size={13} />
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>
@@ -278,9 +306,11 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
                   )}
                   <div className="mt-1"><QuickWatchHotel hotel={sel.hotel} searchData={sd} planId={plan.id ?? null} surface="results" /></div>
                 </div>
-                <button data-tid="plan.remove-hotel" aria-label={t('modal.delete')} onClick={() => removeItem('hotel')} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors">
-                  <Trash2 size={14} />
-                </button>
+                {canEdit && (
+                  <button data-tid="plan.remove-hotel" aria-label={t('modal.delete')} onClick={() => removeItem('hotel')} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors">
+                    <Trash2 size={14} />
+                  </button>
+                )}
               </div>
             </Section>
           )}
@@ -307,9 +337,11 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
                         </ActivityTripContext.Provider>
                       </div>
                     </div>
-                    <button data-tid="plan.remove-activities" aria-label={t('modal.delete')} onClick={() => removeItem('activities', a)} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors shrink-0">
-                      <Trash2 size={13} />
-                    </button>
+                    {canEdit && (
+                      <button data-tid="plan.remove-activities" aria-label={t('modal.delete')} onClick={() => removeItem('activities', a)} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors shrink-0">
+                        <Trash2 size={13} />
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>
@@ -334,9 +366,11 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
                     <a data-tid="plan.sim-link" href={sel.sim.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-xs text-pink-600 hover:text-pink-800 font-medium mt-1"><ExternalLink size={10} /> {t('modal.sim.getPlan')}</a>
                   )}
                 </div>
-                <button data-tid="plan.remove-sim" aria-label={t('modal.delete')} onClick={() => removeItem('sim')} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors">
-                  <Trash2 size={14} />
-                </button>
+                {canEdit && (
+                  <button data-tid="plan.remove-sim" aria-label={t('modal.delete')} onClick={() => removeItem('sim')} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors">
+                    <Trash2 size={14} />
+                  </button>
+                )}
               </div>
             </Section>
           )}
@@ -358,9 +392,11 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
                         <a data-tid="plan.transport-booking-link" href={opt.booking_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-xs text-cyan-600 hover:text-cyan-800 font-medium mt-0.5"><ExternalLink size={10} /> {t('modal.moreInfo')}</a>
                       )}
                     </div>
-                    <button data-tid="plan.remove-getting-around" aria-label={t('modal.delete')} onClick={() => removeItem('getting_around', opt)} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors shrink-0">
-                      <Trash2 size={13} />
-                    </button>
+                    {canEdit && (
+                      <button data-tid="plan.remove-getting-around" aria-label={t('modal.delete')} onClick={() => removeItem('getting_around', opt)} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors shrink-0">
+                        <Trash2 size={13} />
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>
@@ -383,9 +419,11 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
                         <a data-tid="plan.tip-source-link" href={tip.source_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-xs text-amber-600 hover:text-amber-800 font-medium mt-0.5"><ExternalLink size={10} /> {t('modal.source')}</a>
                       )}
                     </div>
-                    <button data-tid="plan.remove-tips" aria-label={t('modal.delete')} onClick={() => removeItem('tips', tip)} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors shrink-0">
-                      <Trash2 size={13} />
-                    </button>
+                    {canEdit && (
+                      <button data-tid="plan.remove-tips" aria-label={t('modal.delete')} onClick={() => removeItem('tips', tip)} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors shrink-0">
+                        <Trash2 size={13} />
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>
@@ -401,9 +439,11 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
                     <div className="flex-1 min-w-0 mr-2">
                       <SelectedFact fact={f} className="text-sm" />
                     </div>
-                    <button data-tid="plan.remove-place-facts" aria-label={t('modal.delete')} onClick={() => removeItem('place_facts', f)} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors shrink-0">
-                      <Trash2 size={13} />
-                    </button>
+                    {canEdit && (
+                      <button data-tid="plan.remove-place-facts" aria-label={t('modal.delete')} onClick={() => removeItem('place_facts', f)} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors shrink-0">
+                        <Trash2 size={13} />
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>
@@ -425,9 +465,11 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
                       </div>
                       {ev.location && <p className="text-xs text-gray-500 mt-0.5">{ev.location}</p>}
                     </div>
-                    <button data-tid="plan.remove-events" aria-label={t('modal.delete')} onClick={() => removeItem('events', ev)} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors shrink-0">
-                      <Trash2 size={13} />
-                    </button>
+                    {canEdit && (
+                      <button data-tid="plan.remove-events" aria-label={t('modal.delete')} onClick={() => removeItem('events', ev)} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors shrink-0">
+                        <Trash2 size={13} />
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>
@@ -455,9 +497,11 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
                           {tour.city && <span>{tour.city}</span>}
                         </div>
                       </div>
-                      <button data-tid="plan.remove-walking-tours" aria-label={t('modal.delete')} onClick={() => removeItem('walking_tours', tour)} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors shrink-0">
-                        <Trash2 size={13} />
-                      </button>
+                      {canEdit && (
+                        <button data-tid="plan.remove-walking-tours" aria-label={t('modal.delete')} onClick={() => removeItem('walking_tours', tour)} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors shrink-0">
+                          <Trash2 size={13} />
+                        </button>
+                      )}
                     </div>
                   )
                 })}
@@ -477,15 +521,32 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
                         <span className="text-xs text-gray-400 capitalize">{tod(slot.time_of_day)}</span>
                         {timeRange(slot) && <span className="text-xs text-teal-600">{timeRange(slot)}</span>}
                       </div>
-                      <p className="text-sm font-medium text-gray-900">{slot.activity}</p>
+                      {editItinerary ? (
+                        <input data-tid="plan.edit-slot-activity"
+                          value={sel.itinerary_edits?.[slot.key]?.activity ?? slot.activity ?? ''}
+                          onChange={e => setSlotActivity(slot.key, e.target.value)}
+                          aria-label={t('modal.edit.activity')}
+                          className="w-full rounded-md border border-teal-200 px-2 py-1 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-teal-400" />
+                      ) : (
+                        <p className="text-sm font-medium text-gray-900">{sel.itinerary_edits?.[slot.key]?.activity || slot.activity}</p>
+                      )}
                       {slot.location && <p className="text-xs text-gray-500">{slot.location}</p>}
-                      {sel.itinerary_notes?.[slot.key] && (
+                      {editItinerary ? (
+                        <textarea data-tid="plan.edit-slot-note" rows={2}
+                          value={sel.itinerary_notes?.[slot.key] ?? ''}
+                          onChange={e => setSlotNote(slot.key, e.target.value)}
+                          placeholder={t('modal.edit.notePlaceholder')}
+                          aria-label={t('modal.edit.note')}
+                          className="mt-1 w-full rounded-md border border-teal-200 px-2 py-1 text-xs text-gray-700 focus:outline-none focus:ring-2 focus:ring-teal-400" />
+                      ) : sel.itinerary_notes?.[slot.key] && (
                         <p className="text-xs text-teal-600 italic mt-0.5">📝 {sel.itinerary_notes[slot.key]}</p>
                       )}
                     </div>
-                    <button data-tid="plan.remove-itinerary-slots" aria-label={t('modal.delete')} onClick={() => removeItem('itinerary_slots', slot)} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors shrink-0">
-                      <Trash2 size={13} />
-                    </button>
+                    {canEdit && (
+                      <button data-tid="plan.remove-itinerary-slots" aria-label={t('modal.delete')} onClick={() => removeItem('itinerary_slots', slot)} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors shrink-0">
+                        <Trash2 size={13} />
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>
@@ -509,7 +570,22 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
                             <span className="capitalize text-gray-400">{tod(slot.time_of_day)}</span>
                             {timeRange(slot) && <span className="text-gray-400 tabular-nums"> {timeRange(slot)}</span>}
                             <span className="text-gray-400">:</span> {edit.activity || slot.activity}
-                            {sel.itinerary_notes?.[key] && <span className="text-teal-600 italic"> — 📝 {sel.itinerary_notes[key]}</span>}
+                            {!editItinerary && sel.itinerary_notes?.[key] && <span className="text-teal-600 italic"> — 📝 {sel.itinerary_notes[key]}</span>}
+                            {editItinerary && (
+                              <span className="mt-1 block space-y-1">
+                                <input data-tid="plan.edit-day-activity"
+                                  value={edit.activity ?? slot.activity ?? ''}
+                                  onChange={e => setSlotActivity(key, e.target.value)}
+                                  aria-label={t('modal.edit.activity')}
+                                  className="block w-full rounded-md border border-teal-200 px-2 py-1 text-xs text-gray-900 focus:outline-none focus:ring-2 focus:ring-teal-400" />
+                                <textarea data-tid="plan.edit-day-note" rows={2}
+                                  value={sel.itinerary_notes?.[key] ?? ''}
+                                  onChange={e => setSlotNote(key, e.target.value)}
+                                  placeholder={t('modal.edit.notePlaceholder')}
+                                  aria-label={t('modal.edit.note')}
+                                  className="block w-full rounded-md border border-teal-200 px-2 py-1 text-xs text-gray-700 focus:outline-none focus:ring-2 focus:ring-teal-400" />
+                              </span>
+                            )}
                           </li>
                         )
                       })}
@@ -543,10 +619,10 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
             {!inline && <button onClick={onClose} data-tid="plan.modal-close" className="px-4 py-2 text-gray-600 border border-gray-300 rounded-lg text-sm font-medium hover:bg-gray-100 transition-colors">
               {t('modal.close')}
             </button>}
-            <button onClick={save} disabled={saving} data-tid="plan.save"
+            {canEdit && <button onClick={save} disabled={saving} data-tid="plan.save"
               className="flex items-center gap-1.5 px-4 py-2 bg-teal-700 text-white rounded-lg text-sm font-semibold hover:bg-teal-800 disabled:opacity-50 transition-all">
               {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} {t('modal.save')}
-            </button>
+            </button>}
           </div>
         </div>
       </>

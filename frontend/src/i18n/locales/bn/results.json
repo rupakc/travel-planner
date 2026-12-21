@@ -595,8 +595,6 @@
     }
   },
   "itemHero": {
-    "illustration": "চিত্রণ",
-    "illustrationAria": "চিত্রণ — কোনো ছবি নেই",
     "credit": "ছবি: {{credit}}",
     "photoAlt": "ছবি"
   },

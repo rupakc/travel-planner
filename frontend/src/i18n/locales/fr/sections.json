@@ -365,5 +365,9 @@
       "transfer": "Transfert",
       "other": "Réservation"
     }
+  },
+  "sectionFooter": {
+    "collapse": "Réduire la section",
+    "top": "Retour en haut"
   }
 }

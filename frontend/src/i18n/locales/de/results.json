@@ -595,8 +595,6 @@
     }
   },
   "itemHero": {
-    "illustration": "Illustration",
-    "illustrationAria": "Illustration — kein Foto verfügbar",
     "credit": "Foto: {{credit}}",
     "photoAlt": "Foto"
   },

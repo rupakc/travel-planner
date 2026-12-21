@@ -41,6 +41,7 @@ def _shape_ok(v: dict) -> None:
         "checks",
         "items_verified",
         "items_total",
+        "confidence",
         "pending",
     }
     assert (
@@ -52,6 +53,19 @@ def _shape_ok(v: dict) -> None:
             "conflict": "Check details",
         }[v["level"]]
     )
+    # confidence is a 0.0–1.0 number with at most 2 dp, consistent with level
+    conf = v["confidence"]
+    assert isinstance(conf, (int, float)) and not isinstance(conf, bool)
+    assert 0.0 <= conf <= 1.0
+    assert round(conf, 2) == conf
+    if v["pending"]:
+        assert conf == 0.0
+    elif v["level"] == "verified":
+        assert conf == 1.0
+    elif v["level"] == "partial":
+        assert 0.34 <= conf <= 0.99
+    elif v["level"] == "unverified":
+        assert conf <= 0.33
     for c in v["checks"]:
         assert set(c) == {"label", "status", "detail", "url"}
         assert c["status"] in {"pass", "fail", "info"}
@@ -559,6 +573,82 @@ def test_emergency_multi_city():
     v = verify_section("emergency_card", bad, req)
     assert v["level"] == "conflict"
     assert "Paris" in v["summary"] and "112" in v["summary"] and "17" in v["summary"]
+
+
+# ── confidence (0.0–1.0, 2 dp, evidence only) ─────────────────────────
+
+
+def test_confidence_verified_is_one():
+    data = {"results": [{"source": "google_flights", "live_fare": True}] * 3}
+    assert verify_section("flights", data, REQ)["confidence"] == 1.0
+    assert verify_section("sim", {"x": 1}, REQ, source="static")["confidence"] == 1.0
+
+
+def test_confidence_partial_is_the_agreeing_fraction():
+    # 1 live fare of 2 → half the routes confirmed
+    data = {"results": [{"live_fare": True}, {"source": "estimate"}]}
+    v = verify_section("flights", data, REQ)
+    assert v["level"] == "partial" and v["confidence"] == 0.5
+    # hotels: 1 of 2 found online
+    hv = verify_section(
+        "hotels",
+        {
+            "results": [
+                {"name": "A", "link_verified": True},
+                {"name": "B", "link_verified": False},
+            ]
+        },
+        REQ,
+    )
+    assert hv["level"] == "partial" and hv["confidence"] == 0.5
+
+
+def test_confidence_partial_is_clamped_to_floor_and_ceiling():
+    # weather half (one city open-meteo, one AI estimate) → 0.5, inside band
+    wv = verify_section("weather", {"source": "open-meteo+llm-estimate"}, REQ)
+    assert wv["level"] == "partial" and 0.34 <= wv["confidence"] <= 0.99
+    # a listing fully link-found but with AI prices stays partial, near the top
+    av = verify_section(
+        "activities", {"results": [{"link_checked": True, "link_verified": True}]}, REQ
+    )
+    assert av["level"] == "partial" and av["confidence"] == 0.99
+
+
+def test_confidence_unverified_is_capped_at_a_third():
+    v = verify_section("flights", {"results": [{"source": "estimate"}] * 2}, REQ)
+    assert v["level"] == "unverified" and v["confidence"] == 0.0
+    d = verify_section("itinerary", {"x": 1}, REQ)
+    assert d["level"] == "unverified" and d["confidence"] == 0.0
+    hv = verify_section(
+        "hotels", {"results": [{"name": "A", "link_verified": False}]}, REQ
+    )
+    assert hv["confidence"] <= 0.33
+
+
+def test_confidence_conflict_is_the_agreeing_fraction():
+    # AI visa type disagrees with the only reference check → nothing agrees
+    data = {"requirement": {"visa_type": "e-visa", "official_url": "https://ai"}}
+    v = verify_section("visa", data, REQ)
+    assert v["level"] == "conflict" and v["confidence"] == 0.0
+    # emergency: one number conflicts, the matched ones were not re-listed as
+    # pass checks in the legacy path → agreeing fraction 0.0 over the lone fail
+    e = verify_section(
+        "emergency_card",
+        {"emergency_numbers": {"police": "911", "ambulance": "119", "fire": "119"}},
+        REQ,
+    )
+    assert e["level"] == "conflict" and e["confidence"] == 0.0
+
+
+def test_confidence_pending_is_zero():
+    v = verify_section("hotels", {"results": [{"name": "A"}]}, REQ, pending=True)
+    assert v["pending"] is True and v["confidence"] == 0.0
+    fv = verify_section(
+        "flights", {"results": [{"live_fare": True}]}, REQ, pending=True
+    )
+    assert (
+        fv["pending"] is True and fv["level"] == "verified" and fv["confidence"] == 0.0
+    )
 
 
 # ── orchestrator helper + cache guard ─────────────────────────────────

@@ -35,13 +35,20 @@ const pct = (current, target) => (current > 0
  * `data` is the POST /api/carbon/trip answer; `baseAppetite` the search's
  * current `carbon_appetite` (a re-plan never raises it).
  */
-export default function CarbonPlanner({ data, baseAppetite, onReplan }) {
+export default function CarbonPlanner({ data, baseAppetite, onReplan, onPendingChange }) {
   const { t } = useTranslation('results')
   const cats = useMemo(() => plannerCategories(data), [data])
   const [pos, setPos] = useState({})
   const [announced, setAnnounced] = useState('')
   const timer = useRef(null)
   useEffect(() => () => clearTimeout(timer.current), [])
+  // Item 4: report the current carbon-planner patch to the page so any Re-plan
+  // button (not just this one) re-plans with these targets.
+  useEffect(() => {
+    if (onPendingChange && cats.length) {
+      onPendingChange(replanPatch(cats, pos, { suggested: data?.suggested_appetite, base: baseAppetite }))
+    }
+  }, [onPendingChange, cats, pos, data, baseAppetite])
 
   if (!cats.length) return null
 

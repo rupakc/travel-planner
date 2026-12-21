@@ -57,9 +57,13 @@ Legend: ✅ shipped · ⏳ Phase N planned · — not offered · ? not stated in
 | Trip Remix | ✅ | ? | ⏳ Phase 7 |
 | Trip map | ✅ | ? | ⏳ Phase 7 |
 | Flight Book links open the real route + dates search (Google Flights / airline / OTA deep links, one-way aware) | ✅ | ✅ | ⏳ Phase 7 |
-| Per-item Verified badge (flights, activities, places to see, What's On) from independent multi-verifier checks; "Checking…" while they run | ✅ | ✅ | ⏳ Phase 7 |
-| Verified badge on Visa and Emergency card, per emergency number | ✅ | ✅ | ⏳ Phase 7 |
-| Hero images on hotels, activities, places to see and events (real photos with attribution, else a labelled generated illustration) | ✅ | ✅ | ⏳ Phase 7 |
+| Verification consolidated to the section header only (no per-item or per-emergency-number chip); independent multi-verifier checks still run ("Checking…"), surfaced as the header chip + a confidence score (0.0–1.0) in the popover — batch-4 #2 | ✅ | ✅ confidence appended to the chip for partial/conflict | ⏳ Phase 7 |
+| Hero images on hotels, activities, places to see and events — real photos with attribution only (og:image, licensed Wikimedia, provider page, or a Google-Images/Wikipedia search fallback); **no generated art or placeholder** (no image when none is found), and the detail modal is image-free — batch-4 #1 | ✅ | ✅ | ⏳ Phase 7 |
+| Add the whole itinerary, or any single day, to My Plan (deduped by slot, with Undo), like the best-value package — batch-4 #3 | ✅ | ✅ per-day + add-all (re-add idempotent, no Undo snackbar) | ⏳ Phase 7 |
+| Every Re-plan (Carbon planner, Budget planner, Trip Optimization) carries all staged Itinerary-Studio edits into one request — batch-4 #4 | ✅ | ✅ | ⏳ Phase 7 |
+| Open collapsible sections end with a footer (Back to top + Collapse) across all tab panels — batch-4 #5 | ✅ | ✅ Compact + Workspace layouts | ⏳ Phase 7 |
+| City names shown in place of airport codes in the results header and plan name (`GET /api/airports/resolve`) — batch-4 #6 | ✅ | ✅ batch resolve with per-code fallback | ⏳ Phase 7 |
+| Catchy, code-free auto plan name (`POST /api/plan-name`, LLM with a city-based local fallback; a user-typed name wins) — batch-4 #7 | ✅ | ✅ | ⏳ Phase 7 |
 | Full About text for walking tours (provider page) and richer What's On details | ✅ | ✅ | ⏳ Phase 7 |
 | Full-width daily weather rows | ✅ | ✅ | ⏳ Phase 7 |
 | Carbon planner (per-category sliders + total, Re-plan with carbon targets) | ✅ | ✅ | ⏳ Phase 7 |
@@ -88,6 +92,7 @@ Legend: ✅ shipped · ⏳ Phase N planned · — not offered · ? not stated in
 | Feature | Web | Android | iOS |
 |---|---|---|---|
 | Trips hub, trip phases and next-up card | ✅ | ✅ | ⏳ 7 |
+| Edit every plan item from the trip Overview (flights, hotels, activities, SIM, walking tours, full itinerary, …) — remove/restore selections, persisted via `PUT /api/plans/{id}` — batch-4 #8 | ✅ | ✅ | ⏳ 7 |
 | Prep checklist and trip-ready meter | ✅ | ✅ | ⏳ 7 |
 | Offline pack (emergency card, currency, phrases, plan) | ✅ queued offline writes show a "rejected" state when the server refuses them (for example a per-trip cap) | ✅ | ⏳ 7 |
 | Today view and daily check-in | ✅ | ✅ | ⏳ 7 |

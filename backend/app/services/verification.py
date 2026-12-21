@@ -38,6 +38,53 @@ def _check(label: str, status: str, detail: str, url: str | None = None) -> dict
     return {"label": label, "status": status, "detail": detail, "url": url}
 
 
+def _confidence(
+    level: str,
+    *,
+    checks: list[dict],
+    verified: int,
+    partial: int,
+    total: int | None,
+    pending: bool,
+) -> float:
+    """A 0.0–1.0 confidence for the section, 2 dp, from real evidence only.
+
+    verified ⇒ 1.0; partial ⇒ the agreeing fraction clamped to [0.34, 0.99];
+    unverified ⇒ that fraction capped at 0.33; conflict keeps its level and
+    reports the fraction of deciding checks (pass vs fail) that agree. A
+    pending section reports 0.0 — the checks have not finished. The fraction
+    is per-item ((verified + ½·partial) / total) when per-item evidence is
+    present, else passed/total over the checks; never fabricated."""
+    if pending:
+        return 0.0
+    if level == "verified":
+        return 1.0
+    passed = sum(1 for c in checks if c.get("status") == "pass")
+    failed = sum(1 for c in checks if c.get("status") == "fail")
+    n_checks = len(checks)
+    item_score = None
+    if total:
+        item_score = (verified + 0.5 * partial) / total
+    if level == "conflict":
+        if passed + failed:
+            raw = passed / (passed + failed)
+        elif item_score is not None:
+            raw = item_score
+        else:
+            raw = 0.0
+        return round(min(1.0, max(0.0, raw)), 2)
+    if item_score is not None:
+        raw = item_score
+    elif n_checks:
+        raw = passed / n_checks
+    else:
+        raw = 0.0
+    if level == "partial":
+        return round(min(0.99, max(0.34, raw)), 2)
+    # unverified
+    return round(min(0.33, max(0.0, raw)), 2)
+
+
 def _result(
     level: str,
     summary: str,
@@ -45,15 +92,25 @@ def _result(
     *,
     items_verified: int | None = None,
     items_total: int | None = None,
+    items_partial: int = 0,
     pending: bool = False,
 ) -> dict:
+    checks = checks or []
     return {
         "level": level,
         "label": _LABELS[level],
         "summary": summary,
-        "checks": checks or [],
+        "checks": checks,
         "items_verified": items_verified,
         "items_total": items_total,
+        "confidence": _confidence(
+            level,
+            checks=checks,
+            verified=items_verified or 0,
+            partial=items_partial,
+            total=items_total,
+            pending=pending,
+        ),
         "pending": pending,
     }
 
@@ -104,6 +161,21 @@ def _item_ver(item: dict) -> dict | None:
 
 def _has_item_evidence(items: list[dict]) -> bool:
     return any(_item_ver(i) is not None for i in items)
+
+
+def _item_status_counts(items: list[dict]) -> tuple[int, int]:
+    """(verified, partial) item counts from per-item ``verification`` objects.
+
+    Fed to the section ``confidence`` so a partial section reports how much of
+    its evidence actually confirmed — real counts only, never fabricated."""
+    verified = partial = 0
+    for i in items:
+        status = (_item_ver(i) or {}).get("status")
+        if status == "verified":
+            verified += 1
+        elif status == "partial":
+            partial += 1
+    return verified, partial
 
 
 def _item_checks(data: dict, items: list[dict], noun: str) -> tuple[list[dict], int]:
@@ -187,7 +259,15 @@ def _flights_items(data: dict, items: list[dict]) -> dict:
         )
     else:
         summary = f"Routes and airlines could not be independently confirmed; {fares}."
-    return _result(level, summary, checks, items_verified=verified, items_total=total)
+    _, partial = _item_status_counts(items)
+    return _result(
+        level,
+        summary,
+        checks,
+        items_verified=verified,
+        items_total=total,
+        items_partial=partial,
+    )
 
 
 def _listings_items(
@@ -212,7 +292,15 @@ def _listings_items(
         checks.append(
             _check("Prices and ratings", "info", "Prices and ratings are AI estimates")
         )
-    return _result(level, summary, checks, items_verified=verified, items_total=total)
+    _, partial = _item_status_counts(items)
+    return _result(
+        level,
+        summary,
+        checks,
+        items_verified=verified,
+        items_total=total,
+        items_partial=partial,
+    )
 
 
 # ── per-section rules ─────────────────────────────────────────────────
@@ -780,6 +868,7 @@ def _emergency_multi(entries: list[tuple[str, dict]], multi: bool) -> dict:
     checks, conflicts = [], []
     core_total = core_ok = any_pass = 0
     unchecked_entries = 0
+    num_total = num_verified = num_partial = 0
     extras_open: list[str] = []
     for city, entry in entries:
         vb = entry.get("verified_by")
@@ -795,6 +884,11 @@ def _emergency_multi(entries: list[tuple[str, dict]], multi: bool) -> dict:
             label = f"{_NUMBER_LABELS.get(field, field)}{where}"
             status = st["status"]
             any_pass += bool(st["passed"])
+            num_total += 1
+            if status == "verified":
+                num_verified += 1
+            elif status == "partial":
+                num_partial += 1
             if field in _CORE_NUMBERS:
                 core_total += 1
                 core_ok += status == "verified"
@@ -818,6 +912,11 @@ def _emergency_multi(entries: list[tuple[str, dict]], multi: bool) -> dict:
                         else "Not independently confirmed",
                     )
                 )
+    num_counts = {
+        "items_verified": num_verified if num_total else None,
+        "items_total": num_total or None,
+        "items_partial": num_partial,
+    }
     if conflicts:
         return _result(
             "conflict",
@@ -825,20 +924,22 @@ def _emergency_multi(entries: list[tuple[str, dict]], multi: bool) -> dict:
             + "; ".join(conflicts)
             + ". Check official sources.",
             checks,
+            **num_counts,
         )
     if core_total and core_ok == core_total and not unchecked_entries:
         summary = "Emergency numbers confirmed by at least two independent sources."
         if extras_open:
             summary += " Not yet confirmed: " + ", ".join(extras_open) + "."
-        return _result("verified", summary, checks)
+        return _result("verified", summary, checks, **num_counts)
     if any_pass:
         return _result(
             "partial",
             "Some emergency numbers are confirmed by an independent source; "
             "others could not be confirmed twice.",
             checks,
+            **num_counts,
         )
-    return _result("unverified", _DEFAULT_SUMMARY, checks)
+    return _result("unverified", _DEFAULT_SUMMARY, checks, **num_counts)
 
 
 def _emergency(data: dict, request: TravelSearchRequest) -> dict:
@@ -950,6 +1051,7 @@ def _with_pending(result: dict, pending: bool) -> dict:
     if pending:
         result["pending"] = True
         result["summary"] = f"{result['summary']} Independent checks are running…"
+        result["confidence"] = 0.0
     return result
 
 

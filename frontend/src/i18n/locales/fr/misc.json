@@ -83,7 +83,8 @@
     "officialSite": "Site officiel",
     "foundOnline": "Trouvé en ligne",
     "foundOnlineTitle": "Cette annonce a été trouvée en ligne à partir de son nom",
-    "gaveUp": "La vérification des liens n’a pas abouti : vérifiez avant de réserver."
+    "gaveUp": "La vérification des liens n’a pas abouti : vérifiez avant de réserver.",
+    "confidence": "Confiance : {{score}}"
   },
   "fromLink": {
     "chip": "Depuis votre lien",

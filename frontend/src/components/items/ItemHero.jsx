@@ -1,126 +1,24 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { BedDouble, CalendarDays, Info, Landmark, Sparkles, Ticket } from 'lucide-react'
-import { buildIllustration, heroImageOf } from '../../utils/illustration'
+import { Info } from 'lucide-react'
+import { heroImageOf } from '../../utils/illustration'
 
-// Hero / preview image for result cards and detail modals (C5, item #7).
+// Hero / preview image for result cards (C5, item #7 / batch 4 item 1).
 //
-// A REAL image (item.image.url, http(s) only) is shown lazily with a shimmer
-// while it loads, a subtle hover zoom (skipped under prefers-reduced-motion)
-// and a credit line when the source asks for one (Wikimedia: attribution +
-// licence). Without a usable image — none, an unsafe URL, or one that fails
-// to load — a generated, clearly labelled ILLUSTRATION is shown instead:
-// abstract, deterministic (utils/illustration.js), never posing as a photo.
-
-const ICONS = {
-  hotel: BedDouble,
-  activity: Ticket,
-  place: Landmark,
-  event: CalendarDays,
-  generic: Sparkles,
-}
+// ItemHero shows a REAL image ONLY. `item.image.url` (http(s) only) is loaded
+// lazily with a shimmer while it loads, a subtle hover zoom (skipped under
+// prefers-reduced-motion) and a credit line when the source asks for one
+// (Wikimedia: attribution + licence). There is NO illustration / initials /
+// placeholder fallback: with no usable image — none, an unsafe URL, or one
+// that fails to load — ItemHero renders NOTHING (no box, no gradient). Images
+// come from the backend (services/item_images.py); they are never fabricated.
 
 const SIZES = {
-  card: { aspect: 'aspect-[16/9]', radius: 'rounded-lg', icon: 22, badge: 'w-12 h-12', initials: 'text-sm' },
-  modal: { aspect: 'aspect-[21/9]', radius: 'rounded-xl', icon: 30, badge: 'w-16 h-16', initials: 'text-base' },
+  card: { aspect: 'aspect-[16/9]', radius: 'rounded-lg' },
+  modal: { aspect: 'aspect-[21/9]', radius: 'rounded-xl' },
 }
 
 const stop = (e) => e.stopPropagation()
-
-function Pattern({ id, kind }) {
-  // Small repeating pattern drawn in white at low opacity.
-  const common = { id, patternUnits: 'userSpaceOnUse' }
-  if (kind === 'grid') {
-    return (
-      <pattern {...common} width="16" height="16">
-        <path d="M16 0H0V16" fill="none" stroke="#fff" strokeWidth="0.6" />
-      </pattern>
-    )
-  }
-  if (kind === 'diagonal') {
-    return (
-      <pattern {...common} width="10" height="10" patternTransform="rotate(45)">
-        <line x1="0" y1="0" x2="0" y2="10" stroke="#fff" strokeWidth="1.2" />
-      </pattern>
-    )
-  }
-  if (kind === 'waves') {
-    return (
-      <pattern {...common} width="24" height="12">
-        <path d="M0 6 Q6 0 12 6 T24 6" fill="none" stroke="#fff" strokeWidth="0.9" />
-      </pattern>
-    )
-  }
-  return (
-    <pattern {...common} width="12" height="12">
-      <circle cx="2" cy="2" r="1.1" fill="#fff" />
-    </pattern>
-  )
-}
-
-function Illustration({ spec, sizing, className }) {
-  const { t } = useTranslation('results')
-  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '')
-  const gradId = `ih-g-${uid}`
-  const glowId = `ih-r-${uid}`
-  const patId = `ih-p-${uid}`
-  const Icon = ICONS[spec.category] || Sparkles
-  return (
-    <div
-      role="img"
-      aria-label={t('itemHero.illustrationAria')}
-      data-testid="item-hero-illustration"
-      data-category={spec.category}
-      data-seed={spec.seed}
-      className={`group/hero relative w-full overflow-hidden ${sizing.aspect} ${sizing.radius} bg-gray-200 ring-1 ring-black/5 dark:ring-[#ffffff]/10 ${className}`}
-    >
-      <svg
-        className="absolute inset-0 h-full w-full motion-safe:transition-transform motion-safe:duration-700 motion-safe:group-hover/hero:scale-105"
-        viewBox={`0 0 ${spec.width} ${spec.height}`}
-        preserveAspectRatio="xMidYMid slice"
-        aria-hidden="true"
-        focusable="false"
-      >
-        <defs>
-          <linearGradient id={gradId} x1="0" y1="0" x2="1" y2="1" gradientTransform={`rotate(${spec.angle - 135} 0.5 0.5)`}>
-            <stop offset="0%" stopColor={spec.from} />
-            <stop offset="100%" stopColor={spec.to} />
-          </linearGradient>
-          <radialGradient id={glowId} cx="0.78" cy="0.18" r="0.6">
-            <stop offset="0%" stopColor={spec.glow} stopOpacity="0.45" />
-            <stop offset="100%" stopColor={spec.glow} stopOpacity="0" />
-          </radialGradient>
-          <Pattern id={patId} kind={spec.pattern} />
-        </defs>
-        <rect width={spec.width} height={spec.height} fill={`url(#${gradId})`} />
-        <rect width={spec.width} height={spec.height} fill={`url(#${glowId})`} />
-        {spec.shapes.map((s, i) => (
-          <circle key={i} cx={s.cx} cy={s.cy} r={s.r} fill="#fff" opacity={s.opacity} />
-        ))}
-        <rect width={spec.width} height={spec.height} fill={`url(#${patId})`} opacity="0.12" />
-        <path d={spec.wave} fill="#000" opacity="0.14" />
-      </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 text-[#ffffff]">
-        <span className={`flex items-center justify-center rounded-full bg-[#ffffff]/20 ring-1 ring-[#ffffff]/40 backdrop-blur-sm shadow-lg ${sizing.badge}`}>
-          <Icon size={sizing.icon} strokeWidth={1.75} aria-hidden="true" />
-        </span>
-        {spec.initials && (
-          <span className={`font-semibold tracking-[0.2em] drop-shadow ${sizing.initials}`} aria-hidden="true">
-            {spec.initials}
-          </span>
-        )}
-      </div>
-      <span
-        aria-hidden="true"
-        data-testid="item-hero-illustration-caption"
-        className="absolute bottom-1.5 right-1.5 inline-flex items-center gap-1 rounded-full bg-black/40 px-1.5 py-0.5 text-[10px] font-medium leading-none text-[#ffffff]/95 backdrop-blur-sm"
-      >
-        <Sparkles size={9} aria-hidden="true" />
-        {t('itemHero.illustration')}
-      </span>
-    </div>
-  )
-}
 
 function Credit({ image }) {
   const { t } = useTranslation('results')
@@ -153,17 +51,20 @@ function Credit({ image }) {
 }
 
 /**
- * Hero image for an item card or detail modal.
+ * Hero image for an item card. Renders a real photo (with credit) or NOTHING.
  *
  * @param {object}  props
- * @param {object}  props.item         result item; reads `image` ({url, alt, attribution, license, page_url})
- *                                     or a legacy `image_url`, and `name`/`title` for alt text and initials
- * @param {string}  props.category     'hotel(s)' | 'activit(y|ies)' | 'place(s)' / 'places_to_see' | 'event(s)'
- * @param {string}  [props.destination] trip destination: sets the illustration's palette family
- * @param {'card'|'modal'} [props.size='card']  16:9 on cards, 21:9 in modals
- * @param {string}  [props.className]  extra classes for the outer element (e.g. margins)
+ * @param {object}  props.item         result item; reads `image` ({url, alt,
+ *                                     attribution, license, page_url}) or a
+ *                                     legacy `image_url`, and `name`/`title`
+ *                                     for alt text
+ * @param {string}  [props.category]   accepted for call-site parity; unused
+ * @param {string}  [props.destination] accepted for call-site parity; unused
+ * @param {'card'|'modal'} [props.size='card']  16:9 on cards, 21:9 elsewhere
+ * @param {string}  [props.className]  extra classes for the outer element
+ * @returns {JSX.Element|null}         null when there is no usable real image
  */
-export function ItemHero({ item, category, destination, size = 'card', className = '' }) {
+export function ItemHero({ item, size = 'card', className = '' }) {
   const { t } = useTranslation('results')
   const sizing = SIZES[size] || SIZES.card
   const image = useMemo(() => heroImageOf(item), [item])
@@ -179,14 +80,8 @@ export function ItemHero({ item, category, destination, size = 'card', className
     if (url && el?.complete && el.naturalWidth > 0) setLoadedUrl(url)
   }, [url])
 
-  const spec = useMemo(
-    () => buildIllustration({ category, destination, name }),
-    [category, destination, name],
-  )
-
-  if (!url || failedUrl === url) {
-    return <Illustration spec={spec} sizing={sizing} className={className} />
-  }
+  // No real image (or it failed to load) -> render nothing at all.
+  if (!url || failedUrl === url) return null
 
   const loaded = loadedUrl === url
   const alt = image.alt || name || t('itemHero.photoAlt')
