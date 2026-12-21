@@ -2600,7 +2600,7 @@
 </tr>
 <tr>
 <td>light_ai</td>
-<td><code>POST /api/flights</code>, <code>/hotels</code>, <code>/activities</code> and their <code>/filtered</code> variants, <code>/flights/fare-calendar</code>, <code>/visa</code>, <code>/sim</code>, <code>/tips</code>, <code>/getting-around</code>, <code>/forex</code>, <code>/itinerary</code>, <code>/events</code>, <code>/place-facts</code>, <code>/walking-tours</code>, <code>/layover</code>, <code>/stress-test</code>, <code>/nearby</code>, <code>/live-check</code>, <code>/fare-watches</code> (create), <code>/fare-watches/{id}/check</code>, <code>/price-watches</code> (create), <code>/price-watches/{id}/check</code>, <code>PUT /auth/email</code></td>
+<td><code>POST /api/flights</code>, <code>/hotels</code>, <code>/activities</code> and their <code>/filtered</code> variants, <code>/flights/fare-calendar</code>, <code>/visa</code>, <code>/sim</code>, <code>/tips</code>, <code>/getting-around</code>, <code>/forex</code>, <code>/itinerary</code>, <code>/events</code>, <code>/place-facts</code>, <code>/plan-name</code>, <code>/walking-tours</code>, <code>/layover</code>, <code>/stress-test</code>, <code>/nearby</code>, <code>/live-check</code>, <code>/fare-watches</code> (create), <code>/fare-watches/{id}/check</code>, <code>/price-watches</code> (create), <code>/price-watches/{id}/check</code>, <code>PUT /auth/email</code></td>
 <td>60</td>
 </tr>
 </tbody>
@@ -2983,6 +2983,12 @@
 </tr>
 <tr>
 <td>GET</td>
+<td><code>/api/airports/resolve?codes=NYC,TYO</code></td>
+<td>none</td>
+<td>Resolve airport/metro codes to <code>{code, city, country}</code> (city names in place of codes; <code>max-age=86400</code>, ≤ 25 codes, unknown omitted) — batch-4 #6</td>
+</tr>
+<tr>
+<td>GET</td>
 <td><code>/api/nationalities/search?q=&amp;limit=</code></td>
 <td>none</td>
 <td>Nationality typeahead</td>
@@ -3034,6 +3040,12 @@
 <td><code>/api/place-facts</code></td>
 <td>optional</td>
 <td>Place facts: crawler facts with sources, AI-suggested facts for empty groups (<a href="../Place-Facts/">Place Facts</a>)</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/api/plan-name</code></td>
+<td>optional</td>
+<td>Catchy, code-free auto plan name from the trip (light_ai, deterministic fallback; <code>features.plan_namer</code>) — batch-4 #7</td>
 </tr>
 <tr>
 <td>POST</td>

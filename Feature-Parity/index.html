@@ -2012,19 +2012,43 @@
 <td>⏳ Phase 7</td>
 </tr>
 <tr>
-<td>Per-item Verified badge (flights, activities, places to see, What's On) from independent multi-verifier checks; "Checking…" while they run</td>
+<td>Verification consolidated to the section header only (no per-item or per-emergency-number chip); independent multi-verifier checks still run ("Checking…"), surfaced as the header chip + a confidence score (0.0–1.0) in the popover — batch-4 #2</td>
+<td>✅</td>
+<td>✅ confidence appended to the chip for partial/conflict</td>
+<td>⏳ Phase 7</td>
+</tr>
+<tr>
+<td>Hero images on hotels, activities, places to see and events — real photos with attribution only (og:image, licensed Wikimedia, provider page, or a Google-Images/Wikipedia search fallback); <strong>no generated art or placeholder</strong> (no image when none is found), and the detail modal is image-free — batch-4 #1</td>
 <td>✅</td>
 <td>✅</td>
 <td>⏳ Phase 7</td>
 </tr>
 <tr>
-<td>Verified badge on Visa and Emergency card, per emergency number</td>
+<td>Add the whole itinerary, or any single day, to My Plan (deduped by slot, with Undo), like the best-value package — batch-4 #3</td>
+<td>✅</td>
+<td>✅ per-day + add-all (re-add idempotent, no Undo snackbar)</td>
+<td>⏳ Phase 7</td>
+</tr>
+<tr>
+<td>Every Re-plan (Carbon planner, Budget planner, Trip Optimization) carries all staged Itinerary-Studio edits into one request — batch-4 #4</td>
 <td>✅</td>
 <td>✅</td>
 <td>⏳ Phase 7</td>
 </tr>
 <tr>
-<td>Hero images on hotels, activities, places to see and events (real photos with attribution, else a labelled generated illustration)</td>
+<td>Open collapsible sections end with a footer (Back to top + Collapse) across all tab panels — batch-4 #5</td>
+<td>✅</td>
+<td>✅ Compact + Workspace layouts</td>
+<td>⏳ Phase 7</td>
+</tr>
+<tr>
+<td>City names shown in place of airport codes in the results header and plan name (<code>GET /api/airports/resolve</code>) — batch-4 #6</td>
+<td>✅</td>
+<td>✅ batch resolve with per-code fallback</td>
+<td>⏳ Phase 7</td>
+</tr>
+<tr>
+<td>Catchy, code-free auto plan name (<code>POST /api/plan-name</code>, LLM with a city-based local fallback; a user-typed name wins) — batch-4 #7</td>
 <td>✅</td>
 <td>✅</td>
 <td>⏳ Phase 7</td>
@@ -2159,6 +2183,12 @@
 <tbody>
 <tr>
 <td>Trips hub, trip phases and next-up card</td>
+<td>✅</td>
+<td>✅</td>
+<td>⏳ 7</td>
+</tr>
+<tr>
+<td>Edit every plan item from the trip Overview (flights, hotels, activities, SIM, walking tours, full itinerary, …) — remove/restore selections, persisted via <code>PUT /api/plans/{id}</code> — batch-4 #8</td>
 <td>✅</td>
 <td>✅</td>
 <td>⏳ 7</td>
