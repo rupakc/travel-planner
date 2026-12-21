@@ -17,7 +17,7 @@ The backend uses a **three-phase orchestrator pattern** (`backend/app/agents/orc
 3. **Phase 2** — The itinerary agent synthesises activities + hotels into a day-by-day plan. Starts as soon as both inputs are ready, with a 60-second timeout and template fallback. Once the itinerary is final, an adversarial optimisation loop (`services/itinerary_optimization.py`) runs: the stress-test agent audits the plan (pacing, timings, visa deadlines, weather clashes, carbon), the itinerary agent revises it to fix every high-risk finding (`must_fix`, at most 2 revisions, kept only if strictly better), and the stress test re-audits with its prior findings; 150 s total budget, 160 s outer deadline. The stream sends itinerary v1, then the revised itinerary, then the final `stress_test` (`findings` with ids, `mitigated` high-risk items, `iterations`, `revisions`); every itinerary carries per-day `carbon` (`services/carbon_daily.py`, labelled estimates) and `carbon_total_kg`.
    **Background enrichment.** After URL enrichment, hotels/activities/places_to_see/events get real hero images (`services/item_images.py`: the item page's og:image or a licensed Wikimedia photo, never a model URL — `strip_model_images` runs after each agent), and flights/activities/places_to_see/events plus visa/emergency_card get independent multi-verifier checks (`services/item_verification.py`, `services/emergency_verification.py`, `item_verifier` agent: link check, web search, AI cross-check, reference tables; `verified` needs ≥ 2 passes incl. one non-AI and no failure). Each section streams first with `pending` ("Checking…"), then once more with the results; kill switches `ITEM_IMAGES_ENABLED`, `ITEM_VERIFICATION_ENABLED`.
 
-Agent definitions live in `.agents/*.md` (27 files) using YAML frontmatter (`name`, `description`) and a markdown body for the system prompt. They are loaded by `backend/app/agents/loader.py`. `BaseAgent.execute()` makes one model call per attempt through `core/llm.py` (agent model, JSON output, `max_tokens` 16384, no tools), behind a global concurrency semaphore (`AGENT_MAX_CONCURRENCY`, default 6), with up to 4 attempts, exponential backoff on rate limits and a compact-retry when output hits the token cap.
+Agent definitions live in `.agents/*.md` (28 files) using YAML frontmatter (`name`, `description`) and a markdown body for the system prompt. They are loaded by `backend/app/agents/loader.py`. `BaseAgent.execute()` makes one model call per attempt through `core/llm.py` (agent model, JSON output, `max_tokens` 16384, no tools), behind a global concurrency semaphore (`AGENT_MAX_CONCURRENCY`, default 6), with up to 4 attempts, exponential backoff on rate limits and a compact-retry when output hits the token cap.
 
 Each specialist agent subclass in `backend/app/agents/` overrides `run(request)` to build a user prompt and parse the JSON result. All execution goes through `BaseAgent` — no per-agent API plumbing. `ToolAgent.enrich()` does background link lookups (DuckDuckGo via `ddgs` in `web_tools.py`; Serper as tier 2).
 
@@ -74,11 +74,12 @@ Six agents are backed by static lookup tables in `static_results.py` (visa, SIM,
 ## Project Layout
 
 ```
-.agents/                27 agent definitions (name + description frontmatter, prompt body):
+.agents/                28 agent definitions (name + description frontmatter, prompt body):
                         flights, weather, hotels, activities, places, walking_tours, events,
                         visa, sim, tips, emergency_card, getting-around, forex, place_facts,
                         packing_list, pricing_advisor, itinerary, stress_test, discovery,
-                        layover, link_import, booking_import, chat, chat-itinerary, travel_ease, item_verifier, orchestrator (descriptive only)
+                        layover, link_import, booking_import, chat, chat-itinerary, travel_ease,
+                        item_verifier, plan_namer, orchestrator (descriptive only)
 .github/workflows/      ci.yml (also reusable; PRs/branches: build-only image checks, path-filtered),
                         docs.yml, prod-scan.yml (daily Trivy of both :prod images), deploy.yml (push to
                         main + weekly no-cache refresh, also forced by any run when prod's io.voyager.fresh-at is >8 days old: `ci` ∥ `build-app` / `build-caddy` [skip if `prod`'s
@@ -108,7 +109,7 @@ backend/
     main.py             FastAPI app, lifespan (restore → seed → tables → admin → backup loop), routers, /health
     agents/             loader, base_agent, orchestrator, chat_agent, chat_itinerary_agent,
                         *_agent.py specialists, static_results.py, web_tools.py
-    api/routes/         one router per domain (55): search, chat, compare, discover, flights,
+    api/routes/         one router per domain (56): search, chat, compare, discover, flights,
                         hotels, activities, visa, sim, tips, getting_around, forex, itinerary,
                         events, walking_tours, layover, stress_test, plans, preferences,
                         recent_searches, taste, airports, nationalities, auth, admin,
@@ -116,7 +117,7 @@ backend/
                         notifications, devices, nearby, live_check, telemetry, client_config,
                         signup, sessions, oauth, account, avatars, account_data, quota,
                         game, admin_invites, social, social_ideas, admin_social, play, trips, trip_prep, trip_money, trip_journal,
-                        trip_offline, trip_today, trip_recap, tripadvisor, carbon, place_facts
+                        trip_offline, trip_today, trip_recap, tripadvisor, carbon, place_facts, plan_name
     game/               engine, rules, hooks, rules.json (XP rules, badges, levels, streaks)
                         quiz/ (bank.json, pure engine); social + play (Phase 5): db/social_db,
                         social_ideas_db, quiz_db, play_db; services/social_profile, moderation,
@@ -217,6 +218,7 @@ Tests: `cd backend && python3 -m pytest -q` (model clients are stubbed in `conft
 - **Flight booking links & one-way.** The model never writes booking URLs; `services/flight_links.py` builds verified deep links (`booking_links` = Google Flights, Skyscanner, Kayak — Google first — plus `booking_url`; `airline_url` kept separate) from the request's resolved IATA codes and dates, for the live and AI paths and every multi-city leg. A live SerpAPI result keeps its own URL; a model URL is replaced, and a link is built only when the inputs are usable (never a guess). One-way (`trip_type == "one_way"`, via `serp_flights.flight_return_date`) sends SerpAPI `type=2` and no return date, prompts the model for a one-way price, and watches only the outbound fare; the trip end still sizes stays and the itinerary.
 - **Map tiles.** `GET /api/config` always carries a `map` block (`services/map_tiles.py`, built from settings, never raises, OSM fallback on any misconfig): `tile_url`/`url`, `subdomains` (array), `attribution`, `labels`, `max_zoom`, `tile_size`, `zoom_offset`. With `MAP_TILE_API_KEY` set it serves Esri `arcgis/navigation` with English labels (512 px → clients honour `tile_size`/`zoom_offset`); without a key it is OpenStreetMap (`labels: "local"`), identical to before. Clients draw it via `utils/mapTiles.js` (`isSafeTileUrl` rejects any non-`{s/z/x/y/r}` placeholder) / Android `MapTileTemplate`. Docs: `docs/Map-Tiles.md`.
 - **Budget planner is client-side.** The Results page budget planner (`utils/budgetPlanner.js`) splits the budget into per-person shares and checks already-loaded results; only "Find cheaper hotels" calls the API (the existing hotel filter).
+- **Batch 4 (hero images, verification, city names, re-plan, section footers).** (1) Hero images come only from real sources (`services/item_images.py`: og:image, licensed Wikimedia, provider page, then the SerpAPI Google-Images / Wikipedia `search` fallback); no model URLs, no generated art and **no placeholder** — an item with no sourced image renders no image, and the detail modal is image-free. (2) The verified/unverified chip lives **only** in a section header/accordion title (never per line item or per emergency number); `services/verification.py` adds a `confidence` (0.0–1.0, 2dp) to every section payload (pending 0, verified 1, partial clamped 0.34–0.99, unverified ≤ 0.33, conflict = agreeing fraction) shown in the header popover; `item_verification.py` widened (`MAX_UNITS` 48, `CONCURRENCY` 6) to verify more items. (3) The itinerary can be added to My Plan whole or by day, deduped by slot key with Undo (`utils/itineraryPlan.js`, like the best-value package). (4) Every Re-plan button (Carbon planner, Budget planner, Trip Optimization) aggregates **all** staged Itinerary-Studio edits into one request (`ResultsPage` `pendingReplanRef`/`recordReplan`→`runReplan`; `utils/replan.js` keys `carbon_target_kg,carbon_targets,carbon_appetite,optimizations,trip_type` + budget), so no change is lost. (5) Open collapsible sections end with a `SectionFooter` (Back to top + Collapse). (6) City names, not IATA codes, show in the Results header and everywhere, via `hooks/useAirportCities.js` → `GET /api/airports/resolve` (Android `PlaceNameLookup` falls back to `/airports/search`). (7) The auto plan name is catchy and code-free: `POST /api/plan-name` (`plan_namer` agent, light_ai) with a deterministic local fallback (`utils/planHelpers.js` web, `core:domain generatePlanName` Android), both built from the **city** name; a user-typed name always wins. Parity: all seven are implemented on web and Android.
 - **Budget tiers are explicit.** Hotels must cover luxury, premium, mid-range, and budget options. Activities get a model-assigned relevance score 0.0–1.0 (no embedding model).
 - **Place data is generated.** Don't hand-edit `backend/app/db/data/*.csv*`; regenerate with `backend/scripts/build_place_data.py`. `hints.json` is hand-curated. GeoNames data is CC BY 4.0 — keep the attribution ("Contains data from GeoNames (geonames.org), CC BY 4.0").
 
@@ -244,6 +246,8 @@ All endpoints are under `/api` (Swagger UI at `/docs`). Full list: `docs/API-Ref
 | `GET/POST /api/plans`, `GET/PUT/DELETE /api/plans/{id}` | Saved plans |
 | `POST/DELETE /api/plans/{id}/share`, `GET /api/share/{token}` | Share links (public read) |
 | `GET /api/airports/search`, `GET /api/nationalities/search` | Typeaheads |
+| `GET /api/airports/resolve?codes=NYC,TYO` | Batch-4 #6: resolve airport/metro codes to `{code, city, country}` (city names shown in place of codes across clients; public, `max-age=86400`, ≤ 25 codes, unknown codes omitted) |
+| `POST /api/plan-name` | Batch-4 #7: a catchy, engaging auto plan name with NO airport codes from the trip (city-resolved destinations, interests, dates), light_ai with a deterministic local fallback; `features.plan_namer` |
 | `GET/POST /api/devices`, `DELETE /api/devices/{id}`, `POST /api/devices/unregister` | Android push devices (FCM tokens: masked in lists, only ever in bodies; auth) |
 | `POST /api/nearby` | Near me: nearest known place to `lat`/`lng` + activities there (auth, light_ai, cached 1 h per ~5 km cell); `sections: true` → v2: see/eat/shop/stay from one Google-Maps-grounded Gemini call, items only from Maps chunks, `attribution`, `sources`, never cached |
 | `POST /api/tripadvisor/attractions`, `GET /api/admin/tripadvisor/budget` | Live Tripadvisor ratings on demand (never stored; see `docs/Tripadvisor.md`); admin budget used/cap |
