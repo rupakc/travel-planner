@@ -354,6 +354,109 @@ def test_dead_link_is_a_fail():
     assert out["results"][0]["verification"]["status"] == "partial"
 
 
+# ── confidence + per-item tallies ────────────────────────────────────────
+
+
+def test_section_confidence_and_tallies_when_all_verified():
+    stub = Stub(
+        pages={
+            "https://www.senso-ji.jp/": {
+                "ok": True,
+                "title": "Senso-ji Temple | Asakusa",
+                "text": "Welcome to Senso-ji",
+            },
+            "https://www.ghibli-museum.jp/en/": {
+                "ok": True,
+                "title": "Ghibli Museum, Mitaka",
+                "text": "Museum",
+            },
+        },
+        hits={
+            "Senso-ji": [
+                _hit(
+                    "Sensō-ji Temple - Wikipedia",
+                    "https://en.wikipedia.org/wiki/Senso-ji",
+                    "Senso-ji temple in Asakusa, Tokyo",
+                )
+            ],
+            "Ghibli": [
+                _hit(
+                    "Ghibli Museum Mitaka - Wikipedia",
+                    "https://en.wikipedia.org/wiki/Ghibli_Museum",
+                    "Ghibli Museum in Mitaka, Tokyo",
+                )
+            ],
+        },
+        verdicts={"Senso-ji Temple": OK, "Ghibli Museum Mitaka": OK},
+    )
+    out = _run("places_to_see", _places(), stub)
+    assert out["verification"]["level"] == "verified"
+    assert out["verification"]["confidence"] == 1.0
+    meta = out["item_verification"]
+    assert (meta["verified"], meta["partial"], meta["unverified"]) == (2, 0, 0)
+
+
+def test_section_confidence_partial_reflects_item_mix():
+    # 1 verified, 1 unverified → partial, half the items confirmed
+    data = {
+        "results": [
+            {"name": "Obscure Thing Zzyzx"},
+            {"name": "Senso-ji Temple", "info_url": "https://www.senso-ji.jp/"},
+        ]
+    }
+    stub = Stub(
+        pages={
+            "https://www.senso-ji.jp/": {
+                "ok": True,
+                "title": "Senso-ji Temple",
+                "text": "",
+            }
+        },
+        hits={
+            "Senso-ji": [
+                _hit(
+                    "Senso-ji Temple - Wikipedia",
+                    "https://en.wikipedia.org/wiki/Senso-ji",
+                    "Buddhist temple in Tokyo",
+                )
+            ]
+        },
+    )
+    out = _run("places_to_see", data, stub)
+    assert out["verification"]["level"] == "partial"
+    assert out["verification"]["confidence"] == 0.5
+    meta = out["item_verification"]
+    assert (meta["verified"], meta["partial"], meta["unverified"]) == (1, 0, 1)
+
+
+def test_section_confidence_counts_a_partial_item_at_half():
+    data = {
+        "results": [
+            {
+                "name": "Kappabashi Kitchen Street",
+                "booking_url": "https://www.getyourguide.com/s/?q=Kappabashi",
+            }
+        ]
+    }
+    stub = Stub(
+        hits={
+            "Kappabashi": [
+                _hit(
+                    "Kappabashi Kitchen Street guide",
+                    "https://someblog.example/kappabashi",
+                    "Kappabashi Kitchen Street sells knives",
+                )
+            ]
+        },
+        verdicts={"Kappabashi Kitchen Street": OK},
+    )
+    out = _run("activities", data, stub)
+    assert out["results"][0]["verification"]["status"] == "partial"
+    assert out["verification"]["level"] == "partial"
+    assert out["verification"]["confidence"] == 0.5
+    assert out["item_verification"]["partial"] == 1
+
+
 # ── cache, budget, failure safety ────────────────────────────────────────
 
 

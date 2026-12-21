@@ -14,7 +14,7 @@ that has a real image gets::
 
     item["image"] = {
         "url": "https://…",                 # always https, never data:/http
-        "source": "og" | "wikimedia" | "provider" | "serp",
+        "source": "og" | "wikimedia" | "provider" | "serp" | "search",
         "alt": "<item name>",
         "attribution": str | None,          # e.g. "Jane Doe / Wikimedia Commons"
         "license": str | None,              # e.g. "CC BY-SA 4.0" (wikimedia)
@@ -44,6 +44,19 @@ Sources, in order (first that yields a valid image wins):
    author from the Commons file's ``extmetadata`` (non-free or unlicensed files
    are rejected). For ``places_to_see`` Wikimedia is tried before ``og``:
    landmark sites' share images are often logos, Commons photos are not.
+4. ``search`` — a last-resort real web image search, used only when 1–3 found
+   nothing. Two providers, in order: (a) SerpAPI Google Images
+   (``engine=google_images``, the same ``SERPAPI_KEY`` the flight/price code
+   uses — no key means this step is skipped), keeping the first result whose
+   image URL is a safe https photo on a *reputable* host or on the listing's own
+   domain, with the result's page link as ``page_url`` and the source site as
+   ``attribution``; and (b), for ``places_to_see`` only, the Wikipedia REST
+   ``page/summary`` endpoint (via the SSRF-safe fetcher, host-restricted to
+   ``*.wikipedia.org`` / ``*.wikimedia.org``), whose ``originalimage`` /
+   ``thumbnail`` is kept when it is a Wikimedia upload and the article names the
+   item and mentions the destination. A ``search`` image is a real, attributed
+   photo whose licence we cannot always state (``license`` is then ``None``);
+   it never replaces a licensed Wikimedia or the listing's own ``og`` image.
 
 Rejected: non-https URLs, IP-literal / local hosts, credentials or odd ports,
 svg/ico/gif/bmp, logo/icon/sprite/pixel/placeholder-like file names, declared
@@ -59,32 +72,35 @@ from __future__ import annotations
 
 import asyncio
 import ipaddress
+import json
 import logging
 import re
 import unicodedata
 from collections.abc import Awaitable, Callable
 from typing import Any
-from urllib.parse import parse_qsl, urljoin, urlsplit
+from urllib.parse import parse_qsl, quote, urljoin, urlsplit
 
 import httpx
 from bs4 import BeautifulSoup
 from cachetools import TTLCache
 
 from ..core.config import settings
-from . import link_fetch
+from . import link_fetch, serp_flights
 from .name_match import distinctive_words, match_score, min_matches, words
 
 logger = logging.getLogger(__name__)
 
 IMAGE_SECTIONS = ("hotels", "activities", "places_to_see", "events")
-SOURCES = ("og", "wikimedia", "provider", "serp")
+SOURCES = ("og", "wikimedia", "provider", "serp", "search")
 
 SECTION_BUDGET_S = 12.0
 PAGE_TIMEOUT_S = 7.0
 WIKI_TIMEOUT_S = 5.0
+SEARCH_TIMEOUT_S = 6.0
 MAX_ITEMS = 24
 PAGE_CONCURRENCY = 4
 WIKI_CONCURRENCY = 2  # Wikimedia etiquette: keep parallel requests low
+SEARCH_CONCURRENCY = 3  # SerpAPI image search: keep parallel calls (and quota) low
 MIN_DIMENSION = 200
 MAX_URL_LEN = 2048
 CACHE_TTL_S = 24 * 3600
@@ -98,6 +114,27 @@ _SERP_IMAGE_HOSTS = (
     "googleusercontent.com",
     "ggpht.com",
 )
+
+# A ``search`` image is only kept from the listing's own domain or one of these
+# reputable hosts (encyclopedic sources + the booking/attraction platforms we
+# already treat as item sources); anything else from a generic image search is
+# dropped, so we never grab a random, unattributable picture.
+_REPUTABLE_IMAGE_HOSTS = (
+    "wikipedia.org",
+    "wikimedia.org",
+    "wikivoyage.org",
+    "tripadvisor.com",
+    "getyourguide.com",
+    "viator.com",
+    "booking.com",
+    "expedia.com",
+    "hotels.com",
+    "agoda.com",
+    "timeout.com",
+    "lonelyplanet.com",
+)
+# Wikipedia REST ``page/summary`` fetches are restricted to these hosts.
+_REST_ALLOWED_HOSTS = ("wikipedia.org", "wikimedia.org")
 
 # Which item field holds the item's own page, per section (first non-empty wins)
 _URL_FIELDS = {
@@ -117,11 +154,17 @@ _MODEL_IMAGE_KEYS = (
     "photo_url",
 )
 
-# Test seams (conftest-style): an httpx transport for Wikipedia calls, and the
-# page fetcher used for og:image (``async (url) -> FetchedPage``).
+# Test seams (conftest-style): an httpx transport for Wikipedia calls, the page
+# fetcher used for og:image (``async (url) -> FetchedPage``), a raw web image
+# searcher (``async (query) -> list[dict]`` of SerpAPI ``images_results``) and
+# the Wikipedia REST fetcher (``async (url) -> FetchedPage`` of JSON). The last
+# two default to ``None`` → the real SerpAPI / SSRF-safe implementations below.
 _transport: httpx.AsyncBaseTransport | None = None
 PageFetcher = Callable[[str], Awaitable[link_fetch.FetchedPage]]
 _page_fetcher: PageFetcher | None = None
+ImageSearcher = Callable[[str], Awaitable[list[dict]]]
+_image_search: ImageSearcher | None = None
+_rest_fetcher: PageFetcher | None = None
 
 _cache: TTLCache = TTLCache(maxsize=4096, ttl=CACHE_TTL_S)
 _NONE = object()  # cached "looked, found nothing"
@@ -250,6 +293,13 @@ def _int(value: Any) -> int | None:
 
 def _host_in(host: str, domains: tuple[str, ...]) -> bool:
     return any(host == d or host.endswith("." + d) for d in domains)
+
+
+def _base_domain(host: str) -> str:
+    """A coarse registrable domain ("www.booking.com" → "booking.com"), used
+    only to tell whether a search hit sits on the listing's own site."""
+    labels = (host or "").lower().strip(".").split(".")
+    return ".".join(labels[-2:]) if len(labels) >= 2 else (host or "").lower()
 
 
 def acceptable_image_url(url: Any, width: Any = None, height: Any = None) -> str | None:
@@ -615,6 +665,151 @@ async def _commons_image(file_name: str, page: dict, alt: str) -> dict | None:
     return None
 
 
+# ── 4. Web image search (SerpAPI Google Images + Wikipedia REST) ─────────────
+
+
+async def _serp_google_images(query: str) -> list[dict]:
+    """Raw SerpAPI ``images_results`` for ``query`` (``[]`` without a key).
+
+    Reuses ``settings.serpapi_key`` and the shared SerpAPI HTTP client (the
+    ``engine=google_flights`` adapter's pool). A 429/5xx/network failure is
+    transient (not cached as "no image"); any other error yields ``[]``."""
+    key = _str(getattr(settings, "serpapi_key", ""))
+    if not key:
+        return []
+    params = {
+        "engine": "google_images",
+        "q": query,
+        "api_key": key,
+        "hl": "en",
+        "ijn": "0",
+        "safe": "active",
+    }
+    try:
+        resp = await serp_flights.get_serp_client().get(
+            serp_flights.SERP_URL, params=params
+        )
+    except (httpx.TimeoutException, httpx.RequestError) as exc:
+        raise _Transient(type(exc).__name__) from exc
+    if resp.status_code == 429 or resp.status_code >= 500:
+        raise _Transient(f"serp {resp.status_code}")
+    if resp.status_code >= 400:
+        return []
+    try:
+        data = resp.json()
+    except ValueError:
+        return []
+    results = data.get("images_results") if isinstance(data, dict) else None
+    return results if isinstance(results, list) else []
+
+
+def _search_image_url(entry: dict) -> str | None:
+    for key in ("original", "image", "original_image", "source"):
+        url = acceptable_image_url(
+            entry.get(key), entry.get("original_width"), entry.get("original_height")
+        )
+        if url:
+            return url
+    return None
+
+
+async def _search_image(
+    item: dict,
+    alt: str,
+    cities: list[str],
+    item_url: str | None,
+    sem: asyncio.Semaphore,
+) -> dict | None:
+    """Last-resort SerpAPI Google Images hit on the listing's own domain or a
+    reputable host, kept as a ``search`` image with page link + attribution."""
+    query = f"{alt} {cities[0]}".strip() if cities else alt
+    if not query:
+        return None
+    searcher = _image_search or _serp_google_images
+    async with sem:
+        results = await searcher(query[:200])
+    if not isinstance(results, list):
+        return None
+    item_domain = _base_domain(urlsplit(item_url).hostname or "") if item_url else ""
+    for entry in results[:20]:
+        if not isinstance(entry, dict):
+            continue
+        img_url = _search_image_url(entry)
+        if not img_url:
+            continue
+        page_link = _str(entry.get("link")) or _str(entry.get("source_url"))
+        page_host = (urlsplit(page_link).hostname or "").lower() if page_link else ""
+        img_host = (urlsplit(img_url).hostname or "").lower()
+        hosts = [h for h in (page_host, img_host) if h]
+        reputable = any(_host_in(h, _REPUTABLE_IMAGE_HOSTS) for h in hosts)
+        own = bool(item_domain) and any(_base_domain(h) == item_domain for h in hosts)
+        if not (reputable or own):
+            continue
+        site = _str(entry.get("source")) or (page_host or img_host).removeprefix("www.")
+        page_url = page_link if page_link.startswith(("https://", "http://")) else None
+        return _image(
+            img_url, "search", alt, attribution=site or None, page_url=page_url
+        )
+    return None
+
+
+async def _default_rest_fetch(url: str) -> link_fetch.FetchedPage:
+    host = (urlsplit(url).hostname or "").lower()
+    if not _host_in(host, _REST_ALLOWED_HOSTS):
+        raise link_fetch.LinkFetchError("blocked_address", "host not allowed")
+    return await link_fetch.fetch_url(url, accept=link_fetch.JSON_TYPES)
+
+
+async def _wiki_rest_image(item: dict, alt: str, cities: list[str]) -> dict | None:
+    """Wikipedia REST ``page/summary`` lead image for a place, when the article
+    names the item and mentions the destination (places_to_see fallback)."""
+    title = _fold(alt).strip()
+    if not title:
+        return None
+    url = "https://en.wikipedia.org/api/rest_v1/page/summary/" + quote(
+        title.replace(" ", "_"), safe=""
+    )
+    fetcher = _rest_fetcher or _default_rest_fetch
+    try:
+        page = await asyncio.wait_for(fetcher(url), WIKI_TIMEOUT_S)
+    except link_fetch.LinkFetchError as exc:
+        if exc.code in ("timeout", "unreachable", "http_error"):
+            raise _Transient(exc.code) from exc
+        return None
+    except (TimeoutError, httpx.HTTPError) as exc:
+        raise _Transient(type(exc).__name__) from exc
+    if page is None or not isinstance(page.text, str):
+        return None
+    try:
+        body = json.loads(page.text)
+    except ValueError:
+        return None
+    if not isinstance(body, dict) or body.get("type") == "disambiguation":
+        return None
+    rtitle = _str(body.get("title")) or _str(body.get("displaytitle"))
+    if rtitle and not name_matches(alt, rtitle, cities):
+        return None
+    context = " ".join(
+        [rtitle, _str(body.get("description")), _str(body.get("extract"))]
+    )
+    if not _mentions_place(context, cities):
+        return None
+    for node in (body.get("originalimage"), body.get("thumbnail")):
+        if not isinstance(node, dict):
+            continue
+        raw = acceptable_image_url(
+            node.get("source"), node.get("width"), node.get("height")
+        )
+        if raw and _host_in((urlsplit(raw).hostname or "").lower(), _WIKI_IMAGE_HOSTS):
+            page_url = ((body.get("content_urls") or {}).get("desktop") or {}).get(
+                "page"
+            ) or url
+            return _image(
+                raw, "search", alt, attribution="Wikipedia", page_url=page_url
+            )
+    return None
+
+
 # ── Per item, per section ────────────────────────────────────────────────────
 
 
@@ -627,7 +822,11 @@ def _item_url(section: str, item: dict) -> str | None:
 
 
 async def _lookup(
-    section: str, item: dict, dests: list[str], page_sem: asyncio.Semaphore
+    section: str,
+    item: dict,
+    dests: list[str],
+    page_sem: asyncio.Semaphore,
+    search_sem: asyncio.Semaphore,
 ) -> dict | None:
     alt = _str(item.get("name"))
     existing = _existing_image(item, alt)
@@ -648,7 +847,14 @@ async def _lookup(
         else None
     )
     wiki = lambda: _wiki_image(item, alt, cities)  # noqa: E731
-    steps = [wiki, og] if section == "places_to_see" else [og, wiki]
+    # Real web image search is a LAST resort, after the licensed / own-page
+    # sources above have each had their turn and found nothing.
+    search = lambda: _search_image(item, alt, cities, url, search_sem)  # noqa: E731
+    if section == "places_to_see":
+        rest = lambda: _wiki_rest_image(item, alt, cities)  # noqa: E731
+        steps = [wiki, og, search, rest]
+    else:
+        steps = [og, wiki, search]
 
     transient = False
     result: dict | None = None
@@ -695,6 +901,7 @@ async def attach_images(section: str, data: dict, request: Any = None) -> dict:
             return data
         dests = _destinations(request)
         page_sem = asyncio.Semaphore(PAGE_CONCURRENCY)
+        search_sem = asyncio.Semaphore(SEARCH_CONCURRENCY)
         tasks: dict[asyncio.Task, int] = {}
         names: dict[int, str] = {}
         for idx, item in enumerate(results):
@@ -703,7 +910,9 @@ async def attach_images(section: str, data: dict, request: Any = None) -> dict:
             if not isinstance(item, dict) or not _str(item.get("name")):
                 continue
             names[idx] = _str(item.get("name"))
-            task = asyncio.create_task(_lookup(section, item, dests, page_sem))
+            task = asyncio.create_task(
+                _lookup(section, item, dests, page_sem, search_sem)
+            )
             tasks[task] = idx
         if not tasks:
             return data

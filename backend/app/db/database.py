@@ -261,6 +261,89 @@ def airport_city(text: str) -> str:
     return city or text
 
 
+# IATA metropolitan (multi-airport city) codes are not airports, so they are
+# absent from the OurAirports dataset. Each maps to one of its member airports,
+# which IS in the dataset; the displayed city / country are then read from that
+# real row — never invented here. (Factual IATA structure, like REPLACED_CODES.)
+METRO_CODES: dict[str, str] = {
+    "NYC": "JFK",  # New York
+    "LON": "LHR",  # London
+    "TYO": "HND",  # Tokyo
+    "PAR": "CDG",  # Paris
+    "CHI": "ORD",  # Chicago
+    "WAS": "IAD",  # Washington, D.C.
+    "MIL": "MXP",  # Milan
+    "ROM": "FCO",  # Rome
+    "MOW": "SVO",  # Moscow
+    "BUE": "EZE",  # Buenos Aires
+    "SAO": "GRU",  # São Paulo
+    "RIO": "GIG",  # Rio de Janeiro
+    "BJS": "PEK",  # Beijing
+    "OSA": "KIX",  # Osaka
+    "SEL": "ICN",  # Seoul
+    "STO": "ARN",  # Stockholm
+    "YTO": "YYZ",  # Toronto
+    "YMQ": "YUL",  # Montreal
+    "JKT": "CGK",  # Jakarta
+    "SPK": "CTS",  # Sapporo
+    "BHZ": "CNF",  # Belo Horizonte
+    "DTT": "DTW",  # Detroit
+    "REK": "KEF",  # Reykjavík
+    "BUH": "OTP",  # Bucharest
+    "EAP": "BSL",  # Basel/Mulhouse
+    "TCI": "TFS",  # Tenerife
+}
+
+
+def _iata_city_country(code: str) -> dict | None:
+    """``{code, city, country}`` for an IATA airport or metropolitan code from
+    the local dataset only (no web search, no persistence), or ``None`` when
+    the code is unknown. The returned ``code`` is the code as asked (so a metro
+    code keeps its own identity while its city comes from a member airport)."""
+    code = code.strip().upper()
+    if not (len(code) == 3 and code.isalpha()):
+        return None
+    lookup = METRO_CODES.get(code, code)
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT city, country FROM airports WHERE iata_code = ?", (lookup,)
+        ).fetchone()
+    if row is None:
+        replaced = _replaced_code_info(code)
+        if replaced:
+            return {
+                "code": code,
+                "city": replaced["city"],
+                "country": replaced["country"],
+            }
+        return None
+    return {"code": code, "city": row["city"], "country": row["country"]}
+
+
+def resolve_iata_codes(codes: Iterator[str]) -> dict[str, dict]:
+    """Map each IATA airport / metropolitan code to ``{code, city, country}``
+    from the local place/airport data. Unknown codes are omitted. A
+    comma-joined list ("JFK,LGA,EWR") resolves by its first code. Never
+    reaches the network — safe for a public, cached endpoint."""
+    out: dict[str, dict] = {}
+    for raw in codes:
+        if not isinstance(raw, str):
+            continue
+        asked = raw.strip().upper()
+        if not asked or asked in out:
+            continue
+        first = asked.split(",")[0].strip()
+        info = _iata_city_country(first)
+        if info is not None:
+            # Key by what the caller asked for, so the client can look it up.
+            out[asked] = {
+                "code": asked,
+                "city": info["city"],
+                "country": info["country"],
+            }
+    return out
+
+
 def _replaced_code_info(code: str) -> dict | None:
     """A retired code the old curated list used ("PNH", now KTI): the city
     and country of its replacement, so it never needs a web search."""

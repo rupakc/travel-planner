@@ -49,6 +49,7 @@ from .api.routes.notification_settings import router as notification_settings_ro
 from .api.routes.notifications import router as notifications_router
 from .api.routes.oauth import router as oauth_router
 from .api.routes.place_facts import router as place_facts_router
+from .api.routes.plan_name import router as plan_name_router
 from .api.routes.plans import router as plans_router
 from .api.routes.play import router as play_router
 from .api.routes.preferences import router as preferences_router
@@ -442,6 +443,12 @@ app.include_router(
 )
 app.include_router(
     layover_router, prefix="/api", tags=["layover"], dependencies=_limited("light_ai")
+)
+app.include_router(
+    plan_name_router,
+    prefix="/api",
+    tags=["plan_name"],
+    dependencies=_limited("light_ai"),
 )
 app.include_router(
     link_import_router,

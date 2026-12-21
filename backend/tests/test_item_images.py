@@ -5,12 +5,13 @@ No network: the page fetcher and the Wikipedia transport are stubbed."""
 from __future__ import annotations
 
 import asyncio
+import json
 from types import SimpleNamespace
 
 import httpx
 import pytest
 
-from app.services import item_images, link_fetch
+from app.services import item_images, link_fetch, serp_flights
 from app.services.link_fetch import FetchedPage, LinkFetchError
 
 
@@ -24,8 +25,17 @@ def _isolated(monkeypatch):
     def no_wiki(request):
         raise AssertionError(f"unexpected Wikipedia call {request.url}")
 
+    async def no_search(query):  # web image search off unless a test opts in
+        return []
+
+    async def no_rest(url):  # Wikipedia REST summary off unless a test opts in
+        raise LinkFetchError("not_found", "nf")
+
     monkeypatch.setattr(item_images, "_page_fetcher", no_pages)
     monkeypatch.setattr(item_images, "_transport", httpx.MockTransport(no_wiki))
+    monkeypatch.setattr(item_images, "_image_search", no_search)
+    monkeypatch.setattr(item_images, "_rest_fetcher", no_rest)
+    monkeypatch.setattr(item_images.settings, "serpapi_key", "", raising=False)
     yield
     item_images.clear_cache()
 
@@ -557,3 +567,267 @@ def test_default_fetcher_uses_ssrf_safe_fetch(monkeypatch):
     monkeypatch.setattr(link_fetch, "fetch_url", fake_fetch_url)
     page = run(item_images._default_fetch("https://x.example.com/p"))
     assert seen == ["https://x.example.com/p"] and page.final_url.endswith("/p")
+
+
+# ── Web image search fallback (SerpAPI + Wikipedia REST) ─────────────────────
+
+
+def _search_results(monkeypatch, results, calls=None):
+    async def fake_search(query):
+        if calls is not None:
+            calls.append(query)
+        return results
+
+    monkeypatch.setattr(item_images, "_image_search", fake_search)
+
+
+def test_search_fallback_used_only_when_other_sources_empty(monkeypatch):
+    # og page title does not name the item (no og image kept); Wikipedia empty.
+    stub_pages(
+        monkeypatch,
+        {
+            "https://www.example-tours.com/home": (
+                "https://www.example-tours.com/home",
+                page_html("Example Tours — Japan experiences", None),
+            )
+        },
+    )
+    monkeypatch.setattr(
+        item_images, "_transport", httpx.MockTransport(wiki_handler([], None))
+    )
+    calls: list[str] = []
+    _search_results(
+        monkeypatch,
+        [
+            {
+                "original": "https://cdn.getyourguide.com/img/robot-show-tokyo.jpg",
+                "original_width": 1200,
+                "original_height": 800,
+                "link": "https://www.getyourguide.com/tokyo-l193/robot-show",
+                "source": "GetYourGuide",
+            }
+        ],
+        calls,
+    )
+    data = {
+        "results": [
+            {
+                "name": "Robot Show",
+                "booking_url": "https://www.example-tours.com/home",
+            }
+        ]
+    }
+    out = run(item_images.attach_images("activities", data, REQ))
+    img = out["results"][0]["image"]
+    assert img["source"] == "search"
+    assert img["url"] == "https://cdn.getyourguide.com/img/robot-show-tokyo.jpg"
+    assert img["attribution"] == "GetYourGuide"
+    assert img["page_url"] == "https://www.getyourguide.com/tokyo-l193/robot-show"
+    assert img["license"] is None
+    assert calls == ["Robot Show Tokyo"]  # name + destination, search did run
+
+
+def test_og_image_wins_over_search(monkeypatch):
+    stub_pages(
+        monkeypatch,
+        {
+            "https://hotel.example.com/park-hyatt": (
+                "https://hotel.example.com/park-hyatt",
+                page_html("Park Hyatt Tokyo", "https://cdn.example.com/hero.jpg"),
+            )
+        },
+    )
+
+    async def boom(query):
+        raise AssertionError("search must not run when og already found an image")
+
+    monkeypatch.setattr(item_images, "_image_search", boom)
+    data = {
+        "results": [
+            {
+                "name": "Park Hyatt Tokyo",
+                "booking_url": "https://hotel.example.com/park-hyatt",
+            }
+        ]
+    }
+    out = run(item_images.attach_images("hotels", data, REQ))
+    assert out["results"][0]["image"]["source"] == "og"
+
+
+def test_search_image_on_listing_own_domain_accepted(monkeypatch):
+    # og title mismatch, but the search hit lives on the booking_url's own host.
+    stub_pages(
+        monkeypatch,
+        {
+            "https://www.stayhere.example/property/42": (
+                "https://www.stayhere.example/property/42",
+                page_html("StayHere — book now", None),
+            )
+        },
+    )
+    monkeypatch.setattr(
+        item_images, "_transport", httpx.MockTransport(wiki_handler([], None))
+    )
+    _search_results(
+        monkeypatch,
+        [
+            {
+                "original": "https://img.stayhere.example/rooms/suite.jpg",
+                "link": "https://www.stayhere.example/property/42",
+                "source": "stayhere.example",
+            }
+        ],
+    )
+    data = {
+        "results": [
+            {
+                "name": "Grand Riverside Suites",
+                "booking_url": "https://www.stayhere.example/property/42",
+            }
+        ]
+    }
+    out = run(item_images.attach_images("hotels", data, REQ))
+    img = out["results"][0]["image"]
+    assert img["source"] == "search"
+    assert img["url"] == "https://img.stayhere.example/rooms/suite.jpg"
+
+
+def test_search_image_on_untrusted_host_rejected(monkeypatch):
+    monkeypatch.setattr(
+        item_images, "_transport", httpx.MockTransport(wiki_handler([], None))
+    )
+    _search_results(
+        monkeypatch,
+        [
+            {
+                "original": "https://random-blog.example/photo.jpg",
+                "link": "https://random-blog.example/post",
+                "source": "random-blog.example",
+            }
+        ],
+    )
+    data = {"results": [{"name": "Robot Show", "city": "Tokyo"}]}
+    out = run(item_images.attach_images("activities", data, REQ))
+    assert "image" not in out["results"][0]
+
+
+def test_no_serpapi_key_means_no_search(monkeypatch):
+    monkeypatch.setattr(item_images, "_image_search", None)  # use real searcher
+    monkeypatch.setattr(item_images.settings, "serpapi_key", "", raising=False)
+
+    def no_client():
+        raise AssertionError("SerpAPI client must not be built without a key")
+
+    monkeypatch.setattr(serp_flights, "get_serp_client", no_client)
+    monkeypatch.setattr(
+        item_images, "_transport", httpx.MockTransport(wiki_handler([], None))
+    )
+    data = {"results": [{"name": "Robot Show", "city": "Tokyo"}]}
+    out = run(item_images.attach_images("activities", data, REQ))
+    assert "image" not in out["results"][0]
+
+
+def test_serp_google_images_called_with_key(monkeypatch):
+    monkeypatch.setattr(item_images, "_image_search", None)  # exercise real searcher
+    monkeypatch.setattr(
+        item_images.settings, "serpapi_key", "secret-key", raising=False
+    )
+    seen: list[dict] = []
+
+    class FakeResp:
+        status_code = 200
+
+        @staticmethod
+        def json():
+            return {
+                "images_results": [
+                    {
+                        "original": "https://upload.wikimedia.org/x/Tokyo_Tower.jpg",
+                        "link": "https://en.wikipedia.org/wiki/Tokyo_Tower",
+                        "source": "Wikipedia",
+                    }
+                ]
+            }
+
+    class FakeClient:
+        async def get(self, url, params=None):
+            seen.append({"url": url, "params": params})
+            return FakeResp()
+
+    monkeypatch.setattr(serp_flights, "get_serp_client", lambda: FakeClient())
+    monkeypatch.setattr(
+        item_images, "_transport", httpx.MockTransport(wiki_handler([], None))
+    )
+    data = {"results": [{"name": "Tokyo Tower", "city": "Tokyo"}]}
+    out = run(item_images.attach_images("activities", data, REQ))
+    img = out["results"][0]["image"]
+    assert img["source"] == "search"
+    assert img["url"] == "https://upload.wikimedia.org/x/Tokyo_Tower.jpg"
+    assert seen and seen[0]["params"]["engine"] == "google_images"
+    assert seen[0]["params"]["api_key"] == "secret-key"
+    assert seen[0]["params"]["q"] == "Tokyo Tower Tokyo"
+
+
+def test_wiki_rest_summary_image_for_places(monkeypatch):
+    # MediaWiki search + SerpAPI both empty; REST summary carries the lead image.
+    monkeypatch.setattr(
+        item_images, "_transport", httpx.MockTransport(wiki_handler([], None))
+    )
+    summary = {
+        "type": "standard",
+        "title": "Sensō-ji",
+        "description": "Buddhist temple in Asakusa, Tokyo",
+        "extract": "Sensō-ji is an ancient Buddhist temple in Asakusa, Tokyo.",
+        "originalimage": {
+            "source": "https://upload.wikimedia.org/commons/a/ab/Sensoji.jpg",
+            "width": 1600,
+            "height": 1066,
+        },
+        "content_urls": {
+            "desktop": {"page": "https://en.wikipedia.org/wiki/Sens%C5%8D-ji"}
+        },
+    }
+    seen: list[str] = []
+
+    async def rest(url):
+        seen.append(url)
+        return FetchedPage(url, "application/json", json.dumps(summary))
+
+    monkeypatch.setattr(item_images, "_rest_fetcher", rest)
+    data = {"results": [{"name": "Senso-ji Temple"}]}
+    out = run(item_images.attach_images("places_to_see", data, REQ))
+    img = out["results"][0]["image"]
+    assert img["source"] == "search"
+    assert img["url"] == "https://upload.wikimedia.org/commons/a/ab/Sensoji.jpg"
+    assert img["attribution"] == "Wikipedia"
+    assert img["page_url"] == "https://en.wikipedia.org/wiki/Sens%C5%8D-ji"
+    assert seen and seen[0].endswith("/page/summary/Senso-ji_Temple")
+
+
+def test_wiki_rest_summary_wrong_name_rejected(monkeypatch):
+    monkeypatch.setattr(
+        item_images, "_transport", httpx.MockTransport(wiki_handler([], None))
+    )
+    summary = {
+        "type": "standard",
+        "title": "Meiji Shrine",
+        "extract": "A Shinto shrine in Tokyo.",
+        "originalimage": {"source": "https://upload.wikimedia.org/x/Meiji.jpg"},
+    }
+
+    async def rest(url):
+        return FetchedPage(url, "application/json", json.dumps(summary))
+
+    monkeypatch.setattr(item_images, "_rest_fetcher", rest)
+    data = {"results": [{"name": "Senso-ji Temple"}]}
+    out = run(item_images.attach_images("places_to_see", data, REQ))
+    assert "image" not in out["results"][0]
+
+
+def test_rest_fetcher_restricted_to_wikimedia_hosts(monkeypatch):
+    async def fake_fetch_url(url, **kw):
+        raise AssertionError("non-wikimedia host reached the fetcher")
+
+    monkeypatch.setattr(link_fetch, "fetch_url", fake_fetch_url)
+    with pytest.raises(LinkFetchError):
+        run(item_images._default_rest_fetch("https://evil.example.com/x"))
