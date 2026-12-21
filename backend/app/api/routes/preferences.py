@@ -1,3 +1,5 @@
+from typing import Literal
+
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
@@ -20,6 +22,9 @@ class PreferencesUpdate(BaseModel):
     seniors: int = Field(0, ge=0, le=20)
     infants: int = Field(0, ge=0, le=20)
     accessibility_needs: list[str] = Field(default_factory=list)
+    # Optional: an older client that leaves them out keeps the stored values
+    trip_type: Literal["round_trip", "one_way"] | None = None
+    carbon_appetite: float | None = Field(None, ge=0, le=1, allow_inf_nan=False)
 
 
 @router.get("/preferences")

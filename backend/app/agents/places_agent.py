@@ -9,6 +9,7 @@ import urllib.parse
 from ..core.cache import get_cache
 from ..core.config import settings
 from ..schemas.request import TravelSearchRequest
+from ..services.item_images import strip_model_images
 from ..services.places_url_resolver import SerperPlacesResolver, resolve_top_places
 from ..services.serper_places import SerperPlacesClient
 from .base_agent import ToolAgent, locale_kw, strip_link_verified
@@ -95,7 +96,9 @@ class PlacesAgent(ToolAgent):
             prompt += f"\n{request.serendipity_context}"
 
         # The model synthesises Serper + internal knowledge → structured JSON
-        result = strip_link_verified(await self.execute(prompt, **locale_kw(request)))
+        result = strip_link_verified(
+            strip_model_images(await self.execute(prompt, **locale_kw(request)))
+        )
         if result.get("error"):
             return result
 

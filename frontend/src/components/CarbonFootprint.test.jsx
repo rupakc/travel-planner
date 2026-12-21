@@ -212,4 +212,87 @@ describe('CarbonFootprint', () => {
     await render()
     expect(container.textContent).toContain("The footprint isn't available right now.")
   })
+
+  describe('Carbon planner (#8)', () => {
+    const slide = async (el, value) => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
+      await act(async () => {
+        setter.call(el, String(value))
+        el.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+    }
+    const replanBtn = () => q('[data-tid="carbon.planner-replan"]')
+
+    it('is hidden without features.carbon_replan or without onReplan', async () => {
+      await render({ onReplan: vi.fn() })
+      expect(q('[data-testid="carbon-planner"]')).toBeNull()
+      config.current = { features: { carbon: 1, carbon_replan: true } }
+      await render()
+      expect(q('[data-testid="carbon-planner"]')).toBeNull()
+      await render({ mode: 'plan', onReplan: vi.fn(), selections: {} })
+      expect(q('[data-testid="carbon-planner"]')).toBeNull()
+    })
+
+    it('sliders change the targets and the total; re-plan sends the C1 patch', async () => {
+      config.current = { features: { carbon: 1, carbon_replan: true } }
+      const onReplan = vi.fn()
+      await render({ onReplan, searchData: { ...SEARCH, carbon_appetite: 0.5 } })
+      expect(q('[data-testid="carbon-planner"]')).not.toBeNull()
+      // activities has 0 kg: no slider for it
+      expect(q('[data-tid="carbon.planner-slider-activities"]')).toBeNull()
+      expect(q('[data-testid="carbon-planner-total"]').textContent).toBe('1,000 kg')
+      expect(q('[data-testid="carbon-planner-delta"]').textContent).toBe('Current estimate')
+      expect(replanBtn().disabled).toBe(true)
+      expect(container.textContent).toContain('Lower a slider below the current estimate')
+
+      const flights = q('[data-tid="carbon.planner-slider-flights"]')
+      expect(flights.getAttribute('aria-valuetext')).toBe('Flights: 600 kg CO₂e, 0% versus the current estimate')
+      await slide(flights, 0) // to the 30 % floor: 180 kg
+      expect(q('[data-testid="carbon-planner-value-flights"]').textContent).toBe('180 kg')
+      expect(flights.getAttribute('aria-valuetext')).toBe('Flights: 180 kg CO₂e, -70% versus the current estimate')
+      expect(q('[data-testid="carbon-planner-total"]').textContent).toBe('580 kg')
+      expect(q('[data-testid="carbon-planner-delta"]').textContent).toBe('-42% vs now')
+      // 420 kg saved ≈ 6027 × 420 / 1000 km of driving
+      expect(q('[data-testid="carbon-planner-saves"]').textContent).toBe('Saves about 420 kg CO₂e, like not driving 2,531 km in an average car')
+      expect(q('[data-testid="carbon-planner-hint"]').textContent).toContain('re-plans as Low-carbon')
+
+      await act(async () => replanBtn().click())
+      expect(onReplan).toHaveBeenCalledWith({
+        carbon_target_kg: 580,
+        carbon_targets: { flights: 180, stays: 250, transport: 50, food: 100 },
+        carbon_appetite: 0.07,
+      })
+    })
+
+    it('the whole-trip slider moves every category; reset restores the estimate', async () => {
+      config.current = { features: { carbon: 1, carbon_replan: true } }
+      fetchTripCarbon.mockResolvedValue({ ...ANSWER, targets_hint: { current_kg: 1000, floor_kg: 520, method: 'estimate', categories: [
+        { key: 'flights', target_key: 'flights', current_kg: 600, floor_kg: 400,
+          levers: [{ code: 'rail', label: 'Take the train for LHR–CDG', kg_after: 400, saving_kg: 200, params: {} }] },
+        { key: 'stays', target_key: 'stays', current_kg: 250, floor_kg: 250, levers: [], note_code: 'hotel_country_average' },
+        { key: 'ground', target_key: 'transport', current_kg: 50, floor_kg: 15, levers: [] },
+        { key: 'food', target_key: 'food', current_kg: 100, floor_kg: 30, levers: [] },
+      ] } })
+      const onReplan = vi.fn()
+      await render({ onReplan })
+      const total = q('[data-tid="carbon.planner-total"]')
+      expect(container.textContent).toContain('Lowest realistic ≈ 695 kg') // 400 + 250 + 15 + 30
+      // hints from the backend: levers and the hotel note; stays can't move
+      expect(q('[data-testid="carbon-planner-levers-flights"]').textContent).toContain('Take the train for LHR–CDG')
+      expect(q('[data-testid="carbon-planner-levers-flights"]').textContent).toContain('−200 kg')
+      expect(q('[data-testid="carbon-planner-note-stays"]').textContent).toContain('country averages')
+      expect(q('[data-tid="carbon.planner-slider-stays"]').disabled).toBe(true)
+      await slide(total, 0)
+      expect(q('[data-testid="carbon-planner-total"]').textContent).toBe('695 kg')
+      expect(q('[data-testid="carbon-planner-value-flights"]').textContent).toBe('400 kg')
+      expect(q('[data-testid="carbon-planner-value-stays"]').textContent).toBe('250 kg')
+      await act(async () => replanBtn().click())
+      // cut 30.5 % → 1 − 0.305/0.45 = 0.32, below the default 0.5
+      expect(onReplan.mock.calls[0][0]).toMatchObject({ carbon_target_kg: 695, carbon_appetite: 0.32 })
+      await act(async () => q('[data-tid="carbon.planner-reset"]').click())
+      expect(q('[data-testid="carbon-planner-total"]').textContent).toBe('1,000 kg')
+      expect(replanBtn().disabled).toBe(true)
+    })
+  })
 })
+

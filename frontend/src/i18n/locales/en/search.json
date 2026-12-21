@@ -339,5 +339,35 @@
   "validation": {
     "required": "Choose where you fly from and to, and your nationality, then plan your trip.",
     "returnBeforeDeparture": "The return date can't be before the departure date."
+  },
+  "tripOptions": {
+    "tripType": {
+      "label": "Trip type",
+      "roundTrip": "Round trip",
+      "oneWay": "One way",
+      "tripEnds": "Trip ends",
+      "tripEndsHint": "No return flight is searched. Optional: the last day of your stay, used for hotels and the itinerary."
+    },
+    "carbon": {
+      "label": "🌱 Carbon footprint",
+      "band": {
+        "low": "🌱 Low-carbon",
+        "balanced": "⚖️ Balanced",
+        "flexible": "✈️ Flexible"
+      },
+      "low": "Low-carbon",
+      "balanced": "Balanced",
+      "flexible": "Flexible",
+      "aria": "Carbon footprint dial: low-carbon to flexible",
+      "hint": {
+        "low": "Favours trains and direct flights, lower-carbon stays, walking and transit, and a lighter itinerary.",
+        "balanced": "Weighs emissions alongside price and time for flights, stays, getting around and the itinerary.",
+        "flexible": "Puts convenience first for flights, stays, getting around and the itinerary; emissions are still shown."
+      }
+    },
+    "prefs": {
+      "section": "Trip defaults",
+      "hint": "Pre-fill the Search form. Changing them on Search updates them here."
+    }
   }
 }

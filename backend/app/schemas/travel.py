@@ -269,7 +269,10 @@ class WalkingTour(BaseModel):
     provider_key: str
     url: str
     image_url: str | None = None
+    # Complete provider text, never truncated (cleaned of HTML).
     description: str | None = None
+    # Full text from the tour's own detail page, when it says more.
+    about: str | None = None
     rating: float | None = None
     review_count: int | None = None
     duration: str | None = None

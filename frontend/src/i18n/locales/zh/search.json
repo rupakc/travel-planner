@@ -330,5 +330,35 @@
   "validation": {
     "required": "请选择出发地、目的地和国籍，然后规划你的行程。",
     "returnBeforeDeparture": "返程日期不能早于出发日期。"
+  },
+  "tripOptions": {
+    "tripType": {
+      "label": "行程类型",
+      "roundTrip": "往返",
+      "oneWay": "单程",
+      "tripEnds": "行程结束",
+      "tripEndsHint": "不搜索返程航班。可选：停留的最后一天，用于酒店和行程安排。"
+    },
+    "carbon": {
+      "label": "🌱 碳足迹",
+      "band": {
+        "low": "🌱 低碳",
+        "balanced": "⚖️ 均衡",
+        "flexible": "✈️ 灵活"
+      },
+      "low": "低碳",
+      "balanced": "均衡",
+      "flexible": "灵活",
+      "aria": "碳足迹调节：从低碳到灵活",
+      "hint": {
+        "low": "优先选择火车和直飞航班、低排放住宿、步行和公共交通，以及更轻松的行程。",
+        "balanced": "在航班、住宿、出行方式和行程中，将排放与价格和时间一并权衡。",
+        "flexible": "航班、住宿、出行方式和行程以便利为先；仍会显示排放量。"
+      }
+    },
+    "prefs": {
+      "section": "默认行程选项",
+      "hint": "用于预填搜索表单。在搜索中更改后，这里也会同步更新。"
+    }
   }
 }

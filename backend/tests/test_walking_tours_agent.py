@@ -16,6 +16,17 @@ BASE = {
 }
 
 PATCH_FETCH = "app.agents.walking_tours_agent.fetch_city_tours"
+PATCH_ENRICH = "app.agents.walking_tours_agent.enrich_tour_details"
+
+
+async def _no_enrich(tours):
+    return [dict(t) for t in tours]
+
+
+@pytest.fixture(autouse=True)
+def _no_detail_pages(monkeypatch):
+    """Detail-page enrichment is tested in test_walking_tours_details.py."""
+    monkeypatch.setattr(PATCH_ENRICH, _no_enrich)
 
 
 def _tour(i, city="Barcelona", rating=4.5, reviews=100, **kw):

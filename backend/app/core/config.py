@@ -61,6 +61,29 @@ class Settings(BaseSettings):
     # Place facts section on Results + POST /api/place-facts
     # (docs/Place-Facts.md): crawler facts first, AI fills empty groups
     place_facts_enabled: bool = True
+    # Background passes after each search section (never block first paint):
+    # real hero images (item page og:image, licensed Wikimedia photos —
+    # services/item_images.py) and independent multi-verifier checks
+    # (services/item_verification.py, emergency_verification.py). Kill
+    # switches only: both on by default.
+    item_images_enabled: bool = True
+    item_verification_enabled: bool = True
+    # Map tiles for every client map (`map` block of /api/config;
+    # services/map_tiles.py, docs/Map-Tiles.md). auto = Esri ArcGIS Static
+    # Basemap Tiles (arcgis/navigation, English labels) when MAP_TILE_API_KEY
+    # is set, else OpenStreetMap (local-language labels). esri | osm | any
+    # other name with MAP_TILE_URL = a custom Leaflet template ({api_key} is
+    # filled server-side). The key reaches every browser: use a publishable
+    # key restricted to basemap tiles.
+    map_tile_provider: str = "auto"
+    map_tile_url: str = ""
+    map_tile_attribution: str = ""  # "" = the provider's default attribution
+    map_tile_subdomains: str = ""  # "abc" or "a,b,c"; only for {s} templates
+    map_tile_max_zoom: int = 0  # 0 = provider default (OSM 19, Esri 20)
+    map_tile_api_key: str = ""
+    map_tile_style: str = "arcgis/navigation"  # Esri style path
+    map_tile_size: int = 256  # custom templates: 256 or 512
+    map_tile_labels: str = ""  # custom templates: label language, "" = "en"
     # Tripadvisor Terra (Discover) ratings, fetched live on demand only
     # (services/tripadvisor.py, docs/Tripadvisor.md). On only when
     # TRIPADVISOR_ENABLED=true AND a key is set. The budget is a hard cap on

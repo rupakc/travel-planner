@@ -5,6 +5,7 @@ import { fetchTripCarbon } from '../services/api'
 import { useClientConfig, featureOn } from '../hooks/useClientConfig'
 import { fmtNumber } from '../i18n/format'
 import { SourceLine } from './OfficialData'
+import CarbonPlanner from './CarbonPlanner'
 import {
   DIETS, CATEGORY_KEYS, carbonRequestFromResults, carbonRequestFromSelections, pctLabel,
 } from '../utils/carbon'
@@ -46,11 +47,16 @@ const kg1 = (n) => fmtNumber(n, { maximumFractionDigits: n < 10 ? 1 : 0 })
  * Numbers taken from the Voyager crawler (newer DESNZ factors, grid
  * intensity) arrive with `crawler_sources` and a per-line `crawler_source`;
  * an older or crawler-off backend sends neither, and nothing extra shows.
+ * With `onReplan` (results mode) and `features.carbon_replan`, the Carbon
+ * planner (#8) shows under the breakdown: per-category target sliders and a
+ * "Re-plan trip" button that calls `onReplan({carbon_target_kg,
+ * carbon_targets, carbon_appetite})`.
  */
-export default function CarbonFootprint({ mode = 'results', searchData, results, selections, itinerary, compact = false, embedded = false }) {
+export default function CarbonFootprint({ mode = 'results', searchData, results, selections, itinerary, compact = false, embedded = false, onReplan }) {
   const { t } = useTranslation('results')
   const { config } = useClientConfig()
   const on = featureOn(config, 'carbon')
+  const plannerOn = mode === 'results' && typeof onReplan === 'function' && featureOn(config, 'carbon_replan')
   const [diet, setDiet] = useState(readDiet)
   const [state, setState] = useState({ status: 'idle' })
   const [open, setOpen] = useState(false)
@@ -198,6 +204,10 @@ export default function CarbonFootprint({ mode = 'results', searchData, results,
               {DIETS.map((d) => <option key={d} value={d}>{t(`carbon.diet.${d}`)}</option>)}
             </select>
           </label>
+
+          {plannerOn && total > 0 && (
+            <CarbonPlanner data={data} baseAppetite={searchData?.carbon_appetite} onReplan={onReplan} />
+          )}
 
           {open && (
             <div id={`carbon-how-${mode}`} role="region" aria-label={t('carbon.how')}

@@ -34,6 +34,12 @@ class CarbonTripRequest(BaseModel):
     diet: Literal["mixed", "meat_heavy", "pescatarian", "vegetarian", "vegan"] = "mixed"
     cabin: Literal["economy", "premium_economy", "business", "first"] | None = None
     rooms: int | None = Field(default=None, ge=1, le=20)
+    # Carbon planner re-plan (#8): a whole-trip target in kg CO2e. The answer
+    # then carries ``suggested_appetite`` (services/carbon.py
+    # carbon_appetite_from_targets). Optional; older clients never send it.
+    target_kg: float | None = Field(
+        default=None, ge=0, le=1_000_000, allow_inf_nan=False
+    )
 
     @model_validator(mode="after")
     def _one_input(self):

@@ -13,6 +13,15 @@ _COMPOSITION_COLUMNS = (
     ("accessibility_needs", "TEXT DEFAULT '[]'"),
 )
 
+# Search-form defaults added later (ALTER migrations). NULL = never set: read
+# as the default, and a save without them (an older client) keeps the stored
+# value instead of resetting it.
+_TRIP_DEFAULTS = {"trip_type": "round_trip", "carbon_appetite": 0.5}
+_TRIP_COLUMNS = (
+    ("trip_type", "TEXT"),
+    ("carbon_appetite", "REAL"),
+)
+
 
 def create_preferences_table() -> None:
     with get_connection() as conn:
@@ -37,7 +46,7 @@ def create_preferences_table() -> None:
             conn.execute(
                 "ALTER TABLE preferences ADD COLUMN current_residence TEXT DEFAULT ''"
             )
-        for name, decl in _COMPOSITION_COLUMNS:
+        for name, decl in _COMPOSITION_COLUMNS + _TRIP_COLUMNS:
             if name not in cols:
                 conn.execute(f"ALTER TABLE preferences ADD COLUMN {name} {decl}")  # nosec B608
 
@@ -55,6 +64,7 @@ DEFAULT_PREFS = {
     "seniors": 0,
     "infants": 0,
     "accessibility_needs": [],
+    **_TRIP_DEFAULTS,
 }
 
 
@@ -64,6 +74,9 @@ def _row_to_dict(row) -> dict:
     d["existing_visas"] = json.loads(d["existing_visas"])
     d["interests"] = json.loads(d["interests"])
     d["accessibility_needs"] = json.loads(d.get("accessibility_needs") or "[]")
+    for name, default in _TRIP_DEFAULTS.items():
+        if d.get(name) is None:
+            d[name] = default
     return d
 
 
@@ -82,8 +95,9 @@ def save_preferences(username: str, prefs: dict) -> dict:
         conn.execute(
             """INSERT INTO preferences (username, budget_category, nationality, current_residence,
                residence_permits, existing_visas, interests, num_travelers,
-               adults, children, seniors, infants, accessibility_needs, updated_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+               adults, children, seniors, infants, accessibility_needs,
+               trip_type, carbon_appetite, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
                ON CONFLICT(username) DO UPDATE SET
                    budget_category     = excluded.budget_category,
                    nationality         = excluded.nationality,
@@ -97,6 +111,8 @@ def save_preferences(username: str, prefs: dict) -> dict:
                    seniors             = excluded.seniors,
                    infants             = excluded.infants,
                    accessibility_needs = excluded.accessibility_needs,
+                   trip_type           = COALESCE(excluded.trip_type, trip_type),
+                   carbon_appetite     = COALESCE(excluded.carbon_appetite, carbon_appetite),
                    updated_at          = datetime('now')
             """,
             (
@@ -113,6 +129,8 @@ def save_preferences(username: str, prefs: dict) -> dict:
                 prefs.get("seniors", 0),
                 prefs.get("infants", 0),
                 json.dumps(prefs.get("accessibility_needs", [])),
+                prefs.get("trip_type"),
+                prefs.get("carbon_appetite"),
             ),
         )
     return get_preferences(username)

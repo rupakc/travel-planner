@@ -2,6 +2,7 @@
 // trip can be reloaded into the form and tweaked rather than retyped.
 
 import { fmtDate } from '../i18n/format'
+import { normalizeCarbonAppetite, normalizeTripType, tripTypeForSearch } from './tripOptions'
 
 const DAY_MS = 86400000
 // Expired searches are moved this far out, matching the form's default dates
@@ -46,6 +47,10 @@ export function toRecentSearch(searchData) {
     infants: searchData.infants ?? 0,
     accessibility_needs: searchData.accessibility_needs || [],
     serendipity: searchData.serendipity ?? 0.5,
+    // Stored only once the backend keeps them; older servers drop them and
+    // the restore below falls back to what the saved dates imply
+    trip_type: normalizeTripType(searchData.trip_type),
+    carbon_appetite: normalizeCarbonAppetite(searchData.carbon_appetite),
   }
 }
 
@@ -83,6 +88,8 @@ export function recentSearchToForm(search, today) {
       adults, children, seniors, infants,
       accessibility_needs: search.accessibility_needs || [],
       serendipity: search.serendipity ?? 0.5,
+      trip_type: tripTypeForSearch(search),
+      carbon_appetite: normalizeCarbonAppetite(search.carbon_appetite),
     },
     extraStops: (search.stops || []).map((s) => ({ city: s.city, nights: s.nights ? String(s.nights) : '' })),
     datesShifted,

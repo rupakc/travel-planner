@@ -44,7 +44,9 @@ const FOCUSABLE = 'a[href], button:not([disabled])'
 // Portalled to <body> with fixed positioning because section cards clip
 // (overflow-hidden) and keep a transform from their entry animation. Follows
 // the chip on scroll/resize and closes when the chip leaves the viewport.
-function Popover({ id, verification, anchorRef, onClose, onDismiss }) {
+// Exported for the per-item badge (items/ItemVerifiedBadge.jsx), which passes a
+// higher `zClass` so its popover also sits above the item detail modal (z-[100]).
+export function VerificationPopover({ id, verification, anchorRef, onClose, onDismiss, zClass = 'z-50' }) {
   const { t } = useTranslation('misc')
   const ref = useRef(null)
   const [rect, setRect] = useState(() => anchorRef.current.getBoundingClientRect())
@@ -109,7 +111,7 @@ function Popover({ id, verification, anchorRef, onClose, onDismiss }) {
     <div ref={ref} id={id} role="dialog" aria-label={t('verification.dialogAria', { label: verification.label || '' })}
       tabIndex={-1} onKeyDown={onKeyDown} onClick={(e) => e.stopPropagation()}
       style={placement(rect, window.innerWidth, window.innerHeight)}
-      className="z-50 overflow-y-auto bg-white border border-gray-200 rounded-lg shadow-lg p-3 text-left text-xs text-gray-700 focus:outline-none">
+      className={`${zClass} overflow-y-auto bg-white border border-gray-200 rounded-lg shadow-lg p-3 text-left text-xs text-gray-700 focus:outline-none`}>
       <p className="font-semibold text-sm text-gray-900">{verification.label}</p>
       {verification.summary && <p className="mt-1 text-gray-600">{verification.summary}</p>}
       {checks.length > 0 && (
@@ -140,7 +142,9 @@ function Popover({ id, verification, anchorRef, onClose, onDismiss }) {
   )
 }
 
-export default function VerificationBadge({ verification }) {
+// `showUnverified` keeps the grey "AI-generated" chip (with its popover) for the
+// sections whose trust state the traveller must always see (Visa, Emergency card).
+export default function VerificationBadge({ verification, showUnverified = false }) {
   const { t } = useTranslation('misc')
   const [open, setOpen] = useState(false)
   const buttonRef = useRef(null)
@@ -152,7 +156,7 @@ export default function VerificationBadge({ verification }) {
   const levelKey = LEVELS[verification.level] ? verification.level : 'unverified'
   // The "AI-generated" tag was removed from section headers in favour of a single footer
   // disclaimer; the other states (verified / partly verified / conflict) still show.
-  if (levelKey === 'unverified') return null
+  if (levelKey === 'unverified' && !showUnverified) return null
   const level = LEVELS[levelKey]
   const levelText = t(`verification.level.${levelKey}`)
   const pending = verification.pending === true
@@ -167,7 +171,7 @@ export default function VerificationBadge({ verification }) {
         <Icon size={11} className={pending ? 'animate-spin' : ''} aria-hidden="true" />
         <span>{pending ? t('verification.checking') : (verification.label || levelText)}</span>
       </button>
-      {open && <Popover id={id} verification={verification} anchorRef={buttonRef} onClose={close} onDismiss={dismiss} />}
+      {open && <VerificationPopover id={id} verification={verification} anchorRef={buttonRef} onClose={close} onDismiss={dismiss} />}
     </span>
   )
 }

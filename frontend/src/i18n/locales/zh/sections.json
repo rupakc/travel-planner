@@ -1,4 +1,27 @@
 {
+  "tripOptimization": {
+    "legend": "微调您的行程",
+    "hint": "选择您喜欢的建议，我们将据此重新规划您的行程。",
+    "selectAll": "全选",
+    "selectNone": "清除",
+    "noneSelected": "选择建议以重新规划",
+    "selectedCount_other": "已选择 {{count}} 条建议",
+    "cap": "每次重新规划最多 {{max}} 条建议",
+    "replan_other": "按已选的 {{count}} 条重新规划",
+    "replanning": "正在重新规划您的行程…",
+    "groupHigh": "仍需您关注",
+    "group": {
+      "medium": "值得一看",
+      "low": "可选"
+    },
+    "unresolved": "无法自动修复",
+    "resolvedTitle": "已自动解决（{{count}}）",
+    "resolvedBlurb": "我们发现了这些高风险问题，并在您看到行程之前就已修复。",
+    "fixedLabel": "已修复：",
+    "fixedChip_other": "已修复 {{count}} 个高风险",
+    "iterations_other": "经过 {{count}} 轮对抗式审查优化",
+    "allClear": "无需再调整——所有高风险问题都已修复。"
+  },
   "clientItinerary": {
     "airport": "机场",
     "arrive": "抵达{{dest}}，前往{{hotel}}",

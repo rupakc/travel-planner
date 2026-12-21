@@ -4,6 +4,13 @@ from datetime import timedelta
 
 from ..core.config import settings
 from ..schemas.request import TravelSearchRequest
+from ..services import (
+    carbon_daily,
+    emergency_verification,
+    item_images,
+    item_verification,
+    itinerary_optimization,
+)
 from ..services.must_include import ensure_must_include
 from ..services.verification import attach_verification
 from .activities_agent import ActivitiesAgent
@@ -64,6 +71,98 @@ def _attach_verification(
     enrichment input and the static confidence lookup.
     """
     return attach_verification(name, data, request, pending=pending, source=source)
+
+
+# ── Background post-processing (images + independent verification) ──────────
+# Runs after URL enrichment, off the first paint; the section re-streams once.
+_IMAGE_SECTIONS = frozenset(item_images.IMAGE_SECTIONS)
+_ITEM_VERIFY_SECTIONS = frozenset({"flights", "activities", "places_to_see", "events"})
+_LOGISTICS_VERIFY_SECTIONS = frozenset({"visa", "emergency_card"})
+
+
+def _images_on() -> bool:
+    return bool(getattr(settings, "item_images_enabled", True))
+
+
+def _verification_on() -> bool:
+    return bool(getattr(settings, "item_verification_enabled", True))
+
+
+def _will_post_process(name: str) -> bool:
+    return (_images_on() and name in _IMAGE_SECTIONS) or (
+        _verification_on()
+        and (name in _ITEM_VERIFY_SECTIONS or name in _LOGISTICS_VERIFY_SECTIONS)
+    )
+
+
+def _item_key(item) -> str:
+    if not isinstance(item, dict):
+        return ""
+    name = item.get("name") or item.get("title") or ""
+    return " ".join(str(name).lower().split())
+
+
+def _merge_images(imaged: dict, verified: dict) -> dict:
+    """Copy each item's ``image`` from the images pass onto the verification
+    result (which may have removed or re-ordered items). Never mutates inputs."""
+    images = {
+        _item_key(it): it["image"]
+        for it in (imaged.get("results") or [])
+        if isinstance(it, dict) and it.get("image")
+    }
+    items = verified.get("results")
+    if not images or not isinstance(items, list):
+        return verified
+    merged = dict(verified)
+    merged["results"] = [
+        {**it, "image": images[_item_key(it)]}
+        if isinstance(it, dict) and not it.get("image") and _item_key(it) in images
+        else it
+        for it in items
+    ]
+    return merged
+
+
+async def _post_process(name: str, data: dict, request) -> dict | None:
+    """Real images + independent multi-verifier checks for one section, run in
+    parallel. Returns the processed section, or None when nothing applies or
+    both passes failed. Never raises (each service is itself never-raise)."""
+    if not isinstance(data, dict) or data.get("error"):
+        return None
+    jobs: dict[str, object] = {}
+    if _images_on() and name in _IMAGE_SECTIONS:
+        jobs["images"] = item_images.attach_images(name, data, request)
+    if _verification_on():
+        if name in _ITEM_VERIFY_SECTIONS:
+            jobs["verify"] = item_verification.verify_section(name, data, request)
+        elif name == "emergency_card":
+            jobs["verify"] = emergency_verification.verify_emergency(data, request)
+        elif name == "visa":
+            jobs["verify"] = emergency_verification.verify_visa(data, request)
+    if not jobs:
+        return None
+    outs = await asyncio.gather(*jobs.values(), return_exceptions=True)
+    got: dict[str, dict | None] = {}
+    for key, out in zip(jobs, outs, strict=True):
+        if isinstance(out, BaseException):
+            logger.warning(f"{key} post-processing failed for {name}: {out}")
+            got[key] = None
+        else:
+            got[key] = out if isinstance(out, dict) else None
+    imaged, verified = got.get("images"), got.get("verify")
+    if verified is None:
+        return imaged
+    if imaged is None:
+        return verified
+    return _merge_images(imaged, verified)
+
+
+def _with_daily_carbon(itinerary, request, flights) -> dict:
+    """Attach the deterministic per-day CO2e estimate (``day.carbon``) to an
+    itinerary before it streams. ``attach_daily_carbon`` never raises."""
+    if isinstance(itinerary, dict) and itinerary.get("days"):
+        carbon_daily.attach_daily_carbon(itinerary, request, flights=flights)
+    return itinerary
 
 
 class TravelOrchestrator:
@@ -145,10 +244,20 @@ class TravelOrchestrator:
             destinations=request.destinations,
         )
 
-        # Phase 3: Stress-test audits the assembled plan
-        stress_test = await self.stress_test.run(
-            request, itinerary=itinerary, flights=flights, visa=visa
+        # Phase 3: Stress-test audits the assembled plan; high findings are
+        # fixed by bounded itinerary revisions (adversarial loop)
+        outcome = await self._optimize_plan(
+            request,
+            itinerary,
+            {
+                "activities": activities,
+                "hotels": hotels,
+                "flights": flights,
+                "visa": visa,
+            },
         )
+        itinerary, stress_test = outcome.itinerary, outcome.stress
+        itinerary = _with_daily_carbon(itinerary, request, flights)
 
         out = {
             "stress_test": stress_test,
@@ -173,6 +282,39 @@ class TravelOrchestrator:
         agent = self._facts_agent()
         return None if agent is None else await agent.run(request)
 
+    async def _optimize_plan(
+        self, request: TravelSearchRequest, itinerary: dict | None, results: dict
+    ) -> "itinerary_optimization.OptimizationOutcome":
+        """Stress-test ``itinerary``; while it has HIGH findings, let the
+        itinerary agent revise it with them as must-fix constraints and
+        re-check (``services/itinerary_optimization.py``: at most 2 rounds,
+        bounded time; a clean plan costs one stress-test call)."""
+
+        async def run_stress(itin: dict, prior: list[dict] | None):
+            kw = {
+                "itinerary": itin,
+                "flights": results.get("flights"),
+                "visa": results.get("visa"),
+                "weather": results.get("weather"),
+            }
+            if prior:
+                kw["prior_findings"] = prior
+            return await self.stress_test.run(request, **kw)
+
+        async def run_revision(itin: dict, must_fix: list[dict]):
+            return await self.itinerary.run(
+                request,
+                activities=results.get("activities") or {},
+                hotels=results.get("hotels") or {},
+                destinations=request.destinations,
+                must_fix=must_fix,
+                previous_itinerary=itin,
+            )
+
+        return await itinerary_optimization.optimize(
+            itinerary, run_stress, run_revision
+        )
+
     async def stream_run(self, request: TravelSearchRequest):
         """Stream results with a static-first, AI-enhanced pattern.
 
@@ -187,7 +329,11 @@ class TravelOrchestrator:
 
         Phase 2 (itinerary):
             Wait for the itinerary agent with keepalive pings; fall back to
-            the template builder after 60 s.
+            the template builder after 60 s. The itinerary streams at once;
+            the stress test then audits it, and HIGH findings trigger up to
+            two bounded revisions (``services/itinerary_optimization.py``).
+            A revised plan re-streams as ``itinerary`` right before the final
+            ``stress_test`` (medium/low findings, ``mitigated``, ``iterations``).
         """
         import json
 
@@ -209,7 +355,7 @@ class TravelOrchestrator:
         static_forex = get_static_forex(request)
 
         if static_visa:
-            yield f"data: {json.dumps({'type': 'visa', 'data': _attach_verification('visa', static_visa, request, source='static'), 'source': 'static'})}\n\n"
+            yield f"data: {json.dumps({'type': 'visa', 'data': _attach_verification('visa', static_visa, request, pending=_verification_on(), source='static'), 'source': 'static'})}\n\n"
         if static_sim:
             yield f"data: {json.dumps({'type': 'sim', 'data': _attach_verification('sim', static_sim, request, source='static'), 'source': 'static'})}\n\n"
         if static_tips:
@@ -225,7 +371,7 @@ class TravelOrchestrator:
 
         static_emergency = get_static_emergency_card(request)
         if static_emergency:
-            yield f"data: {json.dumps({'type': 'emergency_card', 'data': _attach_verification('emergency_card', static_emergency, request, source='static'), 'source': 'static'})}\n\n"
+            yield f"data: {json.dumps({'type': 'emergency_card', 'data': _attach_verification('emergency_card', static_emergency, request, pending=_verification_on(), source='static'), 'source': 'static'})}\n\n"
 
         logger.info(
             "Static results yielded for visa/sim/tips/getting_around/forex/confidence/emergency_card"
@@ -341,20 +487,31 @@ class TravelOrchestrator:
         enrich_tasks = []
         # Sections yielded with verification.pending=True awaiting a re-yield
         awaiting_enrichment: set[str] = set()
+        # Source label for a re-yield ("static" when the retained Phase-0 data
+        # of a static-backed section is what got verified)
+        enrich_source: dict[str, str] = {}
 
         async def enrich_agent(name: str, agent, data: dict):
+            """URL enrichment, then images + independent verification; puts
+            exactly ONE item on the queue (the drain counts one per task)."""
             import copy
 
+            out = None
             try:
-                if hasattr(agent, "enrich"):
-                    data_copy = copy.deepcopy(data)
-                    enriched = await agent.enrich(data_copy)
-                    await enrich_queue.put((name, enriched))
-                else:
-                    await enrich_queue.put((name, None))
+                if agent is not None and hasattr(agent, "enrich"):
+                    out = await agent.enrich(copy.deepcopy(data))
             except Exception as e:
                 logger.warning(f"URL enrichment failed for {name}: {e}")
-                await enrich_queue.put((name, None))
+                out = None
+            try:
+                processed = await _post_process(
+                    name, out if out is not None else data, request
+                )
+                if processed is not None:
+                    out = processed
+            except Exception as e:  # pragma: no cover - services never raise
+                logger.warning(f"Post-processing failed for {name}: {e}")
+            await enrich_queue.put((name, out))
 
         for _ in range(len(phase1_tasks)):
             name, result = await queue.get()
@@ -373,6 +530,21 @@ class TravelOrchestrator:
 
             if (name in _STATIC_BACKED or name in retained) and result.get("error"):
                 logger.info(f"Agent {name} errored, retaining Phase 0 static data")
+                # The retained static visa / emergency card is still shown, so
+                # it still gets independently verified in the background.
+                static_shown = {
+                    "visa": static_visa,
+                    "emergency_card": static_emergency,
+                }.get(name)
+                if (
+                    static_shown
+                    and name in _LOGISTICS_VERIFY_SECTIONS
+                    and _verification_on()
+                ):
+                    enrich_source[name] = "static"
+                    enrich_tasks.append(
+                        asyncio.create_task(enrich_agent(name, None, static_shown))
+                    )
             elif name == "facts" and result.get("error"):
                 # Optional section: an error is never sent (the card stays
                 # hidden) so it can neither replace crawler facts nor make the
@@ -382,14 +554,28 @@ class TravelOrchestrator:
                     result.get("error_code") or "error",
                 )
             else:
-                pending = (
-                    name in _ENRICH_PENDING
-                    and not result.get("error")
-                    and _enrich_does_work(phase1_agents.get(name))
+                pending = not result.get("error") and (
+                    (
+                        name in _ENRICH_PENDING
+                        and _enrich_does_work(phase1_agents.get(name))
+                    )
+                    or (
+                        _verification_on()
+                        and (
+                            name in _ITEM_VERIFY_SECTIONS
+                            or name in _LOGISTICS_VERIFY_SECTIONS
+                        )
+                    )
                 )
                 if pending:
                     awaiting_enrichment.add(name)
-                section = _attach_verification(name, result, request, pending=pending)
+                first_paint = result
+                if pending and _verification_on() and name in _ITEM_VERIFY_SECTIONS:
+                    # Per-item "Checking…" chips until the verifiers report
+                    first_paint = item_verification.mark_pending(name, result, request)
+                section = _attach_verification(
+                    name, first_paint, request, pending=pending
+                )
                 yield f"data: {json.dumps({'type': name, 'data': section, 'source': 'ai'})}\n\n"
 
             # Start enrichment immediately for this agent
@@ -520,19 +706,17 @@ class TravelOrchestrator:
         # travel_ease makes two serial model calls (draft + self-critique), so it
         # gets a slightly larger budget than the single-call deferred agents.
         travel_ease_timeout = 150
-        stress_timeout = 90
+        # The stress test now runs the adversarial optimisation loop (stress
+        # test → revise on high findings → re-check), which bounds each call
+        # itself (90 s stress, 60 s revision, TOTAL_BUDGET overall); this
+        # outer deadline is only a safety net.
+        stress_timeout = itinerary_optimization.TOTAL_BUDGET + 10
         timer_start = asyncio.get_event_loop().time()
 
         def start_stress_test(itinerary_data: dict):
             nonlocal stress_test_task, stress_started_at
             stress_test_task = asyncio.create_task(
-                self.stress_test.run(
-                    request,
-                    itinerary=itinerary_data,
-                    flights=results.get("flights"),
-                    visa=results.get("visa"),
-                    weather=results.get("weather"),
-                )
+                self._optimize_plan(request, itinerary_data, results)
             )
             stress_started_at = asyncio.get_event_loop().time()
 
@@ -553,7 +737,7 @@ class TravelOrchestrator:
                 itinerary = self._build_fallback_itinerary(
                     request, results.get("activities", {}), results.get("hotels", {})
                 )
-                yield f"data: {json.dumps({'type': 'itinerary', 'data': _attach_verification('itinerary', itinerary, request)})}\n\n"
+                yield f"data: {json.dumps({'type': 'itinerary', 'data': _attach_verification('itinerary', _with_daily_carbon(itinerary, request, results.get('flights')), request)})}\n\n"
                 itinerary_done = True
                 yield f"data: {json.dumps({'type': 'agent_status', 'agent': 'stress_test', 'status': 'searching'})}\n\n"
                 start_stress_test(itinerary)
@@ -604,7 +788,7 @@ class TravelOrchestrator:
                         results.get("activities", {}),
                         results.get("hotels", {}),
                     )
-                yield f"data: {json.dumps({'type': 'itinerary', 'data': _attach_verification('itinerary', itinerary, request)})}\n\n"
+                yield f"data: {json.dumps({'type': 'itinerary', 'data': _attach_verification('itinerary', _with_daily_carbon(itinerary, request, results.get('flights')), request)})}\n\n"
                 itinerary_done = True
                 yield f"data: {json.dumps({'type': 'agent_status', 'agent': 'stress_test', 'status': 'searching'})}\n\n"
                 start_stress_test(itinerary)
@@ -612,10 +796,18 @@ class TravelOrchestrator:
 
             if not stress_done and stress_test_task and stress_test_task.done():
                 try:
-                    stress_result = stress_test_task.result()
+                    outcome = stress_test_task.result()
+                    stress_result = outcome.stress
+                    if outcome.revised and outcome.itinerary:
+                        # The plan was revised to fix high-risk findings: the
+                        # improved itinerary replaces the first one (same
+                        # event type; the UI swaps it in) before its audit.
+                        yield f"data: {json.dumps({'type': 'itinerary', 'data': _attach_verification('itinerary', _with_daily_carbon(outcome.itinerary, request, results.get('flights')), request)})}\n\n"
                 except Exception as e:
                     logger.warning(f"Stress test agent failed: {e}")
                     stress_result = {"error": str(e)}
+                if not isinstance(stress_result, dict):
+                    stress_result = {"error": "Invalid stress-test result"}
                 # Errors are sent as section data too — the UI renders its
                 # graceful "health check unavailable" state instead of a
                 # section that never resolves.
@@ -685,9 +877,16 @@ class TravelOrchestrator:
                 name, enriched = await asyncio.wait_for(enrich_queue.get(), timeout=3)
                 enriched_count += 1
                 if enriched is not None:
-                    section = _attach_verification(name, enriched, request)
-                    yield f"data: {json.dumps({'type': name, 'data': section, 'source': 'ai'})}\n\n"
-                    logger.info(f"Streamed enriched URLs for {name}")
+                    src = enrich_source.get(name, "ai")
+                    # Verification may have dropped a contradicted item (e.g. a
+                    # permanently-closed attraction). Keep results[name] in step
+                    # so a later consumer — the fallback itinerary, deferred
+                    # agents not yet started — never schedules a removed item.
+                    if name in _ITEM_VERIFY_SECTIONS and not enriched.get("error"):
+                        results[name] = enriched
+                    section = _attach_verification(name, enriched, request, source=src)
+                    yield f"data: {json.dumps({'type': name, 'data': section, 'source': src})}\n\n"
+                    logger.info(f"Streamed enriched/verified section {name} ({src})")
                 elif name in awaiting_enrichment:
                     # Enrichment failed — resolve the pending label on the
                     # unenriched data rather than leaving "Checking…" forever.

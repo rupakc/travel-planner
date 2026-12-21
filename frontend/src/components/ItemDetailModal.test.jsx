@@ -152,3 +152,66 @@ describe('ItemDetailModal', () => {
     expect(document.body.style.overflow).not.toBe('hidden')
   })
 })
+
+describe('ItemDetailModal — full text, booking links, hero, verification (batch 3)', () => {
+  const LONG = Array.from({ length: 60 }, (_, i) => `Sentence ${i + 1} of a very long provider description.`).join(' ') + ' THE-END'
+
+  it('renders the complete About text with no clamp or truncation classes', async () => {
+    await mount(<ItemDetailModal open content={{ ...baseContent, rows: [{ type: 'paragraph', title: 'About', text: LONG }] }} onClose={() => {}} onAddToPlan={() => {}} />)
+    const p = [...document.body.querySelectorAll('[role="dialog"] p')].find((n) => n.textContent.includes('Sentence 1 '))
+    expect(p.textContent).toBe(LONG)
+    expect(p.textContent.endsWith('THE-END')).toBe(true)
+    expect(p.className).not.toMatch(/line-clamp|truncate|text-ellipsis/)
+    const body = document.body.querySelector('[data-testid="item-modal-body"]')
+    expect(body.className).toContain('overflow-y-auto')
+  })
+
+  it('lists booking_links as provider buttons (http/https only, deduped, new tab)', async () => {
+    const items = [
+      { provider: 'google_flights', label: 'Google Flights', url: 'https://www.google.com/travel/flights?q=Flights%20to%20NRT%20from%20JFK' },
+      { provider: 'skyscanner', label: 'Skyscanner', url: 'https://www.skyscanner.com/transport/flights/jfk/nrt/260401/260408/?adultsv2=1' },
+      { provider: 'kayak', label: 'Kayak', url: 'javascript:alert(1)' },
+      { provider: 'skyscanner', label: 'Dup', url: 'https://www.skyscanner.com/transport/flights/jfk/nrt/260401/260408/?adultsv2=1' },
+    ]
+    await mount(<ItemDetailModal open content={{ ...baseContent, kind: 'flight', rows: [{ type: 'links', title: 'Book or compare on', newTabLabel: '(opens in a new tab)', items }] }} onClose={() => {}} onAddToPlan={() => {}} />)
+    const links = [...document.body.querySelectorAll('[data-tid="modal.booking-link"]')]
+    expect(links.map((a) => a.getAttribute('data-provider'))).toEqual(['google_flights', 'skyscanner'])
+    links.forEach((a) => {
+      expect(a.getAttribute('target')).toBe('_blank')
+      expect(a.getAttribute('rel')).toBe('noopener noreferrer')
+    })
+    expect(document.body.textContent).toContain('Book or compare on')
+  })
+
+  it('renders a hero (illustration when no image) and the item verification chip', async () => {
+    await mount(<ItemDetailModal open content={{
+      ...baseContent,
+      hero: { item: { name: 'Sunset Kayak Tour' }, category: 'activity', destination: 'Lisbon' },
+      verification: { status: 'verified', passed: 2, total: 2, verifiers: [{ id: 'link', status: 'pass', detail: 'ok', url: null }] },
+    }} onClose={() => {}} onAddToPlan={() => {}} />)
+    expect(document.body.querySelector('[data-testid="item-modal-hero"]')).not.toBeNull()
+    expect(document.body.querySelector('[data-testid="item-hero-illustration"]')).not.toBeNull()
+    expect(document.body.querySelector('[data-tid="results.item.verified"]').textContent).toBe('Verified')
+  })
+
+  it('without the new fields (older backend) shows no hero, chip or links', async () => {
+    await mount(<ItemDetailModal open content={baseContent} onClose={() => {}} onAddToPlan={() => {}} />)
+    expect(document.body.querySelector('[data-testid="item-modal-hero"]')).toBeNull()
+    expect(document.body.querySelector('[data-tid="results.item.verified"]')).toBeNull()
+    expect(document.body.querySelector('[data-tid="modal.booking-link"]')).toBeNull()
+  })
+
+  it('Escape inside the verification popover closes only the popover', async () => {
+    const onClose = vi.fn()
+    await mount(<ItemDetailModal open content={{ ...baseContent, verification: { status: 'partial', passed: 1, total: 2, verifiers: [] } }} onClose={onClose} onAddToPlan={() => {}} />)
+    const chip = document.body.querySelector('[data-tid="results.item.verified"]')
+    await click(chip)
+    const pop = [...document.body.querySelectorAll('[role="dialog"]')].find((d) => d.getAttribute('aria-modal') !== 'true')
+    expect(pop).toBeTruthy()
+    await act(async () => pop.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+    expect(onClose).not.toHaveBeenCalled()
+    expect(document.body.querySelectorAll('[role="dialog"]').length).toBe(1)
+    await act(async () => document.body.querySelector('[role="dialog"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+})

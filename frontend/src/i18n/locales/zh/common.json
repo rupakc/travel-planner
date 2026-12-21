@@ -1,4 +1,8 @@
 {
+  "detailLinks": {
+    "title": "在以下网站预订或比价",
+    "newTab": "（在新标签页中打开）"
+  },
   "nav": {
     "search": "搜索",
     "chat": "聊天",

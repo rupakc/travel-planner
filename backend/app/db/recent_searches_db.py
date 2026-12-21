@@ -26,10 +26,22 @@ def create_recent_searches_table() -> None:
         """)
 
 
+# Fields added after searches were first stored, with their default: at the
+# default they stay out of the identity, so a repeat of a search saved before
+# they existed still merges with it instead of piling up as a new entry.
+_LATER_DEFAULTS = {"trip_type": "round_trip", "carbon_appetite": 0.5}
+
+
 def _search_key(search: dict) -> str:
     """Identity of a search — the same trip with interests in another order
     is the same search, so repeats merge instead of piling up."""
     canonical = {**search, "interests": sorted(search.get("interests") or [])}
+    for name, default in _LATER_DEFAULTS.items():
+        # None (an older client that omits the field) counts as the default, so
+        # it still merges with an equivalent newer search instead of piling up.
+        value = canonical.get(name, default)
+        if value is None or value == default:
+            canonical.pop(name, None)
     payload = json.dumps(canonical, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(payload.encode()).hexdigest()
 

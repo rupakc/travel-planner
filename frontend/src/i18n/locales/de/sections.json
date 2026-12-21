@@ -1,4 +1,31 @@
 {
+  "tripOptimization": {
+    "legend": "Reise feinabstimmen",
+    "hint": "Wähle die Vorschläge, die dir gefallen, und wir planen deine Reiseroute danach neu.",
+    "selectAll": "Alle auswählen",
+    "selectNone": "Leeren",
+    "noneSelected": "Vorschläge für die Neuplanung auswählen",
+    "selectedCount_one": "{{count}} Vorschlag ausgewählt",
+    "selectedCount_other": "{{count}} Vorschläge ausgewählt",
+    "cap": "Bis zu {{max}} Vorschläge pro Neuplanung",
+    "replan_one": "Mit {{count}} Auswahl neu planen",
+    "replan_other": "Mit {{count}} Auswahlen neu planen",
+    "replanning": "Deine Reise wird neu geplant…",
+    "groupHigh": "Braucht noch deine Aufmerksamkeit",
+    "group": {
+      "medium": "Einen Blick wert",
+      "low": "Optional"
+    },
+    "unresolved": "Konnte nicht automatisch behoben werden",
+    "resolvedTitle": "Automatisch behoben ({{count}})",
+    "resolvedBlurb": "Wir haben diese Probleme mit hohem Risiko erkannt und in deiner Reiseroute behoben, bevor du sie gesehen hast.",
+    "fixedLabel": "Behoben:",
+    "fixedChip_one": "{{count}} hohes Risiko behoben",
+    "fixedChip_other": "{{count}} hohe Risiken behoben",
+    "iterations_one": "In {{count}} Runde kritischer Prüfung verfeinert",
+    "iterations_other": "In {{count}} Runden kritischer Prüfung verfeinert",
+    "allClear": "Nichts mehr anzupassen – alle Probleme mit hohem Risiko sind bereits behoben."
+  },
   "clientItinerary": {
     "airport": "Flughafen",
     "arrive": "Ankunft: {{dest}} – Transfer: {{hotel}}",

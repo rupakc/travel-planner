@@ -12,7 +12,10 @@ import ThemeToggle from '../components/ui/ThemeToggle'
 import LanguagePicker from '../components/ui/LanguagePicker'
 import { PrivacySwitch } from '../components/ConsentPrompt'
 import { useTheme } from '../theme/ThemeContext'
-import { Save, Loader2, CheckCircle2, Globe, DollarSign, Users, Heart, MapPin, Sparkles, Trash2 } from 'lucide-react'
+import { Save, Loader2, CheckCircle2, Globe, DollarSign, Users, Heart, MapPin, Sparkles, Trash2, Plane } from 'lucide-react'
+import TripTypeToggle from '../components/search/TripTypeToggle'
+import CarbonAppetiteSlider from '../components/search/CarbonAppetiteSlider'
+import { DEFAULT_CARBON_APPETITE, DEFAULT_TRIP_TYPE, tripOptionsPayload } from '../utils/tripOptions'
 
 function TasteProfileCard({ token }) {
   const { t } = useTranslation('account')
@@ -109,6 +112,7 @@ export default function PreferencesPage() {
   const { t } = useTranslation('account')
   const { t: tp } = useTranslation('privacy')
   const { t: tc } = useTranslation('common')
+  const { t: ts } = useTranslation('search')
   const { theme } = useTheme()
   const { token, refreshPreferences, user, setUserEmail } = useAuth()
   const { caps } = useAlerts()
@@ -129,6 +133,8 @@ export default function PreferencesPage() {
         interests: [], num_travelers: 1,
         adults: 1, children: 0, seniors: 0, infants: 0,
         accessibility_needs: [],
+        trip_type: DEFAULT_TRIP_TYPE,
+        carbon_appetite: DEFAULT_CARBON_APPETITE,
       }))
       .finally(() => setLoading(false))
   }, [token])
@@ -141,7 +147,7 @@ export default function PreferencesPage() {
       const res = await fetch('/api/preferences', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ ...prefs, num_travelers: totalTravelers }),
+        body: JSON.stringify({ ...prefs, ...tripOptionsPayload(prefs), num_travelers: totalTravelers }),
       })
       if (res.ok) {
         refreshPreferences()
@@ -253,6 +259,18 @@ export default function PreferencesPage() {
                 </button>
               ))}
             </div>
+          </div>
+
+          {/* Trip defaults: pre-fill the Search form's trip type and carbon dial */}
+          <div data-tid="prefs.trip-options" className="space-y-4 rounded-2xl bg-gray-50/80 p-4 ring-1 ring-gray-100">
+            <div>
+              <p className="flex items-center gap-1.5 text-sm font-medium text-gray-700"><Plane size={14} /> {ts('tripOptions.prefs.section')}</p>
+              <p className="text-xs text-gray-400 mt-1">{ts('tripOptions.prefs.hint')}</p>
+            </div>
+            <TripTypeToggle tidPrefix="prefs" value={prefs.trip_type}
+              onChange={v => setPrefs(p => ({ ...p, trip_type: v }))} />
+            <CarbonAppetiteSlider tidPrefix="prefs" value={prefs.carbon_appetite}
+              onChange={v => setPrefs(p => ({ ...p, carbon_appetite: v }))} />
           </div>
 
           {/* Save */}

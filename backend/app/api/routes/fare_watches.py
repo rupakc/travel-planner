@@ -37,6 +37,9 @@ class TripFields(BaseModel):
     departure_date: date | None = None
     return_date: date | None = None
     num_travelers: int = Field(1, ge=1, le=20)
+    # One way: the fare watched is the outbound flight only; `return_date`
+    # (the trip end) is then not a return flight. Optional, additive.
+    trip_type: Literal["round_trip", "one_way"] = "round_trip"
 
 
 class FareWatchCreate(TripFields):
@@ -126,7 +129,8 @@ def _resolve(trip: TripFields) -> TravelSearchRequest:
             destination=trip.destination,
             destinations=trip.destinations,
             departure_date=trip.departure_date,
-            return_date=trip.return_date,
+            # A one-way trip watches the outbound fare only (no return flight)
+            return_date=None if trip.trip_type == "one_way" else trip.return_date,
             num_travelers=trip.num_travelers,
             nationality="",
         )
@@ -158,6 +162,9 @@ def _trip_from_plan(plan_id: int, user: dict) -> TripFields:
             departure_date=data.get("departure_date"),
             return_date=data.get("return_date") or None,
             num_travelers=data.get("num_travelers") or 1,
+            trip_type=(
+                "one_way" if data.get("trip_type") == "one_way" else "round_trip"
+            ),
         )
     except ValidationError as exc:
         raise HTTPException(

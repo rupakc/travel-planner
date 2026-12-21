@@ -72,6 +72,53 @@ class ImportSource(BaseModel):
         return v
 
 
+def _clip(value, limit: int) -> str:
+    """Whitespace-collapsed ``str(value)``, cut to ``limit`` characters."""
+    return " ".join(str(value or "").split())[:limit]
+
+
+# Categories of the Carbon planner sliders (C1 `carbon_targets` keys)
+CARBON_TARGET_KEYS = ("flights", "stays", "transport", "activities", "food")
+# Upper bound on any carbon target: far above any real trip, keeps junk out
+_CARBON_KG_MAX = 1_000_000.0
+MAX_OPTIMIZATIONS = 12
+
+
+class TripOptimization(BaseModel):
+    """A Trip Optimization suggestion the traveller selected for a re-plan.
+
+    Strings are collapsed and cut to their caps rather than rejected, so a
+    long suggestion never turns a re-plan into a 422."""
+
+    id: str = Field("", description="Stable id of the stress-test finding")
+    title: str = Field(..., description="Short title of the suggestion")
+    detail: str | None = Field(None, description="What to change (the suggestion)")
+    category: str | None = Field(None, description="e.g. pacing, weather, visa")
+
+    @field_validator("id", mode="before")
+    @classmethod
+    def _clip_id(cls, v):
+        return _clip(v, 80)
+
+    @field_validator("title", mode="before")
+    @classmethod
+    def _clip_title(cls, v):
+        title = _clip(v, 200)
+        if not title:
+            raise ValueError("an optimization needs a title")
+        return title
+
+    @field_validator("detail", mode="before")
+    @classmethod
+    def _clip_detail(cls, v):
+        return (_clip(v, 600) or None) if v is not None else None
+
+    @field_validator("category", mode="before")
+    @classmethod
+    def _clip_category(cls, v):
+        return (_clip(v, 40) or None) if v is not None else None
+
+
 def allocate_city_days(
     n: int, total_days: int, destination_nights: list[int | None] | None
 ) -> list[int]:
@@ -162,6 +209,82 @@ class TravelSearchRequest(BaseModel):
         description="0 = famous classics only, 0.5 = balanced mix, "
         "1 = hidden gems and local favourites",
     )
+    trip_type: Literal["round_trip", "one_way"] = Field(
+        "round_trip",
+        description="round_trip (default) or one_way. One-way: no return flight "
+        "is searched, priced or booked; `return_date`, when given, is still the "
+        "trip end used for stays, the itinerary and packing.",
+    )
+    carbon_appetite: float = Field(
+        0.5,
+        ge=0.0,
+        le=1.0,
+        allow_inf_nan=False,
+        description="Carbon footprint dial: 0 = minimise emissions, 0.5 = "
+        "balanced, 1 = flexible (bands: <0.34 low, <0.67 balanced, else flexible)",
+    )
+    carbon_target_kg: float | None = Field(
+        None,
+        ge=0.0,
+        le=_CARBON_KG_MAX,
+        allow_inf_nan=False,
+        description="Whole-trip CO2e target in kg (Carbon planner re-plan)",
+    )
+    carbon_targets: dict[str, float] | None = Field(
+        None,
+        description="Per-category CO2e targets in kg from the Carbon planner; "
+        "keys any of flights, stays, transport, activities, food (others dropped)",
+    )
+    optimizations: list[TripOptimization] | None = Field(
+        None,
+        description="Trip Optimization suggestions selected for a re-plan "
+        f"(at most {MAX_OPTIMIZATIONS}; extras are dropped)",
+    )
+
+    @field_validator("carbon_targets", mode="before")
+    @classmethod
+    def _known_carbon_targets(cls, v):
+        """Keep only known categories with a finite, non-negative number;
+        an empty result is ``None`` (no targets)."""
+        if v is None:
+            return None
+        if not isinstance(v, dict):
+            raise ValueError("carbon_targets must be an object")
+        clean: dict[str, float] = {}
+        for key in CARBON_TARGET_KEYS:
+            raw = v.get(key)
+            if isinstance(raw, bool) or raw is None:
+                continue
+            try:
+                kg = float(raw)
+            except (TypeError, ValueError):
+                continue
+            if kg == kg and 0.0 <= kg <= _CARBON_KG_MAX:  # kg == kg: not NaN
+                clean[key] = kg
+        return clean or None
+
+    @field_validator("optimizations", mode="before")
+    @classmethod
+    def _cap_optimizations(cls, v):
+        if v is None:
+            return None
+        if not isinstance(v, list):
+            raise ValueError("optimizations must be a list")
+        return v[:MAX_OPTIMIZATIONS] or None
+
+    @field_validator("optimizations")
+    @classmethod
+    def _unique_optimizations(cls, v):
+        """Drop repeats (same id, else same title); empty becomes ``None``."""
+        if not v:
+            return None
+        seen, unique = set(), []
+        for opt in v:
+            key = opt.id or opt.title.lower()
+            if key not in seen:
+                seen.add(key)
+                unique.append(opt)
+        return unique
 
     must_include: list[MustIncludePlace] | None = Field(
         None,
@@ -227,6 +350,21 @@ class TravelSearchRequest(BaseModel):
         )
 
     @property
+    def is_one_way(self) -> bool:
+        """No return flight: ``return_date`` (if any) is only the trip end."""
+        return self.trip_type == "one_way"
+
+    @property
+    def carbon_band(self) -> Literal["low", "balanced", "flexible"]:
+        """The Carbon footprint dial as a band (UI: Low-carbon · Balanced ·
+        Flexible)."""
+        if self.carbon_appetite < 0.34:
+            return "low"
+        if self.carbon_appetite < 0.67:
+            return "balanced"
+        return "flexible"
+
+    @property
     def is_multi_city(self) -> bool:
         return bool(self.destinations and len(self.destinations) > 1)
 
@@ -281,7 +419,9 @@ class TravelSearchRequest(BaseModel):
         """Every flight leg of a multi-city journey, with dates.
 
         origin → city1 on the departure date, then each inter-city hop on the
-        day the traveler moves on, then last city → origin on the return date.
+        day the traveler moves on, then last city → origin on the return date
+        (round trips only: a one-way trip ends in the last city, and its
+        ``return_date`` only sets how long the stays are).
         None for single-city trips.
         """
         stays = self.city_stays
@@ -298,7 +438,7 @@ class TravelSearchRequest(BaseModel):
             legs.append(
                 {"from": prev["city"], "to": nxt["city"], "date": nxt["start_date"]}
             )
-        if self.return_date:
+        if self.return_date and not self.is_one_way:
             legs.append(
                 {
                     "from": stays[-1]["city"],

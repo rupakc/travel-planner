@@ -336,7 +336,7 @@ def test_cheaper_date_fires_at_eight_percent():
     assert note["data"]["cheapest_departure_date"] == "2026-12-03"
     assert "3–10 Dec" in note["body"]
     links = note["data"]["links"]
-    assert "BER.LIS.2026-12-03*LIS.BER.2026-12-10" in links["book"]
+    assert "BER%20on%202026-12-03%20through%202026-12-10" in links["book"]
     assert links["replan"] == "/alerts?watch=7&replan=1&cheapest=1"
 
 
@@ -489,7 +489,9 @@ def test_notification_carries_deep_links(over):
     links = note["data"]["links"]
     assert links["alerts"] == "/alerts?watch=7"
     assert links["replan"] == "/alerts?watch=7&replan=1"
-    assert links["book"].startswith("https://www.google.com/flights#flt=BER.LIS.")
+    assert links["book"].startswith(
+        "https://www.google.com/travel/flights?q=Flights%20to%20LIS%20from%20BER%20on%20"
+    )
     assert note["data"]["watch_id"] == 7
     assert note["data"]["num_travelers"] == 2
 

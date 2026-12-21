@@ -224,11 +224,26 @@ The main endpoint. It streams results as Server-Sent Events. **Auth:** optional.
   "destination_nights": null,
   "pace": "balanced",
   "serendipity": 0.5,
+  "trip_type": "round_trip",
+  "carbon_appetite": 0.5,
+  "carbon_target_kg": null,
+  "carbon_targets": null,
+  "optimizations": null,
   "locale": "de"
 }
 ```
 
 `locale` is optional: one of `en`, `es`, `de`, `fr`, `hi`, `zh`, `bn` (anything else is a `422`). When it is not English, every model call for the request is told to write its human-readable text in that language (JSON keys, enum values, codes, URLs, prices, currency codes, dates and place names stay as in English), and the response cache keeps a separate entry per language. Absent or `en` behaves exactly as before. The static Phase 0 data (visa, SIM, tips, getting around, forex, emergency card) stays English until the AI result replaces it. The same field is accepted by `POST /api/chat`, `/api/discover`, `/api/compare/destination` and the single-agent and `/filtered` routes. The web app sends the UI language.
+
+Five optional trip-setting fields shape every agent (all additive; at their defaults a request behaves, prompts and caches exactly as before, and `GET /api/config` reports `features.trip_type`, `carbon_appetite`, `carbon_replan`, `optimization_replan`):
+
+- `trip_type`: `round_trip` (default) or `one_way`. One-way searches, prices and books no return flight (a multi-city trip has no final leg home); `return_date`, when given, is still the trip end used for stays, the itinerary and packing.
+- `carbon_appetite`: 0–1 (default 0.5), the Search form's Carbon footprint dial. Bands: below 0.34 `low` (minimise emissions), below 0.67 `balanced` (today's behaviour), else `flexible` (carbon is not a constraint).
+- `carbon_target_kg`: whole-trip CO₂e target in kg (≥ 0) from the Carbon planner's re-plan, or `null`.
+- `carbon_targets`: per-category kg targets from the Carbon planner sliders, keys any of `flights`, `stays`, `transport`, `activities`, `food`; unknown keys and non-numeric or negative values are dropped, and an empty object becomes `null`.
+- `optimizations`: Trip Optimization suggestions selected for a re-plan, each `{id, title, detail?, category?}` (strings whitespace-collapsed and cut to 80 / 200 / 600 / 40 characters; at most 12 kept, repeats dropped).
+
+The server turns them into agent-specific guidance (`backend/app/agents/trip_context.py`) appended to each agent's system prompt: one-way rules for flights, pricing, itinerary, stress test, visa and packing; low-carbon or flexible ranking for flights, hotels, activities, places, walking tours, events, getting around, itinerary, packing and tips; the carbon targets for the agents of each category; and the selected optimizations, which the itinerary must apply and the stress test checks. No agent is asked to state emissions figures: the app computes CO₂e itself.
 
 Two optional fields carry a trip imported with `POST /api/import/extract`:
 
@@ -483,11 +498,11 @@ Trips are plans with dates and a phase (Dreaming, Planning, Ready, On the road, 
 
 ### GET, PUT /api/preferences
 
-The caller's preferences: `budget_category`, `nationality`, `current_residence`, `residence_permits`, `existing_visas`, `interests`, `num_travelers`, `adults`, `children`, `seniors`, `infants`, `accessibility_needs`. They pre-fill the Search form, and the Search form writes back to them.
+The caller's preferences: `budget_category`, `nationality`, `current_residence`, `residence_permits`, `existing_visas`, `interests`, `num_travelers`, `adults`, `children`, `seniors`, `infants`, `accessibility_needs`, `trip_type` (`round_trip` or `one_way`, default `round_trip`) and `carbon_appetite` (0–1, default 0.5). They pre-fill the Search form, and the Search form writes back to them. A `PUT` without `trip_type` or `carbon_appetite` keeps their stored values.
 
 ### GET, POST /api/recent-searches; DELETE /api/recent-searches/{id}
 
-`GET` returns the caller's last 8 searches, newest first, each `{ "id", "search", "last_used_at" }`, where `search` is the Search form as submitted (route with multi-city `stops` and optional `nights`, dates, nationality, permits, visas, interests, budget, traveller mix, accessibility needs, serendipity). `POST` records one: an identical search (interests in any order) is moved back to the top instead of duplicated, and only the newest 8 are kept. `DELETE` returns `204`, or `404` if the entry does not exist or belongs to someone else.
+`GET` returns the caller's last 8 searches, newest first, each `{ "id", "search", "last_used_at" }`, where `search` is the Search form as submitted (route with multi-city `stops` and optional `nights`, dates, nationality, permits, visas, interests, budget, traveller mix, accessibility needs, serendipity, `trip_type` (default `round_trip`), `carbon_appetite` (default 0.5)). `POST` records one: an identical search (interests in any order) is moved back to the top instead of duplicated, and only the newest 8 are kept. `DELETE` returns `204`, or `404` if the entry does not exist or belongs to someone else.
 
 ### GET, DELETE /api/taste-profile
 
@@ -515,7 +530,7 @@ Body `{"client": {anon_id, session_id, platform, app_version, locale}, "events":
 
 ### GET /api/config
 
-Public, `Cache-Control: max-age=300`. Returns `{"public_base_url", "telemetry": {"enabled", "flush_interval_s", "max_batch"}, "features": {"telemetry", …}, "alerts": {…}}`. Clients treat a `404` as "telemetry off". The top-level `alerts` block (`{"api": 2, "price_alerts_v2", "live_prices", "kinds": ["flight","hotel","activity","trip"], "create_requires_live_prices": true}`) lets a client render the full Alerts UI for all four watch kinds regardless of SerpAPI — listing and the read models work keyless, while creating a watch needs `live_prices` ([Alerts API](Alerts-API.md#discovery-additive)). `features.crawler_data` is true when the crawler read API is configured ([Crawler Data](Crawler-Data.md)): sections may then carry the optional fields `crawler_sources`, `exchange_rates[].rate_source`, `emergency_numbers_source`, `official_numbers`, `embassy.verified` / `embassy.source` / `embassy.phone_unverified`, `embassies`, `hospitals[].phone_unverified`, `medical_facilities`, `official_entry` (visa), `public_holidays` (events, itinerary) and `typical_fares` (pricing advisor).
+Public, `Cache-Control: max-age=300`. Returns `{"public_base_url", "telemetry": {"enabled", "flush_interval_s", "max_batch"}, "features": {"telemetry", …}, "alerts": {…}}`. Clients treat a `404` as "telemetry off". The top-level `map` block (`{"provider", "tile_url", "url", "attribution", "subdomains", "max_zoom", "tile_size", "zoom_offset", "labels"}`) names the map tiles every client map draws: English Esri tiles when `MAP_TILE_API_KEY` is set, else OpenStreetMap ([Map Tiles](Map-Tiles.md)). The top-level `alerts` block (`{"api": 2, "price_alerts_v2", "live_prices", "kinds": ["flight","hotel","activity","trip"], "create_requires_live_prices": true}`) lets a client render the full Alerts UI for all four watch kinds regardless of SerpAPI — listing and the read models work keyless, while creating a watch needs `live_prices` ([Alerts API](Alerts-API.md#discovery-additive)). `features.crawler_data` is true when the crawler read API is configured ([Crawler Data](Crawler-Data.md)): sections may then carry the optional fields `crawler_sources`, `exchange_rates[].rate_source`, `emergency_numbers_source`, `official_numbers`, `embassy.verified` / `embassy.source` / `embassy.phone_unverified`, `embassies`, `hospitals[].phone_unverified`, `medical_facilities`, `official_entry` (visa), `public_holidays` (events, itinerary) and `typical_fares` (pricing advisor).
 
 ### GET /api/admin/telemetry/summary?days=30
 

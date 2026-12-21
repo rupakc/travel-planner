@@ -4,8 +4,8 @@ from urllib.parse import urlparse
 
 from ..core.config import settings
 from ..schemas.request import TravelSearchRequest
-from ..services import travel_impact
-from ..services.serp_flights import SerpAPIError
+from ..services import flight_links, travel_impact
+from ..services.serp_flights import SerpAPIError, flight_return_date
 from ..services.serp_flights import search as serp_search
 from ..services.serp_flights import search_multi_city as serp_search_multi_city
 from .base_agent import ToolAgent, _URLSearchMixin, locale_kw
@@ -67,20 +67,130 @@ def accessibility_clause(request: TravelSearchRequest) -> str:
     )
 
 
+def _safe_url(url) -> str | None:
+    return (
+        url
+        if isinstance(url, str) and url.startswith(("http://", "https://"))
+        else None
+    )
+
+
+def _leg_code(place, request: TravelSearchRequest) -> str | None:
+    """IATA code for a multi-city leg end (the trip origin keeps its resolved
+    code; other cities resolve through the local airports DB, never the web)."""
+    if not isinstance(place, str) or not place:
+        return None
+    if place == request.origin and request.origin_iata:
+        return flight_links.iata(request.origin_iata)
+    code = flight_links.iata(place)
+    if code:
+        return code
+    try:
+        from ..db.database import lookup_city_iata
+
+        return flight_links.iata(lookup_city_iata(place))
+    except Exception:  # an unresolvable city gets no link, never a guess
+        return None
+
+
+def _set_links(item: dict, origin, destination, departure, ret, adults: int) -> None:
+    """Give one flight result its route deep links.
+
+    ``booking_links``: every provider for the route and dates. ``booking_url``:
+    a live SerpAPI fare keeps the mapper's own Google Flights link; anything
+    else (model output) is replaced by our Google Flights deep link, and a
+    model URL survives only when no deep link can be built (http/https only).
+    """
+    links = flight_links.booking_links(origin, destination, departure, ret, adults)
+    if links:
+        item["booking_links"] = links
+    own = _safe_url(item.get("booking_url"))
+    if item.get("live_fare") and own:
+        return
+    if links:
+        item["booking_url"] = links[0]["url"]
+    elif own:
+        item["booking_url"] = own
+    else:
+        item.pop("booking_url", None)
+
+
+def attach_booking_links(data: dict, request: TravelSearchRequest) -> dict:
+    """Route + dates deep links (Google Flights, Skyscanner, Kayak) on every
+    flight result and every multi-city leg, from the resolved request — never
+    from model-written URLs. One way (``trip_type`` or no return date) links
+    the outbound flight only. Idempotent; no network."""
+    if not isinstance(data, dict) or data.get("error"):
+        return data
+    adults = request.num_travelers
+    if data.get("legs") or request.is_multi_city:
+        legs = data.get("legs") if isinstance(data.get("legs"), list) else []
+        by_index: dict[int, tuple] = {}
+        for leg in legs:
+            if not isinstance(leg, dict):
+                continue
+            o = _leg_code(leg.get("from"), request)
+            d = _leg_code(leg.get("to"), request)
+            when = leg.get("date")
+            if isinstance(leg.get("leg_index"), int):
+                by_index[leg["leg_index"]] = (o, d, when)
+            _set_links(leg, o, d, when, None, adults)
+        for item in data.get("results") or []:
+            if not isinstance(item, dict):
+                continue
+            o, d, when = by_index.get(item.get("leg_index"), (None, None, None))
+            out = item.get("outbound") if isinstance(item.get("outbound"), dict) else {}
+            o = (
+                o
+                or _leg_code(item.get("leg_from"), request)
+                or flight_links.iata(out.get("origin"))
+            )
+            d = (
+                d
+                or _leg_code(item.get("leg_to"), request)
+                or flight_links.iata(out.get("destination"))
+            )
+            _set_links(item, o, d, when or item.get("leg_date"), None, adults)
+        return data
+    ret = flight_return_date(request)
+    req_o = flight_links.iata(request.origin_iata)
+    req_d = flight_links.iata(request.destination_iata)
+    for item in data.get("results") or []:
+        if not isinstance(item, dict):
+            continue
+        out = item.get("outbound") if isinstance(item.get("outbound"), dict) else {}
+        _set_links(
+            item,
+            req_o or flight_links.iata(out.get("origin")),
+            req_d or flight_links.iata(out.get("destination")),
+            request.departure_date,
+            ret,
+            adults,
+        )
+    return data
+
+
 class FlightsAgent(ToolAgent, _URLSearchMixin):
     def __init__(self, agents_dir: str):
         super().__init__(load_agent_definition(agents_dir, "flights"))
 
     async def enrich(self, data: dict, cabin: str | None = None) -> dict:
         if not any(
-            r.get("source") == "google_flights" for r in data.get("results", [])
+            r.get("live_fare") or r.get("source") == "google_flights"
+            for r in data.get("results", [])
         ):
-            # SerpAPI results already have authoritative booking URLs
+            # Estimated results: look up each airline's own site as an extra
+            # `airline_url` (booking_url stays the route deep link)
             data = await self._enrich_urls(data)
         # Per-flight CO2e from Google's Travel Impact Model (no-op when off)
         return await travel_impact.annotate(data, cabin)
 
     async def run(
+        self, request: TravelSearchRequest, filters: dict | None = None
+    ) -> dict:
+        return attach_booking_links(await self._run(request, filters), request)
+
+    async def _run(
         self, request: TravelSearchRequest, filters: dict | None = None
     ) -> dict:
         if request.is_multi_city:
@@ -100,7 +210,8 @@ class FlightsAgent(ToolAgent, _URLSearchMixin):
             except SerpAPIError as exc:
                 logger.warning("SerpAPI failed (%s), falling back to AI agent", exc)
 
-        is_round_trip = request.return_date is not None
+        flight_ret = flight_return_date(request)
+        is_round_trip = flight_ret is not None
         trip_type = "round-trip" if is_round_trip else "one-way"
 
         prompt = (
@@ -109,7 +220,12 @@ class FlightsAgent(ToolAgent, _URLSearchMixin):
             f"Departure date: {request.departure_date}\n"
         )
         if is_round_trip:
-            prompt += f"Return date: {request.return_date}\n"
+            prompt += f"Return date: {flight_ret}\n"
+        elif request.return_date:
+            prompt += (
+                f"Return date: N/A — ONE-WAY trip. The traveler stays until "
+                f"{request.return_date} but books NO return flight.\n"
+            )
         else:
             prompt += "Return date: N/A (one-way)\n"
 
@@ -134,6 +250,10 @@ class FlightsAgent(ToolAgent, _URLSearchMixin):
             )
         else:
             prompt += (
+                "\nIMPORTANT: Search for ONE-WAY flights only (outbound "
+                f"{request.origin} → {request.destination} on {request.departure_date}). "
+                'Every result has trip_type "one_way", an outbound leg and NO '
+                "return leg; price_usd is the ONE-WAY price per person.\n"
                 "Find 8-12 one-way flight options (aim for 10 or more) sorted by price."
             )
         prompt += accessibility_clause(request)
@@ -347,7 +467,8 @@ class FlightsAgent(ToolAgent, _URLSearchMixin):
 
             # Try route-specific search first
             url = await self._search_url(
-                f"{airline} flights {self._origin} to {self._destination} book",
+                f"{airline} flights {getattr(self, '_origin', '')} to "
+                f"{getattr(self, '_destination', '')} book",
                 match_name=airline,
             )
 
@@ -359,14 +480,14 @@ class FlightsAgent(ToolAgent, _URLSearchMixin):
                 )
 
             if url:
-                source = _url_to_source(url)
+                # An extra link only: never overwrites the route deep link in
+                # booking_url (the airline's home page is not a search)
                 for f in flights:
                     f_airline = f.get("airline") or (f.get("outbound", {}) or {}).get(
                         "airline", ""
                     )
                     if f_airline == airline:
-                        f["booking_url"] = url
-                        f["source"] = source
-                logger.info(f"Flight URL: {airline} -> {url} (source: {source})")
+                        f["airline_url"] = url
+                logger.info("Airline URL: %s -> %s", airline, url)
 
         return data

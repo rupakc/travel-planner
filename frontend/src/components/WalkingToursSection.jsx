@@ -20,8 +20,14 @@ function tourModalContent(tour, tr) {
   ] }]
   if (tour.languages?.length) rows.push({ type: 'chips', title: tr('detail.languages'), items: tour.languages })
   if (tour.highlights?.length) rows.push({ type: 'bullets', title: tr('detail.highlights'), items: tour.highlights })
-  const desc = tour.description || tour.reason
+  // C4: the About is the COMPLETE text — the provider's full detail-page text
+  // (`about`) when present, else the full `description`, else the reason.
+  // Never clamped or shortened here.
+  const text = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null)
+  const desc = text(tour.about) || text(tour.description)
   if (desc) rows.push({ type: 'paragraph', title: tr('detail.about'), text: desc })
+  // Only our short AI reason exists: label it as a summary, not the provider's About.
+  else if (text(tour.reason)) rows.push({ type: 'paragraph', title: tr('detailAbout.summary'), text: text(tour.reason) })
   return {
     title: tour.name, subtitle: tour.provider, kind: 'walkingTour', accent: 'green', rows,
     bookingUrl: tour.url, bookingLabel: tr('detail.book'),

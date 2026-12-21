@@ -1,4 +1,30 @@
 {
+  "itemVerify": {
+    "status": {
+      "verified": "Verifiziert",
+      "partial": "Teilweise verifiziert",
+      "unverified": "Nicht verifiziert",
+      "conflict": "Details prüfen"
+    },
+    "checking": "Wird geprüft…",
+    "count": "{{passed}} von {{total}} Prüfungen bestanden",
+    "showHow": "zeigen, wie wir das geprüft haben",
+    "dialogTitle": "So haben wir das geprüft",
+    "flightNote": "Diese Prüfungen bestätigen, dass Strecke und Airline existieren. Der Preis ist eine Schätzung, bis du eine Buchungsseite öffnest.",
+    "flightNoteLive": "Diese Prüfungen bestätigen, dass Strecke und Airline existieren. Der Preis ist ein Live-Tarif von Google Flights.",
+    "numberNote": "Mit offiziellen und staatlichen Quellen abgeglichen.",
+    "unverifiedNote": "Wir konnten das noch nicht unabhängig bestätigen – bitte vor dem Buchen oder Hingehen prüfen.",
+    "conflictNote": "Die Quellen widersprechen sich – prüfe die Details, bevor du dich darauf verlässt.",
+    "independentNote": "Jede Prüfung lief unabhängig; eine KI-Prüfung allein markiert nie etwas als verifiziert.",
+    "verifier": {
+      "link": "Eigene Website",
+      "web_search": "Unabhängige Websuche",
+      "ai_crosscheck": "KI-Gegenprüfung",
+      "reference": "Referenztabelle",
+      "official_source": "Offizielle Quelle",
+      "other": "Prüfung"
+    }
+  },
   "feedback": {
     "trigger": "Feedback",
     "triggerTitle": "Feedback geben",

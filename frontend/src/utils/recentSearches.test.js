@@ -45,6 +45,8 @@ describe('toRecentSearch', () => {
       adults: 2, children: 1, seniors: 0, infants: 0,
       accessibility_needs: [],
       serendipity: 0.7,
+      trip_type: 'round_trip',
+      carbon_appetite: 0.5,
     })
   })
 
@@ -98,6 +100,8 @@ describe('recentSearchToForm', () => {
       adults: 2, children: 1, seniors: 0, infants: 0,
       accessibility_needs: [],
       serendipity: 0.7,
+      trip_type: 'round_trip',
+      carbon_appetite: 0.5,
     })
     expect(extraStops).toEqual([{ city: 'Seoul, South Korea', nights: '2' }])
   })
@@ -128,7 +132,33 @@ describe('recentSearchToForm', () => {
     expect(restored.num_travelers).toBe(1)
     expect(restored.budget_usd).toBe('')
     expect(restored.serendipity).toBe(0.5)
+    expect(restored.carbon_appetite).toBe(0.5)
+    expect(restored.trip_type).toBe('one_way') // no return date and no trip type saved
     expect(extraStops).toEqual([])
+  })
+
+  it('round-trips the trip type and the carbon footprint dial', () => {
+    const oneWay = toRecentSearch(searchData({ trip_type: 'one_way', carbon_appetite: 0.15 }))
+    expect(oneWay.trip_type).toBe('one_way')
+    expect(oneWay.carbon_appetite).toBe(0.15)
+    const { form: restored } = recentSearchToForm(oneWay, '2027-01-15')
+    expect(restored.trip_type).toBe('one_way')
+    expect(restored.carbon_appetite).toBe(0.15)
+    // One way keeps the trip end date (it sizes stays and the itinerary)
+    expect(restored.return_date).toBe('2027-04-08')
+  })
+
+  it('keeps a saved round trip even when the server dropped the trip type', () => {
+    const legacy = { ...toRecentSearch(searchData()), trip_type: undefined, carbon_appetite: undefined }
+    const { form: restored } = recentSearchToForm(legacy, '2027-01-15')
+    expect(restored.trip_type).toBe('round_trip')
+    expect(restored.carbon_appetite).toBe(0.5)
+  })
+
+  it('normalises bad trip options instead of sending them on', () => {
+    const saved = toRecentSearch(searchData({ trip_type: 'multi', carbon_appetite: 7 }))
+    expect(saved.trip_type).toBe('round_trip')
+    expect(saved.carbon_appetite).toBe(1)
   })
 })
 

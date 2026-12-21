@@ -91,11 +91,31 @@ def fresh_reads() -> Iterator[None]:
         _fresh.reset(token)
 
 
+# Request fields added after the cache-key format was fixed, with the value
+# that means "today's behaviour". At that value a field is left out of the
+# digest, so default requests keep their old keys; any other value is in.
+_DIGEST_DEFAULTS: dict[str, tuple] = {
+    "locale": (None, "en"),
+    "trip_type": ("round_trip",),
+    "carbon_appetite": (0.5,),
+    "carbon_target_kg": (None,),
+    "carbon_targets": (None,),
+    "optimizations": (None,),
+}
+
+
 def request_digest(request) -> str:
     """MD5 of a request model for cache keys. An absent or English ``locale``
     is left out, so English requests keep their pre-locale keys (a deploy
-    doesn't invalidate the cache) while other languages get their own."""
-    exclude = {"locale"} if getattr(request, "locale", None) in (None, "en") else None
+    doesn't invalidate the cache) while other languages get their own. The
+    later trip fields (``trip_type``, ``carbon_*``, ``optimizations``) are
+    left out the same way while at their defaults."""
+    fields = type(request).model_fields
+    exclude = {
+        name
+        for name, defaults in _DIGEST_DEFAULTS.items()
+        if name in fields and getattr(request, name, None) in defaults
+    } or None
     return hashlib.md5(
         request.model_dump_json(exclude=exclude).encode(), usedforsecurity=False
     ).hexdigest()

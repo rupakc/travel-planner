@@ -80,6 +80,141 @@ def _digits(value) -> str:
     return re.sub(r"\D", "", str(value)) if value is not None else ""
 
 
+# ── per-item evidence (services/item_verification.py, CONTRACTS C3) ────
+
+_VERIFIER_NAMES = {
+    "link": "Own page",
+    "web_search": "Web search",
+    "ai_crosscheck": "AI cross-check",
+    "reference": "Live fare data",
+}
+
+
+def _item_ver(item: dict) -> dict | None:
+    v = item.get("verification")
+    # A pending placeholder (item_verification.mark_pending) is no evidence
+    if (
+        isinstance(v, dict)
+        and isinstance(v.get("verifiers"), list)
+        and not v.get("pending")
+    ):
+        return v
+    return None
+
+
+def _has_item_evidence(items: list[dict]) -> bool:
+    return any(_item_ver(i) is not None for i in items)
+
+
+def _item_checks(data: dict, items: list[dict], noun: str) -> tuple[list[dict], int]:
+    """(checks, items verified) from per-item ``verification`` objects."""
+    total = len(items)
+    verified = sum(1 for i in items if (_item_ver(i) or {}).get("status") == "verified")
+    checks = [
+        _check(
+            "Independent checks",
+            "pass" if verified else "info",
+            f"{verified} of {total} {noun} confirmed by at least two independent checks",
+        )
+    ]
+    for vid, name in _VERIFIER_NAMES.items():
+        ran = passed = 0
+        for i in items:
+            for v in (_item_ver(i) or {}).get("verifiers") or []:
+                if isinstance(v, dict) and v.get("id") == vid:
+                    ran += 1
+                    passed += v.get("status") == "pass"
+        if ran:
+            checks.append(
+                _check(
+                    name, "pass" if passed else "info", f"Confirmed {passed} of {ran}"
+                )
+            )
+    meta = data.get("item_verification")
+    removed = meta.get("removed") if isinstance(meta, dict) else None
+    if isinstance(removed, list) and removed:
+        checks.append(
+            _check(
+                "Removed",
+                "info",
+                f"{len(removed)} removed because the evidence contradicted them",
+            )
+        )
+    return checks, verified
+
+
+def _item_level(items: list[dict], verified: int) -> str:
+    if items and verified == len(items):
+        return "verified"
+    if any((_item_ver(i) or {}).get("passed", 0) for i in items):
+        return "partial"
+    return "unverified"
+
+
+def _flights_items(data: dict, items: list[dict]) -> dict:
+    checks, verified = _item_checks(data, items, "flights' routes and airlines")
+    total = len(items)
+    live = sum(1 for f in items if f.get("live_fare") is True)
+    if live == total:
+        fares = "fares are live from Google Flights"
+        checks.append(
+            _check("Live fares", "pass", f"{live} of {total} fares from Google Flights")
+        )
+    elif live:
+        fares = "some fares are live, the rest are estimates — check the airline"
+        checks.append(
+            _check("Live fares", "pass", f"{live} of {total} fares from Google Flights")
+        )
+        checks.append(
+            _check(
+                "Estimated fares",
+                "info",
+                f"{total - live} of {total} fares are AI estimates",
+            )
+        )
+    else:
+        fares = "fares are estimates — prices change; check the airline"
+        checks.append(
+            _check("Estimated fares", "info", "Fares are AI estimates, not live prices")
+        )
+    level = _item_level(items, verified)
+    if level == "verified":
+        summary = f"Routes and airlines independently verified; {fares}."
+    elif level == "partial":
+        summary = (
+            f"{verified} of {total} routes and airlines independently verified; "
+            f"the rest are marked Unverified. Prices: {fares}."
+        )
+    else:
+        summary = f"Routes and airlines could not be independently confirmed; {fares}."
+    return _result(level, summary, checks, items_verified=verified, items_total=total)
+
+
+def _listings_items(
+    data: dict, items: list[dict], noun: str, *, with_prices: bool
+) -> dict:
+    checks, verified = _item_checks(data, items, noun)
+    total = len(items)
+    level = _item_level(items, verified)
+    if level == "verified":
+        summary = (
+            f"Every one of these {noun} was confirmed by at least two independent "
+            "checks (its own page, a web search, an AI cross-check of the results)."
+        )
+    elif level == "partial":
+        summary = (
+            f"{verified} of {total} {noun} confirmed by two independent checks; "
+            "the rest are marked Unverified — check before booking."
+        )
+    else:
+        summary = f"None of these {noun} could be independently confirmed — verify before booking."
+    if with_prices:
+        checks.append(
+            _check("Prices and ratings", "info", "Prices and ratings are AI estimates")
+        )
+    return _result(level, summary, checks, items_verified=verified, items_total=total)
+
+
 # ── per-section rules ─────────────────────────────────────────────────
 
 
@@ -88,6 +223,8 @@ def _flights(data: dict) -> dict:
     # output); `source` alone is not evidence — the model copies it from its
     # prompt example and URL enrichment rewrites it from the booking link.
     items = _items(data)
+    if _has_item_evidence(items):
+        return _flights_items(data, items)
     live = sum(1 for f in items if f.get("live_fare") is True)
     total = len(items)
     counts = {"items_verified": live, "items_total": total}
@@ -172,6 +309,9 @@ def _hotels(data: dict, pending: bool) -> dict:
 def _listings(data: dict, pending: bool, *, with_prices: bool) -> dict:
     # Only the resolver's top-N searched items carry `link_checked`; the rest
     # were never looked up, so they are not part of the totals.
+    if not pending and _has_item_evidence(_items(data)):
+        noun = "activities" if with_prices else "places"
+        return _listings_items(data, _items(data), noun, with_prices=with_prices)
     searched = [a for a in _items(data) if a.get("link_checked") is True]
     found = sum(1 for a in searched if a.get("link_verified") is True)
     total = len(searched)
@@ -289,6 +429,19 @@ def _weather(data: dict) -> dict:
 
 def _events(data: dict) -> dict:
     items = _items(data)
+    if _has_item_evidence(items):
+        out = _listings_items(data, items, "events", with_prices=False)
+        confirmed = sum(
+            1 for e in items if e.get("date_certainty") == "confirmed_annual"
+        )
+        out["checks"].append(
+            _check(
+                "Event dates",
+                "info",
+                f"{confirmed} of {len(items)} dates confirmed annual",
+            )
+        )
+        return out
     checks = []
     if items:
         confirmed = sum(
@@ -434,7 +587,74 @@ def _forex(data: dict) -> dict | None:
     )
 
 
+_SOURCE_NAMES = {
+    "official_source": "the official source",
+    "reference": "our reference table",
+    "web_search": "an official web page",
+    "link": "its own page",
+    "ai_crosscheck": "an AI cross-check",
+}
+
+
+def _ver_checks(label: str, obj: dict) -> list[dict]:
+    return [
+        _check(
+            f"{label}: {v.get('label') or v.get('id')}",
+            v.get("status") if v.get("status") in ("pass", "fail", "info") else "info",
+            str(v.get("detail") or ""),
+            _str_url(v.get("url")),
+        )
+        for v in obj.get("verifiers") or []
+        if isinstance(v, dict)
+    ]
+
+
+def _confirmed_by(obj: dict) -> str:
+    names = [
+        _SOURCE_NAMES.get(v.get("id"), str(v.get("id")))
+        for v in obj.get("verifiers") or []
+        if isinstance(v, dict) and v.get("status") == "pass"
+    ]
+    return " and ".join(names)
+
+
+def _visa_multi(ver: dict) -> dict:
+    """Visa type checked by ``services/emergency_verification.verify_visa``:
+    verified only with two independent confirmations."""
+    status = ver.get("status")
+    vtype = ver.get("visa_type")
+    checks = _ver_checks("Visa type", ver)
+    if status == "conflict":
+        fails = [
+            str(v.get("detail"))
+            for v in ver.get("verifiers") or []
+            if isinstance(v, dict) and v.get("status") == "fail"
+        ]
+        return _result(
+            "conflict",
+            f"AI says {vtype}; " + "; ".join(fails) + ". Check the official site.",
+            checks,
+        )
+    if status == "verified":
+        return _result(
+            "verified",
+            f"Visa type ({vtype}) confirmed by {_confirmed_by(ver)}.",
+            checks,
+        )
+    if status == "partial":
+        return _result(
+            "partial",
+            f"Visa type ({vtype}) confirmed by {_confirmed_by(ver)} only — "
+            "confirm on the official site.",
+            checks,
+        )
+    return _result("unverified", _DEFAULT_SUMMARY, checks)
+
+
 def _visa(data: dict, request: TravelSearchRequest) -> dict:
+    ver = data.get("visa_type_verification")
+    if isinstance(ver, dict) and isinstance(ver.get("verifiers"), list):
+        return _visa_multi(ver)
     req = data.get("requirement") if isinstance(data.get("requirement"), dict) else {}
     ai_type = req.get("visa_type")
     official = _official_visa(data, ai_type)
@@ -515,7 +735,121 @@ def _compare_numbers(ai: dict, ref: dict) -> tuple[list[tuple[str, str, str]], i
     return mismatches, compared
 
 
+_NUMBER_LABELS = {
+    "police": "Police",
+    "ambulance": "Ambulance",
+    "fire": "Fire",
+    "general": "General emergency",
+    "tourist_police": "Tourist police",
+    "embassy": "Embassy phone",
+}
+_CORE_NUMBERS = ("police", "ambulance", "fire", "general")
+
+
+def checks_status(checks) -> dict:
+    """Status of one emergency number from its ``verified_by`` checks (a
+    list, or a ``{"checks": [...]}`` object): ``{"status", "passed",
+    "confirmed_by"}``. Verified = two passes and no fail; any fail =
+    conflict."""
+    if isinstance(checks, dict):
+        checks = checks.get("checks") or checks.get("verifiers") or []
+    checks = [c for c in checks or [] if isinstance(c, dict)]
+    passes = [c for c in checks if c.get("status") == "pass"]
+    if any(c.get("status") == "fail" for c in checks):
+        status = "conflict"
+    elif len(passes) >= 2:
+        status = "verified"
+    else:
+        status = "partial" if passes else "unverified"
+    return {
+        "status": status,
+        "passed": len(passes),
+        "confirmed_by": " and ".join(
+            str(c.get("label") or "a source").lower() for c in passes
+        ),
+        "fails": [
+            str(c.get("detail") or "") for c in checks if c.get("status") == "fail"
+        ],
+    }
+
+
+def _emergency_multi(entries: list[tuple[str, dict]], multi: bool) -> dict:
+    """Numbers checked by ``services/emergency_verification``: each needs
+    two independent confirmations (official source, reference table,
+    official web page)."""
+    checks, conflicts = [], []
+    core_total = core_ok = any_pass = 0
+    unchecked_entries = 0
+    extras_open: list[str] = []
+    for city, entry in entries:
+        vb = entry.get("verified_by")
+        where = f" in {city}" if multi and city else ""
+        if not isinstance(vb, dict) or not vb:
+            unchecked_entries += 1
+            checks.append(
+                _check(f"Emergency numbers{where}", "info", "Not checked this time")
+            )
+            continue
+        for field, raw in vb.items():
+            st = checks_status(raw)
+            label = f"{_NUMBER_LABELS.get(field, field)}{where}"
+            status = st["status"]
+            any_pass += bool(st["passed"])
+            if field in _CORE_NUMBERS:
+                core_total += 1
+                core_ok += status == "verified"
+            elif status != "verified":
+                extras_open.append(label)
+            if status == "conflict":
+                conflicts.append(f"{label}: " + "; ".join(st["fails"]))
+                checks.append(_check(label, "fail", "; ".join(st["fails"])))
+            elif status == "verified":
+                checks.append(
+                    _check(label, "pass", f"Confirmed by {st['confirmed_by']}")
+                )
+            else:
+                who = st["confirmed_by"]
+                checks.append(
+                    _check(
+                        label,
+                        "pass" if who else "info",
+                        f"Only {who} confirms it"
+                        if who
+                        else "Not independently confirmed",
+                    )
+                )
+    if conflicts:
+        return _result(
+            "conflict",
+            "Contradicted by another source — "
+            + "; ".join(conflicts)
+            + ". Check official sources.",
+            checks,
+        )
+    if core_total and core_ok == core_total and not unchecked_entries:
+        summary = "Emergency numbers confirmed by at least two independent sources."
+        if extras_open:
+            summary += " Not yet confirmed: " + ", ".join(extras_open) + "."
+        return _result("verified", summary, checks)
+    if any_pass:
+        return _result(
+            "partial",
+            "Some emergency numbers are confirmed by an independent source; "
+            "others could not be confirmed twice.",
+            checks,
+        )
+    return _result("unverified", _DEFAULT_SUMMARY, checks)
+
+
 def _emergency(data: dict, request: TravelSearchRequest) -> dict:
+    if isinstance(data.get("cities"), list):
+        multi_entries = [
+            (c.get("city") or "", c) for c in data["cities"] if isinstance(c, dict)
+        ]
+        if any(isinstance(c.get("verified_by"), dict) for _, c in multi_entries):
+            return _emergency_multi(multi_entries, True)
+    elif isinstance(data.get("verified_by"), dict):
+        return _emergency_multi([(request.destination or "", data)], False)
     if isinstance(data.get("cities"), list):
         entries = [
             (c.get("city") or "", c) for c in data["cities"] if isinstance(c, dict)
@@ -609,6 +943,16 @@ def _emergency(data: dict, request: TravelSearchRequest) -> dict:
     return _result("unverified", _DEFAULT_SUMMARY, checks)
 
 
+def _with_pending(result: dict, pending: bool) -> dict:
+    """Flights / events / visa / emergency card while the independent
+    checks (item_verification, emergency_verification) still run: today's
+    evidence-based level, flagged pending."""
+    if pending:
+        result["pending"] = True
+        result["summary"] = f"{result['summary']} Independent checks are running…"
+    return result
+
+
 def verify_section(
     name: str,
     data,
@@ -626,7 +970,7 @@ def verify_section(
     if not isinstance(data, dict) or data.get("error"):
         return None
     if name == "flights":
-        return _flights(data)
+        return _with_pending(_flights(data), pending)
     if name == "hotels":
         return _hotels(data, pending)
     if name == "activities":
@@ -638,7 +982,10 @@ def verify_section(
     if name == "weather":
         return _weather(data)
     if name == "events":
-        return _events(data)
+        return _with_pending(_events(data), pending)
+    if name in ("visa", "emergency_card") and pending:
+        base = _visa(data, request) if name == "visa" else _emergency(data, request)
+        return _with_pending(base, True)
     if name == "facts":
         return _facts(data)
     if name == "visa":

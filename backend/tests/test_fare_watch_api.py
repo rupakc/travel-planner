@@ -100,7 +100,9 @@ def test_create_takes_the_baseline_inline(client, alice):
     assert w["status"] == "active"
     assert w["alert_mode"] == "any_drop"
     assert [p["price"] for p in w["history"]] == [480.0]
-    assert w["booking_url"].startswith("https://www.google.com/flights#flt=BER.LIS.")
+    assert w["booking_url"].startswith(
+        "https://www.google.com/travel/flights?q=Flights%20to%20LIS%20from%20BER%20on%20"
+    )
     assert "user_id" not in w and "lease_until" not in w
     assert serp_flights._call.call_count == 1
 

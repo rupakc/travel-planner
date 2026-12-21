@@ -122,5 +122,20 @@
     "searched": "Recherché sur :",
     "sourceUnavailable": "{{name}} (indisponible)",
     "sourceCount": "{{name}} ({{n}})"
+  },
+  "tripMap": {
+    "aria": "Carte des étapes de votre voyage",
+    "pinLabel": "Étape {{n}} : {{name}}",
+    "directions": "Itinéraire",
+    "zoomIn": "Zoom avant",
+    "zoomOut": "Zoom arrière"
+  },
+  "dailyCarbon": {
+    "label": "Empreinte carbone quotidienne est.",
+    "value": "~{{kg}} kg CO₂e",
+    "est": "~{{kg}} kg CO₂e est.",
+    "estimate": "Estimation",
+    "basis": "Comment c'est calculé",
+    "basisFallback": "Estimée à partir des trajets, activités et de l'hébergement du jour avec des facteurs d'émission officiels."
   }
 }

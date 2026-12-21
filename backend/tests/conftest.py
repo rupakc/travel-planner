@@ -118,6 +118,44 @@ def _no_crawler_network(monkeypatch):
     crawler_client.reset()
 
 
+@pytest.fixture(autouse=True)
+def _no_enrichment_network(monkeypatch):
+    """The background images + independent-verification passes the
+    orchestrator runs after each section never reach the network in tests:
+    their DEFAULT fetch/search/model hooks fail fast and offline (the services
+    degrade to "no image" / "unverified"). Tests that exercise those services
+    pass their own fakes explicitly (deps=, search=, _transport)."""
+    import httpx
+
+    from app.services import emergency_verification, item_images
+    from app.services import item_verification as iv
+
+    def offline(request):
+        raise httpx.ConnectError("offline in tests", request=request)
+
+    async def no_page(*_a, **_k):
+        raise httpx.ConnectError("offline in tests")
+
+    async def no_fetch(_url):
+        return {"ok": False, "code": "offline", "title": "", "text": ""}
+
+    async def no_search(*_a, **_k):
+        raise iv.SearchUnavailable("offline in tests")
+
+    async def no_crosscheck(_units):
+        return {}
+
+    monkeypatch.setattr(item_images, "_transport", httpx.MockTransport(offline))
+    monkeypatch.setattr(item_images, "_page_fetcher", no_page)
+    monkeypatch.setattr(
+        iv,
+        "default_deps",
+        lambda: iv.Deps(no_fetch, no_search, no_crosscheck, lambda c: c),
+    )
+    monkeypatch.setattr(emergency_verification, "default_search", no_search)
+    yield
+
+
 @pytest.fixture(scope="session", autouse=True)
 def place_data():
     """Seed the place data once, before any test: lookups (airports, static

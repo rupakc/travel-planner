@@ -348,5 +348,35 @@
   "validation": {
     "required": "Choisissez d'où et vers où vous volez, ainsi que votre nationalité, puis planifiez votre voyage.",
     "returnBeforeDeparture": "La date de retour ne peut pas précéder la date de départ."
+  },
+  "tripOptions": {
+    "tripType": {
+      "label": "Type de voyage",
+      "roundTrip": "Aller-retour",
+      "oneWay": "Aller simple",
+      "tripEnds": "Fin du voyage",
+      "tripEndsHint": "Aucun vol retour n’est recherché. Facultatif : le dernier jour de votre séjour, pour les hôtels et l’itinéraire."
+    },
+    "carbon": {
+      "label": "🌱 Empreinte carbone",
+      "band": {
+        "low": "🌱 Bas carbone",
+        "balanced": "⚖️ Équilibré",
+        "flexible": "✈️ Flexible"
+      },
+      "low": "Bas carbone",
+      "balanced": "Équilibré",
+      "flexible": "Flexible",
+      "aria": "Curseur d’empreinte carbone : de bas carbone à flexible",
+      "hint": {
+        "low": "Privilégie les trains et vols directs, des hébergements moins émetteurs, la marche et les transports en commun, et un itinéraire plus léger.",
+        "balanced": "Met en balance les émissions avec le prix et le temps pour les vols, hébergements, déplacements et l’itinéraire.",
+        "flexible": "Privilégie le confort pour les vols, hébergements, déplacements et l’itinéraire ; les émissions restent affichées."
+      }
+    },
+    "prefs": {
+      "section": "Options de voyage par défaut",
+      "hint": "Pré-remplissent le formulaire de recherche. Les modifier dans Rechercher les met à jour ici."
+    }
   }
 }

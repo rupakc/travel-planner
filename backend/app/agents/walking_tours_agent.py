@@ -5,6 +5,7 @@ import re
 from ..schemas.request import TravelSearchRequest
 from ..services.walking_tours import (
     city_slug,
+    enrich_tour_details,
     fetch_city_tours,
     split_city_country,
 )
@@ -192,4 +193,7 @@ class WalkingToursAgent(BaseAgent):
         )
         picked = merge_recommendations(tours, llm)
         results = top_up(tours, picked) if picked else rank_fallback(tours)
+        # Complete "About" text from each shown tour's own page when the
+        # listing only had a teaser (crawled provider text, never generated).
+        results = await enrich_tour_details(results)
         return {"results": results, "sources": sources}

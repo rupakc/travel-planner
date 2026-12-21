@@ -95,6 +95,24 @@ The Place facts section on Results and `POST /api/place-facts`: sourced facts fr
 | Variable | Default | Description |
 |---|---|---|
 | `PLACE_FACTS_ENABLED` | `true` | Feature flag (`features.place_facts` in `/api/config`). Off: `/api/search` sends no `facts` events, no model call is made, and `POST /api/place-facts` answers `404 place_facts_disabled`. |
+| `ITEM_IMAGES_ENABLED` | `true` | Background hero images for hotels, activities, places to see and events (`services/item_images.py`: the item page's og:image or a licensed Wikimedia photo, 24 h cache). Off: no image lookups; clients draw their labelled illustration. |
+| `ITEM_VERIFICATION_ENABLED` | `true` | Background per-item verification (flights, activities, places to see, events) and visa/emergency-card checks (`services/item_verification.py`, `services/emergency_verification.py`). Off: sections stream once with section-level verification only. |
+
+### Map tiles (optional)
+
+The tiles every client map draws (`map` block of `GET /api/config`). With `MAP_TILE_API_KEY` set, Esri's ArcGIS Static Basemap Tiles (`arcgis/navigation`, English labels, Google-Maps-like); without it, OpenStreetMap (local-language labels). See [Map Tiles](Map-Tiles.md) for the provider choice, licences and a custom provider.
+
+| Variable | Default | Description |
+|---|---|---|
+| `MAP_TILE_PROVIDER` | `auto` | `auto` (Esri with a key, else OSM), `esri`, `osm`, or a name for a custom `MAP_TILE_URL`. Misconfiguration falls back to OSM (log `map_tiles_fallback_osm`). |
+| `MAP_TILE_API_KEY` | `""` | ArcGIS Location Platform API key (Static basemap tiles privilege only) or a custom template's `{api_key}`. Publishable: it is sent to every client. |
+| `MAP_TILE_STYLE` | `arcgis/navigation` | Esri style path. |
+| `MAP_TILE_URL` | `""` | Custom https Leaflet template (`{s}` `{z}` `{x}` `{y}` `{-y}` `{r}` `{api_key}`). |
+| `MAP_TILE_ATTRIBUTION` | `""` | Overrides the provider attribution; required for a custom template. |
+| `MAP_TILE_SUBDOMAINS` | `""` | `abc` or `a,b,c` for `{s}` templates. |
+| `MAP_TILE_MAX_ZOOM` | `0` | 1–22; `0` = provider default (OSM 19, Esri 20). |
+| `MAP_TILE_SIZE` | `256` | Custom templates: `256` or `512`. |
+| `MAP_TILE_LABELS` | `""` | Custom templates: label language reported to clients (default `en`). |
 
 ### Crawler data (optional)
 

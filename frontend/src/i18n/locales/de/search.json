@@ -339,5 +339,35 @@
   "validation": {
     "required": "Wähle, von wo und wohin du fliegst, und deine Nationalität, und plane dann deine Reise.",
     "returnBeforeDeparture": "Das Rückreisedatum darf nicht vor dem Abreisedatum liegen."
+  },
+  "tripOptions": {
+    "tripType": {
+      "label": "Reiseart",
+      "roundTrip": "Hin- und Rückflug",
+      "oneWay": "Nur Hinflug",
+      "tripEnds": "Reiseende",
+      "tripEndsHint": "Es wird kein Rückflug gesucht. Optional: der letzte Tag deines Aufenthalts, für Hotels und den Reiseplan."
+    },
+    "carbon": {
+      "label": "🌱 CO₂-Fußabdruck",
+      "band": {
+        "low": "🌱 CO₂-arm",
+        "balanced": "⚖️ Ausgewogen",
+        "flexible": "✈️ Flexibel"
+      },
+      "low": "CO₂-arm",
+      "balanced": "Ausgewogen",
+      "flexible": "Flexibel",
+      "aria": "CO₂-Regler: von CO₂-arm bis flexibel",
+      "hint": {
+        "low": "Bevorzugt Züge und Direktflüge, emissionsärmere Unterkünfte, Fußwege und ÖPNV sowie einen entspannteren Reiseplan.",
+        "balanced": "Wägt Emissionen gegen Preis und Zeit ab – bei Flügen, Unterkünften, Fortbewegung und dem Reiseplan.",
+        "flexible": "Stellt Komfort bei Flügen, Unterkünften, Fortbewegung und dem Reiseplan an erste Stelle; Emissionen werden weiterhin angezeigt."
+      }
+    },
+    "prefs": {
+      "section": "Standard-Reiseoptionen",
+      "hint": "Füllen das Suchformular vor. Änderungen in der Suche werden hier übernommen."
+    }
   }
 }
