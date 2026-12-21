@@ -64,7 +64,12 @@
       "afternoon": "Nachmittag",
       "evening": "Abend"
     },
-    "factAi": "KI-Vorschlag, nicht geprüft"
+    "factAi": "KI-Vorschlag, nicht geprüft",
+    "edit": {
+      "activity": "Aktivität",
+      "note": "Notiz",
+      "notePlaceholder": "Notiz hinzufügen…"
+    }
   },
   "export": {
     "calendar": "Zum Kalender",

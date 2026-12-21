@@ -52,7 +52,7 @@ const kg1 = (n) => fmtNumber(n, { maximumFractionDigits: n < 10 ? 1 : 0 })
  * "Re-plan trip" button that calls `onReplan({carbon_target_kg,
  * carbon_targets, carbon_appetite})`.
  */
-export default function CarbonFootprint({ mode = 'results', searchData, results, selections, itinerary, compact = false, embedded = false, onReplan }) {
+export default function CarbonFootprint({ mode = 'results', searchData, results, selections, itinerary, compact = false, embedded = false, onReplan, onPendingChange }) {
   const { t } = useTranslation('results')
   const { config } = useClientConfig()
   const on = featureOn(config, 'carbon')
@@ -206,7 +206,7 @@ export default function CarbonFootprint({ mode = 'results', searchData, results,
           </label>
 
           {plannerOn && total > 0 && (
-            <CarbonPlanner data={data} baseAppetite={searchData?.carbon_appetite} onReplan={onReplan} />
+            <CarbonPlanner data={data} baseAppetite={searchData?.carbon_appetite} onReplan={onReplan} onPendingChange={onPendingChange} />
           )}
 
           {open && (

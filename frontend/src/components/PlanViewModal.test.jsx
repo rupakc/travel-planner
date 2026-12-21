@@ -66,6 +66,34 @@ describe('PlanViewModal', () => {
     expect(tid('plan.name-input')).toBeNull()
     expect(tid('plan.delete')).toBeNull()
   })
+
+  it('inline editing=false: read-only — no Remove, no Save, no name input', async () => {
+    await render(<PlanViewModal plan={PLAN} token="tok" inline editing={false} />)
+    await act(async () => tid('plan.section-hotel').click())
+    expect(document.body.textContent).toContain('Casa Azul')
+    expect(tid('plan.remove-hotel')).toBeNull()
+    expect(tid('plan.save')).toBeNull()
+    expect(tid('plan.name-input')).toBeNull()
+  })
+
+  it('inline editing=true: name input, Remove and Save, plus itinerary slot editors', async () => {
+    const plan = {
+      ...PLAN,
+      selections: {
+        hotel: { name: 'Casa Azul', price_per_night: 120 },
+        itinerary_slots: [{ key: 'd1-morning', day_number: 1, time_of_day: 'morning', activity: 'Castle visit' }],
+      },
+    }
+    await render(<PlanViewModal plan={plan} token="tok" inline editing />)
+    expect(tid('plan.name-input')).not.toBeNull()
+    await act(async () => tid('plan.section-hotel').click())
+    expect(tid('plan.remove-hotel')).not.toBeNull()
+    await act(async () => tid('plan.section-itinerary-slots').click())
+    expect(tid('plan.edit-slot-activity')).not.toBeNull()
+    expect(tid('plan.edit-slot-note')).not.toBeNull()
+    expect(tid('plan.edit-slot-activity').value).toBe('Castle visit')
+    expect(tid('plan.save')).not.toBeNull()
+  })
 })
 
 describe('PlanViewModal tips and walking tours (regression: no t() shadow)', () => {

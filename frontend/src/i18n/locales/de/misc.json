@@ -82,7 +82,8 @@
     "officialSite": "Offizielle Website",
     "foundOnline": "Online gefunden",
     "foundOnlineTitle": "Dieser Eintrag wurde online per Name gefunden",
-    "gaveUp": "Die Link-Prüfung wurde nicht abgeschlossen – bitte vor der Buchung prüfen."
+    "gaveUp": "Die Link-Prüfung wurde nicht abgeschlossen – bitte vor der Buchung prüfen.",
+    "confidence": "Konfidenz: {{score}}"
   },
   "fromLink": {
     "chip": "Aus deinem Link",

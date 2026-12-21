@@ -183,15 +183,17 @@ describe('ItemDetailModal — full text, booking links, hero, verification (batc
     expect(document.body.textContent).toContain('Book or compare on')
   })
 
-  it('renders a hero (illustration when no image) and the item verification chip', async () => {
+  it('is image-free and chip-free: no hero and no per-item verification chip even when both are passed (items 1 & 2)', async () => {
     await mount(<ItemDetailModal open content={{
       ...baseContent,
-      hero: { item: { name: 'Sunset Kayak Tour' }, category: 'activity', destination: 'Lisbon' },
+      hero: { item: { name: 'Sunset Kayak Tour', image: { url: 'https://x.org/a.jpg' } }, category: 'activity', destination: 'Lisbon' },
       verification: { status: 'verified', passed: 2, total: 2, verifiers: [{ id: 'link', status: 'pass', detail: 'ok', url: null }] },
     }} onClose={() => {}} onAddToPlan={() => {}} />)
-    expect(document.body.querySelector('[data-testid="item-modal-hero"]')).not.toBeNull()
-    expect(document.body.querySelector('[data-testid="item-hero-illustration"]')).not.toBeNull()
-    expect(document.body.querySelector('[data-tid="results.item.verified"]').textContent).toBe('Verified')
+    expect(document.body.querySelector('[data-testid="item-modal-hero"]')).toBeNull()
+    expect(document.body.querySelector('[data-testid="item-hero"]')).toBeNull()
+    expect(document.body.querySelector('[role="dialog"] img')).toBeNull()
+    // Verification now lives only in the section header, never inside the item modal.
+    expect(document.body.querySelector('[data-tid="results.item.verified"]')).toBeNull()
   })
 
   it('without the new fields (older backend) shows no hero, chip or links', async () => {
@@ -201,15 +203,11 @@ describe('ItemDetailModal — full text, booking links, hero, verification (batc
     expect(document.body.querySelector('[data-tid="modal.booking-link"]')).toBeNull()
   })
 
-  it('Escape inside the verification popover closes only the popover', async () => {
+  it('Escape closes the modal (no per-item verification popover remains inside it)', async () => {
     const onClose = vi.fn()
     await mount(<ItemDetailModal open content={{ ...baseContent, verification: { status: 'partial', passed: 1, total: 2, verifiers: [] } }} onClose={onClose} onAddToPlan={() => {}} />)
-    const chip = document.body.querySelector('[data-tid="results.item.verified"]')
-    await click(chip)
-    const pop = [...document.body.querySelectorAll('[role="dialog"]')].find((d) => d.getAttribute('aria-modal') !== 'true')
-    expect(pop).toBeTruthy()
-    await act(async () => pop.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
-    expect(onClose).not.toHaveBeenCalled()
+    // The per-item chip/popover is gone, so the modal holds exactly one dialog.
+    expect(document.body.querySelector('[data-tid="results.item.verified"]')).toBeNull()
     expect(document.body.querySelectorAll('[role="dialog"]').length).toBe(1)
     await act(async () => document.body.querySelector('[role="dialog"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
     expect(onClose).toHaveBeenCalledTimes(1)

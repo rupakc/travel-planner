@@ -595,8 +595,6 @@
     }
   },
   "itemHero": {
-    "illustration": "चित्रण",
-    "illustrationAria": "चित्रण — कोई फ़ोटो उपलब्ध नहीं",
     "credit": "फ़ोटो: {{credit}}",
     "photoAlt": "फ़ोटो"
   },

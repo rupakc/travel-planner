@@ -757,5 +757,56 @@ describe('ItinerarySection', () => {
     expect(rows[0].getAttribute('title')).toBe('Estimate: Metro trips and one hotel night')
     expect(rows[0].closest('[data-day]').getAttribute('data-day')).toBe('1')
   })
+
+  const tid = (name) => container.querySelector(`[data-tid="${name}"]`)
+  const tids = (name) => [...container.querySelectorAll(`[data-tid="${name}"]`)]
+
+  it('hides the bulk add controls without the callbacks', () => {
+    render(handlers())
+    expect(tid('itinerary.addAll')).toBeNull()
+    expect(tid('itinerary.addDay')).toBeNull()
+  })
+
+  it('adds the whole itinerary to the plan', () => {
+    const onAddItineraryAll = vi.fn()
+    render({ ...handlers(), onAddItineraryAll })
+    const btn = tid('itinerary.addAll')
+    expect(btn.textContent.trim()).toBe('Add all to plan')
+    click(btn)
+    expect(onAddItineraryAll).toHaveBeenCalledTimes(1)
+    expect(onAddItineraryAll.mock.calls[0][0].map((s) => s.key))
+      .toEqual(['1-morning', '1-afternoon', '1-evening', '2-morning', '2-afternoon'])
+  })
+
+  it('adds a single day to the plan with its index and slots', () => {
+    const onAddItineraryDay = vi.fn()
+    render({ ...handlers(), onAddItineraryDay })
+    const btns = tids('itinerary.addDay')
+    expect(btns).toHaveLength(2)
+    click(btns[1])
+    expect(onAddItineraryDay).toHaveBeenCalledTimes(1)
+    const [dayIndex, slots] = onAddItineraryDay.mock.calls[0]
+    expect(dayIndex).toBe(1)
+    expect(slots.map((s) => s.key)).toEqual(['2-morning', '2-afternoon'])
+  })
+
+  it('shows the Added state when every slot is already selected', () => {
+    const keys = new Set(['1-morning', '1-afternoon', '1-evening', '2-morning', '2-afternoon'])
+    render({ ...handlers(), onAddItineraryAll: vi.fn(), selectedSlotKeys: keys })
+    const btn = tid('itinerary.addAll')
+    expect(btn.disabled).toBe(true)
+    expect(btn.textContent.trim()).toBe('Added')
+    expect(tids('itinerary.addDay').every((b) => b.disabled)).toBe(true)
+  })
+
+  it('offers Undo once the whole itinerary is added', () => {
+    const onUndoItineraryAll = vi.fn()
+    const keys = new Set(['1-morning', '1-afternoon', '1-evening', '2-morning', '2-afternoon'])
+    render({ ...handlers(), onAddItineraryAll: vi.fn(), onUndoItineraryAll, selectedSlotKeys: keys })
+    const undo = tid('itinerary.addAll-undo')
+    expect(undo).not.toBeNull()
+    click(undo)
+    expect(onUndoItineraryAll).toHaveBeenCalledTimes(1)
+  })
 })
 

@@ -356,5 +356,9 @@
       "transfer": "Transfer",
       "other": "Booking"
     }
+  },
+  "sectionFooter": {
+    "collapse": "Collapse section",
+    "top": "Back to top"
   }
 }

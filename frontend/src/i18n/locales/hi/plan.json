@@ -64,7 +64,12 @@
       "afternoon": "दोपहर",
       "evening": "शाम"
     },
-    "factAi": "AI का सुझाव, सत्यापित नहीं"
+    "factAi": "AI का सुझाव, सत्यापित नहीं",
+    "edit": {
+      "activity": "गतिविधि",
+      "note": "नोट",
+      "notePlaceholder": "एक नोट जोड़ें…"
+    }
   },
   "export": {
     "calendar": "कैलेंडर में जोड़ें",

@@ -73,56 +73,34 @@ describe('ItemHero', () => {
     expect(q('img').getAttribute('loading')).toBe('eager')
   })
 
-  it('falls back to the illustration when the image fails to load', () => {
+  it('renders nothing (no box, no illustration) when the image fails to load', () => {
     render({ item: WIKI, category: 'place', destination: 'Paris' })
     act(() => { q('img').dispatchEvent(new Event('error')) })
     expect(q('img')).toBeNull()
-    expect(q('[data-testid="item-hero-illustration"]')).not.toBeNull()
+    expect(q('[data-testid="item-hero"]')).toBeNull()
+    expect(q('[data-testid="item-hero-illustration"]')).toBeNull()
+    expect(container.firstChild).toBeNull()
   })
 
-  it('rejects javascript: and data: URLs and renders the illustration', () => {
+  it('rejects javascript: and data: URLs and renders nothing', () => {
     for (const url of ['javascript:alert(1)', 'data:image/png;base64,AAAA']) {
       render({ item: { name: 'Bad', image: { url } }, category: 'events', destination: 'Rome' })
       expect(q('img')).toBeNull()
-      expect(q('[data-testid="item-hero-illustration"]')).not.toBeNull()
+      expect(q('[data-testid="item-hero"]')).toBeNull()
+      expect(container.firstChild).toBeNull()
     }
   })
 
-  it('labels the illustration accessibly and visibly', () => {
+  it('renders nothing when the item has no image', () => {
     render({ item: { name: 'Kyoto Jazz Night' }, category: 'events', destination: 'Kyoto' })
-    const ill = q('[data-testid="item-hero-illustration"]')
-    expect(ill.getAttribute('role')).toBe('img')
-    expect(ill.getAttribute('aria-label')).toBe('Illustration — no photo available')
-    expect(q('[data-testid="item-hero-illustration-caption"]').textContent).toBe('Illustration')
-    expect(ill.getAttribute('data-category')).toBe('event')
-    expect(ill.textContent).toContain('KJ')
-    expect(ill.querySelector('svg')).not.toBeNull()
+    expect(q('[data-testid="item-hero"]')).toBeNull()
+    expect(q('[data-testid="item-hero-illustration"]')).toBeNull()
+    expect(container.firstChild).toBeNull()
   })
 
-  it('draws the same illustration for the same inputs and a different one otherwise', () => {
-    const seedFor = (props) => {
-      render(props)
-      return q('[data-testid="item-hero-illustration"]').getAttribute('data-seed')
-    }
-    const a = seedFor({ item: { name: 'Sagrada Familia' }, category: 'places', destination: 'Barcelona' })
-    const b = seedFor({ item: { name: 'Sagrada Familia' }, category: 'places', destination: 'Barcelona' })
-    const c = seedFor({ item: { name: 'Park Güell' }, category: 'places', destination: 'Barcelona' })
-    expect(a).toBe(b)
-    expect(c).not.toBe(a)
-  })
-
-  it('gives each illustration unique SVG ids', () => {
-    act(() => root.render(<>
-      <ItemHero item={{ name: 'A' }} category="hotels" destination="Oslo" />
-      <ItemHero item={{ name: 'A' }} category="hotels" destination="Oslo" />
-    </>))
-    const ids = [...container.querySelectorAll('linearGradient')].map((n) => n.id)
-    expect(ids).toHaveLength(2)
-    expect(ids[0]).not.toBe(ids[1])
-  })
-
-  it('handles a missing item', () => {
+  it('handles a missing item by rendering nothing', () => {
     render({ item: null, category: 'activities' })
-    expect(q('[data-testid="item-hero-illustration"]')).not.toBeNull()
+    expect(q('[data-testid="item-hero"]')).toBeNull()
+    expect(container.firstChild).toBeNull()
   })
 })

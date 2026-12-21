@@ -60,7 +60,12 @@
       "afternoon": "下午",
       "evening": "晚上"
     },
-    "factAi": "AI 建议，未经核实"
+    "factAi": "AI 建议，未经核实",
+    "edit": {
+      "activity": "活动",
+      "note": "备注",
+      "notePlaceholder": "添加备注…"
+    }
   },
   "export": {
     "calendar": "添加到日历",

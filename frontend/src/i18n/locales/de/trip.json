@@ -47,6 +47,10 @@
     "planItHint": "Finde Flüge, Unterkünfte und Aktivitäten in {{destination}}.",
     "planItHintNoPlace": "Finde Flüge, Unterkünfte und Aktivitäten.",
     "loadFailed": "Der Plan konnte gerade nicht geladen werden.",
-    "retry": "Nochmal"
+    "retry": "Nochmal",
+    "edit": "Plan bearbeiten",
+    "editDone": "Bearbeitung fertig",
+    "editHint": "Entferne beliebige Einträge, benenne den Plan um oder bearbeite Aktivitäten und Notizen im Reiseplan. Speichere, wenn du fertig bist.",
+    "editReadHint": "Bearbeite deine Flüge, Unterkünfte, Aktivitäten, den Reiseplan und mehr."
   }
 }

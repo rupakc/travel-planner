@@ -7,6 +7,7 @@ import { getPrep } from '../../services/tripsApi'
 import { emit } from '../../telemetry/client'
 import PlanViewModal from '../PlanViewModal'
 import CompletenessMeter from './CompletenessMeter'
+import EditPlanToggle from './EditPlanToggle'
 
 // A Dreaming trip made from the hub has at most a destination: nothing was searched yet.
 const hasSearch = (sd) => Boolean(sd && sd.origin && sd.destination)
@@ -33,8 +34,10 @@ function useVisaChecked(trip, token, on) {
  * The Overview tab. Props: {trip, token} (the Trip merged with the plan's
  * selections and search_data), plus from TripPage the saved `plan`,
  * `planStatus` ('loading' | 'ready' | 'error'), `onRetryPlan` and `onPlanSaved`.
- * Planning: the completeness meter; then the plan (PlanViewModal inline) and
- * "Open in planner". A Dreaming trip with no search: "Plan it".
+ * Planning: the completeness meter; then an Edit-plan toggle over the plan
+ * (PlanViewModal inline — read-only until Edit, then rename / remove any item /
+ * edit itinerary slots and notes, saved via PUT /api/plans/{id}) and "Open in
+ * planner". A Dreaming trip with no search: "Plan it".
  */
 export default function TripOverview({ trip, token, plan = null, planStatus = 'ready', onRetryPlan, onPlanSaved }) {
   const { t } = useTranslation('trip')
@@ -42,6 +45,7 @@ export default function TripOverview({ trip, token, plan = null, planStatus = 'r
   const { setPendingPlan, setPendingSearchData, showResults } = useSearchData()
   const planning = trip.phase === 'planning'
   const visaChecked = useVisaChecked(trip, token, planning)
+  const [editing, setEditing] = useState(false)
 
   if (planStatus === 'loading') {
     return (
@@ -98,7 +102,8 @@ export default function TripOverview({ trip, token, plan = null, planStatus = 'r
       {planning && (
         <CompletenessMeter selections={trip.selections ?? plan.selections ?? {}} searchData={sd} visaChecked={visaChecked} surface="trip" />
       )}
-      <PlanViewModal plan={plan} token={token} inline onSaved={onPlanSaved} />
+      <EditPlanToggle editing={editing} onToggle={() => setEditing((v) => !v)} />
+      <PlanViewModal plan={plan} token={token} inline editing={editing} onSaved={onPlanSaved} />
       <div className="flex flex-col items-start gap-2 rounded-2xl border border-white/60 bg-white/80 p-4 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-gray-600">{t('overview.openPlannerHint')}</p>
         <button type="button" onClick={openPlanner} data-tid="trip.openPlanner"

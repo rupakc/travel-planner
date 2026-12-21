@@ -13,7 +13,11 @@ vi.mock('../../context/AlertsContext', () => ({
   usePriceWatchFor: () => useState(null),
 }))
 const CITIES = { LIS: 'Lisbon', CDG: 'Paris', OPO: 'Porto', FAO: 'Faro' }
-vi.mock('../../services/api', () => ({ airportCity: vi.fn(async (code) => CITIES[code] || null) }))
+vi.mock('../../services/api', () => ({
+  resolveAirportCodes: vi.fn(async (codes) => Object.fromEntries(
+    (codes || []).filter((c) => CITIES[c]).map((c) => [c, { code: c, city: CITIES[c], country: '' }]),
+  )),
+}))
 let dialogProps = null
 vi.mock('./PriceWatchDialog', () => ({ default: (p) => { dialogProps = p; return null } }))
 
@@ -51,7 +55,7 @@ describe('watch buttons name the city, not the airport code', () => {
     await openDialog()
     expect(dialogProps.spec.city).toBe('Lisbon')
     expect(JSON.stringify(dialogProps.preview)).not.toMatch(/\bLIS\b/)
-    expect(api.airportCity).toHaveBeenCalledWith('LIS')
+    expect(api.resolveAirportCodes).toHaveBeenCalledWith(['LIS'])
   })
 
   it('hotel: a card that names its city still matches a code destination', async () => {
@@ -61,11 +65,11 @@ describe('watch buttons name the city, not the airport code', () => {
   })
 
   it('hotel: a real city name passes through without a lookup', async () => {
-    api.airportCity.mockClear()
+    api.resolveAirportCodes.mockClear()
     await render(<WatchHotelButton hotel={{ name: 'Lumen Hotel' }} searchData={{ destination: 'Lisbon, Portugal', ...DATES }} />)
     await openDialog()
     expect(dialogProps.spec.city).toBe('Lisbon, Portugal')
-    expect(api.airportCity).not.toHaveBeenCalled()
+    expect(api.resolveAirportCodes).not.toHaveBeenCalled()
   })
 
   it('activity: the trip destination code becomes the city', async () => {

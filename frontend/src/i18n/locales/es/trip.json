@@ -47,6 +47,10 @@
     "planItHint": "Busca vuelos, alojamientos y cosas que hacer en {{destination}}.",
     "planItHintNoPlace": "Busca vuelos, alojamientos y cosas que hacer.",
     "loadFailed": "No se pudo cargar el plan ahora.",
-    "retry": "Reintentar"
+    "retry": "Reintentar",
+    "edit": "Editar plan",
+    "editDone": "Terminar edición",
+    "editHint": "Elimina cualquier elemento, renombra el plan o edita las actividades y notas del itinerario. Guarda cuando termines.",
+    "editReadHint": "Edita tus vuelos, alojamientos, actividades, itinerario y más."
   }
 }

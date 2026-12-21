@@ -11,6 +11,7 @@ import FromLinkChip from './FromLinkChip'
 import {
   TIMES, slotKey, slotRanks, arrangeItinerary, moveTargets, restoreSlot, layoutChangeCount,
 } from '../utils/itineraryLayout'
+import { allSlots as allPlanSlotsOf, daySlots as dayPlanSlotsOf, allAdded } from '../utils/itineraryPlan'
 import { listedInScheduleOrder, pickedTimes, scheduleDays, timeRange, transitLabel } from '../utils/schedule'
 import { dailyCarbonKg, dailyCarbonBasis, fmtCarbonKg } from '../utils/dailyCarbon'
 
@@ -178,6 +179,7 @@ function MoveMenu({ label, anchorRect, anchorKey, getAnchor, removeItem, groups,
 export default function ItinerarySection({
   data, selections, onNoteChange, onSlotEdit, onSlotPlan,
   onMoveSlot, onRemoveSlot, onRestoreSlot, onUndoLayout, onResetLayout, canUndo = false, editingDisabledReason = '',
+  onAddItineraryAll, onAddItineraryDay, onUndoItineraryAll, selectedSlotKeys, isDayFullyAdded,
 }) {
   const [editingSlot, setEditingSlot] = useState(null) // key of slot being edited
   const [openNote,    setOpenNote]    = useState(null)
@@ -209,6 +211,20 @@ export default function ItinerarySection({
   // Estimated times follow every move, removal and rename
   const scheduledDays = useMemo(() => scheduleDays(arranged.days, edits), [arranged, edits])
   const hasTimes = scheduledDays.some((day) => (day.slots || []).some((slot) => slot.start_time))
+  // Keys of itinerary slots currently in My Plan. Prefer the explicit prop (a
+  // Set the page may pass), falling back to the selections array so the control
+  // still reflects added state under an older page that only passes selections.
+  const selectedKeys = useMemo(
+    () => (selectedSlotKeys instanceof Set ? selectedSlotKeys : new Set((selections.itinerary_slots || []).map((s) => s.key))),
+    [selectedSlotKeys, selections.itinerary_slots],
+  )
+  // Bulk-add controls are feature-detected: hidden unless the page wires them.
+  const canAddAll = typeof onAddItineraryAll === 'function'
+  const canAddDay = typeof onAddItineraryDay === 'function'
+  const allPlanSlots = useMemo(() => (canAddAll ? allPlanSlotsOf(scheduledDays, edits) : []), [canAddAll, scheduledDays, edits])
+  const allInPlan = canAddAll && allAdded(allPlanSlots, selectedKeys)
+  const dayFullyAdded = (dayIndex, day) =>
+    typeof isDayFullyAdded === 'function' ? isDayFullyAdded(dayIndex) : allAdded(dayPlanSlotsOf(day, edits), selectedKeys)
   // A travel line must come from the stop listed above it: none on days listed out of timed order
   const outOfOrderDays = new Set(scheduledDays.filter((day) => !listedInScheduleOrder(day)).map((day) => day.day_number))
   // One source of truth for drag validity AND the Move menu (city rule included).
@@ -303,6 +319,27 @@ export default function ItinerarySection({
         )}
       </div>
 
+      {/* Add the whole itinerary to My Plan (mirrors Best Value Package) */}
+      {canAddAll && allPlanSlots.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" data-tid="itinerary.addAll" disabled={allInPlan}
+            aria-label={t('aria.addAll')}
+            onClick={() => { onAddItineraryAll(allPlanSlots); setStatus(t('status.addedAll')) }}
+            className={`min-h-[48px] inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-semibold border transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-1 ${
+              allInPlan ? 'bg-gray-50 text-gray-400 border-gray-200 cursor-not-allowed' : 'bg-teal-700 text-white border-teal-600 hover:bg-teal-800'
+            }`}>
+            {allInPlan ? <><Check size={14} /> {t('added')}</> : <><Plus size={14} /> {t('addAll')}</>}
+          </button>
+          {allInPlan && typeof onUndoItineraryAll === 'function' && (
+            <button type="button" data-tid="itinerary.addAll-undo"
+              onClick={() => { onUndoItineraryAll(); setStatus(t('status.undone')) }}
+              className="min-h-[48px] inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-semibold border bg-white text-gray-700 border-gray-200 hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-1">
+              <Undo2 size={14} /> {t('toolbar.undo')}
+            </button>
+          )}
+        </div>
+      )}
+
       {hasTimes && <p data-times-note className="text-xs text-gray-400">{t('section.timesNote')}</p>}
 
       {/* Layout toolbar */}
@@ -364,6 +401,23 @@ export default function ItinerarySection({
             </div>
           )}
 
+          {/* Add this whole day to My Plan */}
+          {canAddDay && (day.slots || []).length > 0 && (() => {
+            const added = dayFullyAdded(dayIndex, day)
+            return (
+              <div className="flex justify-end px-4 py-2 border-b border-gray-100 bg-gray-50/40">
+                <button type="button" data-tid="itinerary.addDay" disabled={added}
+                  aria-label={t('aria.addDay', { day: day.day_number })}
+                  onClick={() => { onAddItineraryDay(dayIndex, dayPlanSlotsOf(day, edits)); setStatus(t('status.addedDay', { day: day.day_number })) }}
+                  className={`min-h-[48px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-1 ${
+                    added ? 'bg-gray-50 text-gray-400 border-gray-200 cursor-not-allowed' : 'bg-white text-teal-700 border-teal-200 hover:bg-teal-50'
+                  }`}>
+                  {added ? <><Check size={12} /> {t('added')}</> : <><Plus size={12} /> {t('addDay')}</>}
+                </button>
+              </div>
+            )
+          })()}
+
           {/* Slots */}
           <div className="divide-y divide-gray-100">
             {dayRows(day, data.days[dayIndex], isMovable, editable).map((row) => {
@@ -400,7 +454,7 @@ export default function ItinerarySection({
               const activity = edit.activity  || slot.activity
               const location = edit.location  ?? slot.location
               const cost     = edit.cost      ?? slot.estimated_cost_usd
-              const inPlan   = selections.itinerary_slots?.some(s => s.key === key)
+              const inPlan   = selectedKeys.has(key)
 
               const menuGroups = []
               for (const tg of movable ? targetsByKey.get(key) : []) {

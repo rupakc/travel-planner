@@ -1,10 +1,13 @@
 import { useMemo, useState } from 'react'
-import { ChevronDown, Info } from 'lucide-react'
+import { ChevronDown, Info, Plus, Check, Undo2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { fmtDate, fmtNumber } from '../i18n/format'
 import { scheduleDays, timeRange } from '../utils/schedule'
 import { useCoPilot } from '../context/CoPilotContext'
 import { dailyCarbonKg, dailyCarbonBasis, fmtCarbonKg } from '../utils/dailyCarbon'
+import {
+  allSlots as allPlanSlotsOf, daySlots as dayPlanSlotsOf, planSlotFromSlot, slotKeyOf, allAdded,
+} from '../utils/itineraryPlan'
 
 const usd = (n) => fmtNumber(n, { style: 'currency', currency: 'USD', minimumFractionDigits: 0, maximumFractionDigits: 2 })
 
@@ -34,7 +37,7 @@ function normalizeTimeOfDay(str) {
   return 'other'
 }
 
-function ActivityCard({ slot, col }) {
+function ActivityCard({ slot, col, dayNumber, onAddSlot, inPlan = false, edits }) {
   const { t } = useTranslation('itinerary')
   const askCoPilot = useCoPilot()
   // Details ("more") are shown by default; the user can collapse them.
@@ -78,6 +81,18 @@ function ActivityCard({ slot, col }) {
       )}
       {hasDetails && (
         <p className={`text-[11px] ${col.text} opacity-50 mt-1`}>{expanded ? t('timeline.less') : t('timeline.more')}</p>
+      )}
+      {onAddSlot && slot.activity && (
+        <div className="mt-1.5" onClick={(e) => e.stopPropagation()}>
+          <button type="button" data-tid="itinerary.plan"
+            aria-label={inPlan ? t('aria.removeFromPlan', { name: slot.activity }) : t('aria.addToPlan', { name: slot.activity })}
+            onClick={() => onAddSlot(planSlotFromSlot(slot, dayNumber, edits))}
+            className={`min-h-[48px] inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 ${
+              inPlan ? 'bg-teal-700 text-white' : 'border border-teal-200 bg-white/70 text-teal-700 hover:bg-teal-50'
+            }`}>
+            {inPlan ? <><Check size={11} /> {t('action.inPlan')}</> : <><Plus size={11} /> {t('action.plan')}</>}
+          </button>
+        </div>
       )}
       {askCoPilot && slot.activity && (
         <div className="mt-1.5 flex flex-wrap gap-1" onClick={(e) => e.stopPropagation()}>
@@ -143,10 +158,12 @@ function DailyCarbon({ dayData, maxKg }) {
   )
 }
 
-function DayCard({ dayData, weatherDay, maxCarbonKg }) {
+function DayCard({ dayData, weatherDay, maxCarbonKg, dayIndex, onAddDay, onAddSlot, selectedKeys, edits }) {
   const { t } = useTranslation('itinerary')
   const [collapsed, setCollapsed] = useState(false)
   const wCode = weatherDay?.weather_code
+  const dayPlanSlots = (onAddDay || onAddSlot) ? dayPlanSlotsOf(dayData, edits) : []
+  const dayAdded = !!onAddDay && allAdded(dayPlanSlots, selectedKeys)
 
   const byTime = useMemo(() => {
     const m = { morning: null, afternoon: null, evening: null }
@@ -197,6 +214,19 @@ function DayCard({ dayData, weatherDay, maxCarbonKg }) {
       {/* Content */}
       {!collapsed && (
         <div className="bg-surface">
+          {/* Add this whole day to My Plan */}
+          {onAddDay && dayPlanSlots.length > 0 && (
+            <div className="flex justify-end px-3 pt-3">
+              <button type="button" data-tid="itinerary.addDay" disabled={dayAdded}
+                aria-label={t('aria.addDay', { day: dayData.day_number })}
+                onClick={() => onAddDay(dayIndex, dayPlanSlots)}
+                className={`min-h-[48px] inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 ${
+                  dayAdded ? 'cursor-not-allowed border-gray-200 bg-gray-50 text-gray-400' : 'border-teal-200 bg-white text-teal-700 hover:bg-teal-50'
+                }`}>
+                {dayAdded ? <><Check size={12} /> {t('added')}</> : <><Plus size={12} /> {t('addDay')}</>}
+              </button>
+            </div>
+          )}
           {/* Column headers — gentle per-period tint with an accent underline */}
           <div className="grid grid-cols-3">
             {TIME_COLS.map(col => (
@@ -211,7 +241,9 @@ function DayCard({ dayData, weatherDay, maxCarbonKg }) {
             {TIME_COLS.map(col => (
               <div key={col.key}>
                 {byTime[col.key]
-                  ? <ActivityCard slot={byTime[col.key]} col={col} />
+                  ? <ActivityCard slot={byTime[col.key]} col={col} dayNumber={dayData.day_number}
+                      onAddSlot={onAddSlot} edits={edits}
+                      inPlan={!!onAddSlot && selectedKeys?.has(slotKeyOf(byTime[col.key], dayData.day_number))} />
                   : <EmptySlot col={col} />}
               </div>
             ))}
@@ -240,7 +272,12 @@ function DayCard({ dayData, weatherDay, maxCarbonKg }) {
   )
 }
 
-export default function TimelineView({ itineraryData, weatherData }) {
+export default function TimelineView({
+  itineraryData, weatherData,
+  onAddItineraryAll, onAddItineraryDay, onAddItinerarySlot, onUndoItineraryAll,
+  selectedSlotKeys, itineraryEdits,
+}) {
+  const { t } = useTranslation('itinerary')
   const days = useMemo(() => scheduleDays(itineraryData?.days), [itineraryData])
   const weatherDays = weatherData?.days || []
 
@@ -252,17 +289,49 @@ export default function TimelineView({ itineraryData, weatherData }) {
 
   const maxCarbonKg = useMemo(() => Math.max(0, ...days.map((d) => dailyCarbonKg(d) ?? 0)), [days])
 
+  // Bulk-add controls are feature-detected: hidden unless a parent wires them.
+  const selectedKeys = selectedSlotKeys instanceof Set ? selectedSlotKeys : new Set()
+  const canAddAll = typeof onAddItineraryAll === 'function'
+  const allPlanSlots = useMemo(
+    () => (canAddAll ? allPlanSlotsOf(days, itineraryEdits) : []),
+    [canAddAll, days, itineraryEdits],
+  )
+  const allInPlan = canAddAll && allAdded(allPlanSlots, selectedKeys)
+
   if (!days.length) return null
 
   return (
     <div className="space-y-3 pb-4">
+      {canAddAll && allPlanSlots.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 px-1">
+          <button type="button" data-tid="itinerary.addAll" disabled={allInPlan}
+            aria-label={t('aria.addAll')}
+            onClick={() => onAddItineraryAll(allPlanSlots)}
+            className={`min-h-[48px] inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-semibold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-1 ${
+              allInPlan ? 'cursor-not-allowed border-gray-200 bg-gray-50 text-gray-400' : 'border-teal-600 bg-teal-700 text-white hover:bg-teal-800'
+            }`}>
+            {allInPlan ? <><Check size={14} /> {t('added')}</> : <><Plus size={14} /> {t('addAll')}</>}
+          </button>
+          {allInPlan && typeof onUndoItineraryAll === 'function' && (
+            <button type="button" data-tid="itinerary.addAll-undo"
+              onClick={() => onUndoItineraryAll()}
+              className="min-h-[48px] inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-1">
+              <Undo2 size={14} /> {t('toolbar.undo')}
+            </button>
+          )}
+        </div>
+      )}
       {days.map((day, i) => (
         <DayCard
           key={day.date || i}
           dayData={day}
           weatherDay={weatherMap.get(day.date)}
           maxCarbonKg={maxCarbonKg}
-          index={i}
+          dayIndex={i}
+          onAddDay={onAddItineraryDay}
+          onAddSlot={onAddItinerarySlot}
+          selectedKeys={selectedKeys}
+          edits={itineraryEdits}
         />
       ))}
     </div>
