@@ -106,21 +106,10 @@ def test_missing_lists_do_not_crash():
 # ── default sections ──────────────────────────────────────────────────
 
 
-@pytest.mark.parametrize(
-    "name",
-    [
-        "itinerary",
-        "stress_test",
-        "packing_list",
-        "pricing_advisor",
-        "sim",
-        "tips",
-        "getting_around",
-        "forex",
-        "something_new",
-    ],
-)
-def test_default_sections_are_unverified(name):
+@pytest.mark.parametrize("name", ["something_new", "weather_v2", "mystery"])
+def test_unknown_sections_are_unverified(name):
+    # Any section with no dedicated rule and no external evidence falls back to
+    # the honest "AI-generated" label.
     v = verify_section(name, {"x": 1}, REQ)
     _shape_ok(v)
     assert v["level"] == "unverified"
@@ -133,17 +122,24 @@ def test_default_sections_are_unverified(name):
 
 
 @pytest.mark.parametrize("name", ["sim", "tips", "getting_around", "forex"])
-def test_static_reference_yields_are_verified(name):
-    v = verify_section(name, {"x": 1}, REQ, source="static")
+@pytest.mark.parametrize("source", ["static", "ai"])
+def test_reference_yields_are_verified_in_both_phases(name, source):
+    # The static Phase-0 yield AND the Phase-1 AI enhancement both keep the
+    # curated-reference label: no flip to "AI-generated" (bug fix).
+    v = verify_section(name, {"x": 1}, REQ, source=source)
     _shape_ok(v)
-    assert v["level"] == "verified"
+    assert v["level"] == "verified", (name, source)
     assert v["label"] == "Verified"
     assert v["summary"] == "From our curated reference data (may lag recent changes)"
 
 
-def test_static_packing_fallback_is_still_unverified():
-    v = verify_section("packing_list", {"categories": []}, REQ, source="static")
-    assert v["level"] == "unverified"
+def test_derived_sections_have_no_verification_chip():
+    # Itinerary, packing list, pricing advisor and stress test are synthesised
+    # from the other sections — no external source to check — so they carry no
+    # verification object at all (None ⇒ clients render no chip).
+    for name in ("itinerary", "packing_list", "pricing_advisor", "stress_test"):
+        assert verify_section(name, {"categories": []}, REQ) is None, name
+        assert verify_section(name, {"x": 1}, REQ, source="static") is None, name
 
 
 # ── flights ───────────────────────────────────────────────────────────
@@ -617,7 +613,8 @@ def test_confidence_partial_is_clamped_to_floor_and_ceiling():
 def test_confidence_unverified_is_capped_at_a_third():
     v = verify_section("flights", {"results": [{"source": "estimate"}] * 2}, REQ)
     assert v["level"] == "unverified" and v["confidence"] == 0.0
-    d = verify_section("itinerary", {"x": 1}, REQ)
+    # a section with no live data and no checks that pass stays at the floor
+    d = verify_section("weather", {}, REQ)
     assert d["level"] == "unverified" and d["confidence"] == 0.0
     hv = verify_section(
         "hotels", {"results": [{"name": "A", "link_verified": False}]}, REQ
@@ -801,15 +798,21 @@ async def test_stream_run_attaches_verification_everywhere():
     sections = [
         e for e in events if e.get("type") not in {"agent_status", "done", "confidence"}
     ]
+    # Derived sections (built from the others) carry no verification chip.
+    derived = {"itinerary", "packing_list", "pricing_advisor", "stress_test"}
     for e in sections:
         data = e["data"]
-        if data.get("error"):
-            assert "verification" not in data
+        if data.get("error") or e["type"] in derived:
+            assert "verification" not in data, e["type"]
         else:
             assert "verification" in data, e["type"]
 
     def of(t):
-        return [e["data"]["verification"] for e in sections if e["type"] == t]
+        return [
+            e["data"]["verification"]
+            for e in sections
+            if e["type"] == t and "verification" in e["data"]
+        ]
 
     assert [v["pending"] for v in of("hotels")] == [True, False]
     assert of("hotels")[-1]["level"] == "verified"
@@ -822,11 +825,14 @@ async def test_stream_run_attaches_verification_everywhere():
     assert visa[0]["pending"] is True
     assert visa[-1]["pending"] is False
     assert visa[-1]["level"] == "conflict"  # AI disagrees
-    assert (
-        of("sim")[0]["level"] == "verified" and of("sim")[-1]["level"] == "unverified"
-    )
-    for t in ["itinerary", "packing_list", "stress_test", "pricing_advisor", "flights"]:
-        assert of(t), t
+    # SIM is reference-backed in both phases, so it stays "verified" — it no
+    # longer flips to "AI-generated" when the AI-enhanced copy arrives.
+    assert of("sim")[0]["level"] == "verified" and of("sim")[-1]["level"] == "verified"
+    # Derived sections are still streamed, just with no verification chip.
+    streamed = {e["type"] for e in sections}
+    for t in ["itinerary", "packing_list", "stress_test", "pricing_advisor"]:
+        assert t in streamed and not of(t), t
+    assert of("flights")
     # emergency AI errored → the retained static card is still independently
     # checked: "Checking…" first, then re-streamed as static. Offline (tests)
     # only the reference table confirms the numbers — one source, so partial:

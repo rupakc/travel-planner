@@ -451,7 +451,8 @@ async def test_stream_clean_plan_streams_itinerary_once(monkeypatch):
     assert len(orch.itinerary.calls) == 1 and len(orch.stress_test.calls) == 1
     stress = next(e for e in events if e["type"] == "stress_test")["data"]
     assert stress["iterations"] == 1 and stress["mitigated"] == []
-    assert "verification" in stress
+    # Derived section — synthesised from the plan — so no verification chip.
+    assert "verification" not in stress
 
 
 async def test_stream_revised_plan_restreams_itinerary_before_final_audit(
@@ -480,7 +481,8 @@ async def test_stream_revised_plan_restreams_itinerary_before_final_audit(
     assert v1["days"][0]["slots"][0]["activity"] == "v1 0"
     assert v2["days"][0]["slots"][0]["activity"] == "v2 0"
     assert v2["optimization"]["revisions"] == 1
-    assert "verification" in v1 and "verification" in v2
+    # Itinerary is a derived section → no verification chip on any revision.
+    assert "verification" not in v1 and "verification" not in v2
     assert final["mitigated"][0]["id"] == HIGH_LATE["id"]
     assert all(f["severity"] != "high" for f in final["findings"])
     assert final["score"] == 92 and final["iterations"] == 2
