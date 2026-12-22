@@ -97,12 +97,12 @@ function ActivityCard({ slot, col, dayNumber, onAddSlot, inPlan = false, edits }
       {askCoPilot && slot.activity && (
         <div className="mt-1.5 flex flex-wrap gap-1" onClick={(e) => e.stopPropagation()}>
           <button type="button" data-tid="workspace.copilot.slot-swap"
-            onClick={() => askCoPilot(t('timeline.copilot.askSwap', { activity: slot.activity }))}
+            onClick={() => askCoPilot(t('timeline.copilot.askSwap', { activity: slot.activity }), { intent: 'itinerary_qa' })}
             className="rounded-full border border-teal-200 bg-white/70 px-2 py-0.5 text-[11px] font-medium text-teal-700 hover:bg-teal-50">
             {t('timeline.copilot.swap')}
           </button>
           <button type="button" data-tid="workspace.copilot.slot-why"
-            onClick={() => askCoPilot(t('timeline.copilot.askWhy', { activity: slot.activity }))}
+            onClick={() => askCoPilot(t('timeline.copilot.askWhy', { activity: slot.activity }), { intent: 'itinerary_qa' })}
             className="rounded-full border border-teal-200 bg-white/70 px-2 py-0.5 text-[11px] font-medium text-teal-700 hover:bg-teal-50">
             {t('timeline.copilot.why')}
           </button>

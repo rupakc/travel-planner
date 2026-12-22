@@ -50,13 +50,22 @@ describe('VerificationBadge', () => {
     expect(button().className).toContain(`text-${colour}-`)
   })
 
-  // The "AI-generated" (unverified) tag was removed from section headers in favour of a
-  // single footer disclaimer, so it renders nothing — even while a check is pending.
-  it('renders nothing for the unverified level', () => {
-    render(<VerificationBadge verification={v({ level: 'unverified', label: 'AI-generated' })} />)
-    expect(button()).toBeNull()
-    render(<VerificationBadge verification={v({ level: 'unverified', label: 'AI-generated', pending: true })} />)
-    expect(button()).toBeNull()
+  // The chip now shows for EVERY level, unverified included, so travellers always
+  // see how trustworthy a section is (and its confidence).
+  it('renders the unverified chip too', () => {
+    render(<VerificationBadge verification={v({ level: 'unverified', label: 'AI-generated', confidence: 0 })} />)
+    expect(button()).not.toBeNull()
+    expect(button().textContent).toBe('AI-generated')
+  })
+
+  it('appends the confidence score to the chip for a partly-verified section', () => {
+    render(<VerificationBadge verification={v({ level: 'partial', label: 'Partly verified', confidence: 0.72 })} />)
+    expect(button().textContent).toBe('Partly verified · 0.72')
+  })
+
+  it('does not append confidence for a fully verified (1.0) section', () => {
+    render(<VerificationBadge verification={v({ level: 'verified', label: 'Verified', confidence: 1 })} />)
+    expect(button().textContent).toBe('Verified')
   })
 
   it('shows Checking… while pending for a shown level', () => {

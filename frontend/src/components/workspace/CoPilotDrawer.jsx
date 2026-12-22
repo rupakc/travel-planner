@@ -63,7 +63,7 @@ export default function CoPilotDrawer({
     interests: interests && interests.length ? interests : undefined,
   }
 
-  const sendPrompt = useCallback((text) => {
+  const sendPrompt = useCallback((text, intent) => {
     const q = (text || '').trim()
     if (!q || isStreaming) return
     const history = [...messages, { role: 'user', content: q }]
@@ -74,7 +74,7 @@ export default function CoPilotDrawer({
 
     const apiMessages = history.map((m) => ({ role: m.role, content: m.content }))
     cleanupRef.current = streamCoPilot(
-      { messages: apiMessages, token, selections, searchResults: results, sessionContext },
+      { messages: apiMessages, token, selections, searchResults: results, sessionContext, intent },
       {
         onDelta: (chunk, replace) => setMessages((prev) => {
           const u = [...prev]
@@ -106,7 +106,7 @@ export default function CoPilotDrawer({
   useEffect(() => {
     if (isOpen && seed && seed.prompt && seed.nonce !== seedNonceRef.current) {
       seedNonceRef.current = seed.nonce
-      sendPrompt(seed.prompt)
+      sendPrompt(seed.prompt, seed.intent)
       onSeedConsumed?.()
     }
   }, [isOpen, seed, sendPrompt, onSeedConsumed])

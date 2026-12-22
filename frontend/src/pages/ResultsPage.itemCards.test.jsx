@@ -145,9 +145,11 @@ describe('Logistics & Wallet trust badges (#13)', () => {
     expect(container.querySelector('[data-tid="verification.badge"]').textContent).toBe('AI-generated')
   })
 
-  it('other headers keep hiding the unverified badge', () => {
-    render(<SectionHeader agent="tips" status="done" isOpen onToggle={() => {}} verification={{ level: 'unverified', label: 'AI-generated', checks: [] }} />)
-    expect(container.querySelector('[data-tid="verification.badge"]')).toBeNull()
+  it('every header now shows the verification badge, unverified included (batch-5 #3)', () => {
+    render(<SectionHeader agent="tips" status="done" isOpen onToggle={() => {}} verification={{ level: 'unverified', label: 'AI-generated', checks: [], confidence: 0.2 }} />)
+    const badge = container.querySelector('[data-tid="verification.badge"]')
+    expect(badge).not.toBeNull()
+    expect(badge.textContent).toBe('AI-generated · 0.20')
   })
 
   it('emergency numbers no longer carry per-number chips (item 2: header-only)', () => {

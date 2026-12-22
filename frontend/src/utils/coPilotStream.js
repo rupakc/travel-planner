@@ -16,7 +16,7 @@ import { localeField, workerError } from '../services/api'
 // Returns a cleanup function that terminates the worker (call it on unmount or
 // to stop a stream early).
 export function streamCoPilot(
-  { messages, token, selections, searchResults, sessionContext },
+  { messages, token, selections, searchResults, sessionContext, intent },
   { onDelta, onEvent, onDone, onError } = {},
 ) {
   const worker = new Worker(
@@ -59,6 +59,10 @@ export function streamCoPilot(
       selections: selections || {},
       search_results: searchResults || {},
       session_context: sessionContext || {},
+      // An explicit co-pilot action (e.g. "itinerary_qa" for the timeline
+      // Swap / Why-here pills) so the backend answers about the existing
+      // itinerary instead of re-running a full plan. Older backends ignore it.
+      ...(intent ? { intent } : {}),
       ...localeField(),
     }),
   })

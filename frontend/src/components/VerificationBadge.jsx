@@ -145,8 +145,10 @@ export function VerificationPopover({ id, verification, anchorRef, onClose, onDi
   )
 }
 
-// `showUnverified` keeps the grey "AI-generated" chip (with its popover) for the
-// sections whose trust state the traveller must always see (Visa, Emergency card).
+// The verification chip shows in EVERY section header, for every level — this is
+// how the traveller sees how trustworthy each section is (and the confidence
+// score), so it is never hidden. `showUnverified` is kept for call-site
+// compatibility and no longer gates rendering.
 export default function VerificationBadge({ verification, showUnverified = false }) {
   const { t } = useTranslation('misc')
   const [open, setOpen] = useState(false)
@@ -157,22 +159,28 @@ export default function VerificationBadge({ verification, showUnverified = false
   if (!verification || typeof verification !== 'object') return null
 
   const levelKey = LEVELS[verification.level] ? verification.level : 'unverified'
-  // The "AI-generated" tag was removed from section headers in favour of a single footer
-  // disclaimer; the other states (verified / partly verified / conflict) still show.
-  if (levelKey === 'unverified' && !showUnverified) return null
   const level = LEVELS[levelKey]
   const levelText = t(`verification.level.${levelKey}`)
   const pending = verification.pending === true
   const Icon = pending ? Loader2 : level.Icon
+  // Show the confidence score right on the chip for a not-fully-verified section
+  // (e.g. "Partly verified · 0.72", "AI-generated · 0.20"), so trust is visible
+  // at a glance, not only inside the popover.
+  const conf = verification.confidence
+  const showConf = !pending && typeof conf === 'number' && conf > 0 && conf < 1
+  const baseLabel = verification.label || levelText
+  const chipLabel = pending
+    ? t('verification.checking')
+    : (showConf ? `${baseLabel} · ${conf.toFixed(2)}` : baseLabel)
   return (
     <span className="inline-flex shrink-0" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
       <button ref={buttonRef} type="button" data-tid="verification.badge" aria-expanded={open} aria-controls={open ? id : undefined} aria-haspopup="dialog"
-        aria-label={pending ? t('verification.checkingAria') : t('verification.detailsAria', { label: verification.label || levelText })}
+        aria-label={pending ? t('verification.checkingAria') : t('verification.detailsAria', { label: baseLabel })}
         title={verification.label}
         onClick={() => setOpen((o) => !o)}
         className={`inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium border px-2 py-0.5 rounded-full transition-colors ${pending ? PENDING_CHIP : level.chip}`}>
         <Icon size={11} className={pending ? 'animate-spin' : ''} aria-hidden="true" />
-        <span>{pending ? t('verification.checking') : (verification.label || levelText)}</span>
+        <span>{chipLabel}</span>
       </button>
       {open && <VerificationPopover id={id} verification={verification} anchorRef={buttonRef} onClose={close} onDismiss={dismiss} />}
     </span>
