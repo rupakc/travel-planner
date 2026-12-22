@@ -146,7 +146,7 @@ def _no_enrichment_network(monkeypatch):
         return {}
 
     async def no_image_search(*_a, **_k):
-        # The Google-Images (SerpAPI) fallback finds nothing in tests.
+        # The web image-search fallbacks (DuckDuckGo, SerpAPI) find nothing in tests.
         return []
 
     async def no_rest_fetch(*_a, **_k):
@@ -156,6 +156,7 @@ def _no_enrichment_network(monkeypatch):
     monkeypatch.setattr(item_images, "_transport", httpx.MockTransport(offline))
     monkeypatch.setattr(item_images, "_page_fetcher", no_page)
     monkeypatch.setattr(item_images, "_image_search", no_image_search)
+    monkeypatch.setattr(item_images, "_ddg_image_search", no_image_search)
     monkeypatch.setattr(item_images, "_rest_fetcher", no_rest_fetch)
     # No SerpAPI key in tests → the search fallback is a no-op by configuration too.
     monkeypatch.setattr(item_images.settings, "serpapi_key", "", raising=False)

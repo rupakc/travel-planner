@@ -111,6 +111,16 @@ _PLAN_PATTERNS = re.compile(
     re.IGNORECASE,
 )
 
+# A question ABOUT an existing itinerary (not a request to build one): the
+# timeline "Swap"/"Why here?" phrasings and the obvious natural-language cousins.
+# Only used as a fallback when an itinerary is already in context.
+_ITINERARY_QA_RE = re.compile(
+    r"\b(why is|why are|why'?s|suggest an alternative|is the (timing|placement)|"
+    r"does (the|this) (timing|placement|order)|a better (fit|time)|"
+    r"scheduled where|placed where|where it is in (my|the) itinerar)\b",
+    re.IGNORECASE,
+)
+
 _BUDGET_MAP = {"low": 1000, "medium": 3000, "high": 8000}
 
 _JAILBREAK_PATTERNS = re.compile(
@@ -247,6 +257,7 @@ class ChatAgent:
         taste_context: str | None = None,
         rate_limit_key: str | None = None,
         locale: str | None = None,
+        intent: str | None = None,
     ):
         """Stream chat responses with plan management.
 
@@ -331,6 +342,20 @@ class ChatAgent:
                 }
             )
             yield json.dumps({"type": "done"})
+            return
+
+        # 0.9 Inline itinerary question (the timeline "Swap" / "Why here?" pills).
+        # Routed deterministically by the client's explicit intent — or detected
+        # from the message when an itinerary is in context — so it is answered
+        # about the EXISTING itinerary and never mis-routed into a full re-plan
+        # (the word "itinerary" would otherwise trip the planning patterns below).
+        if intent == "itinerary_qa" or self._is_itinerary_question(
+            last_msg, search_results
+        ):
+            async for chunk in self._itinerary_qa(
+                messages, preferences, selections, search_results
+            ):
+                yield chunk
             return
 
         # 1. Check for plan manipulation commands
@@ -1100,6 +1125,88 @@ class ChatAgent:
                 )
             yield json.dumps({"type": "error", "text": str(e)})
             yield json.dumps({"type": "done"})
+
+    @staticmethod
+    def _summarize_itinerary(itin: dict | None) -> str:
+        """A compact day-by-day list of the current itinerary for the itinerary
+        Q&A context (``Day N (date): - morning: <activity>`` …)."""
+        days = itin.get("days") if isinstance(itin, dict) else None
+        if not isinstance(days, list) or not days:
+            return ""
+        lines: list[str] = []
+        for day in days[:14]:
+            if not isinstance(day, dict):
+                continue
+            num = day.get("day_number")
+            head = f"Day {num}" if num is not None else "Day"
+            if day.get("date"):
+                head += f" ({day['date']})"
+            lines.append(head + ":")
+            for slot in (day.get("slots") or [])[:8]:
+                if not isinstance(slot, dict):
+                    continue
+                tod = str(slot.get("time_of_day") or "").strip()
+                act = str(slot.get("activity") or "").strip()
+                if not act:
+                    continue
+                lines.append(f"  - {tod + ': ' if tod else ''}{act}")
+        return "\n".join(lines)
+
+    @classmethod
+    def _is_itinerary_question(cls, message: str, search_results: dict | None) -> bool:
+        """A natural-language question about the itinerary already on screen
+        (fallback when the client didn't send the explicit ``itinerary_qa``
+        intent). Requires an itinerary in context so ordinary planning requests
+        ("plan my itinerary") are untouched."""
+        itin = (search_results or {}).get("itinerary")
+        if not (isinstance(itin, dict) and itin.get("days")):
+            return False
+        return bool(_ITINERARY_QA_RE.search(message or ""))
+
+    async def _itinerary_qa(
+        self,
+        messages: list[dict],
+        preferences: dict | None,
+        selections: dict | None,
+        search_results: dict | None,
+    ):
+        """Answer an inline itinerary question (timeline "Swap" / "Why here?")
+        from the itinerary the user is looking at plus their plan, profile and
+        taste — one knowledge call, never a re-plan, never a "Heads up" block."""
+        itinerary = (search_results or {}).get("itinerary") or {}
+        itin_block = self._summarize_itinerary(itinerary)
+        ctx = self._session_context
+        where = ""
+        if ctx.get("destination"):
+            where = f"This trip is to {ctx['destination']}"
+            if ctx.get("departure_date"):
+                where += (
+                    f" ({ctx['departure_date']} to {ctx.get('return_date', 'TBD')})"
+                )
+            where += ".\n\n"
+        extra = (
+            "## The traveller's current itinerary\n"
+            + (itin_block or "No day-by-day itinerary is available yet.")
+            + "\n\n"
+            + where
+            + "The user tapped an inline action on ONE activity in the itinerary "
+            "above (a 'Swap' or 'Why here?' pill on a timeline card). Answer that "
+            "specific question directly, grounded in THIS itinerary and the user's "
+            "plan, profile and learned taste above:\n"
+            "- 'Why here?' → explain why that activity fits its day and time slot "
+            "(pacing, nearby stops, the day's theme, typical opening hours, weather, "
+            "the traveller's interests) and whether the timing and placement look "
+            "sensible; if they don't, say so and name a better slot.\n"
+            "- 'Suggest an alternative' → propose 1–2 specific alternatives that fit "
+            "the same slot and the traveller's interests, each with a one-line reason, "
+            "and say what you would keep or move.\n"
+            "Keep it to a few sentences. Do NOT rebuild or re-list the whole "
+            "itinerary, and never invent prices, opening hours as fact, or bookings."
+        )
+        async for chunk in self._regular_chat(
+            messages, preferences, selections, extra_context=extra
+        ):
+            yield chunk
 
     async def _knowledge_chat(
         self,

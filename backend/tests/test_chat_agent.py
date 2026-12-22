@@ -132,6 +132,96 @@ class TestRegularChatErrorFallback:
         )
 
 
+# ─── 2b. Inline itinerary Q&A (timeline Swap / Why-here pills) ────────────
+
+
+class TestItineraryQa:
+    _ITIN = {
+        "itinerary": {
+            "days": [
+                {
+                    "day_number": 1,
+                    "slots": [
+                        {"time_of_day": "morning", "activity": "Senso-ji Temple"},
+                        {"time_of_day": "afternoon", "activity": "Ueno Park"},
+                    ],
+                }
+            ]
+        }
+    }
+
+    @pytest.mark.anyio
+    async def test_explicit_intent_answers_from_itinerary_not_replan(self, chat_agent):
+        seen = {}
+
+        async def fake_stream(messages, **kwargs):
+            seen["system"] = kwargs.get("system", "")
+            yield "Senso-ji opens early, so morning fits well."
+
+        with patch("app.core.llm.stream", fake_stream):
+            events = await _collect(
+                chat_agent.stream(
+                    [
+                        {
+                            "role": "user",
+                            "content": 'Why is "Senso-ji Temple" scheduled where '
+                            "it is in my itinerary? Is the timing sensible?",
+                        }
+                    ],
+                    search_results=self._ITIN,
+                    session_context={"destination": "Tokyo"},
+                    intent="itinerary_qa",
+                )
+            )
+
+        types = [e["type"] for e in events]
+        # Answered as a focused chat reply — never the full-replan path.
+        assert "delta" in types and "done" in types
+        assert "comprehensive_itinerary" not in types
+        assert "planning_start" not in types and "planning_done" not in types
+        text = " ".join(e.get("text", "") for e in events)
+        assert "Heads up" not in text
+        # The itinerary actually reached the model as context.
+        assert "current itinerary" in seen["system"].lower()
+        assert "Senso-ji Temple" in seen["system"]
+        assert "Ueno Park" in seen["system"]
+
+    @pytest.mark.anyio
+    async def test_natural_language_question_with_itinerary_is_not_replanned(
+        self, chat_agent
+    ):
+        async def fake_stream(messages, **kwargs):
+            yield "It fits the morning."
+
+        with patch("app.core.llm.stream", fake_stream):
+            events = await _collect(
+                chat_agent.stream(
+                    [{"role": "user", "content": "Why is this here in my itinerary?"}],
+                    search_results=self._ITIN,
+                    session_context={"destination": "Tokyo"},
+                )
+            )
+        types = [e["type"] for e in events]
+        assert "comprehensive_itinerary" not in types
+        assert "planning_done" not in types
+
+    @pytest.mark.anyio
+    async def test_plan_request_without_itinerary_still_plans(self, chat_agent):
+        # No itinerary in context → "plan my itinerary" is a real planning request
+        # and must NOT be swallowed by the Q&A fallback.
+        from unittest.mock import AsyncMock
+
+        chat_agent._extract_travel_params = AsyncMock(return_value=None)
+        events = await _collect(
+            chat_agent.stream(
+                [{"role": "user", "content": "plan my itinerary for a trip"}],
+                search_results={},
+            )
+        )
+        # Falls into planning → clarifying question (no destination), not Q&A.
+        assert any("Where would you like to go" in e.get("text", "") for e in events)
+
+
 # ─── 3. Specialist path must emit session context ─────────────────────────
 
 
