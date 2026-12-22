@@ -30,6 +30,11 @@ class ChatRequest(BaseModel):
     search_results: dict = {}
     session_context: dict = {}
     locale: Literal["en", "es", "de", "fr", "hi", "zh", "bn"] | None = None
+    # An explicit co-pilot action (e.g. "itinerary_qa" for the timeline
+    # Swap / Why-here pills) so it is answered about the existing itinerary
+    # instead of being mis-routed into a full re-plan. Free-form + optional for
+    # forward-compatibility; the agent only acts on values it knows.
+    intent: str | None = None
 
 
 @router.post("/chat")
@@ -64,6 +69,7 @@ async def chat(
                 taste_context=taste,
                 rate_limit_key=caller_key(http_request, user),
                 locale=request.locale,
+                intent=request.intent,
             ):
                 yield f"data: {chunk}\n\n"
         except Exception as e:

@@ -34,6 +34,7 @@ def _isolated(monkeypatch):
     monkeypatch.setattr(item_images, "_page_fetcher", no_pages)
     monkeypatch.setattr(item_images, "_transport", httpx.MockTransport(no_wiki))
     monkeypatch.setattr(item_images, "_image_search", no_search)
+    monkeypatch.setattr(item_images, "_ddg_image_search", no_search)
     monkeypatch.setattr(item_images, "_rest_fetcher", no_rest)
     monkeypatch.setattr(item_images.settings, "serpapi_key", "", raising=False)
     yield
@@ -625,6 +626,121 @@ def test_search_fallback_used_only_when_other_sources_empty(monkeypatch):
     assert img["page_url"] == "https://www.getyourguide.com/tokyo-l193/robot-show"
     assert img["license"] is None
     assert calls == ["Robot Show Tokyo"]  # name + destination, search did run
+
+
+def _ddg_results(monkeypatch, results, calls=None):
+    async def fake_ddg(query):
+        if calls is not None:
+            calls.append(query)
+        return results
+
+    monkeypatch.setattr(item_images, "_ddg_image_search", fake_ddg)
+
+
+def test_ddg_image_search_used_without_a_serpapi_key(monkeypatch):
+    # No og page, no Wikipedia, no SerpAPI key: DuckDuckGo still finds a photo.
+    monkeypatch.setattr(
+        item_images, "_transport", httpx.MockTransport(wiki_handler([], None))
+    )
+    monkeypatch.setattr(item_images.settings, "serpapi_key", "", raising=False)
+    calls: list[str] = []
+    _ddg_results(
+        monkeypatch,
+        [
+            {
+                "original": "https://photos.hotel-chain.com/lumen-lisbon-1200.jpg",
+                "original_width": 1200,
+                "original_height": 800,
+                "link": "https://www.booking.com/hotel/pt/lumen-lisbon.html",
+                "source": "Booking.com",
+                "title": "Lumen Hotel, Lisbon",
+            }
+        ],
+        calls,
+    )
+    data = {"results": [{"name": "Lumen Hotel", "city": "Lisbon"}]}
+    out = run(item_images.attach_images("hotels", data, REQ))
+    img = out["results"][0]["image"]
+    assert img["source"] == "search"
+    assert img["url"] == "https://photos.hotel-chain.com/lumen-lisbon-1200.jpg"
+    assert img["attribution"] == "Booking.com"  # reputable host (booking.com)
+    assert calls == ["Lumen Hotel Lisbon"]
+
+
+def test_ddg_tried_before_serpapi(monkeypatch):
+    monkeypatch.setattr(
+        item_images, "_transport", httpx.MockTransport(wiki_handler([], None))
+    )
+    monkeypatch.setattr(
+        item_images.settings, "serpapi_key", "secret-key", raising=False
+    )
+
+    async def serp_must_not_run(_query):
+        raise AssertionError("SerpAPI must not be called once DuckDuckGo found a photo")
+
+    monkeypatch.setattr(item_images, "_image_search", serp_must_not_run)
+    _ddg_results(
+        monkeypatch,
+        [
+            {
+                "original": "https://cdn.viator.com/sunset-kayak.jpg",
+                "original_width": 1024,
+                "original_height": 768,
+                "link": "https://www.viator.com/tours/Lisbon/sunset-kayak",
+                "source": "Viator",
+                "title": "Sunset Kayak Tour",
+            }
+        ],
+    )
+    data = {"results": [{"name": "Sunset Kayak Tour", "city": "Lisbon"}]}
+    out = run(item_images.attach_images("activities", data, REQ))
+    assert out["results"][0]["image"]["source"] == "search"
+
+
+def test_search_title_match_accepts_other_host(monkeypatch):
+    # A photo on a host that is neither reputable nor the listing's own domain is
+    # kept when the result title names the item (quality gate, not a host gate).
+    monkeypatch.setattr(
+        item_images, "_transport", httpx.MockTransport(wiki_handler([], None))
+    )
+    _ddg_results(
+        monkeypatch,
+        [
+            {
+                "original": "https://images.some-blog.net/photos/lumen.jpg",
+                "original_width": 1200,
+                "original_height": 800,
+                "link": "https://some-blog.net/best-lisbon-hotels",
+                "source": "some-blog.net",
+                "title": "The Lumen Hotel review — a stay in Lisbon",
+            }
+        ],
+    )
+    data = {"results": [{"name": "Lumen Hotel", "city": "Lisbon"}]}
+    out = run(item_images.attach_images("hotels", data, REQ))
+    assert out["results"][0]["image"]["source"] == "search"
+
+
+def test_search_rejects_unrelated_host_and_title(monkeypatch):
+    monkeypatch.setattr(
+        item_images, "_transport", httpx.MockTransport(wiki_handler([], None))
+    )
+    _ddg_results(
+        monkeypatch,
+        [
+            {
+                "original": "https://images.some-blog.net/photos/generic-beach.jpg",
+                "original_width": 1200,
+                "original_height": 800,
+                "link": "https://some-blog.net/top-10-beaches",
+                "source": "some-blog.net",
+                "title": "Top 10 beaches in Europe",
+            }
+        ],
+    )
+    data = {"results": [{"name": "Lumen Hotel", "city": "Lisbon"}]}
+    out = run(item_images.attach_images("hotels", data, REQ))
+    assert "image" not in out["results"][0]
 
 
 def test_og_image_wins_over_search(monkeypatch):

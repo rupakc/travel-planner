@@ -52,8 +52,11 @@ export default function CoPilotProvider({ children }) {
   const [hasExpanded, setHasExpanded] = useState(false)
   const [expandSeed, setExpandSeed] = useState(null)
 
-  const ask = useCallback((prompt) => {
-    if (prompt) setSeed({ prompt, nonce: Date.now() })
+  const ask = useCallback((prompt, opts) => {
+    // `opts.intent` marks an inline action (e.g. the itinerary Swap / Why-here
+    // pills → "itinerary_qa") so the co-pilot answers about the existing
+    // itinerary instead of re-running a full plan.
+    if (prompt) setSeed({ prompt, nonce: Date.now(), intent: opts?.intent })
     setIsOpen(true)
   }, [])
 

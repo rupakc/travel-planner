@@ -44,19 +44,26 @@ Sources, in order (first that yields a valid image wins):
    author from the Commons file's ``extmetadata`` (non-free or unlicensed files
    are rejected). For ``places_to_see`` Wikimedia is tried before ``og``:
    landmark sites' share images are often logos, Commons photos are not.
-4. ``search`` — a last-resort real web image search, used only when 1–3 found
-   nothing. Two providers, in order: (a) SerpAPI Google Images
-   (``engine=google_images``, the same ``SERPAPI_KEY`` the flight/price code
-   uses — no key means this step is skipped), keeping the first result whose
-   image URL is a safe https photo on a *reputable* host or on the listing's own
-   domain, with the result's page link as ``page_url`` and the source site as
-   ``attribution``; and (b), for ``places_to_see`` only, the Wikipedia REST
-   ``page/summary`` endpoint (via the SSRF-safe fetcher, host-restricted to
-   ``*.wikipedia.org`` / ``*.wikimedia.org``), whose ``originalimage`` /
-   ``thumbnail`` is kept when it is a Wikimedia upload and the article names the
-   item and mentions the destination. A ``search`` image is a real, attributed
-   photo whose licence we cannot always state (``license`` is then ``None``);
-   it never replaces a licensed Wikimedia or the listing's own ``og`` image.
+4. ``search`` — a real web image search, used only when 1–3 found nothing. This
+   is the source that actually covers ordinary hotels, activities and events
+   (which rarely have a crawlable own page or a Wikipedia article). Two image
+   providers are tried in order, and the first acceptable hit wins:
+     (a) **DuckDuckGo Images** (``ddgs``) — no API key, same reachability as the
+         link-enrichment text search, so it works in production out of the box;
+     (b) **SerpAPI Google Images** (``engine=google_images``, the same
+         ``SERPAPI_KEY`` the flight/price code uses) — only when a key is set.
+   A result is kept when its image URL is a safe https photo (``acceptable_image_url``)
+   AND one of: the host is a *reputable* source or the listing's own domain, or
+   the result's title names the item (``name_matches``) — so a generic search
+   never attaches an unrelated picture. The page link becomes ``page_url`` and
+   the source site the ``attribution``. For ``places_to_see`` the Wikipedia REST
+   ``page/summary`` endpoint is also tried (via the SSRF-safe fetcher,
+   host-restricted to ``*.wikipedia.org`` / ``*.wikimedia.org``), whose
+   ``originalimage`` / ``thumbnail`` is kept when it is a Wikimedia upload and
+   the article names the item and mentions the destination. A ``search`` image
+   is a real, attributed photo whose licence we cannot always state (``license``
+   is then ``None``); it never replaces a licensed Wikimedia or the listing's
+   own ``og`` image.
 
 Rejected: non-https URLs, IP-literal / local hosts, credentials or odd ports,
 svg/ico/gif/bmp, logo/icon/sprite/pixel/placeholder-like file names, declared
@@ -100,7 +107,8 @@ SEARCH_TIMEOUT_S = 6.0
 MAX_ITEMS = 24
 PAGE_CONCURRENCY = 4
 WIKI_CONCURRENCY = 2  # Wikimedia etiquette: keep parallel requests low
-SEARCH_CONCURRENCY = 3  # SerpAPI image search: keep parallel calls (and quota) low
+SEARCH_CONCURRENCY = 3  # image search: keep parallel calls (and quota) low
+DDG_IMAGE_RESULTS = 12  # DuckDuckGo images asked for per item
 MIN_DIMENSION = 200
 MAX_URL_LEN = 2048
 CACHE_TTL_S = 24 * 3600
@@ -155,15 +163,17 @@ _MODEL_IMAGE_KEYS = (
 )
 
 # Test seams (conftest-style): an httpx transport for Wikipedia calls, the page
-# fetcher used for og:image (``async (url) -> FetchedPage``), a raw web image
-# searcher (``async (query) -> list[dict]`` of SerpAPI ``images_results``) and
-# the Wikipedia REST fetcher (``async (url) -> FetchedPage`` of JSON). The last
-# two default to ``None`` → the real SerpAPI / SSRF-safe implementations below.
+# fetcher used for og:image (``async (url) -> FetchedPage``), two raw web image
+# searchers (``async (query) -> list[dict]`` of ``images_results``-shaped dicts;
+# ``_ddg_image_search`` → DuckDuckGo, ``_image_search`` → SerpAPI) and the
+# Wikipedia REST fetcher (``async (url) -> FetchedPage`` of JSON). Each defaults
+# to ``None`` → the real implementation below. Tests stub them to stay offline.
 _transport: httpx.AsyncBaseTransport | None = None
 PageFetcher = Callable[[str], Awaitable[link_fetch.FetchedPage]]
 _page_fetcher: PageFetcher | None = None
 ImageSearcher = Callable[[str], Awaitable[list[dict]]]
 _image_search: ImageSearcher | None = None
+_ddg_image_search: ImageSearcher | None = None
 _rest_fetcher: PageFetcher | None = None
 
 _cache: TTLCache = TTLCache(maxsize=4096, ttl=CACHE_TTL_S)
@@ -668,6 +678,44 @@ async def _commons_image(file_name: str, page: dict, alt: str) -> dict | None:
 # ── 4. Web image search (SerpAPI Google Images + Wikipedia REST) ─────────────
 
 
+async def _ddg_images(query: str) -> list[dict]:
+    """Real image results from DuckDuckGo for ``query`` (no API key).
+
+    Runs the blocking ``ddgs`` call in a thread and normalises each hit to the
+    ``images_results`` shape the picker reads (``original`` url, ``link`` source
+    page, ``source`` site, ``original_width/height``, ``title``). An empty list
+    is a real "nothing found" (cacheable); a network/rate-limit failure raises
+    ``_Transient`` so the item is retried, never cached as "no image"."""
+
+    def _run() -> list[dict]:
+        from ddgs import DDGS
+
+        return list(
+            DDGS().images(query, safesearch="on", max_results=DDG_IMAGE_RESULTS)
+        )
+
+    try:
+        raw = await asyncio.wait_for(asyncio.to_thread(_run), SEARCH_TIMEOUT_S)
+    except (TimeoutError, Exception) as exc:  # noqa: BLE001 — treat all as transient
+        raise _Transient(type(exc).__name__) from exc
+    out: list[dict] = []
+    for r in raw or []:
+        if not isinstance(r, dict):
+            continue
+        out.append(
+            {
+                "original": r.get("image"),
+                "thumbnail": r.get("thumbnail"),
+                "link": r.get("url"),
+                "source": r.get("source"),
+                "title": r.get("title"),
+                "original_width": r.get("width"),
+                "original_height": r.get("height"),
+            }
+        )
+    return out
+
+
 async def _serp_google_images(query: str) -> list[dict]:
     """Raw SerpAPI ``images_results`` for ``query`` (``[]`` without a key).
 
@@ -713,24 +761,14 @@ def _search_image_url(entry: dict) -> str | None:
     return None
 
 
-async def _search_image(
-    item: dict,
-    alt: str,
-    cities: list[str],
-    item_url: str | None,
-    sem: asyncio.Semaphore,
+def _pick_search_image(
+    results: Any, alt: str, cities: list[str], item_domain: str
 ) -> dict | None:
-    """Last-resort SerpAPI Google Images hit on the listing's own domain or a
-    reputable host, kept as a ``search`` image with page link + attribution."""
-    query = f"{alt} {cities[0]}".strip() if cities else alt
-    if not query:
-        return None
-    searcher = _image_search or _serp_google_images
-    async with sem:
-        results = await searcher(query[:200])
+    """First acceptable image from a provider's ``images_results``: a safe photo
+    whose host is reputable or the listing's own, or whose title names the item
+    (so a generic search never attaches an unrelated picture)."""
     if not isinstance(results, list):
         return None
-    item_domain = _base_domain(urlsplit(item_url).hostname or "") if item_url else ""
     for entry in results[:20]:
         if not isinstance(entry, dict):
             continue
@@ -743,13 +781,49 @@ async def _search_image(
         hosts = [h for h in (page_host, img_host) if h]
         reputable = any(_host_in(h, _REPUTABLE_IMAGE_HOSTS) for h in hosts)
         own = bool(item_domain) and any(_base_domain(h) == item_domain for h in hosts)
-        if not (reputable or own):
+        title = _str(entry.get("title"))
+        titled = bool(title) and name_matches(alt, title, cities)
+        if not (reputable or own or titled):
             continue
         site = _str(entry.get("source")) or (page_host or img_host).removeprefix("www.")
         page_url = page_link if page_link.startswith(("https://", "http://")) else None
         return _image(
             img_url, "search", alt, attribution=site or None, page_url=page_url
         )
+    return None
+
+
+async def _search_image(
+    item: dict,
+    alt: str,
+    cities: list[str],
+    item_url: str | None,
+    sem: asyncio.Semaphore,
+) -> dict | None:
+    """Real web image search for ordinary listings: DuckDuckGo first (keyless),
+    then SerpAPI Google Images (only with a key); the first acceptable hit wins,
+    kept as a ``search`` image with its page link + attribution."""
+    query = f"{alt} {cities[0]}".strip() if cities else alt
+    if not query:
+        return None
+    item_domain = _base_domain(urlsplit(item_url).hostname or "") if item_url else ""
+    providers: list[ImageSearcher] = [
+        _ddg_image_search or _ddg_images,
+        _image_search or _serp_google_images,
+    ]
+    transient: _Transient | None = None
+    async with sem:
+        for provider in providers:
+            try:
+                results = await provider(query[:200])
+            except _Transient as exc:  # one provider flaked; still try the next
+                transient = exc
+                continue
+            pick = _pick_search_image(results, alt, cities, item_domain)
+            if pick:
+                return pick
+    if transient is not None:
+        raise transient  # all providers that ran flaked → retry, don't cache
     return None
 
 
