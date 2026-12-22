@@ -325,7 +325,7 @@ export default function ItinerarySection({
           <button type="button" data-tid="itinerary.addAll" disabled={allInPlan}
             aria-label={t('aria.addAll')}
             onClick={() => { onAddItineraryAll(allPlanSlots); setStatus(t('status.addedAll')) }}
-            className={`min-h-[48px] inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-semibold border transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-1 ${
+            className={`relative inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full leading-none text-sm font-semibold border transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-1 after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2 after:content-[''] ${
               allInPlan ? 'bg-gray-50 text-gray-400 border-gray-200 cursor-not-allowed' : 'bg-teal-700 text-white border-teal-600 hover:bg-teal-800'
             }`}>
             {allInPlan ? <><Check size={14} /> {t('added')}</> : <><Plus size={14} /> {t('addAll')}</>}
@@ -333,7 +333,7 @@ export default function ItinerarySection({
           {allInPlan && typeof onUndoItineraryAll === 'function' && (
             <button type="button" data-tid="itinerary.addAll-undo"
               onClick={() => { onUndoItineraryAll(); setStatus(t('status.undone')) }}
-              className="min-h-[48px] inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-semibold border bg-white text-gray-700 border-gray-200 hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-1">
+              className="relative inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full leading-none text-sm font-semibold border bg-white text-gray-700 border-gray-200 hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-1 after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2 after:content-['']">
               <Undo2 size={14} /> {t('toolbar.undo')}
             </button>
           )}
@@ -409,7 +409,7 @@ export default function ItinerarySection({
                 <button type="button" data-tid="itinerary.addDay" disabled={added}
                   aria-label={t('aria.addDay', { day: day.day_number })}
                   onClick={() => { onAddItineraryDay(dayIndex, dayPlanSlotsOf(day, edits)); setStatus(t('status.addedDay', { day: day.day_number })) }}
-                  className={`min-h-[48px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-1 ${
+                  className={`relative inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full leading-none text-xs font-semibold border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-1 after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2 after:content-[''] ${
                     added ? 'bg-gray-50 text-gray-400 border-gray-200 cursor-not-allowed' : 'bg-white text-teal-700 border-teal-200 hover:bg-teal-50'
                   }`}>
                   {added ? <><Check size={12} /> {t('added')}</> : <><Plus size={12} /> {t('addDay')}</>}

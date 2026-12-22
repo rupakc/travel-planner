@@ -87,7 +87,7 @@ function ActivityCard({ slot, col, dayNumber, onAddSlot, inPlan = false, edits }
           <button type="button" data-tid="itinerary.plan"
             aria-label={inPlan ? t('aria.removeFromPlan', { name: slot.activity }) : t('aria.addToPlan', { name: slot.activity })}
             onClick={() => onAddSlot(planSlotFromSlot(slot, dayNumber, edits))}
-            className={`min-h-[48px] inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 ${
+            className={`relative inline-flex items-center gap-1 rounded-full leading-none px-3 py-1.5 text-[11px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2 after:content-[''] ${
               inPlan ? 'bg-teal-700 text-white' : 'border border-teal-200 bg-white/70 text-teal-700 hover:bg-teal-50'
             }`}>
             {inPlan ? <><Check size={11} /> {t('action.inPlan')}</> : <><Plus size={11} /> {t('action.plan')}</>}
@@ -220,7 +220,7 @@ function DayCard({ dayData, weatherDay, maxCarbonKg, dayIndex, onAddDay, onAddSl
               <button type="button" data-tid="itinerary.addDay" disabled={dayAdded}
                 aria-label={t('aria.addDay', { day: dayData.day_number })}
                 onClick={() => onAddDay(dayIndex, dayPlanSlots)}
-                className={`min-h-[48px] inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 ${
+                className={`relative inline-flex items-center gap-1.5 rounded-full border leading-none px-3.5 py-2 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2 after:content-[''] ${
                   dayAdded ? 'cursor-not-allowed border-gray-200 bg-gray-50 text-gray-400' : 'border-teal-200 bg-white text-teal-700 hover:bg-teal-50'
                 }`}>
                 {dayAdded ? <><Check size={12} /> {t('added')}</> : <><Plus size={12} /> {t('addDay')}</>}
@@ -307,7 +307,7 @@ export default function TimelineView({
           <button type="button" data-tid="itinerary.addAll" disabled={allInPlan}
             aria-label={t('aria.addAll')}
             onClick={() => onAddItineraryAll(allPlanSlots)}
-            className={`min-h-[48px] inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-semibold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-1 ${
+            className={`relative inline-flex items-center gap-1.5 rounded-full border leading-none px-5 py-2.5 text-sm font-semibold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-1 after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2 after:content-[''] ${
               allInPlan ? 'cursor-not-allowed border-gray-200 bg-gray-50 text-gray-400' : 'border-teal-600 bg-teal-700 text-white hover:bg-teal-800'
             }`}>
             {allInPlan ? <><Check size={14} /> {t('added')}</> : <><Plus size={14} /> {t('addAll')}</>}
@@ -315,7 +315,7 @@ export default function TimelineView({
           {allInPlan && typeof onUndoItineraryAll === 'function' && (
             <button type="button" data-tid="itinerary.addAll-undo"
               onClick={() => onUndoItineraryAll()}
-              className="min-h-[48px] inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-1">
+              className="relative inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-white leading-none px-5 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-1 after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2 after:content-['']">
               <Undo2 size={14} /> {t('toolbar.undo')}
             </button>
           )}
