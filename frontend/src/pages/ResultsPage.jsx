@@ -12,7 +12,7 @@ import {
   Bus, Map as MapIcon, SlidersHorizontal, Wifi, Bath, Cloud,
   ShoppingBag, TrendingUp, CalendarDays, HeartPulse,
   Wand2, ArrowDown, ArrowUp, PartyPopper, Share2, Footprints, Link2, BookOpen,
-  Package, Wallet, Leaf, Gauge
+  Package, Wallet, Leaf
 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { streamSearch, searchFlightsFiltered, searchHotelsFiltered, searchActivitiesFiltered, saveRecentSearch, recheckStressTest, getSerpapiConfigured, generatePlanNameRemote } from '../services/api'
@@ -2105,7 +2105,7 @@ function ConfidenceFactorDetail({ sub, colors }) {
   )
 }
 
-export function ConfidenceBanner({ data, embedded = false }) {
+export function ConfidenceBanner({ data }) {
   const { t } = useTranslation('results')
   const [expanded, setExpanded] = useState(false)
   if (!data) return null
@@ -2124,7 +2124,7 @@ export function ConfidenceBanner({ data, embedded = false }) {
     : []
 
   return (
-    <div className={embedded ? 'p-4' : `rounded-xl border ${colors.bg} ${colors.border} p-4 mb-4`}>
+    <div className={`rounded-xl border ${colors.bg} ${colors.border} p-4 mb-4`}>
       {/* Top row: score circle + title + grade badge. Always its own row so it
           never collides with the factors or the toggle at any width. */}
       <div className="flex items-center gap-3">
@@ -4241,9 +4241,6 @@ export default function ResultsPage() {
     const onEvent = (type, data, source) => {
         if (type === 'confidence') {
           setConfidenceData(data)
-          // Open the Travel Ease card by default (it is the Discover headline);
-          // it stays collapsible with a Back-to-top + Collapse footer (batch-5 #1).
-          setCollapsedSections(prev => (prev.travel_ease === undefined ? { ...prev, travel_ease: false } : prev))
           return
         }
         if (type === 'pricing_advisor') {
@@ -4723,11 +4720,7 @@ export default function ResultsPage() {
     // Discover: the trip-level Travel Ease score and Remix controls lead the tab.
     if (tabId === 'discover') {
       const lead = []
-      if (confidenceData) lead.push(
-        <CollapsibleCard key="confidence" id="travel_ease" title={t('results:confidence.title')} Icon={Gauge} color="indigo"
-          tid="results.travel_ease.toggle" isOpen={collapsedSections.travel_ease === false} onToggle={() => toggleSection('travel_ease')}>
-          <ConfidenceBanner embedded data={confidenceData} />
-        </CollapsibleCard>)
+      if (confidenceData) lead.push(<ConfidenceBanner key="confidence" data={confidenceData} />)
       if (isDone && remixInfo) lead.push(<RemixComparisonBanner key="remix-compare" remixInfo={remixInfo} results={results} onDismiss={() => setRemixInfo(null)} />)
       if (isDone) lead.push(<RemixBar key="remix-bar" searchData={searchData} onRemix={handleRemix} />)
       cards.unshift(...lead)
