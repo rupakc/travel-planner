@@ -1,0 +1,2518 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="AI-powered travel planning with multi-agent orchestration — flights, hotels, activities, visa, SIM, itineraries, destination discovery, and more">
+      
+      
+      
+      
+        <link rel="prev" href="../Agent-System/">
+      
+      
+        <link rel="next" href="../Place-and-Airport-Data/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Verification Architecture - Travel Planner — Developer Docs</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/_mkdocstrings.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#verification-architecture-the-trip-knowledge-graph" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="Travel Planner — Developer Docs" class="md-header__button md-logo" aria-label="Travel Planner — Developer Docs" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Travel Planner — Developer Docs
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Verification Architecture
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal"  aria-hidden="true"  type="radio" name="__palette" id="__palette_0">
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/rupakc/travel-planner" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../Home/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../Setup-and-Installation/" class="md-tabs__link">
+          
+  
+  
+  Getting started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../Trip-Planning-Features/" class="md-tabs__link">
+          
+  
+  
+  Using the app
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../Architecture/" class="md-tabs__link">
+          
+  
+  
+  Internals
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../Testing-and-CI/" class="md-tabs__link">
+          
+  
+  
+  Operations
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+  
+
+<nav class="md-nav md-nav--primary md-nav--lifted md-nav--integrated" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Travel Planner — Developer Docs" class="md-nav__button md-logo" aria-label="Travel Planner — Developer Docs" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Travel Planner — Developer Docs
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/rupakc/travel-planner" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Home/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Getting started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Setup-and-Installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Setup and Installation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using the app
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Using the app
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Trip-Planning-Features/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Trip Planning Features
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Tripadvisor/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tripadvisor Ratings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Travel-Impact-Model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flight Emissions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Carbon-Footprint/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Carbon Footprint
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Crawler-Data/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Crawler Data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Place-Facts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Place Facts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Map-Tiles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Map Tiles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Multi-City-Trips/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-City Trips
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Chat-Assistant/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Chat Assistant
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Personalization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Personalization
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Sharing-and-Plans/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sharing and Plans
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Privacy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Privacy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Feature-Parity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Feature Parity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Internals
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Internals
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Agent-System/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent System
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Verification Architecture
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Verification Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-the-problem-stated-precisely" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. The problem, stated precisely
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-the-one-idea-everything-hangs-on" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. The one idea everything hangs on
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-the-substrate-the-trip-knowledge-graph-tkg" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. The substrate: the Trip Knowledge Graph (TKG)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. The substrate: the Trip Knowledge Graph (TKG)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#fundamental-data-structures-under-the-tkg" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fundamental data structures under the TKG
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-representation-layer-markov-logic-over-the-tkg" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Representation layer — Markov Logic over the TKG
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-exact-solvers-for-the-hard-fragment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Exact solvers for the hard fragment
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="5. Exact solvers for the hard fragment">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#51-datalog-rule-inference-and-grounding" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.1 Datalog — rule inference and grounding
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#52-simple-temporal-networks-metric-time-exactly" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.2 Simple Temporal Networks — metric time, exactly
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#53-contingency-stn-with-uncertainty-stnu" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.3 Contingency — STN with Uncertainty (STNU)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#54-ltlf-dfa-qualitative-temporal-and-well-formedness-automata" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.4 LTLf → DFA — qualitative temporal and well-formedness automata
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#55-smt-z3-the-residual-and-the-umbrella" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.5 SMT / z3 — the residual and the umbrella
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-probabilistic-inference-for-the-soft-fragment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Probabilistic inference for the soft fragment
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-control-layer-markov-decision-processes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Control layer — Markov Decision Processes
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="7. Control layer — Markov Decision Processes">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#71-verification-as-active-sensing-a-budgeted-mdp-restless-bandit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7.1 Verification as active sensing — a budgeted MDP / restless bandit
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#72-plan-repair-as-an-mdp-mcts-guided-by-the-trust-posterior" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7.2 Plan repair as an MDP — MCTS guided by the trust posterior
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#73-scheduling-under-uncertainty-the-stnu-link" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7.3 Scheduling under uncertainty — the STNU link
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-learning-and-calibration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Learning and calibration
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-explanations-every-solver-yields-its-own-why" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Explanations — every solver yields its own "why"
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-systems-integration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. Systems integration
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-complexity-and-budget" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11. Complexity and budget
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12-worked-example" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        12. Worked example
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#13-phased-roadmap" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        13. Phased roadmap
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#14-honest-risks-and-non-goals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        14. Honest risks and non-goals
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#15-glossary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        15. Glossary
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#16-references" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        16. References
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#see-also" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        See also
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Place-and-Airport-Data/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Place and Airport Data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Frontend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Frontend
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Theming/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Theming
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Internationalization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Internationalization
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Telemetry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Telemetry
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../API-Reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Accounts-API/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Accounts API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Trips-API/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Trips API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Alerts-API/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Alerts API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Sharing-API/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sharing API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Social-API/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Social and Play API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Notifications-API/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Notifications API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Operations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Testing-and-CI/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing and CI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Deployment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deployment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Deployment-GCP/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deployment on GCP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="verification-architecture-the-trip-knowledge-graph">Verification Architecture — the Trip Knowledge Graph</h1>
+<blockquote>
+<p>Status: design / forward-looking. This page describes the target architecture for the
+"Verified" feature. The shipped engine today is the pure, evidence-only section
+labeller in <code>backend/app/services/verification.py</code> plus the background multi-verifier
+in <code>backend/app/services/item_verification.py</code>. This document explains how those grow
+into a single, principled trust engine. Each phase in the <a href="#13-phased-roadmap">roadmap</a>
+ships value on its own; nothing here is a big-bang rewrite.</p>
+</blockquote>
+<h2 id="1-the-problem-stated-precisely">1. The problem, stated precisely</h2>
+<p>A travel plan is a set of <strong>claims</strong> the model made — "this hotel exists and costs $120",
+"teamLab Planets opens at 09:00", "this temple is in Tokyo", "you can do both at 14:00".
+A traveller is about to spend money and time on those claims. The verification feature has
+to answer, per claim, a question with two independent halves:</p>
+<ol>
+<li><strong>Existence / truth</strong> — does this thing exist in the world as described? (An external
+   question — only evidence from outside the model can answer it.)</li>
+<li><strong>Consistency / relevance</strong> — does this claim fit the rest of the plan and the
+   traveller? (An internal question — pure logic over the plan answers it, no network.)</li>
+</ol>
+<p>Today's engine mostly attacks (1), with heuristics for (2) scattered in the stress-test
+agent. The two are scored with ad-hoc clamped fractions, and "no evidence" and
+"conflicting evidence" collapse to the same number. This document unifies both halves on
+one substrate and replaces the fraction with a calibrated posterior that carries its own
+explanation.</p>
+<h2 id="2-the-one-idea-everything-hangs-on">2. The one idea everything hangs on</h2>
+<blockquote>
+<p><strong>A hard constraint is just a weighted first-order rule whose weight is infinite.</strong></p>
+</blockquote>
+<p>That single observation collapses the apparent zoo of techniques — SMT, temporal logic,
+automata, knowledge graphs, Markov Logic, MDPs — into one object: a <strong>weighted first-order
+knowledge base over the Trip Knowledge Graph</strong>. The weight dial slides continuously:</p>
+<pre><code>weight = +inf   &quot;logical law&quot;      venue closed AND slot overlaps closure  =&gt; impossible
+weight =  8.0   &quot;strong rule&quot;      flight arrives after first activity      =&gt; almost always wrong
+weight =  2.0   &quot;soft preference&quot;  activity far from the day's other stops  =&gt; probably misplaced
+weight =  0.4   &quot;weak hint&quot;        DDG returned one reputable titled match  =&gt; mild support
+</code></pre>
+<p>Exact solvers (Datalog, Simple Temporal Networks, LTLf→DFA, SMT) are simply the <em>fast path
+for the infinite-weight fragment</em>. Probabilistic inference (Markov Logic / PGM) handles the
+finite-weight remainder. Markov Decision Processes sit on top and decide <strong>what to spend the
+next verification second on</strong> and <strong>how to repair</strong> what fails. Exact and probabilistic
+methods compose instead of competing, because they are two solvers for one knowledge base.</p>
+<p>The rest of this document builds that knowledge base from the ground up.</p>
+<h2 id="3-the-substrate-the-trip-knowledge-graph-tkg">3. The substrate: the Trip Knowledge Graph (TKG)</h2>
+<p>Everything operates on one typed, attributed <strong>property graph</strong> built per search, before any
+verifier runs.</p>
+<p><strong>Nodes</strong> (typed, attributed): <code>Traveller</code>, <code>Destination</code>, <code>City</code>, <code>Neighbourhood</code>, <code>POI</code>,
+<code>FlightLeg</code>, <code>Hotel</code>, <code>Activity</code>, <code>Place</code>, <code>Event</code>, <code>Day</code>, <code>Slot</code>, <code>SIMPlan</code>, <code>VisaRule</code>.
+Each carries attributes (coords, price, opening hours, category, dates, cabin, …) and a
+provenance tag (<code>model</code>, <code>crawler</code>, <code>serpapi</code>, <code>ddg</code>, <code>static</code>).</p>
+<p><strong>Edges</strong> (typed relations): <code>located_in</code>, <code>same_category</code>, <code>reachable_within(t)</code>,
+<code>scheduled_at(day,slot)</code>, <code>precedes</code>, <code>requires_visa</code>, <code>costs</code>, <code>confirmed_by(source)</code>,
+<code>derived_from</code>.</p>
+<p>The graph reuses data we already hold: the place graph (<code>places</code>, <code>features</code>, <code>admin1</code>,
+GeoNames ids), the itinerary slots (<code>services/carbon_daily.py</code>, <code>utils/schedule.js</code>), the
+request (<code>TravelSearchRequest</code>: budget, travellers, nationality, dates, interests).</p>
+<h3 id="fundamental-data-structures-under-the-tkg">Fundamental data structures under the TKG</h3>
+<table>
+<thead>
+<tr>
+<th>Concern</th>
+<th>Structure</th>
+<th>Why / complexity</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Graph storage</td>
+<td>CSR adjacency</td>
+<td>cache-friendly, cheap to hash</td>
+</tr>
+<tr>
+<td>Grounding / region membership</td>
+<td>Union-Find (DSU)</td>
+<td>"is this in the destination's component?" in O(α(n))</td>
+</tr>
+<tr>
+<td>Slot overlap, opening-hours containment</td>
+<td>Interval tree</td>
+<td>O(log n + k) vs O(n²) pairwise</td>
+</tr>
+<tr>
+<td>Entity resolution across sources</td>
+<td>MinHash + LSH</td>
+<td>robust near-duplicate match, tolerant of spelling/accents</td>
+</tr>
+<tr>
+<td>"closed / cancelled / sold out" scan</td>
+<td>Aho-Corasick automaton</td>
+<td>all patterns in one O(n+m+z) pass over snippets</td>
+</tr>
+<tr>
+<td>Skip unchanged sub-plans</td>
+<td>Merkle-DAG of the TKG</td>
+<td>content-hash subgraphs; re-verify only what changed</td>
+</tr>
+</tbody>
+</table>
+<h2 id="4-representation-layer-markov-logic-over-the-tkg">4. Representation layer — Markov Logic over the TKG</h2>
+<p>A <strong>Markov Logic Network (MLN)</strong> is the keystone: a set of first-order formulas, each with a
+real weight. Grounding the formulas over the TKG's entities yields a <strong>Markov Random Field</strong>
+(a probabilistic graphical model) whose random variables are the truth of each claim and
+whose potentials are <code>exp(weight)</code> for every satisfied ground clause. The probability of a
+world (an assignment of "trustworthy / not" to every claim) is</p>
+<pre><code>P(world) ∝ exp( Σ_i  w_i · n_i(world) )
+</code></pre>
+<p>where <code>n_i</code> counts satisfied groundings of formula <code>i</code>. This is exactly "FOL + PGM" in one
+formalism (Richardson &amp; Domingos, 2006), and it is where the user's <strong>first-order /
+constraint logic</strong> and <strong>probabilistic graphical models</strong> fuse.</p>
+<p>A few illustrative clauses (hard = <code>.</code>, soft = a weight):</p>
+<pre><code># Hard laws (weight = +inf): violating them makes a world impossible
+Slot(s,a) ∧ Closed(venue(a), day(s)) ⇒ ⊥ .
+CheckIn(h) ≤ FirstUse(h) .
+VisaLeadDays(nat,dest) ≤ DaysUntil(departure) .
+Σ_x Cost(x)·travellers ≤ Budget .
+
+# Soft rules (finite weight, learned from telemetry)
+8.0  ArrivesAfter(flight, firstActivity(day1)) ⇒ Untrustworthy(day1Plan)
+3.0  ¬PathTo(a, destSubgraph) ⇒ Untrustworthy(a)          # relevance / grounding
+2.5  ReputableMatch(a, ddgResult) ⇒ Trustworthy(a)        # existence evidence
+1.5  SameNeighbourhood(a, b) ∧ Adjacent(slot(a),slot(b)) ⇒ Trustworthy(scheduleOf(day))
+0.4  ModelOnlySource(a) ⇒ Untrustworthy(a)
+</code></pre>
+<p>Per-claim <strong>confidence = the marginal probability</strong> of <code>Trustworthy(claim)</code> in the ground
+MRF. The feature's existing <code>confidence</code> float (0.00–1.00) is unchanged in shape — it simply
+becomes a real posterior instead of a clamped fraction. The <strong>explanation</strong> is the set of
+max-weight clauses left unsatisfied in the MAP world — a far better popover than
+"AI-generated".</p>
+<h2 id="5-exact-solvers-for-the-hard-fragment">5. Exact solvers for the hard fragment</h2>
+<p>The infinite-weight clauses form a logical core that must never be violated. Solving it with
+general MLN inference would be wasteful — each sub-theory has a specialised, fast, <em>exact</em>
+algorithm that also yields the minimal explanation.</p>
+<h3 id="51-datalog-rule-inference-and-grounding">5.1 Datalog — rule inference and grounding</h3>
+<p>Domain rules that are pure implication (visa lead time, child-age suitability, accessibility
+needs, "event date ∉ trip window") are <strong>Horn clauses</strong>. A bottom-up fixpoint (semi-naïve
+evaluation) with stratified negation derives all consequences in PTIME data complexity, and
+the <strong>derivation tree is the explanation</strong> for free. No solver dependency; a few hundred
+lines. This is the knowledge-graph reasoner.</p>
+<h3 id="52-simple-temporal-networks-metric-time-exactly">5.2 Simple Temporal Networks — metric time, exactly</h3>
+<p>The itinerary is a <strong>Simple Temporal Network (STN)</strong>: time-point variables (flight arrival,
+each slot start/end, hotel check-in) connected by <strong>difference constraints</strong>
+(<code>t_activity − t_arrival ≥ transfer_time</code>, <code>slot ⊆ opening_hours</code>,
+<code>t_event ∈ [trip_start, trip_end]</code>, <code>t_b − t_a ≥ dist(a,b)/speed</code>). The network is
+<strong>consistent iff its distance graph has no negative cycle</strong> (Dechter–Meiri–Pearl, 1991):</p>
+<ul>
+<li><strong>Bellman-Ford</strong> decides consistency in O(V·E) and returns a <strong>negative cycle as the
+  minimal counterexample</strong> ("museum closes 17:00; you arrive 17:40 after a 40-min transfer").</li>
+<li><strong>Floyd-Warshall</strong> yields the <em>minimal network</em> — the tightest feasible [earliest, latest]
+  window for every event — which doubles as "free time left in the day".</li>
+</ul>
+<p>This is the single highest-ROI addition: pure, no network, ~40 lines, and it discharges the
+user's whole metric-temporal and budget-ordering wishlist exactly.</p>
+<h3 id="53-contingency-stn-with-uncertainty-stnu">5.3 Contingency — STN with Uncertainty (STNU)</h3>
+<p>Flight delays and variable opening times are not ours to choose; "nature" picks them inside a
+bound. Model them as <strong>contingent links</strong> (an STNU) and check <strong>dynamic controllability</strong>
+(Morris, 2014): <em>does a feasible execution policy survive the worst-case contingency?</em> A plan
+that is consistent but not dynamically controllable is one that works only if nothing slips —
+exactly the fragile itinerary we want to warn about. (This is also where the MDP view of
+scheduling appears; see §7.3.)</p>
+<h3 id="54-ltlf-dfa-qualitative-temporal-and-well-formedness-automata">5.4 LTLf → DFA — qualitative temporal and well-formedness automata</h3>
+<p>Properties over the <em>sequence</em> of the trip are <strong>linear temporal logic over finite traces
+(LTLf)</strong>, which compiles to a <strong>deterministic finite automaton</strong> (De Giacomo &amp; Vardi, 2013):</p>
+<pre><code>F  (visited p)              for every must-include place p   &quot;eventually visited&quot;
+G  ¬(overlap s1 s2)         no two slots overlap
+G  (event → inWindow)       every event date inside the trip window
+G  (ready → hasFlight)      lifecycle: a &quot;ready&quot; trip has a flight
+</code></pre>
+<p>Run the day-by-day trace through the product DFA; a <strong>rejecting prefix is the
+counterexample</strong>. The same automata machinery covers the user's <strong>well-formedness DFA</strong> (the
+<code>dreaming → planning → ready → on_the_road</code> lifecycle and structural gaps) — qualitative
+temporal logic and automata are one mechanism.</p>
+<h3 id="55-smt-z3-the-residual-and-the-umbrella">5.5 SMT / z3 — the residual and the umbrella</h3>
+<p>Whatever is left after the specialised solvers — nonlinear or conditional arithmetic (budget
+with per-traveller scaling and conditional discounts), mixed boolean-over-interval
+constraints — goes to <strong>z3</strong> (pip-installable, pure, offline). SMT is the general backend for
+the hard fragment and, crucially, returns an <strong>UNSAT core</strong>: the minimal set of clauses that
+cannot hold together, i.e. the explanation. STN/Datalog/DFA are the fast paths; z3 is the
+catch-all with the same explanatory output.</p>
+<h2 id="6-probabilistic-inference-for-the-soft-fragment">6. Probabilistic inference for the soft fragment</h2>
+<p>With the hard core proved, the finite-weight clauses are ground into the MRF and we compute
+per-claim marginals.</p>
+<ul>
+<li><strong>Inference:</strong> loopy <strong>belief propagation</strong> on the factor graph for the common case;
+  <strong>Gibbs sampling</strong> (MC-SAT) when factors are tight; <strong>MAP</strong> via MaxWalkSAT or an ILP when
+  we only need the single most-likely world plus its violated clauses (the explanation).</li>
+<li><strong>Evidence flows along edges.</strong> A refuted flight drags down everything <code>derived_from</code> it;
+  a hotel's trust lifts the activities scheduled around it. Independence assumptions — the
+  flaw in today's per-section scoring — are gone.</li>
+<li><strong>Relevance as soft evidence — Personalized PageRank.</strong> Seed PPR on the destination and the
+  traveller's interest nodes; the stationary mass on each item node is a principled relevance
+  score that <em>replaces the model's hand-assigned 0–1</em>. Low mass → the <code>¬PathTo(destSubgraph)</code>
+  soft clause fires → lower trust. This is the graph/relevance layer, expressed as weighted
+  evidence rather than a bolt-on filter.</li>
+<li><strong>Few-source fusion — Dempster-Shafer as the special case.</strong> When only two or three
+  verifiers have spoken, full MRF inference is overkill; combine their <strong>belief masses</strong> over
+  <code>{trustworthy, refuted, unknown}</code> with a <strong>conflict-aware rule (Yager / Dubois-Prade</strong>, not
+  naïve Dempster, to avoid the Zadeh high-conflict pathology). DS's explicit <em>unknown</em> mass is
+  precisely the <code>unverified</code>-vs-<code>conflict</code> distinction the current engine loses.</li>
+</ul>
+<h2 id="7-control-layer-markov-decision-processes">7. Control layer — Markov Decision Processes</h2>
+<p>PGM/MLN answer "how much do we trust each claim <em>given the evidence we have</em>." MDPs answer the
+two <strong>decision</strong> questions that evidence does not: which evidence to gather next, and how to
+fix what breaks.</p>
+<h3 id="71-verification-as-active-sensing-a-budgeted-mdp-restless-bandit">7.1 Verification as active sensing — a budgeted MDP / restless bandit</h3>
+<p>We have ~20 s and a finite DDG/SerpAPI budget, and dozens of claims. Round-robin is wasteful.
+Frame it as an MDP:</p>
+<ul>
+<li><strong>State</strong> — the current MRF marginals (our belief) plus remaining time/API budget.</li>
+<li><strong>Actions</strong> — "run DDG on item i", "fetch item i's page", "run the AI cross-check",
+  "run the STN".</li>
+<li><strong>Reward</strong> — expected <strong>information gain</strong> about <code>Trustworthy</code> (entropy reduction) minus the
+  action's cost (latency, API units).</li>
+</ul>
+<p>Each claim is an arm whose belief-state evolves as we probe it — a <strong>restless multi-armed
+bandit</strong>. The <strong>Whittle index</strong> gives a near-optimal, cheap-to-compute priority: spend the
+next query on the claim where it buys the most trust per second. This is the principled answer
+to the earlier "DDG budget blow-up" worry — queries go where they move trust most, not
+uniformly. A greedy <strong>value-of-information</strong> policy is the shippable approximation.</p>
+<h3 id="72-plan-repair-as-an-mdp-mcts-guided-by-the-trust-posterior">7.2 Plan repair as an MDP — MCTS guided by the trust posterior</h3>
+<p>The existing adversarial itinerary loop (<code>services/itinerary_optimization.py</code>,
+<code>stress_test</code> → <code>must_fix</code> → revise) <em>is</em> an MDP:</p>
+<ul>
+<li><strong>State</strong> — the current plan. <strong>Actions</strong> — edits (swap, move, drop, re-time).</li>
+<li><strong>Transition</strong> — re-schedule (the STN recomputes the minimal network).</li>
+<li><strong>Reward</strong> — Σ trust marginals − hard-violation penalties − carbon.</li>
+</ul>
+<p>Replace the prompt-only revise step with <strong>Monte-Carlo Tree Search over edits</strong>, evaluating
+leaves with the MRF trust marginal and the STN feasibility. This is counterexample-guided
+repair (CEGAR): the STN negative cycle / UNSAT core / rejecting DFA prefix becomes the
+<code>must_fix</code> constraint the search must satisfy, and the trust posterior is the value function
+it maximises — AlphaZero-style plan repair, grounded in the verifier's own gradient.</p>
+<h3 id="73-scheduling-under-uncertainty-the-stnu-link">7.3 Scheduling under uncertainty — the STNU link</h3>
+<p>Dynamic controllability (§5.3) is itself an MDP: "nature" chooses contingent durations within
+bounds and we choose execution times to keep the plan feasible. DC = "a winning policy
+exists." So the robustness check and the control layer share one formalism.</p>
+<h2 id="8-learning-and-calibration">8. Learning and calibration</h2>
+<p>The soft-clause weights should not be guessed. We already emit telemetry; log
+<strong>predicted-vs-observed</strong> outcomes (did a "verified" venue turn out open? did a fare hold?)
+and fit the MLN weights by <strong>maximum-likelihood / online gradient</strong> (contrastive divergence).
+Calibrate the final marginal to a true probability with <strong>isotonic regression</strong> (monotone,
+non-parametric) so "0.8" means "right about 80% of the time". The engine self-improves without
+any heavy ML dependency, and verifier reliability is learned rather than assumed.</p>
+<h2 id="9-explanations-every-solver-yields-its-own-why">9. Explanations — every solver yields its own "why"</h2>
+<p>The popover stops saying "AI-generated" and starts saying what is wrong, because every layer
+emits a native explanation:</p>
+<table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>Explanation artifact</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Datalog</td>
+<td>derivation tree</td>
+</tr>
+<tr>
+<td>STN</td>
+<td>negative cycle (the conflicting constraints)</td>
+</tr>
+<tr>
+<td>STNU</td>
+<td>the contingency that breaks the schedule</td>
+</tr>
+<tr>
+<td>LTLf/DFA</td>
+<td>the rejecting trace prefix</td>
+</tr>
+<tr>
+<td>SMT</td>
+<td>the UNSAT core</td>
+</tr>
+<tr>
+<td>MLN/MAP</td>
+<td>the violated max-weight clauses</td>
+</tr>
+</tbody>
+</table>
+<p>All normalise to one small structure: <code>{claim, verdict, because:[reasons], confidence}</code>.</p>
+<h2 id="10-systems-integration">10. Systems integration</h2>
+<ul>
+<li><strong>Streaming / incremental.</strong> Sections arrive over SSE, so maintain the TKG incrementally
+  and re-solve only the affected sub-network (incremental Bellman-Ford, incremental
+  path-consistency). The checker is online, matching the orchestrator instead of fighting it.</li>
+<li><strong>Anytime / budget-bounded.</strong> The cascade is monotone and ordered cheapest-first
+  (DSU grounding → interval overlaps → Datalog → STN → DFA → SMT residual → MRF marginals).
+  Return the best posterior reached when the clock runs out; never block the stream.</li>
+<li><strong>Memoisation.</strong> The Merkle-DAG root of each subgraph keys a cache; an unchanged sub-plan
+  across a re-plan skips re-verification entirely — the same build-inputs hashing the deploy
+  pipeline already uses.</li>
+<li><strong>Honesty invariants (unchanged and non-negotiable).</strong> Never label a claim <code>verified</code>
+  without real external evidence; a hard-constraint violation can <em>refute</em> but existence
+  still needs a source. <code>verify_section</code> stays pure (no network, no LLM, never an <code>error</code>
+  key); the network-touching work stays in the background item-verifier behind
+  <code>ITEM_VERIFICATION_ENABLED</code>.</li>
+<li><strong>Parity.</strong> Confidence and explanation are computed server-side and streamed; web
+  (<code>VerificationBadge</code>) and Android (<code>SectionRegistry</code>/<code>VerificationChip</code>) render what the
+  backend sends, so every improvement reaches both clients with no client logic.</li>
+</ul>
+<h2 id="11-complexity-and-budget">11. Complexity and budget</h2>
+<table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Algorithm</th>
+<th>Complexity</th>
+<th>Typical budget</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Grounding</td>
+<td>Union-Find</td>
+<td>O(α(n))</td>
+<td>&lt; 1 ms</td>
+</tr>
+<tr>
+<td>Slot/hours overlap</td>
+<td>Interval tree</td>
+<td>O(n log n)</td>
+<td>&lt; 1 ms</td>
+</tr>
+<tr>
+<td>Rule inference</td>
+<td>Datalog fixpoint</td>
+<td>PTIME (data)</td>
+<td>few ms</td>
+</tr>
+<tr>
+<td>Metric temporal</td>
+<td>Bellman-Ford STN</td>
+<td>O(V·E)</td>
+<td>few ms</td>
+</tr>
+<tr>
+<td>Minimal network</td>
+<td>Floyd-Warshall</td>
+<td>O(V³)</td>
+<td>V small (slots/day)</td>
+</tr>
+<tr>
+<td>Qualitative temporal</td>
+<td>LTLf → DFA run</td>
+<td>O(trace length × DFA size)</td>
+<td>ms</td>
+</tr>
+<tr>
+<td>Relevance</td>
+<td>Personalized PageRank</td>
+<td>O(iters · E)</td>
+<td>ms</td>
+</tr>
+<tr>
+<td>Residual arithmetic</td>
+<td>z3 (difference logic)</td>
+<td>PTIME fragment</td>
+<td>10s–100s ms</td>
+</tr>
+<tr>
+<td>Soft fusion</td>
+<td>loopy BP on MRF</td>
+<td>O(iters · factors)</td>
+<td>10s ms</td>
+</tr>
+</tbody>
+</table>
+<p>Every stage before SMT is sub-10 ms, so the anytime cascade almost always reaches the MRF
+marginal inside the existing verification budget; SMT runs only on the residual.</p>
+<h2 id="12-worked-example">12. Worked example</h2>
+<p>Plan: Tokyo, Day 1 — 16:40 teamLab Planets (closes 17:00 some days), then 17:30 a Kyoto
+temple the model mislabelled as Tokyo; the inbound flight lands 15:50 at Narita.</p>
+<ol>
+<li><strong>Grounding (DSU):</strong> the Kyoto temple resolves to a GeoNames node outside Tokyo's
+   component → <code>¬PathTo(destSubgraph)</code> → relevance clause fires.</li>
+<li><strong>STN (Bellman-Ford):</strong> Narita 15:50 + 90 min transfer ⇒ earliest teamLab 17:20 &gt; 17:00
+   close → negative cycle. Also 17:30 Kyoto is physically unreachable from Tokyo → second
+   negative cycle.</li>
+<li><strong>DFA (LTLf):</strong> <code>G ¬overlap</code> holds, but <code>F visited(must_include)</code> fails if teamLab is now
+   infeasible.</li>
+<li><strong>MRF:</strong> the two hard violations refute the day-1 schedule; the soft relevance clause and
+   <code>ModelOnlySource</code> pull the Kyoto temple's marginal low; teamLab (confirmed by DDG + crawler
+   hours) stays high as an <em>entity</em> but its <em>scheduling</em> is refuted.</li>
+<li><strong>Repair MDP (MCTS):</strong> cheapest edit that clears both negative cycles — drop the Kyoto
+   temple, move teamLab to a day it opens late — becomes the <code>must_fix</code> fed to the itinerary
+   agent.</li>
+<li><strong>Explanation:</strong> "Removed a Kyoto site from a Tokyo day; moved teamLab Planets to Day 2 —
+   on Day 1 you'd arrive after it closes."</li>
+</ol>
+<h2 id="13-phased-roadmap">13. Phased roadmap</h2>
+<table>
+<thead>
+<tr>
+<th>Phase</th>
+<th>Deliverable</th>
+<th>Depends on</th>
+<th>Ships value alone?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>STN temporal-consistency engine (<code>services/consistency.py</code>, Bellman-Ford, pure, tested); feed verdicts into <code>confidence</code> and the stress-test <code>must_fix</code> loop</td>
+<td>none</td>
+<td>yes — the sharpest signal, no network</td>
+</tr>
+<tr>
+<td>2</td>
+<td>TKG builder + DSU grounding + PPR relevance (reuse the place graph)</td>
+<td>1</td>
+<td>yes — kills "right name, wrong city"</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Datalog rule layer (visa lead, accessibility, child-age, event window) + LTLf/DFA well-formedness</td>
+<td>2</td>
+<td>yes — explainable rule checks</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Replace ad-hoc confidence with the MRF/MLN factor graph; DS fast-path for few sources</td>
+<td>1–3</td>
+<td>yes — honest, calibrated confidence</td>
+</tr>
+<tr>
+<td>5</td>
+<td>MDP control: Whittle-index verification scheduler; MCTS plan-repair</td>
+<td>4</td>
+<td>yes — principled budget + repair</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Weight learning + isotonic calibration from telemetry</td>
+<td>4–5</td>
+<td>yes — self-improving</td>
+</tr>
+</tbody>
+</table>
+<p>Build <strong>Phase 1 first</strong>: it is self-contained, needs no dependency or network, produces the
+most convincing "Verified / here's the exact conflict" signal, and plugs straight into both
+the confidence score and the existing adversarial optimiser.</p>
+<h2 id="14-honest-risks-and-non-goals">14. Honest risks and non-goals</h2>
+<ul>
+<li><strong>Over-engineering.</strong> PPR, MLN inference and MDP control earn their keep only once there are
+  several real signals to fuse; until then the exact solvers alone are the win. The roadmap is
+  ordered so we never build fusion before there is something to fuse.</li>
+<li><strong>Weight provenance.</strong> Soft weights must be learned or conservatively hand-set; a wrong
+  weight silently biases trust. Until telemetry is plumbed, keep soft clauses few and their
+  weights modest, and let the hard core dominate.</li>
+<li><strong>Latency.</strong> SMT and loopy BP are the only stages that can blow the budget; both stay behind
+  the anytime cut-off and the <code>ITEM_VERIFICATION_ENABLED</code> kill switch.</li>
+<li><strong>Not a fact oracle.</strong> Consistency and relevance are provable offline; <strong>existence is not</strong>.
+  The engine must never upgrade a logically-consistent claim to <code>verified</code> without an external
+  source. Consistency can only ever <em>refute</em> or <em>support</em>, never <em>confirm existence</em>.</li>
+</ul>
+<h2 id="15-glossary">15. Glossary</h2>
+<ul>
+<li><strong>TKG</strong> — Trip Knowledge Graph; the per-search property graph everything runs on.</li>
+<li><strong>MLN</strong> — Markov Logic Network; weighted first-order logic, grounds to an MRF.</li>
+<li><strong>MRF / PGM</strong> — Markov Random Field / probabilistic graphical model; the factor graph whose
+  marginals are our confidences.</li>
+<li><strong>MDP</strong> — Markov Decision Process; the control view (what to verify, how to repair).</li>
+<li><strong>STN / STNU</strong> — Simple Temporal Network (with Uncertainty); metric-time consistency and
+  robustness.</li>
+<li><strong>LTLf</strong> — linear temporal logic over finite traces; compiles to a DFA.</li>
+<li><strong>SMT</strong> — satisfiability modulo theories (z3); the residual exact backend, emits UNSAT cores.</li>
+<li><strong>DSU</strong> — disjoint-set union (Union-Find).</li>
+<li><strong>PPR</strong> — Personalized PageRank; graph relevance.</li>
+<li><strong>CEGAR</strong> — counterexample-guided abstraction refinement; the verify→repair loop.</li>
+<li><strong>VoI / Whittle index</strong> — value of information / the restless-bandit priority for scheduling
+  verification under budget.</li>
+</ul>
+<h2 id="16-references">16. References</h2>
+<ul>
+<li>Richardson &amp; Domingos, <em>Markov Logic Networks</em>, Machine Learning, 2006.</li>
+<li>Dechter, Meiri &amp; Pearl, <em>Temporal Constraint Networks</em>, Artificial Intelligence, 1991.</li>
+<li>Morris, <em>Dynamic Controllability of STNUs</em>, 2014.</li>
+<li>De Giacomo &amp; Vardi, <em>Linear Temporal Logic on Finite Traces</em>, IJCAI 2013.</li>
+<li>Shafer, <em>A Mathematical Theory of Evidence</em>, 1976; Yager, <em>On the Dempster-Shafer framework
+  and new combination rules</em>, 1987.</li>
+<li>Whittle, <em>Restless bandits</em>, Journal of Applied Probability, 1988.</li>
+<li>de Moura &amp; Bjørner, <em>Z3: An Efficient SMT Solver</em>, TACAS 2008.</li>
+</ul>
+<h2 id="see-also">See also</h2>
+<ul>
+<li><a href="../Architecture/">Architecture</a> — the three-phase orchestrator this plugs into.</li>
+<li><a href="../Agent-System/">Agent System</a> — the specialists whose output is verified.</li>
+<li><a href="../Carbon-Footprint/">Carbon Footprint</a> — a sibling pure, deterministic engine.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections", "toc.integrate"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
