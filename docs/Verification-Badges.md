@@ -106,9 +106,9 @@ The SPA and the backend ship as separate images and either can go live first, so
 - **Newer SPA + older backend.** The backend sends no `authority` / `as_of` and no `official_source` id. `ItemVerifiedBadge` treats absent or malformed verification as "render nothing", so cards are byte-identical to before; `computePlanTrust` tolerates missing fields and reports `officialFacts` as false; the trip summary degrades to counting only `verified` / `live_fare` / `link_verified` signals.
 - **No per-item chip from thin data.** Because the cards mount the chip only on a positive signal, an older or sparser payload yields fewer chips, never a wrong or alarming one.
 
-## Android parity: TODO
+## Android parity
 
-This change is implemented on **web + backend** only. The backend fields are available to every client, but the Android app does not yet render the Official badge, the positive-only per-item chip, or the trip-level trust summary. Parity is **outstanding** and tracked in [Feature Parity](Feature-Parity.md). An older Android client is unaffected by the additive backend fields.
+Implemented on web, backend and Android: the Official badge, the positive-only section and item chips, and the trip-level trust summary. An older Android client is unaffected by the additive backend fields.
 
 ## Files
 
