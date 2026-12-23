@@ -2006,48 +2006,53 @@ You are a flight search specialist...
 <tbody>
 <tr>
 <td>flights</td>
-<td><code>live_fare</code> on options mapped from SerpAPI (never trusted from LLM output)</td>
-<td>all live → verified; some → partial; none → unverified</td>
+<td><code>live_fare</code> on options mapped from SerpAPI (never trusted from LLM output), plus the item checks</td>
+<td>the weakest flight decides; all live → at best partial (one source) unless two websites confirm each route; some or no live fares without item checks → unverified</td>
 </tr>
 <tr>
 <td>hotels</td>
 <td><code>link_verified</code> from enrichment: a search result whose title or path contains the hotel's distinctive name words</td>
-<td>counted over the hotels actually searched</td>
+<td>every hotel found → partial; otherwise unverified</td>
 </tr>
 <tr>
-<td>activities, places_to_see</td>
-<td><code>link_checked</code> on every item the resolvers searched; <code>link_verified</code> when a trusted result's title contains the item's distinctive name words</td>
-<td>"1 of the 5 checked were found online by name"</td>
+<td>activities, places_to_see, events</td>
+<td>item checks: the distinct websites that name the item</td>
+<td>the weakest item decides; verified needs two websites for <strong>every</strong> item</td>
 </tr>
 <tr>
 <td>walking_tours</td>
 <td>crawl provenance</td>
-<td>verified</td>
+<td>partial (the provider's own page is one source)</td>
 </tr>
 <tr>
 <td>weather</td>
 <td><code>source: "open-meteo"</code></td>
-<td>verified; LLM estimates unverified</td>
+<td>partial; any LLM estimate → unverified</td>
 </tr>
 <tr>
 <td>visa</td>
-<td>compared with the static visa table</td>
-<td>match → verified; different visa type → conflict; no entry → unverified</td>
+<td>the official entry rule (dated record), agreeing official web pages, the static table</td>
+<td>record → verified + Official; two websites → verified; one website or the table only → partial; different visa type → conflict</td>
 </tr>
 <tr>
 <td>emergency_card</td>
-<td>compared with the static emergency numbers</td>
-<td>verified only when at least 2 of police/ambulance/fire were compared and all matched; any mismatch → conflict</td>
+<td>the same, per number</td>
+<td>the weakest of police, ambulance, fire and general decides; any mismatch → conflict; Official only when the official list supplied every one</td>
 </tr>
 <tr>
-<td>sim, tips, getting_around, forex</td>
-<td>curated reference data</td>
-<td>verified in both phases (forex with a published rate: partial). Known fault: the AI text is not backed by the tables, see <a href="../Verification-Architecture/">Verification Architecture</a> 4.2</td>
+<td>forex</td>
+<td>published reference rates</td>
+<td>all from central banks → verified + Official; other publishers → partial; any rate without a source → unverified</td>
+</tr>
+<tr>
+<td>sim, tips, getting_around</td>
+<td>curated tables in Phase 0, AI text in Phase 1</td>
+<td>curated → partial (<code>basis: reference</code>); AI text → unverified</td>
 </tr>
 <tr>
 <td>facts</td>
 <td><code>origin</code> of each fact: crawler facts carry their published source, AI facts none</td>
-<td>all sourced → verified; some → partial; none → unverified</td>
+<td>any sourced → partial; none → unverified</td>
 </tr>
 <tr>
 <td>itinerary, stress test, packing list, pricing advisor</td>
@@ -2068,7 +2073,7 @@ You are a flight search specialist...
 <li>Create <code>.agents/&lt;name&gt;.md</code> with <code>name</code> and <code>description</code> frontmatter and the system prompt.</li>
 <li>Create <code>backend/app/agents/&lt;name&gt;_agent.py</code>: subclass <code>BaseAgent</code> (or <code>ToolAgent</code> if it needs link enrichment), load the definition, and implement <code>run(request)</code>.</li>
 <li>Wire it into <code>TravelOrchestrator</code> (<code>backend/app/agents/orchestrator.py</code>) in the right phase, and add a route under <code>backend/app/api/routes/</code> if it should be callable alone (add the <code>light_ai</code> rate-limit dependency in <code>main.py</code>).</li>
-<li>If the section should be labelled, add a rule to <code>verify_section</code> in <code>services/verification.py</code>; otherwise it is "AI-generated".</li>
+<li>If the section should be labelled, add a rule to <code>verify_section</code> in <code>services/verification.py</code>; otherwise it is <code>unverified</code>. "Verified" needs two different websites or the authority's own record; <code>test_no_section_is_verified_on_a_single_source</code> guards this.</li>
 <li>Frontend: add the event type to <code>AGENT_ORDER</code> / the agent config in <code>frontend/src/pages/ResultsPage.jsx</code> and write the section component.</li>
 <li>Add tests under <code>backend/tests/</code> (the agent classes are excluded from coverage, so test the parsing and orchestration paths directly).</li>
 </ol>

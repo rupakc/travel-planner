@@ -2068,9 +2068,9 @@
 <td>⏳ Phase 7</td>
 </tr>
 <tr>
-<td>Verification consolidated to the section header only (no per-item or per-emergency-number chip); independent multi-verifier checks still run ("Checking…"), surfaced as the header chip + a confidence score (0.0–1.0) in the popover — batch-4 #2</td>
+<td>Honest labels: Verified needs two different websites (AI checks and our own tables never count) or the authority's own dated record; saved trips are re-judged by the same rule; no confidence number — replaces batch-4 #2 (<a href="../Verification-Badges/">Verification Badges</a>)</td>
 <td>✅</td>
-<td>✅ confidence appended to the chip for partial/conflict</td>
+<td>✅</td>
 <td>⏳ Phase 7</td>
 </tr>
 <tr>
@@ -2080,21 +2080,21 @@
 <td>⏳ Phase 7</td>
 </tr>
 <tr>
-<td>Positive-only per-item trust chip on result cards (flights, hotels, activities, places, events): shown <strong>only</strong> for a genuine positive signal (<code>verified</code>, <code>official</code>, flight <code>live_fare</code>, or <code>link_verified</code>), suppressed for partial/unverified/conflict/pending; full verifier breakdown in the item detail modal — revises batch-4 #2's "section-header only" rule for positive signals (<a href="../Verification-Badges/">Verification Badges</a>)</td>
+<td>Positive-only per-item trust chip on result cards (flights, hotels, activities, places, events): shown <strong>only</strong> for a genuine positive signal (<code>verified</code>, flight <code>live_fare</code>, or <code>link_verified</code>), suppressed for partial/unverified/conflict/pending; full verifier breakdown in the item detail modal — revises batch-4 #2's "section-header only" rule for positive signals (<a href="../Verification-Badges/">Verification Badges</a>)</td>
 <td>✅</td>
-<td>⏳ to mirror</td>
+<td>✅</td>
 <td>⏳ Phase 7</td>
 </tr>
 <tr>
-<td>Official source tier: visa, emergency numbers and forex backed by an official publisher render an "Official · as of &lt;date&gt;" badge instead of a generic "Verified" (additive <code>authority</code>/<code>as_of</code> on section verification, <code>official_source</code> verifier id on items; backward-compatible)</td>
+<td>Official source tier: visa, emergency numbers and forex backed by an official publisher render an "Official · as of &lt;date&gt;" badge instead of a generic "Verified" (additive <code>authority</code>/<code>as_of</code> on section verification; sections only, never items; forex only for central-bank rates)</td>
 <td>✅</td>
-<td>⏳ to mirror</td>
+<td>✅</td>
 <td>⏳ Phase 7</td>
 </tr>
 <tr>
 <td>Trip-level trust summary in the My Plan drawer and print/export view (client-side <code>computePlanTrust</code>, e.g. "9 of 12 selected items independently confirmed · 2 prices are estimates · visa &amp; emergency info from official sources"; no backend change)</td>
 <td>✅</td>
-<td>⏳ to mirror</td>
+<td>✅</td>
 <td>⏳ Phase 7</td>
 </tr>
 <tr>

@@ -1180,10 +1180,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#42-known-faults-in-the-shipped-labels" class="md-nav__link">
+  <a href="#42-label-faults-corrected-by-step-0a" class="md-nav__link">
     <span class="md-ellipsis">
       
-        4.2 Known faults in the shipped labels
+        4.2 Label faults, corrected by step 0a
       
     </span>
   </a>
@@ -2597,11 +2597,11 @@
 
 <h1 id="verification-architecture-the-trip-knowledge-graph">Verification Architecture — the Trip Knowledge Graph</h1>
 <blockquote>
-<p><strong>Status: a design, not yet built.</strong> What ships today is the section labeller
+<p><strong>Status: step 0a (honest labels) is built; everything after it is a design.</strong> What ships today is the section labeller
 (<code>backend/app/services/verification.py</code>), the background item checks
 (<code>backend/app/services/item_verification.py</code>) and the
 <a href="../Verification-Badges/">badges</a> (web and Android).
-Section 4 describes today's behaviour and its known faults. Everything else is a proposal,
+Section 4 describes the labels before step 0a and why they had to change. 19.3 says what was built. Everything else is a proposal,
 built in the order given in the <a href="#15-roadmap">roadmap</a>.</p>
 </blockquote>
 <p><strong>In one minute.</strong> AI agents write the trip. A separate checker, which uses rules instead of
@@ -2690,15 +2690,18 @@ step 2.</p>
 <p>A revision is kept only if it is no worse: fewer serious findings, or the same number with a score
 at least as good. Only full searches (<code>/api/search</code> and its non-streaming twin) use this loop. Chat
 plans do not, so they are outside this roadmap for now (open decision 4 in section 17).</p>
-<h3 id="42-known-faults-in-the-shipped-labels">4.2 Known faults in the shipped labels</h3>
+<h3 id="42-label-faults-corrected-by-step-0a">4.2 Label faults, corrected by step 0a</h3>
+<blockquote>
+<p><strong>Fixed on web, Android and the backend on 2026-12-23.</strong> The table is kept because it explains the rules in section 5.</p>
+</blockquote>
 <p>These matter more than any new algorithm. They break the constitution's "never invent data" rule or
 weaken what "Verified" means.</p>
 <table>
 <thead>
 <tr>
 <th>Section</th>
-<th>What earns "Verified" today</th>
-<th>Why that is too much</th>
+<th>What earned "Verified" before</th>
+<th>Why that was too much</th>
 </tr>
 </thead>
 <tbody>
@@ -2744,8 +2747,8 @@ weaken what "Verified" means.</p>
 </tr>
 </tbody>
 </table>
-<p>There is also a fault in the other direction: visa and emergency facts from an official source can
-lose their "Official" badge once the background checks finish, because the marker is not passed on.</p>
+<p>There was also a fault in the other direction: visa and emergency facts from an official source could
+lose their "Official" badge once the background checks finished, because the marker was not passed on.</p>
 <h3 id="43-facts-the-app-does-and-does-not-have">4.3 Facts the app does and does not have</h3>
 <table>
 <thead>
@@ -2894,8 +2897,9 @@ disagree</strong>. The details list what the label does <em>not</em> cover, for 
 AI-written".</p>
 <p><strong>What the traveller sees.</strong> Section headers and cards show a chip only for good news: <strong>Verified</strong> or
 <strong>Official</strong> in a header; on a card also a live fare or a listing found online. This is today's rule on web and
-Android, and step 0a keeps it. The other labels are written out where someone looks for detail: the item details,
-the popover and the plan summary. <strong>Sources disagree</strong> on a visa or an emergency number always keeps its visible
+Android, and step 0a keeps it. The other labels are <strong>not badges and are not shown as such</strong>: the owner decided on
+2026-12-23 that no badge is added for them. They live in the data, and the reasons can be read in the item details.
+<strong>Sources disagree</strong> on a visa or an emergency number always keeps its visible
 warning.</p>
 <p>Two rules hold everywhere:</p>
 <ul>
@@ -2906,8 +2910,8 @@ warning.</p>
 </ul>
 <p>A problem of fit is not a label. It is a <strong>finding</strong> with a reason: "clashes" when sourced facts
 prove it, "may clash" when an estimate is involved.</p>
-<p>Today's screens show a confidence number beside some labels. It is a hand-made score, not a
-probability, so step 0a removes it from the labels. A number returns in step 6b, beside "Verified"
+<p>Screens used to show a confidence number beside some labels. It was a hand-made score, not a
+probability, so step 0a removed it. A number returns in step 6b, beside "Verified"
 only, once it can be measured.</p>
 <h2 id="6-one-rule-book-with-a-strength-dial">6. One rule-book with a strength dial</h2>
 <p>Many methods can check a plan: logic, time networks, automata, probability. One idea joins them:</p>
@@ -3343,7 +3347,7 @@ it out.</p>
 </thead>
 <tbody>
 <tr>
-<td><strong>0a</strong></td>
+<td><strong>0a</strong> (built)</td>
 <td><strong>Correct today's labels</strong> (4.2) to match section 5</td>
 <td>nothing</td>
 <td>honest badges</td>
@@ -4256,7 +4260,7 @@ same pull request. Line numbers are avoided on purpose.</p>
 <tbody>
 <tr>
 <td>0a</td>
-<td>Ready</td>
+<td>Built on 2026-12-23. See "As built" in 19.3</td>
 </tr>
 <tr>
 <td>1</td>
@@ -4313,6 +4317,23 @@ same pull request. Line numbers are avoided on purpose.</p>
 </code></pre>
 <p>An older client ignores the new fields and shows <code>level</code> and the English text.</p>
 <h3 id="193-step-0a-honest-labels">19.3 Step 0a: honest labels</h3>
+<blockquote>
+<p><strong>As built (2026-12-23).</strong> The specification below was followed, with these differences. Where they disagree,
+this list and the code win.</p>
+<ul>
+<li><strong>No new badges or labels on screen.</strong> <code>labelKey</code>, the <code>verification.basis.*</code> wording and <code>not_covered</code> were left
+  out. <code>basis</code> is in the data only.</li>
+<li><strong><code>rules: 2</code> on every section verdict.</strong> Results saved before this change can still say <code>verified</code> on one source
+  or on AI text. Clients show a header chip only when <code>rules &gt;= 2</code>.</li>
+<li><strong>Saved items are re-judged by the client.</strong> <code>utils/evidence.js</code> (web) and <code>ItemVerification.isVerified</code> (Android)
+  need two different websites in the stored checks before showing Verified, whatever the stored status says.</li>
+<li><strong>Items never show Official.</strong> A page on a government host is one website. Only sections can be Official.</li>
+<li><strong>My Plan</strong> counts only Verified items as "independently confirmed". It says "visa &amp; emergency info from official
+  sources" only when both are official.</li>
+<li><strong>Flights:</strong> a Verified flight says its price is live only when the fare is live.</li>
+<li><strong>AI text in SIM, tips and getting around has no chip</strong> (open decision 2).</li>
+</ul>
+</blockquote>
 <h4 id="0a-1-count-websites-not-checks-items">0a-1. Count websites, not checks (items)</h4>
 <p><strong>Files.</strong> <code>backend/app/services/item_verification.py</code>; <code>backend/tests/test_item_verification.py</code>.</p>
 <p><strong>Build.</strong></p>
