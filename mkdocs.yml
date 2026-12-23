@@ -45,6 +45,7 @@ nav:
   - Internals:
       - Architecture: Architecture.md
       - Agent System: Agent-System.md
+      - Verification Architecture: Verification-Architecture.md
       - Place and Airport Data: Place-and-Airport-Data.md
       - Frontend: Frontend.md
       - Theming: Theming.md
