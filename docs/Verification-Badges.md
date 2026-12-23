@@ -8,6 +8,7 @@ Everything here is **additive** and **evidence-only**. Nothing invents data: a b
 
 - **Evidence only, never invent data.** A chip is derived from verifier evidence (`backend/app/services/verification.py` for sections, `backend/app/services/item_verification.py` for items). The section computation is pure — no network, no LLM calls — and never emits an `error` key.
 - **`verified` is earned.** An item reaches `verified` only with **≥ 2 independent passes including at least one non-AI verifier** (link check, web search, reference table) and **no failing verifier**. One pass is `partial`; none is `unverified`; agreeing-but-also-disagreeing evidence is `conflict`.
+- **Known limits.** Several sections still reach `verified` on one source, and the AI cross-check judges the same search results as the web search. The list and the planned correction are in [Verification Architecture](Verification-Architecture.md) 4.2.
 - **Independent verifiers.** The item verifiers are `link` (the listing's page was reachable), `web_search`, `ai_crosscheck`, `reference` (a reference/static table), and the new `official_source` (an official host, see below). Each contributes a `pass` / `fail` / `info` with a human label, an optional detail and a source URL.
 - **Absence is not a negative.** The UI never shows a red or alarming per-item state just because evidence is thin. A calm card with no chip means "nothing to confirm yet", not "bad".
 

@@ -11,7 +11,7 @@ These pages are the technical documentation for people working on the code. The 
 ## What the app does
 
 - **Search** in three modes: *I know where I'm going* (one city or up to 3 stops on the way), *Surprise me* (5 suggested destinations), and *Compare* (2–3 destinations side by side). Recent searches are kept per user.
-- **Results**: 16 sections (flights, weather, hotels, activities, places to see, free walking tours, events, visa, SIM, tips, emergency card, getting around, forex, itinerary, trip health check and packing list), each with a source-verification label.
+- **Results**: 16 sections (flights, weather, hotels, activities, places to see, free walking tours, events, visa, SIM, tips, emergency card, getting around, forex, itinerary, trip health check and packing list), most with a source-verification label.
 - **Planning tools** on the Results page: a best-value package, a client-side budget planner, an opt-in fare calendar with Google Flights price insights, Trip Remix presets, and an itinerary you can rearrange by drag-and-drop with estimated times, edits, notes and a re-check.
 - **My Plan** drawer: pick items into a plan, see the cost breakdown, export to calendar (`.ics`) or print/PDF, save plans and share them by public link.
 - **Chat**: a travel advisor that answers from model knowledge and can plan a whole trip in the conversation.
@@ -39,8 +39,8 @@ Every specialist agent uses Gemini 3.5 Flash-Lite on Vertex AI through `BaseAgen
 | [Setup and Installation](Setup-and-Installation.md) | Running locally with `start.sh`, by hand, or with Docker Compose; first login |
 | [Configuration](Configuration.md) | Every environment variable and its default |
 | [Architecture](Architecture.md) | Components, orchestration phases, SSE, persistence, caching, rate limits |
-| [Agent System](Agent-System.md) | The 24 agent definitions, `BaseAgent`, static fallbacks, verification |
-| [Verification Architecture](Verification-Architecture.md) | How "Verified"/confidence works and the Trip Knowledge Graph design (STN, MLN/PGM, MDP, SMT) |
+| [Agent System](Agent-System.md) | The 28 agent definitions, `BaseAgent`, static fallbacks, verification |
+| [Verification Architecture](Verification-Architecture.md) | What "Verified" means, known label faults, and the Trip Knowledge Graph design for checking whole trips |
 | [Trip Planning Features](Trip-Planning-Features.md) | Search modes, every Results section, planning tools, itinerary, My Plan |
 | [Multi-City Trips](Multi-City-Trips.md) | Stops, day allocation, per-leg flights, per-city coverage |
 | [Chat Assistant](Chat-Assistant.md) | Routing, knowledge-first answers, comprehensive planning, refinement |
