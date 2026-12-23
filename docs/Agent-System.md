@@ -137,9 +137,10 @@ The orchestrator attaches `data.verification` to every non-error section just be
 | weather | `source: "open-meteo"` | verified; LLM estimates unverified |
 | visa | compared with the static visa table | match → verified; different visa type → conflict; no entry → unverified |
 | emergency_card | compared with the static emergency numbers | verified only when at least 2 of police/ambulance/fire were compared and all matched; any mismatch → conflict |
-| sim, tips, getting_around, forex (Phase 0 yields) | curated reference data | verified |
+| sim, tips, getting_around, forex | curated reference data | verified in both phases (forex with a published rate: partial). Known fault: the AI text is not backed by the tables, see [Verification Architecture](Verification-Architecture.md) 4.2 |
 | facts | `origin` of each fact: crawler facts carry their published source, AI facts none | all sourced → verified; some → partial; none → unverified |
-| everything else (AI yields of the above, itinerary, stress test, packing list, pricing advisor) | none | unverified |
+| itinerary, stress test, packing list, pricing advisor | derived from other sections | no label |
+| anything else | none | unverified |
 
 Name matching (`services/name_match.py`) drops destination words and generic words ("hotel", "tour", "museum", …) first, so "Berlin City Tour" is not evidence for a "Top Berlin Tours" page. The first, pre-enrichment yield of hotels, activities and places is `pending: true`; the frontend clears a still-pending label when the stream ends. Model-supplied `link_verified` and `link_checked` flags are stripped, and saved plans drop them.
 
