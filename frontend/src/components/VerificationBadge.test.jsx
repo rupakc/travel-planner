@@ -40,38 +40,37 @@ describe('VerificationBadge', () => {
     container.remove()
   })
 
+  it('renders the verified chip (emerald)', () => {
+    render(<VerificationBadge verification={v({ level: 'verified', label: 'Verified' })} />)
+    expect(button().textContent).toBe('Verified')
+    expect(button().className).toContain('text-emerald-')
+  })
+
+  it('renders an official chip with an "as of" date (teal), not the generic label', () => {
+    render(<VerificationBadge verification={v({ level: 'verified', authority: 'official', as_of: '2026-11-02' })} />)
+    expect(button().className).toContain('text-teal-')
+    expect(button().textContent).toContain('Official')
+    expect(button().textContent).toContain('2026')
+  })
+
+  // Positive-only (new rule): partial, unverified ("AI-generated"), conflict and
+  // the transient pending ("Checking…") state show NO chip at all — only a
+  // Verified or Official section ever gets a header chip, so a header stays calm
+  // and the absence of a chip never reads as "bad".
   it.each([
-    ['verified', 'Verified', 'Verified', 'emerald'],
-    ['partial', 'Partly verified', 'Partly verified', 'amber'],
-    ['conflict', 'Check details', 'Check details', 'rose'],
-  ])('renders the %s chip', (level, label, text, colour) => {
-    render(<VerificationBadge verification={v({ level, label })} />)
-    expect(button().textContent).toBe(text)
-    expect(button().className).toContain(`text-${colour}-`)
+    ['partial', { level: 'partial', label: 'Partly verified', confidence: 0.72 }],
+    ['unverified', { level: 'unverified', label: 'AI-generated', confidence: 0.2 }],
+    ['conflict', { level: 'conflict', label: 'Check details' }],
+    ['pending', { level: 'unverified', label: 'AI-generated', pending: true }],
+    ['pending while verifying', { level: 'verified', label: 'Verified', pending: true }],
+  ])('renders no chip for %s', (_name, over) => {
+    render(<VerificationBadge verification={v(over)} />)
+    expect(container.innerHTML).toBe('')
   })
 
-  // The chip now shows for EVERY level, unverified included, so travellers always
-  // see how trustworthy a section is (and its confidence).
-  it('renders the unverified chip too', () => {
-    render(<VerificationBadge verification={v({ level: 'unverified', label: 'AI-generated', confidence: 0 })} />)
-    expect(button()).not.toBeNull()
-    expect(button().textContent).toBe('AI-generated')
-  })
-
-  it('appends the confidence score to the chip for a partly-verified section', () => {
-    render(<VerificationBadge verification={v({ level: 'partial', label: 'Partly verified', confidence: 0.72 })} />)
-    expect(button().textContent).toBe('Partly verified · 0.72')
-  })
-
-  it('does not append confidence for a fully verified (1.0) section', () => {
+  it('does not append a confidence score to the verified chip', () => {
     render(<VerificationBadge verification={v({ level: 'verified', label: 'Verified', confidence: 1 })} />)
     expect(button().textContent).toBe('Verified')
-  })
-
-  it('shows Checking… while pending for a shown level', () => {
-    render(<VerificationBadge verification={v({ level: 'partial', label: 'Partly verified', pending: true })} />)
-    expect(button().textContent).toBe('Checking…')
-    expect(button().querySelector('.animate-spin')).not.toBeNull()
   })
 
   it('renders nothing without verification', () => {

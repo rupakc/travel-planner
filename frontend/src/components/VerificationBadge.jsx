@@ -1,19 +1,15 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { BadgeCheck, CircleCheck, CircleX, Info, Loader2, Landmark, ShieldAlert, ShieldQuestion, ExternalLink, Sparkles } from 'lucide-react'
+import { BadgeCheck, CircleCheck, CircleX, Info, Landmark, ShieldAlert, ExternalLink } from 'lucide-react'
 import { safeUrl } from '../utils/planPrint'
 import { fmtDate } from '../i18n/format'
 
-// Per-level chip look. The chip is deliberately short (icon + short text) so
-// section headers don't wrap on a phone; the full label is in the popover.
-const LEVELS = {
-  verified:   { Icon: BadgeCheck,    chip: 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100' },
-  partial:    { Icon: ShieldQuestion, chip: 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100' },
-  unverified: { Icon: Sparkles,      chip: 'bg-gray-100 text-gray-600 border-gray-200 hover:bg-gray-200' },
-  conflict:   { Icon: ShieldAlert,   chip: 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100' },
-}
-const PENDING_CHIP = 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'
+// The section-header chip is POSITIVE-ONLY, so only two looks are needed: the
+// emerald "Verified" chip and the more authoritative teal "Official" chip. The
+// chip is deliberately short (icon + short text) so section headers don't wrap
+// on a phone; the full label and verifier breakdown are in the popover.
+const VERIFIED_CHIP = 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
 // Distinct, more authoritative look for a government / embassy / tourism-board
 // backed section (verification.authority === 'official').
 const OFFICIAL_CHIP = 'bg-teal-50 text-teal-700 border-teal-200 hover:bg-teal-100'
@@ -154,10 +150,12 @@ export function VerificationPopover({ id, verification, anchorRef, onClose, onDi
   )
 }
 
-// The verification chip shows in EVERY section header, for every level — this is
-// how the traveller sees how trustworthy each section is (and the confidence
-// score), so it is never hidden. `showUnverified` is kept for call-site
-// compatibility and no longer gates rendering.
+// The section-header chip is POSITIVE-ONLY (mirrors the per-item chips in
+// items/ItemVerifiedBadge.jsx): it shows ONLY when a section is independently
+// *verified* or backed by an *official* source. `partial`, `unverified`
+// ("AI-generated"), `conflict` and the transient `pending` ("Checking…") state
+// show NO chip, so a header stays calm and the absence of a chip never reads as
+// "bad". `showUnverified` is vestigial and no longer gates anything.
 export default function VerificationBadge({ verification, showUnverified = false }) {
   const { t } = useTranslation('misc')
   const [open, setOpen] = useState(false)
@@ -167,37 +165,29 @@ export default function VerificationBadge({ verification, showUnverified = false
   const dismiss = useCallback(() => setOpen(false), [])
   if (!verification || typeof verification !== 'object') return null
 
-  const levelKey = LEVELS[verification.level] ? verification.level : 'unverified'
-  const level = LEVELS[levelKey]
-  const levelText = t(`verification.level.${levelKey}`)
   const pending = verification.pending === true
   // An official section (government / embassy / tourism-board source via the
   // crawler) gets a distinct, more authoritative chip with an "as of" date,
-  // instead of the generic level label. Additive & back-compat: an older
+  // instead of the generic "Verified" label. Additive & back-compat: an older
   // backend sends no `authority`, so this never fires there.
   const official = !pending && verification.authority === 'official'
-  const Icon = pending ? Loader2 : (official ? Landmark : level.Icon)
-  const chipClass = pending ? PENDING_CHIP : (official ? OFFICIAL_CHIP : level.chip)
-  // Show the confidence score right on the chip for a not-fully-verified section
-  // (e.g. "Partly verified · 0.72", "AI-generated · 0.20"), so trust is visible
-  // at a glance, not only inside the popover.
-  const conf = verification.confidence
-  const showConf = !pending && !official && typeof conf === 'number' && conf > 0 && conf < 1
+  const verified = !pending && verification.level === 'verified'
+  // Positive-only gate: nothing to show unless the section is verified or official.
+  if (!official && !verified) return null
+
+  const Icon = official ? Landmark : BadgeCheck
+  const chipClass = official ? OFFICIAL_CHIP : VERIFIED_CHIP
   const asOf = official ? officialAsOf(verification.as_of) : ''
-  const baseLabel = official ? t('verification.official') : (verification.label || levelText)
-  const chipLabel = pending
-    ? t('verification.checking')
-    : official
-      ? (asOf ? `${baseLabel} · ${t('verification.asOf', { date: asOf })}` : baseLabel)
-      : (showConf ? `${baseLabel} · ${conf.toFixed(2)}` : baseLabel)
+  const baseLabel = official ? t('verification.official') : (verification.label || t('verification.level.verified'))
+  const chipLabel = official && asOf ? `${baseLabel} · ${t('verification.asOf', { date: asOf })}` : baseLabel
   return (
     <span className="inline-flex shrink-0" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
       <button ref={buttonRef} type="button" data-tid="verification.badge" aria-expanded={open} aria-controls={open ? id : undefined} aria-haspopup="dialog"
-        aria-label={pending ? t('verification.checkingAria') : t('verification.detailsAria', { label: baseLabel })}
+        aria-label={t('verification.detailsAria', { label: baseLabel })}
         title={verification.label}
         onClick={() => setOpen((o) => !o)}
         className={`inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium border px-2 py-0.5 rounded-full transition-colors ${chipClass}`}>
-        <Icon size={11} className={pending ? 'animate-spin' : ''} aria-hidden="true" />
+        <Icon size={11} aria-hidden="true" />
         <span>{chipLabel}</span>
       </button>
       {open && <VerificationPopover id={id} verification={verification} anchorRef={buttonRef} onClose={close} onDismiss={dismiss} />}
