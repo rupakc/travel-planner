@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { fmtNumber } from '../i18n/format'
 import {
-  X, Plane, Hotel, MapPin, Smartphone, Calendar,
+  X, Plane, Hotel, MapPin, Map as MapIcon, Smartphone, Calendar,
   Save, Trash2, Loader2, Check, PenLine, ExternalLink,
   ChevronDown, ChevronUp, DollarSign, Star, Lightbulb, Bus, Wifi,
   PartyPopper, Share2, Footprints, BookOpen
@@ -26,6 +26,7 @@ const SECTION_COLORS = {
   sky:    'bg-sky-50 border-b border-sky-100 text-sky-800',
   purple: 'bg-purple-50 border-b border-purple-100 text-purple-800',
   green:  'bg-green-50 border-b border-green-100 text-green-800',
+  lime:   'bg-lime-50 border-b border-lime-100 text-lime-800',
   pink:   'bg-pink-50 border-b border-pink-100 text-pink-800',
   cyan:   'bg-cyan-50 border-b border-cyan-100 text-cyan-800',
   amber:  'bg-amber-50 border-b border-amber-100 text-amber-800',
@@ -69,7 +70,7 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
   const tod = (v) => t(`modal.timeOfDay.${v}`, { defaultValue: v })
   const [name, setName]           = useState(plan.name)
   const [sel,  setSel]            = useState(() => ({
-    flight: null, flights: [], hotel: null, activities: [], sim: null, tips: [], getting_around: [], events: [], walking_tours: [],
+    flight: null, flights: [], hotel: null, activities: [], places_to_see: [], sim: null, tips: [], getting_around: [], events: [], walking_tours: [],
     itinerary_notes: {}, itinerary_edits: {}, itinerary_slots: [],
     ...(plan.selections || {}),
   }))
@@ -103,6 +104,8 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
   const removeItem = (type, value) => {
     if (type === 'activities') {
       setSel(s => ({ ...s, activities: s.activities.filter(a => a.name !== value.name) }))
+    } else if (type === 'places_to_see') {
+      setSel(s => ({ ...s, places_to_see: (s.places_to_see || []).filter(p => p.name !== value.name) }))
     } else if (type === 'tips') {
       setSel(s => ({ ...s, tips: (s.tips || []).filter(t => t.title !== value.title) }))
     } else if (type === 'place_facts') {
@@ -172,7 +175,7 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
     } finally { setDeleting(false) }
   }
 
-  const hasSelections = sel.flight || sel.flights?.length || sel.hotel || sel.activities?.length || sel.sim || sel.getting_around?.length || sel.tips?.length || sel.place_facts?.length || sel.events?.length || sel.walking_tours?.length || sel.itinerary_slots?.length
+  const hasSelections = sel.flight || sel.flights?.length || sel.hotel || sel.activities?.length || sel.places_to_see?.length || sel.sim || sel.getting_around?.length || sel.tips?.length || sel.place_facts?.length || sel.events?.length || sel.walking_tours?.length || sel.itinerary_slots?.length
 
   const card = (
       <>
@@ -339,6 +342,34 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
                     </div>
                     {canEdit && (
                       <button data-tid="plan.remove-activities" aria-label={t('modal.delete')} onClick={() => removeItem('activities', a)} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors shrink-0">
+                        <Trash2 size={13} />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </Section>
+          )}
+
+          {/* Places to see */}
+          {sel.places_to_see?.length > 0 && (
+            <Section title={t('modal.section.placesToSee', { count: sel.places_to_see.length })} tid="places-to-see" color="lime" icon={MapIcon}>
+              <div className="space-y-2">
+                {sel.places_to_see.map((place, i) => (
+                  <div key={i} className="flex items-start justify-between py-1.5 border-b border-gray-100 last:border-0">
+                    <div className="flex-1 min-w-0 mr-2">
+                      <p className="text-sm font-medium text-gray-900">{place.name}</p>
+                      <div className="flex items-center gap-2 mt-0.5 text-xs text-gray-500">
+                        {place.category && <span>{place.category}</span>}
+                        {place.neighbourhood && <span className="truncate">{place.neighbourhood}</span>}
+                        {place.admission_fee_usd === 0 && <span className="text-green-600">{t('modal.place.free')}</span>}
+                      </div>
+                      {place.info_url && (
+                        <a data-tid="plan.place-info-link" href={safeUrl(place.info_url)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-xs text-lime-600 hover:text-lime-800 font-medium mt-0.5"><ExternalLink size={10} /> {t('modal.place.info')}</a>
+                      )}
+                    </div>
+                    {canEdit && (
+                      <button data-tid="plan.remove-places-to-see" aria-label={t('modal.delete')} onClick={() => removeItem('places_to_see', place)} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors shrink-0">
                         <Trash2 size={13} />
                       </button>
                     )}

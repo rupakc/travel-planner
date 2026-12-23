@@ -23,6 +23,7 @@
       "flights_other": "Flights ({{count}} legs)",
       "hotel": "Hotel",
       "activities": "Activities ({{count}})",
+      "placesToSee": "Places to see ({{count}})",
       "sim": "SIM Card",
       "gettingAround": "Getting Around ({{count}})",
       "tips": "Tips ({{count}})",
@@ -69,6 +70,10 @@
       "activity": "Activity",
       "note": "Note",
       "notePlaceholder": "Add a note…"
+    },
+    "place": {
+      "info": "Details",
+      "free": "Free"
     }
   },
   "export": {

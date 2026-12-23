@@ -2113,6 +2113,14 @@ function ConfidenceFactorDetail({ sub, colors }) {
 export function ConfidenceBanner({ data }) {
   const { t } = useTranslation('results')
   const [expanded, setExpanded] = useState(false)
+  const bannerRef = useRef(null)
+  // Collapse from the bottom button: also bring the (now short) banner back into
+  // view so the user isn't left staring at whatever scrolled up into its place —
+  // they no longer have to scroll all the way back up to hide the details.
+  const collapse = () => {
+    setExpanded(false)
+    bannerRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' })
+  }
   if (!data) return null
 
   const colors = confidenceColors(data.grade)
@@ -2129,7 +2137,7 @@ export function ConfidenceBanner({ data }) {
     : []
 
   return (
-    <div className={`rounded-xl border ${colors.bg} ${colors.border} p-4 mb-4`}>
+    <div ref={bannerRef} className={`rounded-xl border ${colors.bg} ${colors.border} p-4 mb-4`}>
       {/* Top row: score circle + title + grade badge. Always its own row so it
           never collides with the factors or the toggle at any width. */}
       <div className="flex items-center gap-3">
@@ -2245,6 +2253,18 @@ export function ConfidenceBanner({ data }) {
               {t('confidence.unknownDestinations', { list: unknown.join(', ') })}
             </p>
           )}
+
+          {/* Second "Hide details" control at the foot of the expanded panel, so a
+              user who has read to the end can collapse it without scrolling back
+              up to the top toggle. */}
+          <button
+            type="button"
+            onClick={collapse}
+            data-tid="results.confidence.hide"
+            className="w-full flex items-center justify-center gap-1 rounded-lg border border-gray-200 bg-white/60 py-1.5 text-xs font-medium text-gray-600 hover:bg-white hover:text-gray-800 transition-colors"
+          >
+            {t('toggle.hideDetails')}
+          </button>
         </div>
       )}
     </div>

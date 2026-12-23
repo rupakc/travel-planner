@@ -21,6 +21,7 @@
       "flights_other": "航班（{{count}} 段）",
       "hotel": "酒店",
       "activities": "活动（{{count}}）",
+      "placesToSee": "景点（{{count}}）",
       "sim": "SIM 卡",
       "gettingAround": "当地交通（{{count}}）",
       "tips": "贴士（{{count}}）",
@@ -65,6 +66,10 @@
       "activity": "活动",
       "note": "备注",
       "notePlaceholder": "添加备注…"
+    },
+    "place": {
+      "info": "详情",
+      "free": "免费"
     }
   },
   "export": {

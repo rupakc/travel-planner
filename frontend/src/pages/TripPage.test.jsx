@@ -102,6 +102,8 @@ async function render(path) {
 }
 
 const tid = (id) => container.querySelector(`[data-tid="${id}"]`)
+// The phase menu portals to <body>, outside `container`, so look it up on the document.
+const docTid = (id) => document.body.querySelector(`[data-tid="${id}"]`)
 const testid = (id) => container.querySelector(`[data-testid="${id}"]`)
 const click = async (el) => { await act(async () => el.click()) }
 
@@ -172,14 +174,14 @@ describe('TripPage', () => {
     patchTrip.mockResolvedValueOnce({ ...TRIP, phase: 'ready', phase_source: 'manual' })
     await render('/trips/3')
     await click(tid('trip.phase'))
-    await click(tid('trip.phaseMenu.ready'))
+    await click(docTid('trip.phaseMenu.ready'))
     expect(patchTrip).toHaveBeenCalledWith('tok', 3, { phase: 'ready' })
     expect(emit).toHaveBeenCalledWith('trip_action', { action: 'phase_override' })
     expect(tid('trip.phase').textContent).toContain('Ready')
 
     patchTrip.mockResolvedValueOnce(TRIP)
     await click(tid('trip.phase'))
-    await click(tid('trip.phaseMenu.follow'))
+    await click(docTid('trip.phaseMenu.follow'))
     expect(patchTrip).toHaveBeenLastCalledWith('tok', 3, { phase: null })
     expect(emit).toHaveBeenCalledWith('trip_action', { action: 'phase_clear' })
     expect(tid('trip.phase').textContent).toContain('Planning')
@@ -190,12 +192,25 @@ describe('TripPage', () => {
     getTrip.mockResolvedValue(TRIP)
     await render('/trips/3')
     await click(tid('trip.phase'))
-    expect(document.activeElement).toBe(tid('trip.phaseMenu.planning'))
+    expect(document.activeElement).toBe(docTid('trip.phaseMenu.planning'))
     await act(async () => {
-      tid('trip.phaseMenu').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      docTid('trip.phaseMenu').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     })
-    expect(tid('trip.phaseMenu')).toBeNull()
+    expect(docTid('trip.phaseMenu')).toBeNull()
     expect(document.activeElement).toBe(tid('trip.phase'))
+  })
+
+  it('portals the phase menu to <body> with fixed positioning (not trapped in the header stacking context)', async () => {
+    getTrip.mockResolvedValue(TRIP)
+    await render('/trips/3')
+    await click(tid('trip.phase'))
+    const menu = docTid('trip.phaseMenu')
+    expect(menu).not.toBeNull()
+    // Portalled out of the trip-header card (whose backdrop-blur forms a stacking
+    // context that trapped the old absolute z-30 menu behind later tab content).
+    expect(menu.closest('[data-tid="trip.header"]')).toBeNull()
+    expect(container.contains(menu)).toBe(false)
+    expect(menu.style.position).toBe('fixed')
   })
 
   it('while the plan loads, other tabs get planStatus "loading" and a shared loading strip', async () => {

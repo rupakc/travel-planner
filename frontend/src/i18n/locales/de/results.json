@@ -211,7 +211,8 @@
   "toggle": {
     "less": "Weniger ▲",
     "details": "Details ▼",
-    "why": "Warum? ▼"
+    "why": "Warum? ▼",
+    "hideDetails": "Details ausblenden ▲"
   },
   "filter": {
     "any": "Beliebig",

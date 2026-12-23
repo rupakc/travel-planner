@@ -211,7 +211,8 @@
   "toggle": {
     "less": "收起 ▲",
     "details": "详情 ▼",
-    "why": "为什么？▼"
+    "why": "为什么？▼",
+    "hideDetails": "隐藏详情 ▲"
   },
   "filter": {
     "any": "不限",

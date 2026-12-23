@@ -25,6 +25,7 @@
       "flights_other": "Vuelos ({{count}} tramos)",
       "hotel": "Hotel",
       "activities": "Actividades ({{count}})",
+      "placesToSee": "Lugares para visitar ({{count}})",
       "sim": "Tarjeta SIM",
       "gettingAround": "Cómo moverse ({{count}})",
       "tips": "Consejos ({{count}})",
@@ -73,6 +74,10 @@
       "activity": "Actividad",
       "note": "Nota",
       "notePlaceholder": "Añadir una nota…"
+    },
+    "place": {
+      "info": "Detalles",
+      "free": "Gratis"
     }
   },
   "export": {
