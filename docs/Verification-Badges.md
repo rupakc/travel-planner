@@ -7,9 +7,10 @@ Everything here is **additive** and **evidence-only**. Nothing invents data: a b
 ## Trust model
 
 - **Evidence only, never invent data.** A chip is derived from verifier evidence (`backend/app/services/verification.py` for sections, `backend/app/services/item_verification.py` for items). The section computation is pure — no network, no LLM calls — and never emits an `error` key.
-- **`verified` is earned.** An item reaches `verified` only with **≥ 2 independent passes including at least one non-AI verifier** (link check, web search, reference table) and **no failing verifier**. One pass is `partial`; none is `unverified`; agreeing-but-also-disagreeing evidence is `conflict`.
-- **Known limits.** Several sections still reach `verified` on one source, and the AI cross-check judges the same search results as the web search. The list and the planned correction are in [Verification Architecture](Verification-Architecture.md) 4.2.
-- **Independent verifiers.** The item verifiers are `link` (the listing's page was reachable), `web_search`, `ai_crosscheck`, `reference` (a reference/static table), and the new `official_source` (an official host, see below). Each contributes a `pass` / `fail` / `info` with a human label, an optional detail and a source URL.
+- **`verified` is earned.** It needs **two different outside websites** that agree, or the responsible authority's own dated record (**Official**). Websites are counted by registered domain, so two pages of one site count once. A source that contradicts it makes it `conflict`.
+- **What never counts.** The AI cross-check (it reads the same search results) and our own reference table (it can be out of date). They can lower trust or raise a warning, never raise it.
+- **One source is not two.** A live fare, a weather service, a tour's own page or a cited fact is good evidence, but it is one source, so the section is `partial`.
+- **Independent verifiers.** The checks are `link` (the listing's page was reachable), `web_search`, `ai_crosscheck`, `reference` (our table) and, for visa and emergency facts only, `official_source` (the authority's own record). Each is a `pass` / `fail` / `info` with a human label, an optional detail and source URL, and the `sites` it found.
 - **Absence is not a negative.** The UI never shows a red or alarming per-item state just because evidence is thin. A calm card with no chip means "nothing to confirm yet", not "bad".
 
 ## Section levels and the Official authority
@@ -18,14 +19,14 @@ Every non-error section streamed by `/api/search` (and the `/flights|hotels|acti
 
 | Level | Meaning | Header chip |
 |---|---|---|
-| `verified` | Independently confirmed (≥ 2 passes incl. one non-AI, no failure; a list section only when **every** item is verified) | "Verified" |
-| `partial` | Some confirmation, not enough for `verified` | none |
+| `verified` | Two different websites agree on the key fact, or it is the authority's own record. A list section only when **every** item is verified | "Verified" or "Official" |
+| `partial` | One source. `basis` says `source` (read from the provider itself) or `reference` (our table) | none |
 | `unverified` | No independent confirmation (AI-written) | none |
 | `conflict` | Sources disagree | none (visa/emergency keep the inline conflict banner) |
 
-**Positive-only section headers (current rule).** The header chip, rendered by `frontend/src/components/VerificationBadge.jsx`, shows **only** when a section is `verified` or carries the Official authority (below). `partial`, `unverified` ("AI-generated"), `conflict` and the transient `pending` ("Checking…") state show **no header chip at all** — exactly mirroring the per-item chips, so a header stays calm and the absence of a chip never reads as "bad". The `confidence` score (0.0–1.0, 2dp) is still carried on the payload and shown in the popover of a shown chip. This **supersedes** the batch-4 #2 / batch-5 #3 "the header chip shows for every level, unverified included" behaviour; it is a UI gate only — the backend still computes and streams every level, and nothing about the honest `verified` bar changed. The one exception is the safety-critical inline **conflict banner** (`VerificationConflictBanner`) on visa and emergency sections, which still shows so a genuine source disagreement on safety info is never silently hidden.
+**Positive-only section headers (current rule).** The header chip, rendered by `frontend/src/components/VerificationBadge.jsx`, shows **only** when a section is `verified` or carries the Official authority (below). `partial`, `unverified`, `conflict` and the transient `pending` ("Checking…") state show **no header chip at all** — exactly mirroring the per-item chips, so a header stays calm and the absence of a chip never reads as "bad". The old `confidence` number is gone: the key is always `null` and clients never print it. A verdict also needs `rules: 2` or higher; results saved under the older, looser rules show no chip. This **supersedes** the batch-4 #2 / batch-5 #3 "the header chip shows for every level, unverified included" behaviour; it is a UI gate only — the backend still computes and streams every level, and nothing about the honest `verified` bar changed. The one exception is the safety-critical inline **conflict banner** (`VerificationConflictBanner`) on visa and emergency sections, which still shows so a genuine source disagreement on safety info is never silently hidden.
 
-**New: the Official authority.** When a section's facts come from a government, embassy or tourism-board source — visa and entry rules, emergency numbers, forex — the section verification now also carries an authority marker, and the UI renders a distinct **"Official · as of &lt;date&gt;"** badge in place of the generic "Verified". This is a tier **above** a normal `verified`: it says the fact is backed by an official publisher with a stated "as of" date, not merely cross-checked. The official facts themselves come from the crawler (see [Crawler Data](Crawler-Data.md)); this feature only adds the badge over the evidence already present.
+**The Official authority.** When a section's key fact was read from the responsible authority's own dated record — entry rules, emergency numbers, a central bank's exchange rate — the section verification now also carries an authority marker, and the UI renders a distinct **"Official · as of &lt;date&gt;"** badge in place of the generic "Verified". This is a tier **above** a normal `verified`: it says the fact was read from the authority itself on a stated date. A number the official list did not supply never inherits it, and every key number must be official for the section to be. The official facts themselves come from the crawler (see [Crawler Data](Crawler-Data.md)); this feature only adds the badge over the evidence already present.
 
 ## Positive-only per-item trust chips
 
@@ -35,10 +36,11 @@ The rule that makes cards calm: a card mounts the per-item chip **only when the 
 
 **Shown** when the item has any of:
 
-- `verification.status === 'verified'` — independently confirmed;
-- `verification.authority === 'official'` — backed by an official source (renders the Official badge);
+- **Verified** — `isItemVerified` (`utils/evidence.js`): the backend says `verified` **and** the stored checks name two different websites, so trips saved under the old rules are re-judged;
 - `live_fare === true` (flights only) — a live SerpAPI fare, not an estimate;
-- `link_verified === true` (hotels / activities / places) — the listing was "found online".
+- `link_verified === true` (hotels / activities / places) — the listing was "found online", unless a source contradicts it.
+
+Items never show Official: a page on a government host is one website.
 
 **Suppressed** (no per-item chip at all) for:
 
@@ -46,21 +48,22 @@ The rule that makes cards calm: a card mounts the per-item chip **only when the 
 
 **Why suppress the rest.** Most items are `unverified` simply because they are AI-written suggestions, and `partial`/`pending` are transient or thin. Showing a chip for those would put an amber or grey marker on nearly every card and train travellers to ignore it — and, worse, read calm absence as a warning. Suppressing the non-positive states keeps the signal meaningful: a chip means "here is something concrete we confirmed". The section-header chip follows the same positive-only rule (see above), and the per-item detail modal still carries the full verifier breakdown whatever the status.
 
-This intentionally **revises the earlier "Batch 4" decision** that the verification chip lives only in the section header and never per line item. That rule now holds only for the non-positive states; positive signals get a per-item chip again. The `ItemVerifiedBadge` component itself can render any status (it is also reused for emergency-number checks via `numberVerification`); the positive-only gating lives in the **result cards** that decide whether to mount it.
+This intentionally **revises the earlier "Batch 4" decision** that the verification chip lives only in the section header and never per line item. That rule now holds only for the non-positive states; positive signals get a per-item chip again. The positive-only gate is inside `ItemVerifiedBadge` itself.
 
 ## Trip-level trust summary
 
 A compact rollup appears in the **My Plan drawer** and the **print / export view**, rendered by `frontend/src/components/TripTrustSummary.jsx` and computed entirely client-side by `frontend/src/utils/planTrust.js`:
 
 ```js
-computePlanTrust(selections, sections) // → { total, confirmed, verified, official,
-                                        //     live, foundOnline, estimatedPrices,
+computePlanTrust(selections, sections) // → { total, confirmed, live, foundOnline, estimatedPrices,
                                         //     officialFacts: { visa, emergency, forex } }
 ```
 
 It tallies the verifiable selected items (flights, hotel, activities, places, events) and reads the verification already attached to them — **no backend call**. A rendered summary reads, for example:
 
 > 9 of 12 selected items independently confirmed · 2 prices are estimates · visa & emergency info from official sources
+
+"Independently confirmed" counts **Verified items only**; a live fare and a name found online are one source each. The visa and emergency sentence appears only when **both** are official.
 
 The helper is pure and defensive: every bucket may be missing or malformed and it never throws. Prices are counted as estimates honestly — hotel and activity prices are always AI estimates, a flight is an estimate unless it has a `live_fare`, and places/events carry no price. `officialFacts` is true for a section (visa / emergency card / forex) whose verification carries `authority === 'official'`.
 
@@ -73,7 +76,9 @@ All fields below are **new and optional**. Older clients and older backends igno
 ```jsonc
 {
   "level": "verified",          // existing: verified | partial | unverified | conflict
-  "confidence": 0.98,           // existing (batch-4 #2)
+  "confidence": null,           // key kept for older clients, always null
+  "rules": 2,                   // the rule set that judged it; missing on older results
+  "basis": "source",            // only with "partial": source | reference
   "authority": "official",      // NEW — present only for official-backed sections
   "as_of": "2026-11-30",        // NEW — the official source's "as of" date
   "label": "…", "summary": "…", "checks": [ … ], "pending": false
@@ -89,21 +94,20 @@ All fields below are **new and optional**. Older clients and older backends igno
   "total": 3,
   "pending": false,
   "verifiers": [
-    { "id": "link",            "label": "Listing reachable", "status": "pass", "detail": "…", "url": "https://…" },
-    { "id": "web_search",      "label": "Found online",      "status": "pass", "detail": "…", "url": "https://…" },
-    { "id": "official_source", "label": "Official source",   "status": "pass", "detail": "…", "url": "https://…" }
+    { "id": "link",            "label": "Listing reachable", "status": "pass", "detail": "…", "url": "https://…", "sites": ["example.jp"] },
+    { "id": "web_search",      "label": "Found online",      "status": "pass", "detail": "…", "url": "https://…", "sites": ["example.org"] }
   ]
 }
 ```
 
-The `official_source` verifier id is new. It is emitted when an item's host is an official one, decided by the existing `is_official(host)` in `services/item_verification.py` (the same predicate the section Official tier relies on). Items may also carry the positive flags read by the cards and the trip summary: `live_fare` (flights) and `link_verified` (hotels / activities / places).
+`sites` holds registered domains; the item is `verified` when all passing `link` and `web_search` checks together name at least two. Items may also carry the positive flags read by the cards and the trip summary: `live_fare` (flights) and `link_verified` (hotels / activities / places).
 
 ## Backward compatibility
 
 The SPA and the backend ship as separate images and either can go live first, so both parts are strictly additive:
 
-- **Older SPA + newer backend.** The SPA ignores `authority` / `as_of` and the `official_source` verifier id, and simply renders the existing `verified` chip and the existing verifier list. No official badge, but nothing breaks.
-- **Newer SPA + older backend.** The backend sends no `authority` / `as_of` and no `official_source` id. `ItemVerifiedBadge` treats absent or malformed verification as "render nothing", so cards are byte-identical to before; `computePlanTrust` tolerates missing fields and reports `officialFacts` as false; the trip summary degrades to counting only `verified` / `live_fare` / `link_verified` signals.
+- **Older SPA + newer backend.** The SPA ignores the new fields and simply renders the existing `verified` chip and the existing verifier list. No official badge, but nothing breaks.
+- **Newer SPA + older backend.** The backend sends no `rules`, so section headers show no chip until the new backend is live; items are judged from their stored checks. `ItemVerifiedBadge` treats absent or malformed verification as "render nothing", so cards are byte-identical to before; `computePlanTrust` tolerates missing fields and reports `officialFacts` as false; nothing is claimed that the data does not show.
 - **No per-item chip from thin data.** Because the cards mount the chip only on a positive signal, an older or sparser payload yields fewer chips, never a wrong or alarming one.
 
 ## Android parity
@@ -119,6 +123,9 @@ Implemented on web, backend and Android: the Official badge, the positive-only s
 | Trip-level trust summary | `frontend/src/components/TripTrustSummary.jsx` |
 | Trust rollup (pure) | `frontend/src/utils/planTrust.js` |
 | Section verification + Official authority | `backend/app/services/verification.py` |
-| Per-item verification + `official_source` / `is_official` | `backend/app/services/item_verification.py` |
+| Client-side evidence rule (web) | `frontend/src/utils/evidence.js` |
+| Client-side evidence rule (Android) | `core/model/.../section/ItemVerification.kt`, `Verification.kt` |
+| Visa and emergency evidence | `backend/app/services/emergency_verification.py` |
+| Per-item verification, `site_of` | `backend/app/services/item_verification.py` |
 
 See also: [Crawler Data](Crawler-Data.md) (where official facts come from), [Trip Planning Features](Trip-Planning-Features.md), [Feature Parity](Feature-Parity.md).

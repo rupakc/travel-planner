@@ -102,7 +102,7 @@ On multi-city trips every list is stable-sorted into journey order (`utils/order
 
 ### Verification badges
 
-Each section header shows a chip from `data.verification` (`components/VerificationBadge.jsx`): **Verified**, **Partly verified**, **AI-generated**, **Check details**, or a spinning **Checking…** while hotel, activity and place links are still being checked. Clicking the chip opens a popover with the summary and each check (pass, fail or note, with its source link). Visa and emergency conflicts also show a banner in the section body, and items whose link was matched by name get a "Found online" tag. When the stream ends with a chip still pending, `utils/verification.js` resolves it. Saved plans drop the live link evidence. Chat does not show badges. The rules are in [Agent System](Agent-System.md#source-verification).
+A section header shows a chip from `data.verification` (`components/VerificationBadge.jsx`) only for good news: **Verified** (two different websites agree) or **Official** (read from the authority's own record). Everything else shows no chip. Clicking the chip opens a popover with the summary and each check (pass, fail or note, with its source link). Visa and emergency conflicts also show a banner in the section body, and items whose link was matched by name get a "Found online" tag. When the stream ends with a chip still pending, `utils/verification.js` resolves it. Saved plans drop the live link evidence. Chat does not show badges. The rules are in [Agent System](Agent-System.md#source-verification).
 
 ### Best-value package
 

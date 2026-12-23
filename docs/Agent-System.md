@@ -130,15 +130,16 @@ The orchestrator attaches `data.verification` to every non-error section just be
 
 | Section | Evidence | Rule |
 |---|---|---|
-| flights | `live_fare` on options mapped from SerpAPI (never trusted from LLM output) | all live → verified; some → partial; none → unverified |
-| hotels | `link_verified` from enrichment: a search result whose title or path contains the hotel's distinctive name words | counted over the hotels actually searched |
-| activities, places_to_see | `link_checked` on every item the resolvers searched; `link_verified` when a trusted result's title contains the item's distinctive name words | "1 of the 5 checked were found online by name" |
-| walking_tours | crawl provenance | verified |
-| weather | `source: "open-meteo"` | verified; LLM estimates unverified |
-| visa | compared with the static visa table | match → verified; different visa type → conflict; no entry → unverified |
-| emergency_card | compared with the static emergency numbers | verified only when at least 2 of police/ambulance/fire were compared and all matched; any mismatch → conflict |
-| sim, tips, getting_around, forex | curated reference data | verified in both phases (forex with a published rate: partial). Known fault: the AI text is not backed by the tables, see [Verification Architecture](Verification-Architecture.md) 4.2 |
-| facts | `origin` of each fact: crawler facts carry their published source, AI facts none | all sourced → verified; some → partial; none → unverified |
+| flights | `live_fare` on options mapped from SerpAPI (never trusted from LLM output), plus the item checks | the weakest flight decides; all live → at best partial (one source) unless two websites confirm each route; some or no live fares without item checks → unverified |
+| hotels | `link_verified` from enrichment: a search result whose title or path contains the hotel's distinctive name words | every hotel found → partial; otherwise unverified |
+| activities, places_to_see, events | item checks: the distinct websites that name the item | the weakest item decides; verified needs two websites for **every** item |
+| walking_tours | crawl provenance | partial (the provider's own page is one source) |
+| weather | `source: "open-meteo"` | partial; any LLM estimate → unverified |
+| visa | the official entry rule (dated record), agreeing official web pages, the static table | record → verified + Official; two websites → verified; one website or the table only → partial; different visa type → conflict |
+| emergency_card | the same, per number | the weakest of police, ambulance, fire and general decides; any mismatch → conflict; Official only when the official list supplied every one |
+| forex | published reference rates | all from central banks → verified + Official; other publishers → partial; any rate without a source → unverified |
+| sim, tips, getting_around | curated tables in Phase 0, AI text in Phase 1 | curated → partial (`basis: reference`); AI text → unverified |
+| facts | `origin` of each fact: crawler facts carry their published source, AI facts none | any sourced → partial; none → unverified |
 | itinerary, stress test, packing list, pricing advisor | derived from other sections | no label |
 | anything else | none | unverified |
 
@@ -151,6 +152,6 @@ Name matching (`services/name_match.py`) drops destination words and generic wor
 1. Create `.agents/<name>.md` with `name` and `description` frontmatter and the system prompt.
 2. Create `backend/app/agents/<name>_agent.py`: subclass `BaseAgent` (or `ToolAgent` if it needs link enrichment), load the definition, and implement `run(request)`.
 3. Wire it into `TravelOrchestrator` (`backend/app/agents/orchestrator.py`) in the right phase, and add a route under `backend/app/api/routes/` if it should be callable alone (add the `light_ai` rate-limit dependency in `main.py`).
-4. If the section should be labelled, add a rule to `verify_section` in `services/verification.py`; otherwise it is "AI-generated".
+4. If the section should be labelled, add a rule to `verify_section` in `services/verification.py`; otherwise it is `unverified`. "Verified" needs two different websites or the authority's own record; `test_no_section_is_verified_on_a_single_source` guards this.
 5. Frontend: add the event type to `AGENT_ORDER` / the agent config in `frontend/src/pages/ResultsPage.jsx` and write the section component.
 6. Add tests under `backend/tests/` (the agent classes are excluded from coverage, so test the parsing and orchestration paths directly).
