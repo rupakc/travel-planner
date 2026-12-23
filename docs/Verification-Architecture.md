@@ -1,394 +1,359 @@
 # Verification Architecture — the Trip Knowledge Graph
 
-> Status: design / forward-looking. This page describes the target architecture for the
-> "Verified" feature. The shipped engine today is the pure, evidence-only section
-> labeller in `backend/app/services/verification.py` plus the background multi-verifier
-> in `backend/app/services/item_verification.py`. This document explains how those grow
-> into a single, principled trust engine. Each phase in the [roadmap](#13-phased-roadmap)
-> ships value on its own; nothing here is a big-bang rewrite.
+> Status: design / forward-looking. Today the shipped engine is the pure, evidence-only
+> section labeller in `backend/app/services/verification.py`, the background multi-verifier
+> in `backend/app/services/item_verification.py`, and the per-item "Verified / Official"
+> badges (see `docs/Verification-Badges.md`). This page explains how those grow into one
+> principled trust engine that pairs our AI agents with formal verification. Every phase in
+> the [roadmap](#13-phased-roadmap) ships value on its own; nothing here is a big-bang rewrite.
 
-## 1. The problem, stated precisely
+## 1. Why this exists: the two weaknesses of an all-agent app
 
-A travel plan is a set of **claims** the model made — "this hotel exists and costs $120",
-"teamLab Planets opens at 09:00", "this temple is in Tokyo", "you can do both at 14:00".
-A traveller is about to spend money and time on those claims. The verification feature has
-to answer, per claim, a question with two independent halves:
+The whole app is built on a fleet of AI agents. Fourteen specialist agents run on every
+search (flights, weather, hotels, activities, places to see, walking tours, events, visa,
+SIM, tips, emergency card, getting around, currency, place facts), plus the itinerary agent,
+the stress-test agent, the packing and pricing agents, and the chat agents. They are superb
+at the hard part — reading a messy request, reasoning about what a traveller wants, and
+writing a sensible plan in seconds.
 
-1. **Existence / truth** — does this thing exist in the world as described? (An external
-   question — only evidence from outside the model can answer it.)
-2. **Consistency / relevance** — does this claim fit the rest of the plan and the
-   traveller? (An internal question — pure logic over the plan answers it, no network.)
+But every large language model has the same two weaknesses, and we inherit them fleet-wide:
 
-Today's engine mostly attacks (1), with heuristics for (2) scattered in the stress-test
-agent. The two are scored with ad-hoc clamped fractions, and "no evidence" and
-"conflicting evidence" collapse to the same number. This document unifies both halves on
-one substrate and replaces the fraction with a calibrated posterior that carries its own
-explanation.
+1. **Non-determinism.** Ask the same question twice and you can get two different answers.
+   The same search can produce a slightly different hotel list, a different opening time, a
+   different order of days. Good for creativity; bad for a number a traveller is about to
+   trust.
+2. **Hallucination.** A model will state a wrong fact with total confidence — a museum that
+   closed years ago, a temple placed in the wrong city, a price that was never real, a visa
+   rule that does not apply. Nothing in the model itself flags this; the sentence reads just
+   as fluently as a true one.
 
-## 2. The one idea everything hangs on
+We already push back on both: `BaseAgent.execute` retries up to four times, forces strict
+JSON, has three JSON-recovery strategies, and the itinerary goes through an adversarial
+"stress-test then revise" loop. Prices, links and official facts are kept honest by rules
+that refuse to invent data. This document is the next step: a single, deterministic
+**verifier** that sits underneath the whole agent fleet and checks its work the same way,
+every time.
 
-> **A hard constraint is just a weighted first-order rule whose weight is infinite.**
+## 2. The core principle: separate the Guesser from the Checker
 
-That single observation collapses the apparent zoo of techniques — SMT, temporal logic,
-automata, knowledge graphs, Markov Logic, MDPs — into one object: a **weighted first-order
-knowledge base over the Trip Knowledge Graph**. The weight dial slides continuously:
+> **Let the agents guess. Let a separate, deterministic system check.**
+
+This is the oldest trick in reliable computing: the part that is creative and fallible (the
+agents) is kept apart from the part that is rigorous and repeatable (the checker). It has a
+formal name — a **neuro-symbolic** design, "neuro" for the neural-network agents and
+"symbolic" for the logic-and-math checker — but the idea is simple:
+
+- The **agents** are the *Guesser*. They produce a rich, human-feeling plan. They are allowed
+  to be imperfect, because they are never the last word.
+- The **verifier** is the *Checker*. Given the same plan, it always reaches the same verdict.
+  It can prove that two parts of a plan contradict each other, that an activity sits in the
+  wrong city, or that a day's schedule is physically impossible — and it can say exactly why.
+- A **repair loop** is the *Fixer*. When the Checker finds a problem, it hands the exact
+  conflict back to the agents as a precise instruction to fix, and the plan is checked again.
+
+The Checker can never *invent* truth — only an outside source can confirm a hotel is real —
+but it can *catch contradictions and nonsense* with certainty, and it never changes its mind
+between runs. That is precisely the cure for non-determinism and hallucination.
+
+Everything the Checker reasons about lives in one shared picture of the trip, the **Trip
+Knowledge Graph**.
+
+## 3. The shared picture: the Trip Knowledge Graph
+
+Before any checking happens, we assemble one structured picture of the whole trip — the
+**Trip Knowledge Graph** (TKG). "Graph" here just means dots joined by lines: the dots are
+the things in the trip, the lines are how they relate.
+
+- **Dots (things):** the traveller, the destination, each city and neighbourhood, each hotel,
+  flight, activity, place to see, event, and each day and time-slot of the itinerary.
+- **Lines (relationships):** "this activity is located in that city", "this slot comes before
+  that one", "this hotel costs this much", "this place is reachable from that one in 20
+  minutes", "this fact was confirmed by that source".
+
+The graph is not new data — it reuses what the app already holds: the place database
+(`places`, `features`, `admin1`, with GeoNames identifiers), the itinerary's day-and-slot
+layout, and the trip request (budget, travellers, dates, nationality, interests). Building
+this picture first is what lets every checker below reason about the plan as a whole instead
+of one isolated sentence at a time.
+
+## 4. How the Checker plugs into the real agent pipeline
+
+The app runs agents in three phases (`backend/app/agents/orchestrator.py`). The verifier
+attaches to each without changing how the agents work:
+
+- **Phase 0 — instant static answers.** Curated tables already give trustworthy starting
+  answers for visa, SIM, tips, getting-around, currency and the emergency card. These are the
+  Checker's *reference truth*: facts it can check other answers against.
+- **Phase 1 — fourteen specialists in parallel.** As each agent returns, its section is
+  checked and streamed with a trust verdict. Today that verdict comes from evidence already in
+  hand (a live fare flag, a confirmed link, an official source). The new engine adds the
+  deterministic checks below, still with no new network call in the hot path.
+- **Phase 2 — the itinerary and the adversarial loop.** The itinerary agent builds the
+  day-by-day plan; then the stress-test agent audits it and the itinerary agent revises, at
+  most twice, keeping a revision only if it is strictly better. **This loop is already a
+  Guesser-and-Fixer loop** — we simply give the stress-test step a formal Checker so its
+  findings become exact and provable instead of heuristic.
+
+So nothing is torn out. The verifier rides along the existing phases and turns the existing
+adversarial loop into a rigorous one.
+
+## 5. The one idea that unifies all the checking methods
+
+You asked how to combine many formal methods — first-order logic, temporal logic, Markov
+chains and random fields, probabilistic graphical models, automata, theorem proving. They
+look like a zoo. One observation tames them:
+
+> **A hard rule is just a soft rule whose weight is infinite.**
+
+Picture every rule about a good trip as a statement with a *strength*:
 
 ```
-weight = +inf   "logical law"      venue closed AND slot overlaps closure  => impossible
-weight =  8.0   "strong rule"      flight arrives after first activity      => almost always wrong
-weight =  2.0   "soft preference"  activity far from the day's other stops  => probably misplaced
-weight =  0.4   "weak hint"        DDG returned one reputable titled match  => mild support
+strength = infinite   a law of reality     a venue cannot be visited while it is closed
+strength = high        a near-certain rule  a flight that lands after the first activity is wrong
+strength = medium      a soft preference    an activity far from the day's other stops is likely misplaced
+strength = low         a gentle hint        one good web result slightly supports that a place is real
 ```
 
-Exact solvers (Datalog, Simple Temporal Networks, LTLf→DFA, SMT) are simply the *fast path
-for the infinite-weight fragment*. Probabilistic inference (Markov Logic / PGM) handles the
-finite-weight remainder. Markov Decision Processes sit on top and decide **what to spend the
-next verification second on** and **how to repair** what fails. Exact and probabilistic
-methods compose instead of competing, because they are two solvers for one knowledge base.
+If you write all of them in one place, each with a strength, you get a single **weighted
+rule-book over the Trip Knowledge Graph**. The infinite-strength rules are plain logic and
+can be checked by fast, exact tools. The finite-strength rules are checked by probability.
+The two are no longer rival techniques — they are two ends of one dial. This is exactly what
+a **Markov Logic Network** is: logic rules plus strengths, which together describe a
+**probabilistic graphical model** (a network of linked likelihoods). Our final trust score
+for each item is simply that item's likelihood of being trustworthy in this rule-book.
 
-The rest of this document builds that knowledge base from the ground up.
+## 6. The checkers, in plain language (then by their proper name)
 
-## 3. The substrate: the Trip Knowledge Graph (TKG)
+Each checker turns part of the rule-book into a verdict, and — crucially — each explains
+itself, so a failure becomes a sentence a traveller understands instead of "AI-generated".
 
-Everything operates on one typed, attributed **property graph** built per search, before any
-verifier runs.
+**a. "Is this thing real and in the right place?" — grounding and relevance.**
+Every item is matched to a real place in our database. If an activity cannot be matched, or
+sits in a different city from the destination, it is flagged. This is the classic
+hallucination catch — the right-sounding name in the wrong city. Technically: resolve each
+item to a place node, use a **Union-Find** structure to ask "is it in the destination's
+region?" in near-constant time, and rank how related an item is to the trip with
+**Personalized PageRank** (the algorithm that ranks web pages, pointed at the trip instead).
 
-**Nodes** (typed, attributed): `Traveller`, `Destination`, `City`, `Neighbourhood`, `POI`,
-`FlightLeg`, `Hotel`, `Activity`, `Place`, `Event`, `Day`, `Slot`, `SIMPlan`, `VisaRule`.
-Each carries attributes (coords, price, opening hours, category, dates, cabin, …) and a
-provenance tag (`model`, `crawler`, `serpapi`, `ddg`, `static`).
+**b. "Does the day physically work?" — time and travel.**
+A day has a shape in time: you land, you transfer, a place is open only certain hours, one
+stop follows another with travel time in between. Write each of these as a simple
+"A must be at least N minutes before B" rule and the whole day becomes a small network of
+time constraints. A fast classic algorithm (**Bellman-Ford**, which finds negative cycles in
+a graph) decides whether the day is possible at all, and if not, it hands back the exact
+loop of rules that clash — "you arrive 17:40, the museum shuts 17:00". The proper name is a
+**Simple Temporal Network**; adding the fact that flights and opening times can slip within
+bounds makes it a **Simple Temporal Network with Uncertainty**, and checking it survives the
+worst case is called **dynamic controllability** — i.e. "does this plan still work if things
+run late?"
 
-**Edges** (typed relations): `located_in`, `same_category`, `reachable_within(t)`,
-`scheduled_at(day,slot)`, `precedes`, `requires_visa`, `costs`, `confirmed_by(source)`,
-`derived_from`.
+**c. "Do the trip's rules hold?" — logical rules.**
+Some truths are plain if-then rules: a visa needs so many days' lead time before departure; a
+child-only activity does not suit this traveller; an event's date must fall inside the trip.
+These are checked by a tiny rule engine (**Datalog**, a decades-old, provably terminating
+logic language) that also produces the chain of reasoning behind each verdict, for free.
 
-The graph reuses data we already hold: the place graph (`places`, `features`, `admin1`,
-GeoNames ids), the itinerary slots (`services/carbon_daily.py`, `utils/schedule.js`), the
-request (`TravelSearchRequest`: budget, travellers, nationality, dates, interests).
+**d. "Is the overall plan well-formed?" — structure.**
+A finished plan has a shape: a "ready" trip must have a flight; no two activities may overlap;
+every must-see place must actually appear. These "always / never / eventually" rules over the
+sequence of days are **temporal logic over a finite trace**, which converts into a simple
+**state machine** (a **deterministic finite automaton**) that reads the plan day by day and
+rejects it at the exact step something breaks.
 
-### Fundamental data structures under the TKG
+**e. "The catch-all prover." — satisfiability modulo theories.**
+Anything left over — awkward budget arithmetic with per-traveller scaling and conditional
+discounts, mixed number-and-yes/no constraints — goes to a general mathematical solver
+(**z3**, an **SMT solver**: "satisfiability modulo theories"). It runs offline, needs no
+network, and when something cannot hold it returns the smallest set of clashing rules — again,
+a ready-made explanation.
 
-| Concern | Structure | Why / complexity |
+**f. Real-time existence checks — the web.**
+None of the above can confirm a hotel *exists*; only the outside world can. We already do this
+with keyless **DuckDuckGo** search as the primary verifier (paid search only as a fallback),
+cross-checked by links and reference tables. The formal checkers handle consistency; the web
+checker handles existence. They are complementary, never a substitute for each other.
+
+## 7. Combining the verdicts into one honest score
+
+We now have several opinions about each item: is it real, does it fit the day, does it obey
+the rules, did the web confirm it. These must become one number the traveller sees.
+
+Simple averaging is wrong, because it blurs two very different situations: "we have no
+evidence yet" and "our sources disagree". So we combine the verdicts on a shared network of
+likelihoods (a **factor graph**, solved by **belief propagation** — each item's trust is
+nudged up or down by its neighbours' trust, so a disproved flight correctly drags down the
+day built on it). When only two or three sources have spoken, we use a lighter method built
+for exactly the "unknown versus conflicting" distinction (**Dempster-Shafer** evidence
+theory, with a conflict-aware combination rule).
+
+The output keeps the same shape the app already shows — a confidence from 0 to 1 and a short
+label — but it becomes a real, explainable likelihood instead of a hand-tuned fraction, and it
+distinguishes "not yet checked", "confirmed", "estimated" and "sources disagree".
+
+## 8. Deciding what to check, and how to fix it — the smart control layer
+
+Two decisions are not about *what is true* but about *what to do next*. Both are naturally
+framed as a **Markov Decision Process** — the mathematics of choosing actions, under
+uncertainty and a budget, to get the best expected outcome:
+
+- **What to verify next.** We have seconds and a limited web-search budget but dozens of
+  claims. Instead of checking round-robin, treat each claim as competing for the next check
+  and spend it where it most reduces doubt per second (a "restless bandit" rule, the
+  **Whittle index**). This is the principled answer to spending the web-search budget well.
+- **How to repair.** The existing stress-test-and-revise loop becomes a guided search over
+  small edits (swap, move, drop a stop), each scored by the trust network, keeping the plan
+  that clears the proven conflicts with the least disruption. The Checker's exact
+  counterexample becomes the "must fix this" instruction; the trust score is what the search
+  tries to maximise. This is the long-standing idea of **counterexample-guided repair**.
+
+Where do **Markov chains** fit — your mention of "fields" and chains? Two honest places.
+First, the belief-propagation network above is a **Markov random field** (a Markov chain's
+graph-shaped cousin): each item's trust depends only on its neighbours in the graph. Second,
+the "how late might things run" robustness check is a short Markov process over possible
+delays. We use them where they earn their place, not as decoration.
+
+## 9. How this directly cures the two weaknesses
+
+Tying it back to Section 1, concretely:
+
+- **Against non-determinism:** the Checker is a pure function of the plan. Given the same
+  plan it returns the same verdicts and the same trust scores, every single time. The
+  agents may phrase things differently run to run, but the trust layer the traveller relies
+  on is stable and reproducible.
+- **Against hallucination:** a hallucinated item almost always breaks *something checkable* —
+  it is in the wrong city (grounding fails), it cannot fit the day (the time network fails),
+  it breaks a rule (the logic engine fails), or no source confirms it (the web check fails).
+  The plan is then repaired before the traveller ever sees it, and whatever cannot be
+  confirmed is labelled honestly rather than presented as fact.
+
+## 10. Self-critical review: what this does *not* do, and the risks
+
+This matters as much as the design, so it is stated plainly:
+
+- **Consistency is not truth.** The formal checkers can prove a plan is *self-consistent and
+  rule-abiding*; they cannot prove a hotel *exists* or a price is *current*. Only an external
+  source can. The engine must never promote a merely-consistent claim to "Verified" — that
+  would be a confident lie, the very thing we are fighting. Consistency can *refute* or
+  *support*, never *confirm existence*.
+- **Garbage rules, garbage verdicts.** The soft-rule strengths must be learned from real
+  outcomes or set conservatively; a badly chosen strength quietly biases trust. Until we have
+  learned them from telemetry, we keep soft rules few and modest and let the hard,
+  infinite-strength rules dominate.
+- **It can be slow if we are careless.** The general solver and the belief network are the
+  only steps that can blow the time budget. They stay behind an anytime cut-off (return the
+  best answer so far when the clock runs out) and the existing `ITEM_VERIFICATION_ENABLED`
+  kill switch. The cheap checks (grounding, time network, rules) run first and almost always
+  finish.
+- **False confidence is worse than no badge.** A wrong "Verified" is more damaging than an
+  honest "not checked". When the checkers and the web disagree, we show "sources disagree",
+  not a number that hides the doubt.
+- **It adds real complexity.** This is why the roadmap is strictly incremental: each phase is
+  useful alone, and we do not build the probabilistic fusion before there are several real
+  signals worth fusing.
+- **The agents are still essential.** None of this replaces the reasoning agents; it disciplines
+  them. The creativity, taste and language that make a plan feel human come from the fleet.
+  The Checker only makes that output trustworthy.
+
+## 11. The data structures underneath (for implementers)
+
+| Concern | Structure | Why / cost |
 |---|---|---|
-| Graph storage | CSR adjacency | cache-friendly, cheap to hash |
-| Grounding / region membership | Union-Find (DSU) | "is this in the destination's component?" in O(α(n)) |
-| Slot overlap, opening-hours containment | Interval tree | O(log n + k) vs O(n²) pairwise |
-| Entity resolution across sources | MinHash + LSH | robust near-duplicate match, tolerant of spelling/accents |
-| "closed / cancelled / sold out" scan | Aho-Corasick automaton | all patterns in one O(n+m+z) pass over snippets |
-| Skip unchanged sub-plans | Merkle-DAG of the TKG | content-hash subgraphs; re-verify only what changed |
+| The shared picture | property graph (compact adjacency) | cache-friendly, cheap to hash |
+| "In the destination's region?" | Union-Find (disjoint sets) | near-constant time |
+| Slot overlap, opening-hours fit | interval tree | O(log n + k), not O(n²) |
+| Matching the same place across sources | MinHash + locality-sensitive hashing | robust to spelling/accents |
+| Scanning for "closed / cancelled" wording | Aho-Corasick automaton | all patterns in one pass |
+| Skipping unchanged sub-plans | Merkle-style content hashing | re-check only what changed |
 
-## 4. Representation layer — Markov Logic over the TKG
+## 12. Cost and time budget
 
-A **Markov Logic Network (MLN)** is the keystone: a set of first-order formulas, each with a
-real weight. Grounding the formulas over the TKG's entities yields a **Markov Random Field**
-(a probabilistic graphical model) whose random variables are the truth of each claim and
-whose potentials are `exp(weight)` for every satisfied ground clause. The probability of a
-world (an assignment of "trustworthy / not" to every claim) is
-
-```
-P(world) ∝ exp( Σ_i  w_i · n_i(world) )
-```
-
-where `n_i` counts satisfied groundings of formula `i`. This is exactly "FOL + PGM" in one
-formalism (Richardson & Domingos, 2006), and it is where the user's **first-order /
-constraint logic** and **probabilistic graphical models** fuse.
-
-A few illustrative clauses (hard = `.`, soft = a weight):
-
-```
-# Hard laws (weight = +inf): violating them makes a world impossible
-Slot(s,a) ∧ Closed(venue(a), day(s)) ⇒ ⊥ .
-CheckIn(h) ≤ FirstUse(h) .
-VisaLeadDays(nat,dest) ≤ DaysUntil(departure) .
-Σ_x Cost(x)·travellers ≤ Budget .
-
-# Soft rules (finite weight, learned from telemetry)
-8.0  ArrivesAfter(flight, firstActivity(day1)) ⇒ Untrustworthy(day1Plan)
-3.0  ¬PathTo(a, destSubgraph) ⇒ Untrustworthy(a)          # relevance / grounding
-2.5  ReputableMatch(a, ddgResult) ⇒ Trustworthy(a)        # existence evidence
-1.5  SameNeighbourhood(a, b) ∧ Adjacent(slot(a),slot(b)) ⇒ Trustworthy(scheduleOf(day))
-0.4  ModelOnlySource(a) ⇒ Untrustworthy(a)
-```
-
-Per-claim **confidence = the marginal probability** of `Trustworthy(claim)` in the ground
-MRF. The feature's existing `confidence` float (0.00–1.00) is unchanged in shape — it simply
-becomes a real posterior instead of a clamped fraction. The **explanation** is the set of
-max-weight clauses left unsatisfied in the MAP world — a far better popover than
-"AI-generated".
-
-## 5. Exact solvers for the hard fragment
-
-The infinite-weight clauses form a logical core that must never be violated. Solving it with
-general MLN inference would be wasteful — each sub-theory has a specialised, fast, *exact*
-algorithm that also yields the minimal explanation.
-
-### 5.1 Datalog — rule inference and grounding
-
-Domain rules that are pure implication (visa lead time, child-age suitability, accessibility
-needs, "event date ∉ trip window") are **Horn clauses**. A bottom-up fixpoint (semi-naïve
-evaluation) with stratified negation derives all consequences in PTIME data complexity, and
-the **derivation tree is the explanation** for free. No solver dependency; a few hundred
-lines. This is the knowledge-graph reasoner.
-
-### 5.2 Simple Temporal Networks — metric time, exactly
-
-The itinerary is a **Simple Temporal Network (STN)**: time-point variables (flight arrival,
-each slot start/end, hotel check-in) connected by **difference constraints**
-(`t_activity − t_arrival ≥ transfer_time`, `slot ⊆ opening_hours`,
-`t_event ∈ [trip_start, trip_end]`, `t_b − t_a ≥ dist(a,b)/speed`). The network is
-**consistent iff its distance graph has no negative cycle** (Dechter–Meiri–Pearl, 1991):
-
-* **Bellman-Ford** decides consistency in O(V·E) and returns a **negative cycle as the
-  minimal counterexample** ("museum closes 17:00; you arrive 17:40 after a 40-min transfer").
-* **Floyd-Warshall** yields the *minimal network* — the tightest feasible [earliest, latest]
-  window for every event — which doubles as "free time left in the day".
-
-This is the single highest-ROI addition: pure, no network, ~40 lines, and it discharges the
-user's whole metric-temporal and budget-ordering wishlist exactly.
-
-### 5.3 Contingency — STN with Uncertainty (STNU)
-
-Flight delays and variable opening times are not ours to choose; "nature" picks them inside a
-bound. Model them as **contingent links** (an STNU) and check **dynamic controllability**
-(Morris, 2014): *does a feasible execution policy survive the worst-case contingency?* A plan
-that is consistent but not dynamically controllable is one that works only if nothing slips —
-exactly the fragile itinerary we want to warn about. (This is also where the MDP view of
-scheduling appears; see §7.3.)
-
-### 5.4 LTLf → DFA — qualitative temporal and well-formedness automata
-
-Properties over the *sequence* of the trip are **linear temporal logic over finite traces
-(LTLf)**, which compiles to a **deterministic finite automaton** (De Giacomo & Vardi, 2013):
-
-```
-F  (visited p)              for every must-include place p   "eventually visited"
-G  ¬(overlap s1 s2)         no two slots overlap
-G  (event → inWindow)       every event date inside the trip window
-G  (ready → hasFlight)      lifecycle: a "ready" trip has a flight
-```
-
-Run the day-by-day trace through the product DFA; a **rejecting prefix is the
-counterexample**. The same automata machinery covers the user's **well-formedness DFA** (the
-`dreaming → planning → ready → on_the_road` lifecycle and structural gaps) — qualitative
-temporal logic and automata are one mechanism.
-
-### 5.5 SMT / z3 — the residual and the umbrella
-
-Whatever is left after the specialised solvers — nonlinear or conditional arithmetic (budget
-with per-traveller scaling and conditional discounts), mixed boolean-over-interval
-constraints — goes to **z3** (pip-installable, pure, offline). SMT is the general backend for
-the hard fragment and, crucially, returns an **UNSAT core**: the minimal set of clauses that
-cannot hold together, i.e. the explanation. STN/Datalog/DFA are the fast paths; z3 is the
-catch-all with the same explanatory output.
-
-## 6. Probabilistic inference for the soft fragment
-
-With the hard core proved, the finite-weight clauses are ground into the MRF and we compute
-per-claim marginals.
-
-* **Inference:** loopy **belief propagation** on the factor graph for the common case;
-  **Gibbs sampling** (MC-SAT) when factors are tight; **MAP** via MaxWalkSAT or an ILP when
-  we only need the single most-likely world plus its violated clauses (the explanation).
-* **Evidence flows along edges.** A refuted flight drags down everything `derived_from` it;
-  a hotel's trust lifts the activities scheduled around it. Independence assumptions — the
-  flaw in today's per-section scoring — are gone.
-* **Relevance as soft evidence — Personalized PageRank.** Seed PPR on the destination and the
-  traveller's interest nodes; the stationary mass on each item node is a principled relevance
-  score that *replaces the model's hand-assigned 0–1*. Low mass → the `¬PathTo(destSubgraph)`
-  soft clause fires → lower trust. This is the graph/relevance layer, expressed as weighted
-  evidence rather than a bolt-on filter.
-* **Few-source fusion — Dempster-Shafer as the special case.** When only two or three
-  verifiers have spoken, full MRF inference is overkill; combine their **belief masses** over
-  `{trustworthy, refuted, unknown}` with a **conflict-aware rule (Yager / Dubois-Prade**, not
-  naïve Dempster, to avoid the Zadeh high-conflict pathology). DS's explicit *unknown* mass is
-  precisely the `unverified`-vs-`conflict` distinction the current engine loses.
-
-## 7. Control layer — Markov Decision Processes
-
-PGM/MLN answer "how much do we trust each claim *given the evidence we have*." MDPs answer the
-two **decision** questions that evidence does not: which evidence to gather next, and how to
-fix what breaks.
-
-### 7.1 Verification as active sensing — a budgeted MDP / restless bandit
-
-We have ~20 s and a finite DDG/SerpAPI budget, and dozens of claims. Round-robin is wasteful.
-Frame it as an MDP:
-
-* **State** — the current MRF marginals (our belief) plus remaining time/API budget.
-* **Actions** — "run DDG on item i", "fetch item i's page", "run the AI cross-check",
-  "run the STN".
-* **Reward** — expected **information gain** about `Trustworthy` (entropy reduction) minus the
-  action's cost (latency, API units).
-
-Each claim is an arm whose belief-state evolves as we probe it — a **restless multi-armed
-bandit**. The **Whittle index** gives a near-optimal, cheap-to-compute priority: spend the
-next query on the claim where it buys the most trust per second. This is the principled answer
-to the earlier "DDG budget blow-up" worry — queries go where they move trust most, not
-uniformly. A greedy **value-of-information** policy is the shippable approximation.
-
-### 7.2 Plan repair as an MDP — MCTS guided by the trust posterior
-
-The existing adversarial itinerary loop (`services/itinerary_optimization.py`,
-`stress_test` → `must_fix` → revise) *is* an MDP:
-
-* **State** — the current plan. **Actions** — edits (swap, move, drop, re-time).
-* **Transition** — re-schedule (the STN recomputes the minimal network).
-* **Reward** — Σ trust marginals − hard-violation penalties − carbon.
-
-Replace the prompt-only revise step with **Monte-Carlo Tree Search over edits**, evaluating
-leaves with the MRF trust marginal and the STN feasibility. This is counterexample-guided
-repair (CEGAR): the STN negative cycle / UNSAT core / rejecting DFA prefix becomes the
-`must_fix` constraint the search must satisfy, and the trust posterior is the value function
-it maximises — AlphaZero-style plan repair, grounded in the verifier's own gradient.
-
-### 7.3 Scheduling under uncertainty — the STNU link
-
-Dynamic controllability (§5.3) is itself an MDP: "nature" chooses contingent durations within
-bounds and we choose execution times to keep the plan feasible. DC = "a winning policy
-exists." So the robustness check and the control layer share one formalism.
-
-## 8. Learning and calibration
-
-The soft-clause weights should not be guessed. We already emit telemetry; log
-**predicted-vs-observed** outcomes (did a "verified" venue turn out open? did a fare hold?)
-and fit the MLN weights by **maximum-likelihood / online gradient** (contrastive divergence).
-Calibrate the final marginal to a true probability with **isotonic regression** (monotone,
-non-parametric) so "0.8" means "right about 80% of the time". The engine self-improves without
-any heavy ML dependency, and verifier reliability is learned rather than assumed.
-
-## 9. Explanations — every solver yields its own "why"
-
-The popover stops saying "AI-generated" and starts saying what is wrong, because every layer
-emits a native explanation:
-
-| Layer | Explanation artifact |
-|---|---|
-| Datalog | derivation tree |
-| STN | negative cycle (the conflicting constraints) |
-| STNU | the contingency that breaks the schedule |
-| LTLf/DFA | the rejecting trace prefix |
-| SMT | the UNSAT core |
-| MLN/MAP | the violated max-weight clauses |
-
-All normalise to one small structure: `{claim, verdict, because:[reasons], confidence}`.
-
-## 10. Systems integration
-
-* **Streaming / incremental.** Sections arrive over SSE, so maintain the TKG incrementally
-  and re-solve only the affected sub-network (incremental Bellman-Ford, incremental
-  path-consistency). The checker is online, matching the orchestrator instead of fighting it.
-* **Anytime / budget-bounded.** The cascade is monotone and ordered cheapest-first
-  (DSU grounding → interval overlaps → Datalog → STN → DFA → SMT residual → MRF marginals).
-  Return the best posterior reached when the clock runs out; never block the stream.
-* **Memoisation.** The Merkle-DAG root of each subgraph keys a cache; an unchanged sub-plan
-  across a re-plan skips re-verification entirely — the same build-inputs hashing the deploy
-  pipeline already uses.
-* **Honesty invariants (unchanged and non-negotiable).** Never label a claim `verified`
-  without real external evidence; a hard-constraint violation can *refute* but existence
-  still needs a source. `verify_section` stays pure (no network, no LLM, never an `error`
-  key); the network-touching work stays in the background item-verifier behind
-  `ITEM_VERIFICATION_ENABLED`.
-* **Parity.** Confidence and explanation are computed server-side and streamed; web
-  (`VerificationBadge`) and Android (`SectionRegistry`/`VerificationChip`) render what the
-  backend sends, so every improvement reaches both clients with no client logic.
-
-## 11. Complexity and budget
-
-| Stage | Algorithm | Complexity | Typical budget |
+| Step | Method | Cost | Typical time |
 |---|---|---|---|
-| Grounding | Union-Find | O(α(n)) | < 1 ms |
-| Slot/hours overlap | Interval tree | O(n log n) | < 1 ms |
-| Rule inference | Datalog fixpoint | PTIME (data) | few ms |
-| Metric temporal | Bellman-Ford STN | O(V·E) | few ms |
-| Minimal network | Floyd-Warshall | O(V³) | V small (slots/day) |
-| Qualitative temporal | LTLf → DFA run | O(trace length × DFA size) | ms |
-| Relevance | Personalized PageRank | O(iters · E) | ms |
-| Residual arithmetic | z3 (difference logic) | PTIME fragment | 10s–100s ms |
-| Soft fusion | loopy BP on MRF | O(iters · factors) | 10s ms |
+| Grounding | Union-Find | near-constant | < 1 ms |
+| Slot / hours overlap | interval tree | O(n log n) | < 1 ms |
+| Trip rules | Datalog fixpoint | polynomial | few ms |
+| Time feasibility | Bellman-Ford network | O(V·E) | few ms |
+| Tightest schedule | Floyd-Warshall | O(V³), few slots | few ms |
+| Structure | finite-trace automaton | O(trace length × machine size) | ms |
+| Relevance | Personalized PageRank | O(iterations × edges) | ms |
+| Leftover arithmetic | z3 solver | polynomial fragment | tens–hundreds ms |
+| Combining verdicts | belief propagation | O(iterations × factors) | tens ms |
 
-Every stage before SMT is sub-10 ms, so the anytime cascade almost always reaches the MRF
-marginal inside the existing verification budget; SMT runs only on the residual.
-
-## 12. Worked example
-
-Plan: Tokyo, Day 1 — 16:40 teamLab Planets (closes 17:00 some days), then 17:30 a Kyoto
-temple the model mislabelled as Tokyo; the inbound flight lands 15:50 at Narita.
-
-1. **Grounding (DSU):** the Kyoto temple resolves to a GeoNames node outside Tokyo's
-   component → `¬PathTo(destSubgraph)` → relevance clause fires.
-2. **STN (Bellman-Ford):** Narita 15:50 + 90 min transfer ⇒ earliest teamLab 17:20 > 17:00
-   close → negative cycle. Also 17:30 Kyoto is physically unreachable from Tokyo → second
-   negative cycle.
-3. **DFA (LTLf):** `G ¬overlap` holds, but `F visited(must_include)` fails if teamLab is now
-   infeasible.
-4. **MRF:** the two hard violations refute the day-1 schedule; the soft relevance clause and
-   `ModelOnlySource` pull the Kyoto temple's marginal low; teamLab (confirmed by DDG + crawler
-   hours) stays high as an *entity* but its *scheduling* is refuted.
-5. **Repair MDP (MCTS):** cheapest edit that clears both negative cycles — drop the Kyoto
-   temple, move teamLab to a day it opens late — becomes the `must_fix` fed to the itinerary
-   agent.
-6. **Explanation:** "Removed a Kyoto site from a Tokyo day; moved teamLab Planets to Day 2 —
-   on Day 1 you'd arrive after it closes."
+Every step before the general solver is a few milliseconds, so the checker almost always
+finishes inside the existing verification budget; the solver runs only on the leftover.
 
 ## 13. Phased roadmap
 
-| Phase | Deliverable | Depends on | Ships value alone? |
+| Phase | Deliverable | Needs | Ships value alone? |
 |---|---|---|---|
-| 1 | STN temporal-consistency engine (`services/consistency.py`, Bellman-Ford, pure, tested); feed verdicts into `confidence` and the stress-test `must_fix` loop | none | yes — the sharpest signal, no network |
-| 2 | TKG builder + DSU grounding + PPR relevance (reuse the place graph) | 1 | yes — kills "right name, wrong city" |
-| 3 | Datalog rule layer (visa lead, accessibility, child-age, event window) + LTLf/DFA well-formedness | 2 | yes — explainable rule checks |
-| 4 | Replace ad-hoc confidence with the MRF/MLN factor graph; DS fast-path for few sources | 1–3 | yes — honest, calibrated confidence |
-| 5 | MDP control: Whittle-index verification scheduler; MCTS plan-repair | 4 | yes — principled budget + repair |
-| 6 | Weight learning + isotonic calibration from telemetry | 4–5 | yes — self-improving |
+| 1 | Time-feasibility engine (`services/consistency.py`, Bellman-Ford, pure, tested); feed verdicts into the confidence score and the stress-test "must fix" loop | — | yes — the sharpest catch, no network |
+| 2 | Build the Trip Knowledge Graph + grounding + relevance (reuse the place database) | 1 | yes — kills "right name, wrong city" |
+| 3 | Trip-rule engine (visa lead time, accessibility, child-age, event window) + structure checks | 2 | yes — explainable rule checks |
+| 4 | Replace the hand-tuned confidence with the weighted rule-book (Markov Logic / belief network); light evidence-fusion fast path | 1–3 | yes — honest, calibrated score |
+| 5 | Smart control: budget-aware "what to verify next"; guided plan repair | 4 | yes — principled budget + repair |
+| 6 | Learn the soft-rule strengths and calibrate the score from telemetry | 4–5 | yes — self-improving |
 
-Build **Phase 1 first**: it is self-contained, needs no dependency or network, produces the
-most convincing "Verified / here's the exact conflict" signal, and plugs straight into both
-the confidence score and the existing adversarial optimiser.
+Build **Phase 1 first**: it is self-contained, needs no new dependency or network, produces
+the most convincing "here is the exact conflict" signal, and plugs straight into the existing
+adversarial loop.
 
-## 14. Honest risks and non-goals
+## 14. A worked example
 
-* **Over-engineering.** PPR, MLN inference and MDP control earn their keep only once there are
-  several real signals to fuse; until then the exact solvers alone are the win. The roadmap is
-  ordered so we never build fusion before there is something to fuse.
-* **Weight provenance.** Soft weights must be learned or conservatively hand-set; a wrong
-  weight silently biases trust. Until telemetry is plumbed, keep soft clauses few and their
-  weights modest, and let the hard core dominate.
-* **Latency.** SMT and loopy BP are the only stages that can blow the budget; both stay behind
-  the anytime cut-off and the `ITEM_VERIFICATION_ENABLED` kill switch.
-* **Not a fact oracle.** Consistency and relevance are provable offline; **existence is not**.
-  The engine must never upgrade a logically-consistent claim to `verified` without an external
-  source. Consistency can only ever *refute* or *support*, never *confirm existence*.
+Plan: Tokyo, Day 1 — 16:40 teamLab Planets (closes 17:00 some days), then 17:30 a temple the
+agent mislabelled as Tokyo but which is actually in Kyoto; the inbound flight lands 15:50.
 
-## 15. Glossary
+1. **Grounding:** the temple resolves to a place outside Tokyo's region → flagged as
+   "wrong city".
+2. **Time network:** land 15:50 + 90-minute transfer means earliest arrival 17:20, after the
+   17:00 close → the checker returns that exact clash. The 17:30 Kyoto stop is unreachable from
+   Tokyo → a second clash.
+3. **Structure:** a must-see place can no longer be fit → flagged.
+4. **Combining:** the two hard clashes refute Day 1's schedule; the wrong-city temple's trust
+   drops; teamLab stays trusted as a *place* (the web confirms it) but its *scheduling* is
+   refuted.
+5. **Repair:** the smallest fix that clears both clashes — drop the Kyoto temple, move teamLab
+   to a day it opens late — is handed to the itinerary agent.
+6. **What the traveller sees:** "Moved teamLab Planets to Day 2 and removed a Kyoto site from a
+   Tokyo day — on Day 1 you'd have arrived after it closed."
 
-* **TKG** — Trip Knowledge Graph; the per-search property graph everything runs on.
-* **MLN** — Markov Logic Network; weighted first-order logic, grounds to an MRF.
-* **MRF / PGM** — Markov Random Field / probabilistic graphical model; the factor graph whose
-  marginals are our confidences.
-* **MDP** — Markov Decision Process; the control view (what to verify, how to repair).
-* **STN / STNU** — Simple Temporal Network (with Uncertainty); metric-time consistency and
-  robustness.
-* **LTLf** — linear temporal logic over finite traces; compiles to a DFA.
-* **SMT** — satisfiability modulo theories (z3); the residual exact backend, emits UNSAT cores.
-* **DSU** — disjoint-set union (Union-Find).
-* **PPR** — Personalized PageRank; graph relevance.
-* **CEGAR** — counterexample-guided abstraction refinement; the verify→repair loop.
-* **VoI / Whittle index** — value of information / the restless-bandit priority for scheduling
-  verification under budget.
+## 15. Glossary (plain meaning first)
+
+- **Neuro-symbolic** — pairing neural-network agents (the guesser) with a logic-and-math
+  checker (the verifier).
+- **Trip Knowledge Graph** — one structured picture of the trip: things joined by their
+  relationships.
+- **Grounding** — matching a plan item to a real, known place.
+- **Simple Temporal Network** — a day written as "A must be N minutes before B" rules; checked
+  for whether it is possible at all.
+- **Datalog** — a small, always-terminating logic language for if-then rules.
+- **Finite-trace temporal logic / automaton** — "always / never / eventually" rules over the
+  sequence of days, checked by a simple state machine.
+- **SMT solver (z3)** — a general offline math/logic prover that also explains what clashes.
+- **Markov Logic Network** — rules plus strengths; the "hard rule = infinite-strength soft
+  rule" idea.
+- **Probabilistic graphical model / factor graph / Markov random field** — a network of linked
+  likelihoods whose answers are our trust scores.
+- **Belief propagation** — how trust flows between linked items in that network.
+- **Dempster-Shafer theory** — a way to combine few sources that keeps "unknown" separate from
+  "conflicting".
+- **Markov Decision Process** — the math of choosing the next action under uncertainty and a
+  budget (used for "what to check next" and "how to repair").
+- **Personalized PageRank** — a relevance ranking over the graph.
+- **Union-Find** — a structure that answers "are these in the same group?" fast.
 
 ## 16. References
 
 * Richardson & Domingos, *Markov Logic Networks*, Machine Learning, 2006.
 * Dechter, Meiri & Pearl, *Temporal Constraint Networks*, Artificial Intelligence, 1991.
-* Morris, *Dynamic Controllability of STNUs*, 2014.
+* Morris, *Dynamic Controllability of Temporal Networks with Uncertainty*, 2014.
 * De Giacomo & Vardi, *Linear Temporal Logic on Finite Traces*, IJCAI 2013.
-* Shafer, *A Mathematical Theory of Evidence*, 1976; Yager, *On the Dempster-Shafer framework
-  and new combination rules*, 1987.
+* Shafer, *A Mathematical Theory of Evidence*, 1976; Yager, *combination rules*, 1987.
 * Whittle, *Restless bandits*, Journal of Applied Probability, 1988.
 * de Moura & Bjørner, *Z3: An Efficient SMT Solver*, TACAS 2008.
 
 ## See also
 
+* [Verification Badges](Verification-Badges.md) — the per-item "Verified / Official" chips shipped today.
 * [Architecture](Architecture.md) — the three-phase orchestrator this plugs into.
-* [Agent System](Agent-System.md) — the specialists whose output is verified.
+* [Agent System](Agent-System.md) — the agent fleet whose output is verified.
 * [Carbon Footprint](Carbon-Footprint.md) — a sibling pure, deterministic engine.
