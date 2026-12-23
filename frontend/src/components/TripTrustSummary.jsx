@@ -23,7 +23,8 @@ export default function TripTrustSummary({ selections, sections = null, plain = 
 
   const pct = Math.round((trust.confirmed / trust.total) * 100)
   const officialFacts = trust.officialFacts || {}
-  const anyOfficial = officialFacts.visa || officialFacts.emergency || officialFacts.forex
+  // The sentence names both, so both must be official
+  const visaAndEmergency = officialFacts.visa && officialFacts.emergency
 
   return (
     <section className="border border-gray-200 rounded-xl p-3" aria-labelledby="trust-summary-heading" data-tid="plan.trust">
@@ -46,7 +47,7 @@ export default function TripTrustSummary({ selections, sections = null, plain = 
             <Zap size={11} className="shrink-0" aria-hidden="true" /> {t('trust.live', { count: trust.live })}
           </li>
         )}
-        {anyOfficial && (
+        {visaAndEmergency && (
           <li className="flex items-center gap-1.5 text-[11px] text-teal-700">
             <Landmark size={11} className="shrink-0" aria-hidden="true" /> {t('trust.officialFacts')}
           </li>

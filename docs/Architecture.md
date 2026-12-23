@@ -118,7 +118,7 @@ Both `/api/search` and `/api/chat` go through `core/sse.guarded_stream`:
 
 ## Source verification
 
-Every non-error section streamed by `/api/search`, and the responses of `/api/{flights,hotels,activities}/filtered`, carry `data.verification`: `{level, label, summary, checks[], items_verified, items_total, pending}`. `backend/app/services/verification.py` computes it from evidence the pipeline already holds: live SerpAPI fares, link checks from enrichment, crawl provenance, Open-Meteo provenance, and comparisons with the static visa and emergency tables. It makes no network or LLM calls. The levels are `verified` ("Verified"), `partial` ("Partly verified"), `unverified` ("AI-generated") and `conflict` ("Check details"). See [Agent System](Agent-System.md#source-verification) for the per-section rules. Chat does not use verification.
+Every non-error section streamed by `/api/search`, and the responses of `/api/{flights,hotels,activities}/filtered`, carry `data.verification`: `{level, label, summary, checks[], items_verified, items_total, pending}`. `backend/app/services/verification.py` computes it from evidence the pipeline already holds: live SerpAPI fares, link checks from enrichment, crawl provenance, Open-Meteo provenance, and comparisons with the static visa and emergency tables. It makes no network or LLM calls. The levels are `verified` ("Verified"), `partial` ("Partly verified"), `unverified` ("Not confirmed") and `conflict` ("Sources disagree"). Only `verified` shows a header chip, and it needs two different websites or the authority's own record. See [Agent System](Agent-System.md#source-verification) for the per-section rules. Chat does not use verification.
 
 ---
 

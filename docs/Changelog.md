@@ -4,6 +4,18 @@ Changes since the project started on 2026-05-17. From 2026-08-30 on, every chang
 
 ---
 
+## 2026-12-23: honest verification labels
+
+- "Verified" now needs two different websites, or the responsible authority's own dated record ("Official"). AI checks and our own reference tables never count.
+- SIM, tips, getting around, hotels, walking tours, weather, place facts and live fares no longer say "Verified": each rests on one source or on AI text.
+- Saved trips are re-judged by the same rule. No badge was added, and the confidence number is gone.
+- My Plan and the printed plan count only truly verified items, and name official visa and emergency info only when both are official.
+- Visa and emergency facts keep "Official" after the background checks finish.
+
+Reference: [Verification Badges](Verification-Badges.md).
+
+---
+
 ## 2026-12-23: verified badges (positive-only per-item chips, Official tier, trip trust summary)
 
 Reference: [Verification Badges](Verification-Badges.md). Everything is additive and backward-compatible across the independent SPA/backend deploy; web + backend only, **Android parity pending** (tracked in [Feature Parity](Feature-Parity.md)).

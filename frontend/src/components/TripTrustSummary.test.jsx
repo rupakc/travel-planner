@@ -8,6 +8,9 @@ import TripTrustSummary from './TripTrustSummary'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
+const TWO_SITES = { status: 'verified', verifiers: [{ id: 'link', status: 'pass' }, { id: 'web_search', status: 'pass' }] }
+const OFFICIAL = { verification: { authority: 'official', rules: 2 } }
+
 describe('TripTrustSummary', () => {
   let container, root
   const render = (ui) => act(() => root.render(ui))
@@ -34,15 +37,15 @@ describe('TripTrustSummary', () => {
   it('summarises confirmed count, estimates and official facts', () => {
     const selections = {
       flights: [{ live_fare: true }, {}],
-      hotel: { name: 'H', verification: { status: 'verified', verifiers: [] } },
-      activities: [{ name: 'A', verification: { status: 'verified', verifiers: [] } }, { name: 'B' }],
+      hotel: { name: 'H', verification: TWO_SITES },
+      activities: [{ name: 'A', verification: TWO_SITES }, { name: 'B' }],
     }
-    const sections = { visa: { verification: { authority: 'official' } }, emergency_card: { verification: { authority: 'official' } } }
+    const sections = { visa: OFFICIAL, emergency_card: OFFICIAL }
     render(<TripTrustSummary selections={selections} sections={sections} />)
     expect(panel()).not.toBeNull()
     const txt = panel().textContent
-    // confirmed = live flight + verified hotel + verified activity = 3 of 5 total
-    expect(txt).toContain('3 of 5 selected items independently confirmed')
+    // confirmed = verified hotel + verified activity; the live fare has its own line
+    expect(txt).toContain('2 of 5 selected items independently confirmed')
     expect(txt).toContain('official sources')
     // estimates = 1 flight w/o live fare + 1 hotel + 2 activities = 4
     expect(txt).toMatch(/4 prices are estimates/)
@@ -50,8 +53,16 @@ describe('TripTrustSummary', () => {
     expect(txt).toMatch(/1 live price/)
   })
 
+  it('claims official visa and emergency info only when both are official', () => {
+    const selections = { activities: [{ name: 'A' }] }
+    for (const sections of [{ forex: OFFICIAL }, { visa: OFFICIAL }, { emergency_card: OFFICIAL, forex: OFFICIAL }]) {
+      render(<TripTrustSummary selections={selections} sections={sections} />)
+      expect(panel().textContent).not.toContain('official sources')
+    }
+  })
+
   it('omits the guidance note in plain (print) mode', () => {
-    const selections = { activities: [{ name: 'A', verification: { status: 'verified', verifiers: [] } }] }
+    const selections = { activities: [{ name: 'A', verification: TWO_SITES }] }
     render(<TripTrustSummary selections={selections} plain />)
     const note = i18n.t('plan:trust.note')
     expect(panel().textContent).not.toContain(note)

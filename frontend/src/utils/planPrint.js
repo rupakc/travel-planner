@@ -174,7 +174,7 @@ function trustBlock(selections, searchData) {
   const extras = []
   if (trust.live > 0) extras.push(esc(tr('trust.live', { count: trust.live })))
   const of = trust.officialFacts || {}
-  if (of.visa || of.emergency || of.forex) extras.push(esc(tr('trust.officialFacts')))
+  if (of.visa && of.emergency) extras.push(esc(tr('trust.officialFacts')))
   if (trust.estimatedPrices > 0) extras.push(esc(tr('trust.estimates', { count: trust.estimatedPrices })))
   const confirmed = `<p>${esc(tr('trust.confirmed', { confirmed: trust.confirmed, total: trust.total }))}</p>`
   return confirmed + (extras.length ? `<p class="muted">${extras.join(' · ')}</p>` : '')

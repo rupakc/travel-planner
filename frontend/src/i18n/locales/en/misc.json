@@ -16,7 +16,7 @@
     "numberNote": "Checked against official and government sources.",
     "unverifiedNote": "We couldn’t independently confirm this yet — double-check before you book or go.",
     "conflictNote": "Sources disagree about this — check the details before relying on it.",
-    "independentNote": "Each check ran independently; an AI check alone never marks an item verified.",
+    "independentNote": "Verified means at least two different websites confirm it. An AI check never counts.",
     "verifier": {
       "link": "Its own website",
       "web_search": "Independent web search",
@@ -72,8 +72,8 @@
     "level": {
       "verified": "Verified",
       "partial": "Partly verified",
-      "unverified": "AI-generated",
-      "conflict": "Check details"
+      "unverified": "Not confirmed",
+      "conflict": "Sources disagree"
     },
     "checking": "Checking…",
     "checkingAria": "Checking sources",

@@ -1,10 +1,10 @@
 # Verification Architecture — the Trip Knowledge Graph
 
-> **Status: a design, not yet built.** What ships today is the section labeller
+> **Status: step 0a (honest labels) is built; everything after it is a design.** What ships today is the section labeller
 > (`backend/app/services/verification.py`), the background item checks
 > (`backend/app/services/item_verification.py`) and the
 > [badges](Verification-Badges.md) (web and Android).
-> Section 4 describes today's behaviour and its known faults. Everything else is a proposal,
+> Section 4 describes the labels before step 0a and why they had to change. 19.3 says what was built. Everything else is a proposal,
 > built in the order given in the [roadmap](#15-roadmap).
 
 **In one minute.** AI agents write the trip. A separate checker, which uses rules instead of
@@ -86,12 +86,14 @@ A revision is kept only if it is no worse: fewer serious findings, or the same n
 at least as good. Only full searches (`/api/search` and its non-streaming twin) use this loop. Chat
 plans do not, so they are outside this roadmap for now (open decision 4 in section 17).
 
-### 4.2 Known faults in the shipped labels
+### 4.2 Label faults, corrected by step 0a
+
+> **Fixed on web, Android and the backend on 2026-12-23.** The table is kept because it explains the rules in section 5.
 
 These matter more than any new algorithm. They break the constitution's "never invent data" rule or
 weaken what "Verified" means.
 
-| Section | What earns "Verified" today | Why that is too much |
+| Section | What earned "Verified" before | Why that was too much |
 |---|---|---|
 | SIM, tips, getting around | Always, even after AI text replaces the curated text (since PR #295) | The agents never see the curated tables, so nothing supports the label |
 | Currency | Same, when no published rate is attached | Same |
@@ -102,8 +104,8 @@ weaken what "Verified" means.
 | Activities, places, events, flights | Two passing checks, one of them not the AI | The AI check judges **the same search results** the search check used. One web page can produce both passes |
 | My Plan summary | Counts any live fare or any name found online as "independently confirmed" | Repeats the hotel fault across the whole trip |
 
-There is also a fault in the other direction: visa and emergency facts from an official source can
-lose their "Official" badge once the background checks finish, because the marker is not passed on.
+There was also a fault in the other direction: visa and emergency facts from an official source could
+lose their "Official" badge once the background checks finished, because the marker was not passed on.
 
 ### 4.3 Facts the app does and does not have
 
@@ -157,8 +159,9 @@ AI-written".
 
 **What the traveller sees.** Section headers and cards show a chip only for good news: **Verified** or
 **Official** in a header; on a card also a live fare or a listing found online. This is today's rule on web and
-Android, and step 0a keeps it. The other labels are written out where someone looks for detail: the item details,
-the popover and the plan summary. **Sources disagree** on a visa or an emergency number always keeps its visible
+Android, and step 0a keeps it. The other labels are **not badges and are not shown as such**: the owner decided on
+2026-12-23 that no badge is added for them. They live in the data, and the reasons can be read in the item details.
+**Sources disagree** on a visa or an emergency number always keeps its visible
 warning.
 
 Two rules hold everywhere:
@@ -171,8 +174,8 @@ Two rules hold everywhere:
 A problem of fit is not a label. It is a **finding** with a reason: "clashes" when sourced facts
 prove it, "may clash" when an estimate is involved.
 
-Today's screens show a confidence number beside some labels. It is a hand-made score, not a
-probability, so step 0a removes it from the labels. A number returns in step 6b, beside "Verified"
+Screens used to show a confidence number beside some labels. It was a hand-made score, not a
+probability, so step 0a removed it. A number returns in step 6b, beside "Verified"
 only, once it can be measured.
 
 ## 6. One rule-book with a strength dial
@@ -504,7 +507,7 @@ it out.
 
 | Step | What is built | Needs | Traveller gains |
 |---|---|---|---|
-| **0a** | **Correct today's labels** (4.2) to match section 5 | nothing | honest badges |
+| **0a** (built) | **Correct today's labels** (4.2) to match section 5 | nothing | honest badges |
 | **0b** | **Sourced facts:** opening hours and venue positions, each with its source | a chosen, licensed source | hours they can trust |
 | **1** | **Time engine:** arrival and departure, overlaps, estimated travel, spare time | flight dates (part of this step). Opening hours and sourced positions join when 0b is ready | days that cannot work are caught; anything resting on estimates says "may clash" |
 | **2** | Full Trip Knowledge Graph, wrong-city check, wider copy detection | 0b | no more "right name, wrong city" |
@@ -1199,7 +1202,7 @@ same pull request. Line numbers are avoided on purpose.
 
 | Step | State |
 |---|---|
-| 0a | Ready |
+| 0a | Built on 2026-12-23. See "As built" in 19.3 |
 | 1 | Ready. The rules in 1-3 were built and tested in a prototype on 2026-12-23. Until 0b supplies opening hours, serious findings come mainly from live flights |
 | 0b | Blocked on open decision 1. Package 0b-1 produces the evidence for it |
 | 2–6 | Interfaces fixed in 19.6. Write a detailed plan before starting each |
@@ -1249,6 +1252,21 @@ same pull request. Line numbers are avoided on purpose.
 An older client ignores the new fields and shows `level` and the English text.
 
 ### 19.3 Step 0a: honest labels
+
+> **As built (2026-12-23).** The specification below was followed, with these differences. Where they disagree,
+> this list and the code win.
+>
+> - **No new badges or labels on screen.** `labelKey`, the `verification.basis.*` wording and `not_covered` were left
+>   out. `basis` is in the data only.
+> - **`rules: 2` on every section verdict.** Results saved before this change can still say `verified` on one source
+>   or on AI text. Clients show a header chip only when `rules >= 2`.
+> - **Saved items are re-judged by the client.** `utils/evidence.js` (web) and `ItemVerification.isVerified` (Android)
+>   need two different websites in the stored checks before showing Verified, whatever the stored status says.
+> - **Items never show Official.** A page on a government host is one website. Only sections can be Official.
+> - **My Plan** counts only Verified items as "independently confirmed". It says "visa & emergency info from official
+>   sources" only when both are official.
+> - **Flights:** a Verified flight says its price is live only when the fare is live.
+> - **AI text in SIM, tips and getting around has no chip** (open decision 2).
 
 #### 0a-1. Count websites, not checks (items)
 
