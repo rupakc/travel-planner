@@ -1793,39 +1793,39 @@
 <li><strong>Absence is not a negative.</strong> The UI never shows a red or alarming per-item state just because evidence is thin. A calm card with no chip means "nothing to confirm yet", not "bad".</li>
 </ul>
 <h2 id="section-levels-and-the-official-authority">Section levels and the Official authority</h2>
-<p>Every non-error section streamed by <code>/api/search</code> (and the <code>/flights|hotels|activities/filtered</code> routes) carries <code>data.verification</code>, rendered as a chip + popover in the section header by <code>frontend/src/components/VerificationBadge.jsx</code>. The level is one of:</p>
+<p>Every non-error section streamed by <code>/api/search</code> (and the <code>/flights|hotels|activities/filtered</code> routes) carries <code>data.verification</code>, computed by <code>backend/app/services/verification.py</code>. The level is one of:</p>
 <table>
 <thead>
 <tr>
 <th>Level</th>
 <th>Meaning</th>
-<th>Chip</th>
+<th>Header chip</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><code>verified</code></td>
-<td>Independently confirmed (≥ 2 passes incl. one non-AI, no failure)</td>
+<td>Independently confirmed (≥ 2 passes incl. one non-AI, no failure; a list section only when <strong>every</strong> item is verified)</td>
 <td>"Verified"</td>
 </tr>
 <tr>
 <td><code>partial</code></td>
 <td>Some confirmation, not enough for <code>verified</code></td>
-<td>"Partly verified · <confidence>"</td>
+<td>none</td>
 </tr>
 <tr>
 <td><code>unverified</code></td>
 <td>No independent confirmation (AI-written)</td>
-<td>"AI-generated · <confidence>"</td>
+<td>none</td>
 </tr>
 <tr>
 <td><code>conflict</code></td>
 <td>Sources disagree</td>
-<td>"Sources disagree"</td>
+<td>none (visa/emergency keep the inline conflict banner)</td>
 </tr>
 </tbody>
 </table>
-<p>Each payload also carries a <code>confidence</code> (0.0–1.0, 2dp) shown in the header popover, and the header chip shows for <strong>every</strong> level, unverified included (batch-4 #2 and batch-5 #3).</p>
+<p><strong>Positive-only section headers (current rule).</strong> The header chip, rendered by <code>frontend/src/components/VerificationBadge.jsx</code>, shows <strong>only</strong> when a section is <code>verified</code> or carries the Official authority (below). <code>partial</code>, <code>unverified</code> ("AI-generated"), <code>conflict</code> and the transient <code>pending</code> ("Checking…") state show <strong>no header chip at all</strong> — exactly mirroring the per-item chips, so a header stays calm and the absence of a chip never reads as "bad". The <code>confidence</code> score (0.0–1.0, 2dp) is still carried on the payload and shown in the popover of a shown chip. This <strong>supersedes</strong> the batch-4 #2 / batch-5 #3 "the header chip shows for every level, unverified included" behaviour; it is a UI gate only — the backend still computes and streams every level, and nothing about the honest <code>verified</code> bar changed. The one exception is the safety-critical inline <strong>conflict banner</strong> (<code>VerificationConflictBanner</code>) on visa and emergency sections, which still shows so a genuine source disagreement on safety info is never silently hidden.</p>
 <p><strong>New: the Official authority.</strong> When a section's facts come from a government, embassy or tourism-board source — visa and entry rules, emergency numbers, forex — the section verification now also carries an authority marker, and the UI renders a distinct <strong>"Official · as of &lt;date&gt;"</strong> badge in place of the generic "Verified". This is a tier <strong>above</strong> a normal <code>verified</code>: it says the fact is backed by an official publisher with a stated "as of" date, not merely cross-checked. The official facts themselves come from the crawler (see <a href="../Crawler-Data/">Crawler Data</a>); this feature only adds the badge over the evidence already present.</p>
 <h2 id="positive-only-per-item-trust-chips">Positive-only per-item trust chips</h2>
 <p>Per-item verification chips return to the result cards for <strong>flights, hotels, activities, places to see and events</strong>, rendered by <code>frontend/src/components/items/ItemVerifiedBadge.jsx</code>. The chip uses the same visual language as the section badge and opens the same accessible, portalled popover listing every independent verifier (label, pass/fail/note, detail, source). The full verifier breakdown is also available in the item <strong>detail modal</strong>.</p>
@@ -1841,7 +1841,7 @@
 <ul>
 <li><code>partial</code>, <code>unverified</code>, <code>conflict</code>, and <code>pending</code> ("Checking…") items.</li>
 </ul>
-<p><strong>Why suppress the rest.</strong> Most items are <code>unverified</code> simply because they are AI-written suggestions, and <code>partial</code>/<code>pending</code> are transient or thin. Showing a chip for those would put an amber or grey marker on nearly every card and train travellers to ignore it — and, worse, read calm absence as a warning. Suppressing the non-positive states keeps the signal meaningful: a chip means "here is something concrete we confirmed". Trust for the section as a whole is still always visible in the section-header chip (which shows for every level), and the per-item detail modal still carries the full breakdown.</p>
+<p><strong>Why suppress the rest.</strong> Most items are <code>unverified</code> simply because they are AI-written suggestions, and <code>partial</code>/<code>pending</code> are transient or thin. Showing a chip for those would put an amber or grey marker on nearly every card and train travellers to ignore it — and, worse, read calm absence as a warning. Suppressing the non-positive states keeps the signal meaningful: a chip means "here is something concrete we confirmed". The section-header chip follows the same positive-only rule (see above), and the per-item detail modal still carries the full verifier breakdown whatever the status.</p>
 <p>This intentionally <strong>revises the earlier "Batch 4" decision</strong> that the verification chip lives only in the section header and never per line item. That rule now holds only for the non-positive states; positive signals get a per-item chip again. The <code>ItemVerifiedBadge</code> component itself can render any status (it is also reused for emergency-number checks via <code>numberVerification</code>); the positive-only gating lives in the <strong>result cards</strong> that decide whether to mount it.</p>
 <h2 id="trip-level-trust-summary">Trip-level trust summary</h2>
 <p>A compact rollup appears in the <strong>My Plan drawer</strong> and the <strong>print / export view</strong>, rendered by <code>frontend/src/components/TripTrustSummary.jsx</code> and computed entirely client-side by <code>frontend/src/utils/planTrust.js</code>:</p>
