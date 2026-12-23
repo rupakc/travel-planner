@@ -2040,9 +2040,9 @@ You are a flight search specialist...
 <td>verified only when at least 2 of police/ambulance/fire were compared and all matched; any mismatch → conflict</td>
 </tr>
 <tr>
-<td>sim, tips, getting_around, forex (Phase 0 yields)</td>
+<td>sim, tips, getting_around, forex</td>
 <td>curated reference data</td>
-<td>verified</td>
+<td>verified in both phases (forex with a published rate: partial). Known fault: the AI text is not backed by the tables, see <a href="../Verification-Architecture/">Verification Architecture</a> 4.2</td>
 </tr>
 <tr>
 <td>facts</td>
@@ -2050,7 +2050,12 @@ You are a flight search specialist...
 <td>all sourced → verified; some → partial; none → unverified</td>
 </tr>
 <tr>
-<td>everything else (AI yields of the above, itinerary, stress test, packing list, pricing advisor)</td>
+<td>itinerary, stress test, packing list, pricing advisor</td>
+<td>derived from other sections</td>
+<td>no label</td>
+</tr>
+<tr>
+<td>anything else</td>
 <td>none</td>
 <td>unverified</td>
 </tr>
