@@ -697,6 +697,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../Verification-Badges/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Verification Badges
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../Place-Facts/" class="md-nav__link">
         
   
@@ -2049,6 +2077,24 @@
 <td>The section-header verification chip shows for <strong>every</strong> level, unverified included, with the confidence appended ("AI-generated · 0.20") so trust is always visible — batch-5 #3</td>
 <td>✅</td>
 <td>✅</td>
+<td>⏳ Phase 7</td>
+</tr>
+<tr>
+<td>Positive-only per-item trust chip on result cards (flights, hotels, activities, places, events): shown <strong>only</strong> for a genuine positive signal (<code>verified</code>, <code>official</code>, flight <code>live_fare</code>, or <code>link_verified</code>), suppressed for partial/unverified/conflict/pending; full verifier breakdown in the item detail modal — revises batch-4 #2's "section-header only" rule for positive signals (<a href="../Verification-Badges/">Verification Badges</a>)</td>
+<td>✅</td>
+<td>⏳ to mirror</td>
+<td>⏳ Phase 7</td>
+</tr>
+<tr>
+<td>Official source tier: visa, emergency numbers and forex backed by an official publisher render an "Official · as of &lt;date&gt;" badge instead of a generic "Verified" (additive <code>authority</code>/<code>as_of</code> on section verification, <code>official_source</code> verifier id on items; backward-compatible)</td>
+<td>✅</td>
+<td>⏳ to mirror</td>
+<td>⏳ Phase 7</td>
+</tr>
+<tr>
+<td>Trip-level trust summary in the My Plan drawer and print/export view (client-side <code>computePlanTrust</code>, e.g. "9 of 12 selected items independently confirmed · 2 prices are estimates · visa &amp; emergency info from official sources"; no backend change)</td>
+<td>✅</td>
+<td>⏳ to mirror</td>
 <td>⏳ Phase 7</td>
 </tr>
 <tr>

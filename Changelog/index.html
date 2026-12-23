@@ -690,6 +690,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../Verification-Badges/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Verification Badges
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../Place-Facts/" class="md-nav__link">
         
   
@@ -1629,6 +1657,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#2026-12-23-verified-badges-positive-only-per-item-chips-official-tier-trip-trust-summary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2026-12-23: verified badges (positive-only per-item chips, Official tier, trip trust summary)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#unreleased-price-alerts-20" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1893,6 +1932,14 @@
 <h1 id="changelog">Changelog</h1>
 <p>Changes since the project started on 2026-05-17. From 2026-08-30 on, every change went through a pull request; dates are merge dates (UTC). A "(#N)" inside a PR title refers to a backlog item, not a PR.</p>
 <hr />
+<h2 id="2026-12-23-verified-badges-positive-only-per-item-chips-official-tier-trip-trust-summary">2026-12-23: verified badges (positive-only per-item chips, Official tier, trip trust summary)</h2>
+<p>Reference: <a href="../Verification-Badges/">Verification Badges</a>. Everything is additive and backward-compatible across the independent SPA/backend deploy; web + backend only, <strong>Android parity pending</strong> (tracked in <a href="../Feature-Parity/">Feature Parity</a>).</p>
+<ul>
+<li><strong>Positive-only per-item trust chips.</strong> Per-item verification chips return to result cards (flights, hotels, activities, places, events) via <code>frontend/src/components/items/ItemVerifiedBadge.jsx</code>, but a card shows one <strong>only</strong> for a genuine positive signal — a <code>verified</code> status, an <code>official</code> source, a flight <code>live_fare</code>, or <code>link_verified</code> ("found online"). <code>partial</code>, <code>unverified</code>, <code>conflict</code> and <code>pending</code> items show no per-item chip, so cards stay calm and absence never reads as "bad". The full verifier breakdown is also in the item detail modal. This revises the earlier Batch-4 decision that the chip lived only in the section header, never per line item — that now holds for the non-positive states only; the section-header chip is unchanged.</li>
+<li><strong>Official source tier.</strong> Government / embassy / tourism-board-backed facts (visa, emergency numbers, forex) render a distinct "Official · as of &lt;date&gt;" badge instead of a generic "Verified". <code>backend/app/services/verification.py</code> adds additive <code>authority: "official"</code> + <code>as_of</code> to a section's verification, and <code>backend/app/services/item_verification.py</code> emits an <code>official_source</code> verifier id on items (via the existing <code>is_official(host)</code>).</li>
+<li><strong>Trip-level trust summary.</strong> A compact rollup in the My Plan drawer and the print/export view (<code>frontend/src/components/TripTrustSummary.jsx</code>), computed client-side by <code>frontend/src/utils/planTrust.js</code> (<code>computePlanTrust(selections, sections)</code>) — e.g. "9 of 12 selected items independently confirmed · 2 prices are estimates · visa &amp; emergency info from official sources". No backend change; it reads the verification already on selected items.</li>
+<li><strong>Compatibility.</strong> The new <code>authority</code>/<code>as_of</code> fields and the <code>official_source</code> verifier id are optional: an older SPA just shows "Verified", and an older backend sends no <code>authority</code> and the chip is unchanged.</li>
+</ul>
 <h2 id="unreleased-price-alerts-20">Unreleased: price alerts 2.0</h2>
 <p>Contract: <a href="../Alerts-API/">Alerts API</a>. Settings: <a href="../Configuration/#price-alerts-20">Configuration</a>. Everything is additive and gated by <code>PRICE_ALERTS_V2_ENABLED</code> (default <code>true</code> since the switch-on merge; set <code>false</code> in <code>app.env</code> to revert).</p>
 <ul>
