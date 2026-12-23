@@ -152,8 +152,7 @@ export function VerificationPopover({ id, verification, anchorRef, onClose, onDi
 // items/ItemVerifiedBadge.jsx): it shows ONLY when two outside websites agree or
 // the authority's own record backs the section. Everything else shows NO chip,
 // so a header stays calm and an absent chip never reads as "bad".
-// `showUnverified` is vestigial and no longer gates anything.
-export default function VerificationBadge({ verification, showUnverified = false }) {
+export default function VerificationBadge({ verification }) {
   const { t } = useTranslation('misc')
   const [open, setOpen] = useState(false)
   const buttonRef = useRef(null)

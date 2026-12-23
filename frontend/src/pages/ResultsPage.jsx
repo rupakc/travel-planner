@@ -201,7 +201,7 @@ export function SectionHeader({ agent, status, isOpen, onToggle, actions, verifi
         </button>
       </h2>
       {actions}
-      <VerificationBadge verification={verification} showUnverified={agent === 'visa' || agent === 'emergency_card'} />
+      <VerificationBadge verification={verification} />
       {status === 'loading'   && <Loader2 size={15} className="animate-spin text-gray-400" />}
       {status === 'enhancing' && <span title={t('status.enhancingTitle')} className="flex items-center gap-1.5 text-xs bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded-full"><Loader2 size={11} className="animate-spin" /> {t('status.enhancing')}</span>}
       {status === 'done'      && <CheckCircle2 size={15} className="text-teal-500 opacity-70" />}
