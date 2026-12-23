@@ -23,6 +23,7 @@
       "flights_other": "फ़्लाइट ({{count}} चरण)",
       "hotel": "होटल",
       "activities": "गतिविधियाँ ({{count}})",
+      "placesToSee": "देखने की जगहें ({{count}})",
       "sim": "सिम कार्ड",
       "gettingAround": "आना-जाना ({{count}})",
       "tips": "सुझाव ({{count}})",
@@ -69,6 +70,10 @@
       "activity": "गतिविधि",
       "note": "नोट",
       "notePlaceholder": "एक नोट जोड़ें…"
+    },
+    "place": {
+      "info": "विवरण",
+      "free": "निःशुल्क"
     }
   },
   "export": {

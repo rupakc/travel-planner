@@ -211,7 +211,8 @@
   "toggle": {
     "less": "Menos ▲",
     "details": "Detalles ▼",
-    "why": "¿Por qué? ▼"
+    "why": "¿Por qué? ▼",
+    "hideDetails": "Ocultar detalles ▲"
   },
   "filter": {
     "any": "Cualquiera",

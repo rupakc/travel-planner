@@ -211,6 +211,7 @@
   "toggle": {
     "less": "Moins ▲",
     "details": "Détails ▼",
+    "hideDetails": "Masquer les détails ▲",
     "why": "Pourquoi ? ▼"
   },
   "filter": {

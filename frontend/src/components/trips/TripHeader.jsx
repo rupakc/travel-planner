@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, CalendarDays, ChevronDown, PenLine, Trash2, WifiOff, Loader2 } from 'lucide-react'
@@ -53,6 +53,7 @@ export default function TripHeader({ trip, offline = false, savedAt = null, onPa
   const [menuOpen, setMenuOpen] = useState(false)
   const [datesOpen, setDatesOpen] = useState(false)
   const [error, setError] = useState('')
+  const phaseBtnRef = useRef(null)
 
   const closeMenu = useCallback(() => setMenuOpen(false), [])
 
@@ -154,6 +155,7 @@ export default function TripHeader({ trip, offline = false, savedAt = null, onPa
             </span>
           ) : (
             <button
+              ref={phaseBtnRef}
               type="button"
               data-tid="trip.phase"
               aria-haspopup="menu"
@@ -169,7 +171,7 @@ export default function TripHeader({ trip, offline = false, savedAt = null, onPa
             </button>
           )}
           {menuOpen && (
-            <PhaseMenu phase={phase} manual={manual} onPick={pick} onFollow={follow} onClose={closeMenu} />
+            <PhaseMenu phase={phase} manual={manual} onPick={pick} onFollow={follow} onClose={closeMenu} anchorRef={phaseBtnRef} />
           )}
         </div>
 

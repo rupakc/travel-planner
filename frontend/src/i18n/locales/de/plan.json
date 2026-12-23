@@ -23,6 +23,7 @@
       "flights_other": "Flüge ({{count}} Etappen)",
       "hotel": "Hotel",
       "activities": "Aktivitäten ({{count}})",
+      "placesToSee": "Sehenswürdigkeiten ({{count}})",
       "sim": "SIM-Karte",
       "gettingAround": "Fortbewegung ({{count}})",
       "tips": "Tipps ({{count}})",
@@ -69,6 +70,10 @@
       "activity": "Aktivität",
       "note": "Notiz",
       "notePlaceholder": "Notiz hinzufügen…"
+    },
+    "place": {
+      "info": "Details",
+      "free": "Kostenlos"
     }
   },
   "export": {
