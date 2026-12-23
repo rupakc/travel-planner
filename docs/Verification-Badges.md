@@ -13,16 +13,16 @@ Everything here is **additive** and **evidence-only**. Nothing invents data: a b
 
 ## Section levels and the Official authority
 
-Every non-error section streamed by `/api/search` (and the `/flights|hotels|activities/filtered` routes) carries `data.verification`, rendered as a chip + popover in the section header by `frontend/src/components/VerificationBadge.jsx`. The level is one of:
+Every non-error section streamed by `/api/search` (and the `/flights|hotels|activities/filtered` routes) carries `data.verification`, computed by `backend/app/services/verification.py`. The level is one of:
 
-| Level | Meaning | Chip |
+| Level | Meaning | Header chip |
 |---|---|---|
-| `verified` | Independently confirmed (≥ 2 passes incl. one non-AI, no failure) | "Verified" |
-| `partial` | Some confirmation, not enough for `verified` | "Partly verified · <confidence>" |
-| `unverified` | No independent confirmation (AI-written) | "AI-generated · <confidence>" |
-| `conflict` | Sources disagree | "Sources disagree" |
+| `verified` | Independently confirmed (≥ 2 passes incl. one non-AI, no failure; a list section only when **every** item is verified) | "Verified" |
+| `partial` | Some confirmation, not enough for `verified` | none |
+| `unverified` | No independent confirmation (AI-written) | none |
+| `conflict` | Sources disagree | none (visa/emergency keep the inline conflict banner) |
 
-Each payload also carries a `confidence` (0.0–1.0, 2dp) shown in the header popover, and the header chip shows for **every** level, unverified included (batch-4 #2 and batch-5 #3).
+**Positive-only section headers (current rule).** The header chip, rendered by `frontend/src/components/VerificationBadge.jsx`, shows **only** when a section is `verified` or carries the Official authority (below). `partial`, `unverified` ("AI-generated"), `conflict` and the transient `pending` ("Checking…") state show **no header chip at all** — exactly mirroring the per-item chips, so a header stays calm and the absence of a chip never reads as "bad". The `confidence` score (0.0–1.0, 2dp) is still carried on the payload and shown in the popover of a shown chip. This **supersedes** the batch-4 #2 / batch-5 #3 "the header chip shows for every level, unverified included" behaviour; it is a UI gate only — the backend still computes and streams every level, and nothing about the honest `verified` bar changed. The one exception is the safety-critical inline **conflict banner** (`VerificationConflictBanner`) on visa and emergency sections, which still shows so a genuine source disagreement on safety info is never silently hidden.
 
 **New: the Official authority.** When a section's facts come from a government, embassy or tourism-board source — visa and entry rules, emergency numbers, forex — the section verification now also carries an authority marker, and the UI renders a distinct **"Official · as of &lt;date&gt;"** badge in place of the generic "Verified". This is a tier **above** a normal `verified`: it says the fact is backed by an official publisher with a stated "as of" date, not merely cross-checked. The official facts themselves come from the crawler (see [Crawler Data](Crawler-Data.md)); this feature only adds the badge over the evidence already present.
 
@@ -43,7 +43,7 @@ The rule that makes cards calm: a card mounts the per-item chip **only when the 
 
 - `partial`, `unverified`, `conflict`, and `pending` ("Checking…") items.
 
-**Why suppress the rest.** Most items are `unverified` simply because they are AI-written suggestions, and `partial`/`pending` are transient or thin. Showing a chip for those would put an amber or grey marker on nearly every card and train travellers to ignore it — and, worse, read calm absence as a warning. Suppressing the non-positive states keeps the signal meaningful: a chip means "here is something concrete we confirmed". Trust for the section as a whole is still always visible in the section-header chip (which shows for every level), and the per-item detail modal still carries the full breakdown.
+**Why suppress the rest.** Most items are `unverified` simply because they are AI-written suggestions, and `partial`/`pending` are transient or thin. Showing a chip for those would put an amber or grey marker on nearly every card and train travellers to ignore it — and, worse, read calm absence as a warning. Suppressing the non-positive states keeps the signal meaningful: a chip means "here is something concrete we confirmed". The section-header chip follows the same positive-only rule (see above), and the per-item detail modal still carries the full verifier breakdown whatever the status.
 
 This intentionally **revises the earlier "Batch 4" decision** that the verification chip lives only in the section header and never per line item. That rule now holds only for the non-positive states; positive signals get a per-item chip again. The `ItemVerifiedBadge` component itself can render any status (it is also reused for emergency-number checks via `numberVerification`); the positive-only gating lives in the **result cards** that decide whether to mount it.
 
