@@ -823,10 +823,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#android-parity-todo" class="md-nav__link">
+  <a href="#android-parity" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Android parity: TODO
+        Android parity
       
     </span>
   </a>
@@ -1887,8 +1887,8 @@
 <li><strong>Newer SPA + older backend.</strong> The backend sends no <code>authority</code> / <code>as_of</code> and no <code>official_source</code> id. <code>ItemVerifiedBadge</code> treats absent or malformed verification as "render nothing", so cards are byte-identical to before; <code>computePlanTrust</code> tolerates missing fields and reports <code>officialFacts</code> as false; the trip summary degrades to counting only <code>verified</code> / <code>live_fare</code> / <code>link_verified</code> signals.</li>
 <li><strong>No per-item chip from thin data.</strong> Because the cards mount the chip only on a positive signal, an older or sparser payload yields fewer chips, never a wrong or alarming one.</li>
 </ul>
-<h2 id="android-parity-todo">Android parity: TODO</h2>
-<p>This change is implemented on <strong>web + backend</strong> only. The backend fields are available to every client, but the Android app does not yet render the Official badge, the positive-only per-item chip, or the trip-level trust summary. Parity is <strong>outstanding</strong> and tracked in <a href="../Feature-Parity/">Feature Parity</a>. An older Android client is unaffected by the additive backend fields.</p>
+<h2 id="android-parity">Android parity</h2>
+<p>Implemented on web, backend and Android: the Official badge, the positive-only section and item chips, and the trip-level trust summary. An older Android client is unaffected by the additive backend fields.</p>
 <h2 id="files">Files</h2>
 <table>
 <thead>
