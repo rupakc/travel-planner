@@ -998,6 +998,7 @@ def _emergency(data: dict, request: TravelSearchRequest) -> dict:
     # the static reference table alone is NOT an official source.
     official_as_ofs: list[str] = []
     official_contributed = False
+    reference_contributed = False
     for city, entry in entries:
         ai = (
             entry.get("emergency_numbers")
@@ -1044,11 +1045,13 @@ def _emergency(data: dict, request: TravelSearchRequest) -> dict:
                 )
         elif compared >= _MIN_EMERGENCY_COMPARED:
             matched += 1
+            reference_contributed = True
             checks.append(
                 _check(f"Emergency numbers{where}", "pass", "Match our reference table")
             )
         elif compared:
             thin += 1
+            reference_contributed = True
             checks.append(
                 _check(
                     f"Emergency numbers{where}",
@@ -1071,24 +1074,36 @@ def _emergency(data: dict, request: TravelSearchRequest) -> dict:
         if official_contributed
         else {}
     )
+    # Summary names the actual basis so it never claims a reference-table match
+    # for numbers that in fact came straight from an official source.
+    if official_contributed and reference_contributed:
+        verified_summary = (
+            "Emergency numbers are from an official source or match our reference table."
+        )
+        partial_summary = (
+            "Some emergency numbers are from an official source or match our "
+            "reference table; others could not be compared."
+        )
+    elif official_contributed:
+        verified_summary = "Emergency numbers are from an official source."
+        partial_summary = (
+            "Some emergency numbers are from an official source; "
+            "others could not be compared."
+        )
+    else:
+        verified_summary = "Emergency numbers match our reference table."
+        partial_summary = (
+            "Some emergency numbers match our reference table; "
+            "others could not be compared."
+        )
     if conflicts:
         return _result(
             "conflict", "; ".join(conflicts) + ". Check official sources.", checks
         )
     if entries and matched == len(entries):
-        return _result(
-            "verified",
-            "Emergency numbers match our reference table.",
-            checks,
-            **official_kw,
-        )
+        return _result("verified", verified_summary, checks, **official_kw)
     if matched or thin:
-        return _result(
-            "partial",
-            "Some emergency numbers match our reference table; others could not be compared.",
-            checks,
-            **official_kw,
-        )
+        return _result("partial", partial_summary, checks, **official_kw)
     return _result("unverified", _DEFAULT_SUMMARY, checks)
 
 

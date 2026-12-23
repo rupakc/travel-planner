@@ -1150,6 +1150,8 @@ def test_emergency_official_source_is_official_with_as_of():
     assert v["level"] == "verified"
     assert v["authority"] == "official"
     assert v["as_of"] == "2026-09-01"
+    # Summary names the real basis — official source, not the reference table.
+    assert v["summary"] == "Emergency numbers are from an official source."
 
 
 def test_emergency_reference_table_only_is_not_official():
@@ -1159,3 +1161,4 @@ def test_emergency_reference_table_only_is_not_official():
     v = verify_section("emergency_card", data, REQ)
     assert v["level"] == "verified"
     assert "authority" not in v and "as_of" not in v
+    assert v["summary"] == "Emergency numbers match our reference table."
