@@ -1,5 +1,6 @@
 """Phase 5 T4: head-to-head, leaderboards, weekly challenge."""
 
+import itertools
 import uuid
 from datetime import UTC, date, datetime
 
@@ -15,6 +16,10 @@ from app.game.quiz import service
 from app.services import challenge, leaderboard
 
 DAY = 86_400_000
+# Each test plays in its own weeks: the database is shared, so a random week
+# sometimes landed on another test's and its players showed up on the board.
+# Starts 1000 weeks out, past the days test_play_api.py picks from.
+_WEEKS = itertools.count(1000, 10)
 
 
 @pytest.fixture(autouse=True)
@@ -30,7 +35,7 @@ def _ms(y, m, d, hh=12):
 @pytest.fixture
 def clock(monkeypatch):
     t = {"ms": _ms(2030, 3, 6)}  # a Wednesday, ISO 2030-W10
-    t["ms"] += (uuid.uuid4().int % 2000) * 7 * DAY  # same weekday, unique week
+    t["ms"] += next(_WEEKS) * 7 * DAY  # same weekday, unique weeks
     monkeypatch.setattr(service, "_now_ms", lambda: t["ms"])
     return t
 
