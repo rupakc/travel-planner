@@ -128,7 +128,7 @@ This table is the single definition. Every other section follows it.
 | **Sources disagree** | Outside sources conflict, or the text shown contradicts an outside source or our own curated table. Both sides are shown | `conflict` |
 | **Official** | Read from the responsible authority's own record, with the date it was read. A search result that merely points to a government page is one outside source, not Official | `verified` + `authority: official` |
 | **Verified** | Two independent outside sources agree | `verified` |
-| **From a named source** | Read directly from the service or business that provides it: a live fare, the weather service, a tour's own page, a cited fact | `partial` + `basis: source` |
+| **From a named source** | Read directly from the service or business that provides it: a live fare, the weather service, a tour's own page, a cited fact. For activities, places and events, the item's own page counts only as one website, because the AI may have supplied the link | `partial` + `basis: source` |
 | **Partly verified** | One other outside source agrees | `partial` |
 | **Reference** | The key fact comes from, or matches, our curated tables, which may be out of date | `partial` + `basis: reference` |
 | **Estimate** | Calculated from stated assumptions, such as a travel time | `unverified` + `basis: estimate` |
@@ -506,9 +506,9 @@ it out.
 |---|---|---|---|
 | **0a** | **Correct today's labels** (4.2) to match section 5 | nothing | honest badges |
 | **0b** | **Sourced facts:** opening hours and venue positions, each with its source | a chosen, licensed source | hours they can trust |
-| **1** | **Time engine:** arrival and departure, overlaps, estimated travel, spare time; hotel check-in where the time is known | flight dates (part of this step). Opening hours and sourced positions join when 0b is ready | days that cannot work are caught; anything resting on estimates says "may clash" |
+| **1** | **Time engine:** arrival and departure, overlaps, estimated travel, spare time | flight dates (part of this step). Opening hours and sourced positions join when 0b is ready | days that cannot work are caught; anything resting on estimates says "may clash" |
 | **2** | Full Trip Knowledge Graph, wrong-city check, wider copy detection | 0b | no more "right name, wrong city" |
-| **3** | Trip rules (budget, visa time, event dates, must-includes), completeness, small sets of choices; z3 only if needed | 1, 2 | a clear choice when wishes clash |
+| **3** | Trip rules (budget, visa time, hotel check-in, event dates, must-includes), completeness, small sets of choices; z3 only if needed | 1, 2 | a clear choice when wishes clash |
 | **4** | Route solver, proposing days beside the agent's | 1, 2 | better-paced days |
 | **5** | Harm-first checking, repeated questions, re-checking saved trips | 2 | the riskiest facts checked first |
 | **6a** | **Collect outcomes:** one optional question after a visit, "Was it open and as described?" Can start any time | nothing | their feedback improves the app |
@@ -533,7 +533,7 @@ row of 4.2 must produce its section 5 label. Step 0b is judged by coverage and a
 that matters most: are fewer travellers meeting a wrong fact?
 
 **How each step ships.** On web and Android together. Step 0b and steps 1–6 each have their own switch, and with it off
-the output is identical to today's. Step 0a corrects a fault, so it has no switch. The existing `ITEM_VERIFICATION_ENABLED` switch covers only the
+the output is identical to today's, apart from the extra `arrival_date` on flights. Step 0a corrects a fault, so it has no switch. The existing `ITEM_VERIFICATION_ENABLED` switch covers only the
 background item, visa and emergency checks, so it must not be reused.
 
 ## 16. Building steps 0 and 1
@@ -681,7 +681,7 @@ brackets point to section 21.
 | F9 | Markov Logic | How do laws and hints combine? | 6b |
 | F10 | Graphical models, belief propagation | How does doubt spread? | 6b |
 | F11 | Dempster-Shafer theory | How do "unknown" and "conflict" stay apart? | optional |
-| F12 | Place matching | Is this the right place? | 2 |
+| F12 | Place matching | Is this the right place? | 0b, 2 |
 | F13 | Copy detection | Are these sources independent? | 2 |
 | F14 | Semantic entropy | Is the model guessing? | 5 |
 | F15 | Calibration and conformal risk control | Can the badge promise an error rate? | 6b |
@@ -1243,7 +1243,7 @@ same pull request. Line numbers are avoided on purpose.
   "params": {"stop": "Harbour Museum", "earliest": "18:20", "limit": "17:00", "minutes": 80},   // NEW
   "facts_used": ["flight:live", "hours:official", "transfer:estimate", "visit:estimate"]         // NEW
 }
-// beside findings, all NEW: "unchecked": [{"day_number", "stop", "reason"}],  "slack": [{"day_number", "stop", "minutes"}]
+// beside findings, all NEW: "unchecked": [{"day_number", "stop", "reason", "count"?}],  "slack": [{"day_number", "stop", "minutes"}]
 ```
 
 An older client ignores the new fields and shows `level` and the English text.
@@ -1305,8 +1305,8 @@ in this file; review each one, do not bulk-edit.
 
 #### 0a-2. Visa and emergency evidence
 
-**Files.** `backend/app/services/emergency_verification.py`, `verification.py`; `test_emergency_verification.py`,
-`test_verification.py`.
+**Files.** `backend/app/services/emergency_verification.py`, `verification.py`, `crawler_facts.py`;
+`test_emergency_verification.py`, `test_verification.py`, `test_crawler_data.py`.
 
 **Build.**
 
@@ -1315,7 +1315,7 @@ in this file; review each one, do not bulk-edit.
    distinct `site_of` values. `_result` in `verification.py` gains `basis` here, because this package needs it first.
 2. A crawler record (`official_entry`, an entry of `emergency_numbers_source`, or `embassy.source` for the
    embassy's phone) that has a reading date is the only thing that makes an `official_source` pass. Without a date
-   it counts as one outside site. `crawler_facts` records which numbers it supplied, as
+   it counts as one outside site: record it as a `web_search` pass with that `sites` value. `crawler_facts` records which numbers it supplied, as
    `emergency_numbers_source.fields: list[str]`; a number not in that list gets no official pass. If `fields` is
    missing (older cached data), no number is official.
 3. One shared function, `evidence_status(checks) -> dict`, used by `_obj` and `checks_status`:
@@ -1425,7 +1425,8 @@ strings.
 **Tests.** `VerificationLabelTest`, `ItemVerificationBadgeTest` and the `PlanTrust` test; decoding a payload with and
 without the new fields.
 
-**Step 0a is done when** every row of 4.2 gives its section 5 label in `test_section_label_table`, both clients
+**Step 0a is done when** every row of 4.2 gives its section 5 label (`test_section_label_table`, the 0a-2 tests
+for visa and emergency, the `planTrust` tests for My Plan), both clients
 show the same words for the same payload, and a screenshot of a real search is checked by eye.
 
 ### 19.4 Step 1: the time engine
@@ -1440,7 +1441,7 @@ show the same words for the same payload, and a screenshot of a real search is c
 1. Add the setting `trip_checker_enabled: bool = False` (`TRIP_CHECKER_ENABLED`). Everything below that changes a
    prompt happens only when it is on. The wording goes in the user prompt, not in `.agents/itinerary.md`, which has no
    switch.
-2. `_map_leg` adds `arrival_date`: the first ten characters of the arrival time when it has a date, else `None`.
+2. `_map_leg` adds `arrival_date` (always, whatever the switch: an extra field that no prompt reads while it is off): the first ten characters of the arrival time when it has a date, else `None`.
 3. `flight_moment(leg: dict, end: str, live: bool) -> tuple[date, int] | None` in the new `services/consistency.py`;
    `end` is `"departure"` or `"arrival"`; the result is a local date and minutes past midnight. `live` means
    `flight["live_fare"] is True`; do not trust the `source` text, which the model may copy. The caller sets the trust.
@@ -1494,7 +1495,8 @@ Android is a separate repository: copy the fixture there and compare its checksu
 
 #### 1-3. The engine
 
-**Files.** `backend/app/services/consistency.py`; `backend/tests/test_consistency.py`.
+**Files.** `backend/app/services/consistency.py`; `backend/tests/test_consistency.py`; the planted-error set of
+section 15 in `backend/tests/fixtures/trip_checker/`.
 
 **Interface.**
 
@@ -1575,6 +1577,8 @@ next day is 1440 or more.
 
 - `detail`: "The earliest you could {start or finish} is {about} {earliest}; it needs to be by {limit}." Say "about"
   only when an estimate is involved.
+- `closed_that_day` has no times: `detail` is "{stop} has no opening hours on {date}." and `params` is `{stop, date}`.
+  Its certificate re-checks the date against the opening periods, and the test changes the date.
 - `params` also carries `earliest_day_offset` and `limit_day_offset` (whole days). When not 0, the text adds "the next
   day". A landing after midnight reads wrongly without it.
 - `id = slugify(f"timing-{code}-{stop}")`, using `itinerary_optimization.slugify` (60 characters at most). When the
@@ -1584,7 +1588,8 @@ next day is 1440 or more.
   `visit:<source>`, `travel:estimate`, `travel:agent`, `travel:unknown`, `hours:<source>`.
 
 **`unchecked` reasons** (codes, translated by clients): `no_flight_time`, `no_position`, `no_opening_hours`,
-`unknown_slot_kind`, `several_cities_flight`, `too_many_windows`. Report `no_opening_hours` once per trip. For a
+`unknown_slot_kind`, `several_cities_flight`, `too_many_windows`. Report `no_opening_hours` once per trip, with
+`day_number: null`, `stop: null` and `count`, the number of stops without hours. For a
 one-way trip, do not report a missing return flight. When flights come as separate legs (`leg_index` is set), step 1
 applies no flight limits and reports `several_cities_flight`.
 
@@ -1672,7 +1677,7 @@ Android stress-test model (`Itinerary.kt`), its results card and strings.
 stops)". Show spare time only for the tightest stop of a day, and only under 45 minutes. Re-plan buttons work as for
 other findings. **Tests:** each code in two languages, unknown code, a payload without the new fields.
 
-**Step 1 is done when** the tests pass; on the six saved searches every engine finding has been read by a person and
+**Step 1 is done when** the tests pass; the planted-error set of section 15 meets both limits there; on the six saved searches every engine finding has been read by a person and
 fewer than 1 in 10 is wrong by the bound in section 15 (at least 29 findings, so add saved searches
 until there are enough); added time per search is measured on the production machine and under 20 ms; then the
 switch is turned on.
@@ -1707,6 +1712,8 @@ CREATE TABLE IF NOT EXISTS venue_facts (
   "last_entry": minutes|null, "from": date|null, "to": date|null}]`; `close` may exceed 1440.
 - `estimate` and `agent` values are never stored here.
 - Expiry: hours 30 days, positions 365, closures 7. Expired means `unknown`, not "probably still true".
+- `services/place_match.py`: `match(item, candidates) -> str | None` (F12) returns the `place_id` and sets it on the
+  slot, so the engine can find its facts. Step 2 reuses it.
 - Two sources differ → both are kept; the check returns `unknown`, the label is **Sources disagree**.
 - Fetch after a search, in the background, within a daily limit. A search only reads.
 - Switch `VENUE_FACTS_ENABLED`, off by default. Add the table to the documented list and to the backup rules.
@@ -1723,7 +1730,7 @@ Names and shapes to build toward. Write a full plan, in the style of 19.4, befor
 | 2 | `services/trip_graph.py` | `build(request, results, itinerary, facts) -> TripGraph` with `nodes: dict[id, Node]`, `edges: list[Edge(src, kind, dst, fact)]`; read-only | same input → same graph; nothing without a source tag |
 | 2 | `services/place_check.py` | `check_places(graph) -> CheckResult`, code `wrong_city`, params `stop, city, km`; needs a sourced position; 100 km; day trips use their own destination | Kyoto temple in Tokyo → 360 km; Nikko day trip quiet; no position → unchecked |
 | 2 | `services/witnesses.py` | `witnesses(sources: list[Source]) -> list[list[Source]]` (F13) | syndicated text counts once |
-| 3 | `services/trip_rules.py` | `check_rules(graph) -> CheckResult`; codes `outside_dates, too_young, over_budget, visa_too_late, missing_must_include, bad_order` | one passing, one failing and one unknown case per code |
+| 3 | `services/trip_rules.py` | `check_rules(graph) -> CheckResult`; codes `outside_dates, room_before_checkin, too_young, over_budget, visa_too_late, missing_must_include, bad_order` | one passing, one failing and one unknown case per code |
 | 3 | `services/choices.py` | `minimal_conflict(rules, holds) -> list`, `corrections(rules, holds, limit=3) -> list[list]` (F7) | compared with brute force on up to 10 rules; laws never offered |
 | 4 | `services/route_solver.py` | `solve(stops, days, travel, seed, rounds=200) -> Plan` (F17) | every plan passes the step 1 engine; same seed → same plan; must-includes kept |
 | 5 | `services/check_order.py` | `next_check(claims, seconds_left) -> Claim or None` (F16) | visa before café; never over budget |
