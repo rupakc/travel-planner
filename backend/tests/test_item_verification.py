@@ -313,6 +313,75 @@ def test_unverified_items_sorted_last_and_tagged():
     assert "1 of 2" in out["verification"]["summary"]
 
 
+def test_official_host_pass_is_official_source_with_authority():
+    # A passing web-search result on a government host becomes an
+    # `official_source` verifier; a verified item then carries
+    # authority="official". The own-page (non-official host) stays `link`.
+    data = {
+        "results": [{"name": "Senso-ji Temple", "info_url": "https://www.senso-ji.jp/"}]
+    }
+    stub = Stub(
+        pages={
+            "https://www.senso-ji.jp/": {
+                "ok": True,
+                "title": "Senso-ji Temple",
+                "text": "Welcome to Senso-ji",
+            }
+        },
+        hits={
+            "Senso-ji": [
+                _hit(
+                    "Senso-ji Temple - Official",
+                    "https://www.japan.go.jp/senso-ji",
+                    "Senso-ji temple in Asakusa, Tokyo",
+                )
+            ]
+        },
+    )
+    out = _run("places_to_see", data, stub)
+    v = out["results"][0]["verification"]
+    ids = {x["id"]: x for x in v["verifiers"]}
+    assert "official_source" in ids and ids["official_source"]["status"] == "pass"
+    assert "link" in ids and ids["link"]["status"] == "pass"
+    # the official result replaced the ordinary web_search id
+    assert "web_search" not in ids
+    assert v["status"] == "verified"
+    assert v["authority"] == "official"
+    # an official_source pass still counts as a non-AI pass (verified rule)
+    assert v["passed"] == 2
+
+
+def test_non_official_host_pass_has_no_authority():
+    # Reputable but non-official host → ordinary web_search id, no authority.
+    data = {
+        "results": [{"name": "Senso-ji Temple", "info_url": "https://www.senso-ji.jp/"}]
+    }
+    stub = Stub(
+        pages={
+            "https://www.senso-ji.jp/": {
+                "ok": True,
+                "title": "Senso-ji Temple",
+                "text": "Welcome to Senso-ji",
+            }
+        },
+        hits={
+            "Senso-ji": [
+                _hit(
+                    "Senso-ji Temple - Wikipedia",
+                    "https://en.wikipedia.org/wiki/Senso-ji",
+                    "Senso-ji temple in Asakusa, Tokyo",
+                )
+            ]
+        },
+    )
+    out = _run("places_to_see", data, stub)
+    v = out["results"][0]["verification"]
+    ids = {x["id"] for x in v["verifiers"]}
+    assert "official_source" not in ids and "web_search" in ids
+    assert v["status"] == "verified"
+    assert "authority" not in v
+
+
 def test_namesake_in_another_city_does_not_confirm():
     data = {"results": [{"name": "Senso-ji Temple"}]}
     stub = Stub(

@@ -86,7 +86,9 @@ import WatchSuggestions from '../components/alerts2/WatchSuggestions'
 import { useAlertsV2 } from '../hooks/useAlertsV2'
 import { cheapestFlightPrice, tripFromPlan, tripFromSearch } from '../utils/fareWatch'
 import { daysUntil, priceInsightsChip } from '../utils/fareCalendar'
-import VerificationBadge, { VerificationConflictBanner, FoundOnlineBadge } from '../components/VerificationBadge'
+import VerificationBadge, { VerificationConflictBanner } from '../components/VerificationBadge'
+import ItemVerifiedBadge from '../components/items/ItemVerifiedBadge'
+import TripTrustSummary from '../components/TripTrustSummary'
 import {
   arrangeItinerary, moveTargets, moveSlot, removeSlot, restoreSlot,
   layoutChangeCount, syncPlannedSlots,
@@ -587,6 +589,7 @@ function MultiCityFlightsSection({ legs, selections, onSelect, pricingData, depa
                             <FlightBookButton flight={f} tid="results.flight.book" />
                             <FlightCompareLinks flight={f} />
                             {f.source && <span className="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-sky-50 text-sky-600 border border-sky-200">{f.source.replace(/_/g, ' ')}</span>}
+                            <ItemVerifiedBadge item={f} kind="flight" />
                           </div>
                           <button type="button" data-tid="results.flight.add" onClick={e => { e.stopPropagation(); onSelect('flights', f) }}
                             className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold transition-all ${isSelected ? 'bg-teal-700 text-white' : 'bg-gray-100 text-gray-600 hover:bg-teal-100 hover:text-teal-700'}`}>
@@ -730,6 +733,7 @@ function FlightResults({ data, selections, onSelect, onLayover, budget = null, h
                     {isOneWay ? t('flights.oneWay') : t('flights.roundTrip')}
                   </span>
                   {f.source && <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-sky-50 text-sky-600 border border-sky-200">{f.source.replace(/_/g,' ')}</span>}
+                  <ItemVerifiedBadge item={f} kind="flight" />
                   <EmissionsChip emissions={f.emissions} />
                 </div>
                 <div className="text-right">
@@ -994,7 +998,7 @@ export function HotelsSection({ data, selections, onSelect, budget = null, searc
                   <DetailsButton tid="results.hotel.details" onClick={() => setDetail(h)} />
                   {isHttpUrl(h.booking_url) && <a href={h.booking_url} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} data-tid="results.hotel.book" className="flex items-center gap-1 text-xs text-purple-600 hover:text-purple-800 font-medium"><ExternalLink size={11} /> {t('hotels.viewBook')}</a>}
                   {h.source && <span className="px-1.5 py-0.5 rounded text-xs bg-violet-50 text-violet-500 border border-violet-200">{h.source}</span>}
-                  <FoundOnlineBadge item={h} />
+                  <ItemVerifiedBadge item={h} kind="hotel" />
                   <WatchHotelButton hotel={h} searchData={searchData} source="results" />
                   <QuickWatchHotel hotel={h} searchData={searchData} surface="results" />
                 </div>
@@ -1230,7 +1234,7 @@ export function ActivitiesSection({ data, selections, onSelect, weatherData, bud
               <WatchActivityButton activity={a} source="results_activity" />
               <QuickWatchActivity activity={a} surface="results" />
               {a.source && !a.from_link && <span className="px-1.5 py-0.5 rounded text-xs bg-emerald-50 text-emerald-500 border border-emerald-200">{a.source}</span>}
-              <FoundOnlineBadge item={a} />
+              <ItemVerifiedBadge item={a} kind="activity" />
               {budget?.picked.has(a.name) && <span className="text-xs bg-green-50 text-green-700 border border-green-200 rounded-full px-2 py-0.5">{t('activities.fitsBudget')}</span>}
               {a.hidden_gem && <span className="text-xs bg-fuchsia-50 text-fuchsia-600 border border-fuchsia-200 rounded-full px-2 py-0.5">💎 {t('tags.hiddenGem')}</span>}
               {a.family_friendly && <span className="text-xs bg-blue-50 text-blue-600 border border-blue-200 rounded-full px-2 py-0.5">👨‍👩‍👧 {t('tags.family')}</span>}
@@ -1322,7 +1326,7 @@ export function PlacesToSeeSection({ data, selections, onSelect, weatherData, de
                   <ExternalLink size={10} /> {t('detail.visitSite')}
                 </a>
               )}
-              <FoundOnlineBadge item={place} />
+              <ItemVerifiedBadge item={place} kind="place" />
               {place.hidden_gem && <span className="text-xs bg-fuchsia-50 text-fuchsia-600 border border-fuchsia-200 rounded-full px-2 py-0.5">💎 {t('tags.hiddenGem')}</span>}
               {place.family_friendly && <span className="text-xs bg-blue-50 text-blue-600 border border-blue-200 rounded-full px-2 py-0.5">👨‍👩‍👧 {t('tags.family')}</span>}
               {place.accessibility_features?.length > 0 && <span className="text-xs bg-purple-50 text-purple-600 border border-purple-200 rounded-full px-2 py-0.5">♿ {t('tags.accessible')}</span>}
@@ -1579,6 +1583,7 @@ export function EventsSection({ data, selections, onSelect, destination }) {
               </div>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-2">
                 <DetailsButton tid="results.event.details" onClick={() => setDetail(ev)} />
+                <ItemVerifiedBadge item={ev} kind="event" />
                 {isHttpUrl(ev.url) && (
                   <a href={ev.url} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} data-tid="results.event.book"
                     className="flex items-center gap-1 text-xs text-fuchsia-600 hover:text-fuchsia-800 font-medium">
@@ -3027,6 +3032,7 @@ export function MyPlanDrawer({ isOpen, onClose, selections, planName, onPlanName
           <CompletenessMeter selections={selections} searchData={searchData} surface="drawer"
             visaChecked={!!results?.visa && !results.visa.error} />
           <CostBreakdown selections={selections} searchData={searchData} />
+          <TripTrustSummary selections={selections} sections={results} />
           {selectionsHaveTravel(selections) && (
             <CarbonFootprint mode="plan" compact searchData={searchData} selections={selections}
               itinerary={liveItinerary || selections?.itinerary} />

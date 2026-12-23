@@ -4,7 +4,8 @@
       "verified": "सत्यापित",
       "partial": "आंशिक रूप से सत्यापित",
       "unverified": "असत्यापित",
-      "conflict": "विवरण जाँचें"
+      "conflict": "विवरण जाँचें",
+      "official": "आधिकारिक"
     },
     "checking": "जाँच हो रही है…",
     "count": "{{total}} में से {{passed}} जाँचें सफल",
@@ -23,7 +24,12 @@
       "reference": "संदर्भ तालिका",
       "official_source": "आधिकारिक स्रोत",
       "other": "जाँच"
-    }
+    },
+    "live": "लाइव किराया",
+    "found": "ऑनलाइन मिला",
+    "liveNote": "यह कीमत Google Flights का लाइव किराया है, अनुमान नहीं।",
+    "foundNote": "यह लिस्टिंग नाम से ऑनलाइन मिली।",
+    "officialNote": "किसी आधिकारिक स्रोत से पुष्टि की गई।"
   },
   "feedback": {
     "trigger": "फ़ीडबैक",
@@ -83,7 +89,10 @@
     "foundOnline": "ऑनलाइन मिला",
     "foundOnlineTitle": "यह लिस्टिंग नाम से ऑनलाइन मिली",
     "gaveUp": "लिंक की जाँच पूरी नहीं हुई — बुकिंग से पहले खुद जाँच लें।",
-    "confidence": "विश्वास: {{score}}"
+    "confidence": "विश्वास: {{score}}",
+    "official": "आधिकारिक",
+    "asOf": "{{date}} तक",
+    "officialAria": "आधिकारिक स्रोत — {{label}}"
   },
   "fromLink": {
     "chip": "आपके लिंक से",

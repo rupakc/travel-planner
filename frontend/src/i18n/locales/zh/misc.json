@@ -4,7 +4,8 @@
       "verified": "已验证",
       "partial": "部分验证",
       "unverified": "未验证",
-      "conflict": "请核对详情"
+      "conflict": "请核对详情",
+      "official": "官方"
     },
     "checking": "正在核查…",
     "count": "{{total}} 项检查中通过 {{passed}} 项",
@@ -23,7 +24,12 @@
       "reference": "参考表",
       "official_source": "官方来源",
       "other": "检查"
-    }
+    },
+    "live": "实时票价",
+    "found": "网上已找到",
+    "liveNote": "此价格为来自 Google Flights 的实时票价，而非估算。",
+    "foundNote": "此条目已按名称在网上找到。",
+    "officialNote": "已对照官方来源确认。"
   },
   "feedback": {
     "trigger": "反馈",
@@ -82,7 +88,10 @@
     "foundOnline": "网上已找到",
     "foundOnlineTitle": "此条目已按名称在网上找到",
     "gaveUp": "链接检查未完成——预订前请自行核实。",
-    "confidence": "置信度：{{score}}"
+    "confidence": "置信度：{{score}}",
+    "official": "官方",
+    "asOf": "截至 {{date}}",
+    "officialAria": "官方来源 — {{label}}"
   },
   "fromLink": {
     "chip": "来自你的链接",

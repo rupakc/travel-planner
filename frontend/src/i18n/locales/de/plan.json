@@ -221,5 +221,16 @@
     "removeFailed": "Diese Person konnte nicht entfernt werden.",
     "remove": "Mitbearbeitenden entfernen",
     "leave": "Diesen Plan verlassen"
+  },
+  "trust": {
+    "heading": "Vertrauen & Verifizierung",
+    "confirmed": "{{confirmed}} von {{total}} ausgewählten Elementen unabhängig bestätigt",
+    "estimates_one": "{{count}} Preis ist eine Schätzung",
+    "estimates_other": "{{count}} Preise sind Schätzungen",
+    "live_one": "{{count}} Live-Preis",
+    "live_other": "{{count}} Live-Preise",
+    "officialFacts": "Visum- & Notfallinfos aus offiziellen Quellen",
+    "note": "Elemente, die wir unabhängig bestätigen konnten, sind markiert. Nicht markierte Elemente sind KI-generiert – prüfe sie vor der Buchung.",
+    "empty": "Füge Elemente zu deinem Plan hinzu, um zu sehen, was verifiziert wurde."
   }
 }

@@ -213,5 +213,14 @@
     "removeFailed": "无法移除该用户。",
     "remove": "移除协作者",
     "leave": "退出此行程"
+  },
+  "trust": {
+    "heading": "信任与验证",
+    "confirmed": "已独立确认 {{total}} 个所选项目中的 {{confirmed}} 个",
+    "estimates_other": "{{count}} 个价格为估算",
+    "live_other": "{{count}} 个实时价格",
+    "officialFacts": "来自官方来源的签证和紧急信息",
+    "note": "我们能够独立确认的项目已标记。未标记的项目由 AI 生成，预订前请先核实。",
+    "empty": "将项目添加到你的计划中，即可查看哪些已通过验证。"
   }
 }

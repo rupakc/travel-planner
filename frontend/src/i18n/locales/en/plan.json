@@ -221,5 +221,16 @@
     "removeFailed": "Couldn't remove that person.",
     "remove": "Remove collaborator",
     "leave": "Leave this plan"
+  },
+  "trust": {
+    "heading": "Trust & verification",
+    "confirmed": "{{confirmed}} of {{total}} selected items independently confirmed",
+    "estimates_one": "{{count}} price is an estimate",
+    "estimates_other": "{{count}} prices are estimates",
+    "live_one": "{{count}} live price",
+    "live_other": "{{count}} live prices",
+    "officialFacts": "Visa & emergency info from official sources",
+    "note": "Items we could independently confirm are marked. Unmarked items are AI-generated — verify before booking.",
+    "empty": "Add items to your plan to see what's been verified."
   }
 }

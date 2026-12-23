@@ -4,6 +4,15 @@ Changes since the project started on 2026-05-17. From 2026-08-30 on, every chang
 
 ---
 
+## 2026-12-23: verified badges (positive-only per-item chips, Official tier, trip trust summary)
+
+Reference: [Verification Badges](Verification-Badges.md). Everything is additive and backward-compatible across the independent SPA/backend deploy; web + backend only, **Android parity pending** (tracked in [Feature Parity](Feature-Parity.md)).
+
+- **Positive-only per-item trust chips.** Per-item verification chips return to result cards (flights, hotels, activities, places, events) via `frontend/src/components/items/ItemVerifiedBadge.jsx`, but a card shows one **only** for a genuine positive signal — a `verified` status, an `official` source, a flight `live_fare`, or `link_verified` ("found online"). `partial`, `unverified`, `conflict` and `pending` items show no per-item chip, so cards stay calm and absence never reads as "bad". The full verifier breakdown is also in the item detail modal. This revises the earlier Batch-4 decision that the chip lived only in the section header, never per line item — that now holds for the non-positive states only; the section-header chip is unchanged.
+- **Official source tier.** Government / embassy / tourism-board-backed facts (visa, emergency numbers, forex) render a distinct "Official · as of &lt;date&gt;" badge instead of a generic "Verified". `backend/app/services/verification.py` adds additive `authority: "official"` + `as_of` to a section's verification, and `backend/app/services/item_verification.py` emits an `official_source` verifier id on items (via the existing `is_official(host)`).
+- **Trip-level trust summary.** A compact rollup in the My Plan drawer and the print/export view (`frontend/src/components/TripTrustSummary.jsx`), computed client-side by `frontend/src/utils/planTrust.js` (`computePlanTrust(selections, sections)`) — e.g. "9 of 12 selected items independently confirmed · 2 prices are estimates · visa & emergency info from official sources". No backend change; it reads the verification already on selected items.
+- **Compatibility.** The new `authority`/`as_of` fields and the `official_source` verifier id are optional: an older SPA just shows "Verified", and an older backend sends no `authority` and the chip is unchanged.
+
 ## Unreleased: price alerts 2.0
 
 Contract: [Alerts API](Alerts-API.md). Settings: [Configuration](Configuration.md#price-alerts-20). Everything is additive and gated by `PRICE_ALERTS_V2_ENABLED` (default `true` since the switch-on merge; set `false` in `app.env` to revert).

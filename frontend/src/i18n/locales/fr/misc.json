@@ -4,7 +4,8 @@
       "verified": "Vérifié",
       "partial": "Partiellement vérifié",
       "unverified": "Non vérifié",
-      "conflict": "Vérifiez les détails"
+      "conflict": "Vérifiez les détails",
+      "official": "Officiel"
     },
     "checking": "Vérification…",
     "count": "{{passed}} vérifications réussies sur {{total}}",
@@ -23,7 +24,12 @@
       "reference": "Table de référence",
       "official_source": "Source officielle",
       "other": "Vérification"
-    }
+    },
+    "live": "Tarif en direct",
+    "found": "Trouvé en ligne",
+    "liveNote": "Ce prix est un tarif en direct de Google Flights, pas une estimation.",
+    "foundNote": "Cette annonce a été trouvée en ligne à partir de son nom.",
+    "officialNote": "Confirmé auprès d'une source officielle."
   },
   "feedback": {
     "trigger": "Avis",
@@ -84,7 +90,10 @@
     "foundOnline": "Trouvé en ligne",
     "foundOnlineTitle": "Cette annonce a été trouvée en ligne à partir de son nom",
     "gaveUp": "La vérification des liens n’a pas abouti : vérifiez avant de réserver.",
-    "confidence": "Confiance : {{score}}"
+    "confidence": "Confiance : {{score}}",
+    "official": "Officiel",
+    "asOf": "au {{date}}",
+    "officialAria": "Source officielle — {{label}}"
   },
   "fromLink": {
     "chip": "Depuis votre lien",

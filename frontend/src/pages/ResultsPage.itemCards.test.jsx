@@ -48,13 +48,14 @@ describe('result cards: hero + per-item verification', () => {
     ['activity', (items) => <ActivitiesSection data={{ results: items }} {...props} destination="Lisbon" />, { name: 'Tram 28', category: 'culture', description: 'd' }],
     ['place', (items) => <PlacesToSeeSection data={{ results: items }} {...props} destination="Lisbon" />, { name: 'Belem Tower', description: 'd' }],
     ['event', (items) => <EventsSection data={{ results: items }} {...props} destination="Lisbon" />, { name: 'Fado Night', category: 'music', description: 'd' }],
-  ])('%s cards show a real-image hero and NO per-item verification chip (item 1 & 2)', (_k, make, base) => {
+  ])('%s cards show a real-image hero and a positive-only per-item chip (verified item 1 only, not unverified item 2)', (_k, make, base) => {
     render(make([{ ...base, verification: VER, image: IMG }, { ...base, name: `${base.name} 2`, verification: { status: 'unverified', passed: 0, total: 2, verifiers: [] } }]))
     // Only the item with a real image shows a hero; the imageless one shows none.
     expect(heroes().length).toBe(1)
     expect(container.querySelector('[data-testid="item-hero"] img').getAttribute('src')).toBe(IMG.url)
-    // Verification now lives only in the section header, never per line item.
-    expect(chips()).toHaveLength(0)
+    // Positive-only per-item chips: the verified item shows one, the unverified one shows none.
+    expect(chips()).toHaveLength(1)
+    expect(chips()[0].getAttribute('data-status')).toBe('verified')
   })
 
   it.each([
@@ -86,7 +87,8 @@ describe('result cards: hero + per-item verification', () => {
       ],
     }
     render(<FlightsSection data={{ results: [f] }} {...props} onLayover={() => {}} />)
-    expect(chips()).toHaveLength(0)
+    expect(chips()).toHaveLength(1)
+    expect(chips()[0].getAttribute('data-status')).toBe('verified')
     act(() => container.querySelector('[data-tid="results.flight.details"]').click())
     const links = [...dialog().querySelectorAll('[data-tid="modal.booking-link"]')].map((a) => a.getAttribute('data-provider'))
     expect(links).toEqual(['google_flights', 'skyscanner', 'kayak'])

@@ -229,5 +229,18 @@
     "removeFailed": "No se pudo quitar a esa persona.",
     "remove": "Quitar colaborador",
     "leave": "Salir de este plan"
+  },
+  "trust": {
+    "heading": "Confianza y verificación",
+    "confirmed": "{{confirmed}} de {{total}} elementos seleccionados confirmados de forma independiente",
+    "estimates_one": "{{count}} precio es una estimación",
+    "estimates_other": "{{count}} precios son estimaciones",
+    "estimates_many": "{{count}} precios son estimaciones",
+    "live_one": "{{count}} precio en vivo",
+    "live_other": "{{count}} precios en vivo",
+    "live_many": "{{count}} precios en vivo",
+    "officialFacts": "Información de visado y emergencias de fuentes oficiales",
+    "note": "Los elementos que pudimos confirmar de forma independiente están marcados. Los elementos sin marcar se generaron con IA; verifícalos antes de reservar.",
+    "empty": "Añade elementos a tu plan para ver qué se ha verificado."
   }
 }
