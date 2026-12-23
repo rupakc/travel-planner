@@ -90,6 +90,7 @@ _MAX_AI_SNIPPETS = 4
 _LABELS = {
     "link": "Own page",
     "web_search": "Web search",
+    "official_source": "Official source",
     "ai_crosscheck": "AI cross-check",
     "reference": "Live fare data",
 }
@@ -655,7 +656,10 @@ async def _link_check(unit: _Unit, deps: Deps) -> dict | None:
         return _v("link", "info", "The site did not let us read the page", unit.url)
     text = f"{page.get('title') or ''}\n{(page.get('text') or '')[:30000]}"
     if _names_item(unit, text):
-        return _v("link", "pass", "Its own page is live and names it", unit.url)
+        # A live own page on a government/embassy/tourism-board host is an
+        # official source; otherwise it is an ordinary "own page" confirmation.
+        vid = "official_source" if is_official(host_of(unit.url)) else "link"
+        return _v(vid, "pass", "Its own page is live and names it", unit.url)
     return _v("link", "info", "The page is live but does not name it", unit.url)
 
 
@@ -727,7 +731,10 @@ async def _search_check(unit: _Unit, deps: Deps, own_hosts: set[str]) -> dict:
             if unit.section == "flights"
             else "names it"
         )
-        return _v("web_search", "pass", f"A result on {host} {what}", hit.get("url"))
+        # A matching result on a government/embassy/tourism-board host is an
+        # official source; otherwise it is an ordinary web-search confirmation.
+        vid = "official_source" if is_official(host) else "web_search"
+        return _v(vid, "pass", f"A result on {host} {what}", hit.get("url"))
     if related:
         return _v("web_search", "info", "Only unconfirmed sources mention it")
     return _v("web_search", "info", "No search result clearly names it")
@@ -812,7 +819,7 @@ def _apply_ai(units: list[_Unit], result) -> None:
 
 # ── Combining ─────────────────────────────────────────────────────────────
 
-_ORDER = ("link", "web_search", "ai_crosscheck", "reference")
+_ORDER = ("link", "web_search", "official_source", "ai_crosscheck", "reference")
 _RANK = {"verified": 0, "partial": 1, "unverified": 2, "conflict": 3}
 
 
@@ -829,12 +836,19 @@ def _status(verifiers: list[dict], conflict: bool) -> str:
 
 def _object(verifiers: list[dict], conflict: bool) -> dict:
     verifiers = sorted(verifiers, key=lambda v: _ORDER.index(v["id"]))
-    return {
-        "status": _status(verifiers, conflict),
+    status = _status(verifiers, conflict)
+    obj = {
+        "status": status,
         "passed": sum(1 for v in verifiers if v["status"] == "pass"),
         "total": len(verifiers),
         "verifiers": verifiers,
     }
+    # Additive "Official source" signal: a verified item confirmed by at least
+    # one official-source verifier carries authority="official" (the frontend
+    # already recognises the `official_source` verifier id).
+    if status == "verified" and any(v["id"] == "official_source" for v in verifiers):
+        obj["authority"] = "official"
+    return obj
 
 
 _NOT_CHECKED = {"status": "unverified", "passed": 0, "total": 0, "verifiers": []}

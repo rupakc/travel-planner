@@ -1021,3 +1021,141 @@ def test_emergency_multi_city_one_city_single_number_is_partial():
         ]
     }
     assert verify_section("emergency_card", data, req)["level"] == "partial"
+
+
+# ── "Official source" authority (additive; only with a real official source) ──
+
+
+def _base_shape_ok(v: dict) -> None:
+    # The six always-present keys are byte-identical to before; `authority` /
+    # `as_of` are the only permitted additions.
+    assert {
+        "level",
+        "label",
+        "summary",
+        "checks",
+        "items_verified",
+        "items_total",
+        "confidence",
+        "pending",
+    } <= set(v)
+    assert set(v) <= {
+        "level",
+        "label",
+        "summary",
+        "checks",
+        "items_verified",
+        "items_total",
+        "confidence",
+        "pending",
+        "authority",
+        "as_of",
+    }
+    assert '"error"' not in json.dumps(v)
+
+
+def test_visa_official_entry_match_is_official_with_as_of():
+    data = {
+        "requirement": {"visa_type": "visa-free", "official_url": "https://ai.example"},
+        "official_entry": [
+            {
+                "rules": [
+                    {
+                        "visa_type": "visa_free",
+                        "source": {
+                            "name": "Japan MOFA",
+                            "url": "https://www.mofa.go.jp/visa",
+                            "as_of": "2026-10-01",
+                        },
+                    }
+                ]
+            }
+        ],
+    }
+    v = verify_section("visa", data, REQ)
+    _base_shape_ok(v)
+    assert v["level"] == "verified"
+    assert "official source" in v["summary"]
+    assert v["authority"] == "official"
+    assert v["as_of"] == "2026-10-01"
+
+
+def test_visa_official_entry_conflict_has_no_authority():
+    data = {
+        "requirement": {"visa_type": "e-visa", "official_url": "https://ai.example"},
+        "official_entry": [
+            {
+                "rules": [
+                    {
+                        "visa_type": "visa_free",
+                        "source": {"name": "Japan MOFA", "url": "https://x"},
+                    }
+                ]
+            }
+        ],
+    }
+    v = verify_section("visa", data, REQ)
+    assert v["level"] == "conflict"
+    assert "authority" not in v and "as_of" not in v
+
+
+def test_visa_reference_table_match_is_not_official():
+    # A match against our curated static table is NOT an official source.
+    static = get_static_visa(REQ)
+    v = verify_section("visa", static, REQ, source="static")
+    assert v["level"] == "verified"
+    assert "authority" not in v and "as_of" not in v
+
+
+def test_forex_rates_are_official_with_latest_as_of():
+    data = {
+        "exchange_rates": [
+            {
+                "from_currency": "USD",
+                "to_currency": "JPY",
+                "rate_source": {
+                    "name": "ECB",
+                    "url": "https://ecb.example",
+                    "as_of": "2026-11-30",
+                },
+            },
+            {
+                "from_currency": "USD",
+                "to_currency": "EUR",
+                "rate_source": {
+                    "name": "ECB",
+                    "url": "https://ecb.example",
+                    "as_of": "2026-12-15",
+                },
+            },
+        ]
+    }
+    v = verify_section("forex", data, REQ)
+    _base_shape_ok(v)
+    assert v["level"] == "partial"
+    assert v["authority"] == "official"
+    assert v["as_of"] == "2026-12-15"  # most recent among the rate_sources
+
+
+def test_emergency_official_source_is_official_with_as_of():
+    data = {
+        "emergency_numbers_source": {
+            "name": "NPA",
+            "url": "https://www.npa.go.jp/",
+            "as_of": "2026-09-01",
+        }
+    }
+    v = verify_section("emergency_card", data, REQ)
+    _base_shape_ok(v)
+    assert v["level"] == "verified"
+    assert v["authority"] == "official"
+    assert v["as_of"] == "2026-09-01"
+
+
+def test_emergency_reference_table_only_is_not_official():
+    # Matched against the static reference table (not an official source) → the
+    # result is verified but carries no `authority`.
+    data = {"emergency_numbers": {"police": "110", "ambulance": "119"}}
+    v = verify_section("emergency_card", data, REQ)
+    assert v["level"] == "verified"
+    assert "authority" not in v and "as_of" not in v

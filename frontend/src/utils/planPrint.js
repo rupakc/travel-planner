@@ -5,6 +5,7 @@
 // HTML-escaped and only http(s) links are kept.
 
 import { computePlanCostBreakdown } from './planHelpers'
+import { computePlanTrust } from './planTrust'
 import { planItineraryDays } from './planExport'
 import { timeRange } from './schedule'
 import { slotKey } from './itineraryLayout'
@@ -164,6 +165,21 @@ const STYLES = `
 `
 
 /** A complete HTML document for printing / saving as PDF. */
+// Trip-level trust rollup for the printed/PDF plan, mirroring TripTrustSummary:
+// how much of the plan is independently confirmed, plus estimate / official
+// notes. Reads only the verification already on the selected items.
+function trustBlock(selections, searchData) {
+  const trust = computePlanTrust(selections, searchData?.results || null)
+  if (!trust.total) return ''
+  const extras = []
+  if (trust.live > 0) extras.push(esc(tr('trust.live', { count: trust.live })))
+  const of = trust.officialFacts || {}
+  if (of.visa || of.emergency || of.forex) extras.push(esc(tr('trust.officialFacts')))
+  if (trust.estimatedPrices > 0) extras.push(esc(tr('trust.estimates', { count: trust.estimatedPrices })))
+  const confirmed = `<p>${esc(tr('trust.confirmed', { confirmed: trust.confirmed, total: trust.total }))}</p>`
+  return confirmed + (extras.length ? `<p class="muted">${extras.join(' · ')}</p>` : '')
+}
+
 export function buildPlanPrintHtml({ planName, searchData, selections, itinerary = null }) {
   const sel = selections || {}
   const name = planName || tr('print.defaultName')

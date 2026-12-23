@@ -4,7 +4,8 @@
       "verified": "Verified",
       "partial": "Partly verified",
       "unverified": "Unverified",
-      "conflict": "Check details"
+      "conflict": "Check details",
+      "official": "Official"
     },
     "checking": "Checking…",
     "count": "{{passed}} of {{total}} checks passed",
@@ -23,7 +24,12 @@
       "reference": "Reference table",
       "official_source": "Official source",
       "other": "Check"
-    }
+    },
+    "live": "Live fare",
+    "found": "Found online",
+    "liveNote": "This price is a live fare from Google Flights, not an estimate.",
+    "foundNote": "This listing was found online by name.",
+    "officialNote": "Confirmed against an official source."
   },
   "feedback": {
     "trigger": "Feedback",
@@ -83,7 +89,10 @@
     "foundOnline": "Found online",
     "foundOnlineTitle": "This listing was found online by name",
     "gaveUp": "Link checks did not finish — verify before booking.",
-    "confidence": "Confidence: {{score}}"
+    "confidence": "Confidence: {{score}}",
+    "official": "Official",
+    "asOf": "as of {{date}}",
+    "officialAria": "Official source — {{label}}"
   },
   "fromLink": {
     "chip": "From your link",

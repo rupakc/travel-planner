@@ -101,9 +101,11 @@ def _result(
     items_total: int | None = None,
     items_partial: int = 0,
     pending: bool = False,
+    authority: str | None = None,
+    as_of: str | None = None,
 ) -> dict:
     checks = checks or []
-    return {
+    result = {
         "level": level,
         "label": _LABELS[level],
         "summary": summary,
@@ -120,6 +122,14 @@ def _result(
         ),
         "pending": pending,
     }
+    # Additive "Official source" signal. The keys appear ONLY when a real
+    # government/embassy/tourism-board source backs the result, so section
+    # payloads without an official source stay byte-identical to before.
+    if authority is not None:
+        result["authority"] = authority
+    if as_of is not None:
+        result["as_of"] = as_of
+    return result
 
 
 def _items(data: dict) -> list[dict]:
@@ -625,6 +635,7 @@ def _official_visa(data: dict, ai_type) -> dict | None:
         name = src.get("name") or src.get("source_id") or "official source"
         url = _str_url(src.get("url"))
         if ours == theirs:
+            src_as_of = src.get("as_of") if isinstance(src.get("as_of"), str) else None
             return _result(
                 "verified",
                 f"Visa type matches the official source ({name}).",
@@ -636,6 +647,8 @@ def _official_visa(data: dict, ai_type) -> dict | None:
                         url,
                     )
                 ],
+                authority="official",
+                as_of=src_as_of,
             )
         return _result(
             "conflict",
@@ -675,10 +688,19 @@ def _forex(data: dict) -> dict | None:
         )
         for r in rates
     ]
+    # Published rates come from an official source (ECB/BoC/Frankfurter); the
+    # most recent as_of among the rate_sources dates the official signal.
+    as_ofs = [
+        r["rate_source"]["as_of"]
+        for r in rates
+        if isinstance(r["rate_source"].get("as_of"), str)
+    ]
     return _result(
         "partial",
         "Exchange rates are published reference rates; the money tips are AI-generated.",
         checks,
+        authority="official",
+        as_of=max(as_ofs) if as_ofs else None,
     )
 
 
@@ -971,6 +993,11 @@ def _emergency(data: dict, request: TravelSearchRequest) -> dict:
     # matched = cities with >=2 numbers compared and all equal (fully checked);
     # thin = cities where only one number could be compared (and it matched)
     matched = thin = 0
+    # Track whether a real official source (crawler `emergency_numbers_source`)
+    # backed the result — only then is the signal "official". A match against
+    # the static reference table alone is NOT an official source.
+    official_as_ofs: list[str] = []
+    official_contributed = False
     for city, entry in entries:
         ai = (
             entry.get("emergency_numbers")
@@ -983,6 +1010,9 @@ def _emergency(data: dict, request: TravelSearchRequest) -> dict:
         if isinstance(official, dict):
             # Numbers taken from an official list (crawler): nothing to compare
             matched += 1
+            official_contributed = True
+            if isinstance(official.get("as_of"), str):
+                official_as_ofs.append(official["as_of"])
             checks.append(
                 _check(
                     f"Emergency numbers{where}",
@@ -1034,19 +1064,30 @@ def _emergency(data: dict, request: TravelSearchRequest) -> dict:
                 )
             )
 
+    # Only an official source (not the static reference table) earns the
+    # "official" authority, and never when a source contradicted a number.
+    official_kw = (
+        {"authority": "official", "as_of": max(official_as_ofs) if official_as_ofs else None}
+        if official_contributed
+        else {}
+    )
     if conflicts:
         return _result(
             "conflict", "; ".join(conflicts) + ". Check official sources.", checks
         )
     if entries and matched == len(entries):
         return _result(
-            "verified", "Emergency numbers match our reference table.", checks
+            "verified",
+            "Emergency numbers match our reference table.",
+            checks,
+            **official_kw,
         )
     if matched or thin:
         return _result(
             "partial",
             "Some emergency numbers match our reference table; others could not be compared.",
             checks,
+            **official_kw,
         )
     return _result("unverified", _DEFAULT_SUMMARY, checks)
 

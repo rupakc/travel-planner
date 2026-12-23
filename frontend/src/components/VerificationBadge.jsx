@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { BadgeCheck, CircleCheck, CircleX, Info, Loader2, ShieldAlert, ShieldQuestion, ExternalLink, Sparkles } from 'lucide-react'
+import { BadgeCheck, CircleCheck, CircleX, Info, Loader2, Landmark, ShieldAlert, ShieldQuestion, ExternalLink, Sparkles } from 'lucide-react'
 import { safeUrl } from '../utils/planPrint'
+import { fmtDate } from '../i18n/format'
 
 // Per-level chip look. The chip is deliberately short (icon + short text) so
 // section headers don't wrap on a phone; the full label is in the popover.
@@ -13,6 +14,14 @@ const LEVELS = {
   conflict:   { Icon: ShieldAlert,   chip: 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100' },
 }
 const PENDING_CHIP = 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'
+// Distinct, more authoritative look for a government / embassy / tourism-board
+// backed section (verification.authority === 'official').
+const OFFICIAL_CHIP = 'bg-teal-50 text-teal-700 border-teal-200 hover:bg-teal-100'
+
+// An ISO (or ISO-prefixed) date → a short localized day, or '' when unusable.
+const officialAsOf = (d) => (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}/.test(d)
+  ? fmtDate(`${d.slice(0, 10)}T12:00:00`, { year: 'numeric', month: 'short', day: 'numeric' })
+  : '')
 const CHECK_ICONS = {
   pass: { Icon: CircleCheck, cls: 'text-emerald-600' },
   fail: { Icon: CircleX, cls: 'text-rose-600' },
@@ -162,23 +171,32 @@ export default function VerificationBadge({ verification, showUnverified = false
   const level = LEVELS[levelKey]
   const levelText = t(`verification.level.${levelKey}`)
   const pending = verification.pending === true
-  const Icon = pending ? Loader2 : level.Icon
+  // An official section (government / embassy / tourism-board source via the
+  // crawler) gets a distinct, more authoritative chip with an "as of" date,
+  // instead of the generic level label. Additive & back-compat: an older
+  // backend sends no `authority`, so this never fires there.
+  const official = !pending && verification.authority === 'official'
+  const Icon = pending ? Loader2 : (official ? Landmark : level.Icon)
+  const chipClass = pending ? PENDING_CHIP : (official ? OFFICIAL_CHIP : level.chip)
   // Show the confidence score right on the chip for a not-fully-verified section
   // (e.g. "Partly verified · 0.72", "AI-generated · 0.20"), so trust is visible
   // at a glance, not only inside the popover.
   const conf = verification.confidence
-  const showConf = !pending && typeof conf === 'number' && conf > 0 && conf < 1
-  const baseLabel = verification.label || levelText
+  const showConf = !pending && !official && typeof conf === 'number' && conf > 0 && conf < 1
+  const asOf = official ? officialAsOf(verification.as_of) : ''
+  const baseLabel = official ? t('verification.official') : (verification.label || levelText)
   const chipLabel = pending
     ? t('verification.checking')
-    : (showConf ? `${baseLabel} · ${conf.toFixed(2)}` : baseLabel)
+    : official
+      ? (asOf ? `${baseLabel} · ${t('verification.asOf', { date: asOf })}` : baseLabel)
+      : (showConf ? `${baseLabel} · ${conf.toFixed(2)}` : baseLabel)
   return (
     <span className="inline-flex shrink-0" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
       <button ref={buttonRef} type="button" data-tid="verification.badge" aria-expanded={open} aria-controls={open ? id : undefined} aria-haspopup="dialog"
         aria-label={pending ? t('verification.checkingAria') : t('verification.detailsAria', { label: baseLabel })}
         title={verification.label}
         onClick={() => setOpen((o) => !o)}
-        className={`inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium border px-2 py-0.5 rounded-full transition-colors ${pending ? PENDING_CHIP : level.chip}`}>
+        className={`inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium border px-2 py-0.5 rounded-full transition-colors ${chipClass}`}>
         <Icon size={11} className={pending ? 'animate-spin' : ''} aria-hidden="true" />
         <span>{chipLabel}</span>
       </button>

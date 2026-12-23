@@ -4,7 +4,8 @@
       "verified": "Verifiziert",
       "partial": "Teilweise verifiziert",
       "unverified": "Nicht verifiziert",
-      "conflict": "Details prüfen"
+      "conflict": "Details prüfen",
+      "official": "Offiziell"
     },
     "checking": "Wird geprüft…",
     "count": "{{passed}} von {{total}} Prüfungen bestanden",
@@ -23,7 +24,12 @@
       "reference": "Referenztabelle",
       "official_source": "Offizielle Quelle",
       "other": "Prüfung"
-    }
+    },
+    "live": "Live-Tarif",
+    "found": "Online gefunden",
+    "liveNote": "Dieser Preis ist ein Live-Tarif von Google Flights, keine Schätzung.",
+    "foundNote": "Dieser Eintrag wurde online per Name gefunden.",
+    "officialNote": "Mit einer offiziellen Quelle bestätigt."
   },
   "feedback": {
     "trigger": "Feedback",
@@ -83,7 +89,10 @@
     "foundOnline": "Online gefunden",
     "foundOnlineTitle": "Dieser Eintrag wurde online per Name gefunden",
     "gaveUp": "Die Link-Prüfung wurde nicht abgeschlossen – bitte vor der Buchung prüfen.",
-    "confidence": "Konfidenz: {{score}}"
+    "confidence": "Konfidenz: {{score}}",
+    "official": "Offiziell",
+    "asOf": "Stand {{date}}",
+    "officialAria": "Offizielle Quelle — {{label}}"
   },
   "fromLink": {
     "chip": "Aus deinem Link",
