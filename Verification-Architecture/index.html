@@ -1970,7 +1970,11 @@ attaches to each without changing how the agents work:</p>
   findings become exact and provable instead of heuristic.</li>
 </ul>
 <p>So nothing is torn out. The verifier rides along the existing phases and turns the existing
-adversarial loop into a rigorous one.</p>
+adversarial loop into a rigorous one. And because sections arrive over the stream one at a
+time, the checker is <strong>incremental</strong>: when a late section lands (hotels after activities, say),
+only the affected part of the time network is re-solved — an incremental Bellman-Ford pass —
+never the whole plan from scratch, so the checker is online with the stream instead of
+blocking it.</p>
 <h2 id="5-the-one-idea-that-unifies-all-the-checking-methods">5. The one idea that unifies all the checking methods</h2>
 <p>You asked how to combine many formal methods — first-order logic, temporal logic, Markov
 chains and random fields, probabilistic graphical models, automata, theorem proving. They
@@ -1978,19 +1982,32 @@ look like a zoo. One observation tames them:</p>
 <blockquote>
 <p><strong>A hard rule is just a soft rule whose weight is infinite.</strong></p>
 </blockquote>
-<p>Picture every rule about a good trip as a statement with a <em>strength</em>:</p>
-<pre><code>strength = infinite   a law of reality     a venue cannot be visited while it is closed
-strength = high        a near-certain rule  a flight that lands after the first activity is wrong
-strength = medium      a soft preference    an activity far from the day's other stops is likely misplaced
-strength = low         a gentle hint        one good web result slightly supports that a place is real
+<p>Picture every rule about a good trip as a statement with a <em>strength</em> — one continuous dial
+that runs from a law of reality down to a faint hint:</p>
+<pre><code>strength = ∞  (infinite)   a law of reality     a venue cannot be visited while it is closed
+strength ≈ 8.0 (high)      a near-certain rule  a flight that lands after the first activity is wrong
+strength ≈ 2.0 (medium)    a soft preference    an activity far from the day's other stops is likely misplaced
+strength ≈ 0.4 (low)       a gentle hint        one good web result slightly supports that a place is real
 </code></pre>
-<p>If you write all of them in one place, each with a strength, you get a single <strong>weighted
-rule-book over the Trip Knowledge Graph</strong>. The infinite-strength rules are plain logic and
-can be checked by fast, exact tools. The finite-strength rules are checked by probability.
-The two are no longer rival techniques — they are two ends of one dial. This is exactly what
-a <strong>Markov Logic Network</strong> is: logic rules plus strengths, which together describe a
-<strong>probabilistic graphical model</strong> (a network of linked likelihoods). Our final trust score
-for each item is simply that item's likelihood of being trustworthy in this rule-book.</p>
+<p>Write all of them in one place, each with a strength, and you get a single <strong>weighted
+first-order rule-book over the Trip Knowledge Graph</strong>. The infinite-strength rules are plain
+logic, checked by fast, exact tools (the time network, the rule engine, the automaton, the
+solver). The finite-strength rules are checked by probability. The two stop being rival
+techniques: the exact solvers are simply <strong>the fast path for the infinite-strength fragment</strong>
+and probability handles the rest — <strong>they compose instead of competing.</strong></p>
+<p>This is exactly what a <strong>Markov Logic Network</strong> is: first-order logic rules plus strengths,
+which together describe a <strong>probabilistic graphical model</strong> (a network of linked likelihoods).
+Read that way, each item's <strong>confidence is its marginal probability</strong> of being trustworthy in
+the rule-book, and its <strong>explanation is the set of highest-strength rules it violates</strong> — a
+precise "why", never a bare "AI-generated".</p>
+<p>The infinite-strength rules are the backbone: a handful of invariants that must never break,
+and which need no web source to check.</p>
+<pre><code>venue is closed on the slot's day            ⇒  impossible       (time + opening hours)
+hotel check-in time  ≤  first time the hotel is used in the plan  (ordering)
+Σ(cost of selected items) × travellers  ≤  budget                (arithmetic)
+visa lead time  ≤  days from today to departure                  (rule)
+every must-include place eventually appears in the plan          (structure)
+</code></pre>
 <h2 id="6-the-checkers-in-plain-language-then-by-their-proper-name">6. The checkers, in plain language (then by their proper name)</h2>
 <p>Each checker turns part of the rule-book into a verdict, and — crucially — each explains
 itself, so a failure becomes a sentence a traveller understands instead of "AI-generated".</p>
@@ -2011,7 +2028,7 @@ loop of rules that clash — "you arrive 17:40, the museum shuts 17:00". The pro
 <strong>Simple Temporal Network</strong>; adding the fact that flights and opening times can slip within
 bounds makes it a <strong>Simple Temporal Network with Uncertainty</strong>, and checking it survives the
 worst case is called <strong>dynamic controllability</strong> — i.e. "does this plan still work if things
-run late?"</p>
+run late?" (NASA schedules Mars-rover days with the same model.)</p>
 <p><strong>c. "Do the trip's rules hold?" — logical rules.</strong>
 Some truths are plain if-then rules: a visa needs so many days' lead time before departure; a
 child-only activity does not suit this traveller; an event's date must fall inside the trip.
@@ -2043,7 +2060,8 @@ likelihoods (a <strong>factor graph</strong>, solved by <strong>belief propagati
 nudged up or down by its neighbours' trust, so a disproved flight correctly drags down the
 day built on it). When only two or three sources have spoken, we use a lighter method built
 for exactly the "unknown versus conflicting" distinction (<strong>Dempster-Shafer</strong> evidence
-theory, with a conflict-aware combination rule).</p>
+theory, with a conflict-aware combination rule such as Yager's or Dubois-Prade's, not naïve
+Dempster — which misbehaves when sources sharply disagree).</p>
 <p>The output keeps the same shape the app already shows — a confidence from 0 to 1 and a short
 label — but it becomes a real, explainable likelihood instead of a hand-tuned fraction, and it
 distinguishes "not yet checked", "confirmed", "estimated" and "sources disagree".</p>
@@ -2057,10 +2075,13 @@ uncertainty and a budget, to get the best expected outcome:</p>
   and spend it where it most reduces doubt per second (a "restless bandit" rule, the
   <strong>Whittle index</strong>). This is the principled answer to spending the web-search budget well.</li>
 <li><strong>How to repair.</strong> The existing stress-test-and-revise loop becomes a guided search over
-  small edits (swap, move, drop a stop), each scored by the trust network, keeping the plan
-  that clears the proven conflicts with the least disruption. The Checker's exact
-  counterexample becomes the "must fix this" instruction; the trust score is what the search
-  tries to maximise. This is the long-standing idea of <strong>counterexample-guided repair</strong>.</li>
+  small edits (swap, move, drop a stop) — a <strong>Monte-Carlo Tree Search</strong> whose leaves are
+  scored by the trust network (the item <strong>trust posterior</strong>), keeping the plan that clears the
+  proven conflicts with the least disruption. The Checker's exact counterexample — the time
+  network's clashing loop, or the solver's smallest clashing set — becomes the <strong>"must fix
+  this"</strong> constraint the search has to satisfy; the trust posterior is what it maximises. This
+  is the long-standing idea of <strong>counterexample-guided repair (CEGAR)</strong>: the plan is <em>proved</em>
+  better each round, not merely re-prompted.</li>
 </ul>
 <p>Where do <strong>Markov chains</strong> fit — your mention of "fields" and chains? Two honest places.
 First, the belief-propagation network above is a <strong>Markov random field</strong> (a Markov chain's
@@ -2119,13 +2140,13 @@ delays. We use them where they earn their place, not as decoration.</p>
 <tbody>
 <tr>
 <td>The shared picture</td>
-<td>property graph (compact adjacency)</td>
+<td>property graph, compressed-sparse-row (CSR) adjacency</td>
 <td>cache-friendly, cheap to hash</td>
 </tr>
 <tr>
 <td>"In the destination's region?"</td>
 <td>Union-Find (disjoint sets)</td>
-<td>near-constant time</td>
+<td>near-constant time, O(α(n))</td>
 </tr>
 <tr>
 <td>Slot overlap, opening-hours fit</td>
@@ -2134,17 +2155,17 @@ delays. We use them where they earn their place, not as decoration.</p>
 </tr>
 <tr>
 <td>Matching the same place across sources</td>
-<td>MinHash + locality-sensitive hashing</td>
+<td>MinHash + locality-sensitive hashing (LSH)</td>
 <td>robust to spelling/accents</td>
 </tr>
 <tr>
 <td>Scanning for "closed / cancelled" wording</td>
 <td>Aho-Corasick automaton</td>
-<td>all patterns in one pass</td>
+<td>all patterns in one pass, O(n + m + z)</td>
 </tr>
 <tr>
 <td>Skipping unchanged sub-plans</td>
-<td>Merkle-style content hashing</td>
+<td>Merkle-DAG content hashing</td>
 <td>re-check only what changed</td>
 </tr>
 </tbody>
@@ -2255,13 +2276,13 @@ finishes inside the existing verification budget; the solver runs only on the le
 </tr>
 <tr>
 <td>5</td>
-<td>Smart control: budget-aware "what to verify next"; guided plan repair</td>
+<td>Smart control: budget-aware "what to verify next" (Whittle index); guided plan repair (Monte-Carlo Tree Search / CEGAR)</td>
 <td>4</td>
 <td>yes — principled budget + repair</td>
 </tr>
 <tr>
 <td>6</td>
-<td>Learn the soft-rule strengths and calibrate the score from telemetry</td>
+<td>Learn the soft-rule strengths and calibrate the final score (isotonic regression) from telemetry, re-weighting unreliable verifiers over time</td>
 <td>4–5</td>
 <td>yes — self-improving</td>
 </tr>
@@ -2308,8 +2329,16 @@ agent mislabelled as Tokyo but which is actually in Kyoto; the inbound flight la
 <li><strong>Belief propagation</strong> — how trust flows between linked items in that network.</li>
 <li><strong>Dempster-Shafer theory</strong> — a way to combine few sources that keeps "unknown" separate from
   "conflicting".</li>
+<li><strong>Marginal probability</strong> — an item's likelihood of being trustworthy in the rule-book; the
+  0–1 confidence the app shows.</li>
 <li><strong>Markov Decision Process</strong> — the math of choosing the next action under uncertainty and a
   budget (used for "what to check next" and "how to repair").</li>
+<li><strong>Whittle index</strong> — the restless-bandit priority that picks which claim gets the next web
+  check, to buy the most trust per second.</li>
+<li><strong>Monte-Carlo Tree Search / CEGAR</strong> — the guided plan-repair search, driven to satisfy the
+  Checker's exact counterexample ("counterexample-guided repair").</li>
+<li><strong>Isotonic regression</strong> — the monotone calibration that turns the raw score into a true
+  probability from observed outcomes.</li>
 <li><strong>Personalized PageRank</strong> — a relevance ranking over the graph.</li>
 <li><strong>Union-Find</strong> — a structure that answers "are these in the same group?" fast.</li>
 </ul>
