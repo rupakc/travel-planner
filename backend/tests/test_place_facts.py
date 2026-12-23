@@ -1054,10 +1054,8 @@ class TestVerification:
 
     def test_levels(self):
         r = req()
-        assert (
-            verify_section("facts", self._section(["crawler"]), r)["level"]
-            == "verified"
-        )
+        v = verify_section("facts", self._section(["crawler"]), r)
+        assert (v["level"], v["basis"]) == ("partial", "source")
         assert (
             verify_section("facts", self._section(["crawler", "ai"]), r)["level"]
             == "partial"

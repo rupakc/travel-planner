@@ -20,15 +20,17 @@ plain strings)::
                     "detail": str, "url": str|None}]}
 
 The number's status is derived from its list by
-``verification.checks_status`` (verified = >= 2 passes and no fail; any fail
-= conflict; 1 pass = partial; else unverified). ``embassy`` is the embassy
-phone (``embassy.phone``).
+``verification.evidence_status``. ``embassy`` is the embassy phone
+(``embassy.phone``). Checks also carry ``id``, and ``as_of`` / ``sites`` when
+known.
 
 Visa: ``visa_type_verification`` = ``{"status", "passed", "total",
 "verifiers": [{"id", "label", "status", "detail", "url"}], "visa_type"}``.
 
-Independent sources (a value is ``verified`` only with >= 2 passes and no
-``fail``; any ``fail`` = ``conflict``):
+A value is ``verified`` by the authority's own dated record (then also
+``authority: official``), or by two different websites. Any ``fail`` without
+such a record is a ``conflict``. Our reference table alone is ``partial`` with
+``basis: reference``: it can warn, never verify. Sources:
 
 * ``official_source`` — crawler facts already on the data
   (``emergency_numbers_source``, crawler ``embassy.source``,
@@ -60,9 +62,9 @@ from collections.abc import Awaitable, Callable
 from cachetools import TTLCache
 
 from ..agents.static_results import get_static_emergency_numbers, get_static_visa
-from .item_verification import default_search, host_of, is_official
+from .item_verification import default_search, host_of, is_official, site_of
 from .name_match import words
-from .verification import attach_verification
+from .verification import attach_verification, evidence_status
 
 logger = logging.getLogger(__name__)
 
@@ -103,27 +105,61 @@ def clear_cache() -> None:
     _search_cache.clear()
 
 
-def _v(vid: str, status: str, detail: str, url: str | None = None) -> dict:
-    return {
+def _v(
+    vid: str,
+    status: str,
+    detail: str,
+    url: str | None = None,
+    *,
+    as_of: str | None = None,
+    sites: list[str] | None = None,
+) -> dict:
+    out = {
         "id": vid,
         "label": _LABELS[vid],
         "status": status,
         "detail": detail,
         "url": url if isinstance(url, str) and url.startswith("http") else None,
     }
+    if as_of is not None:
+        out["as_of"] = as_of
+    if sites is not None:
+        out["sites"] = sites
+    return out
+
+
+def _record(src: dict, detail: str) -> dict:
+    """A pass from an authority's own record. Only a dated one is official; an
+    undated one is one outside website."""
+    as_of, url = src.get("as_of"), src.get("url")
+    if isinstance(as_of, str) and as_of:
+        return _v("official_source", "pass", detail, url, as_of=as_of)
+    host = host_of(url)
+    site = site_of(host) if host else str(src.get("source_id") or "official source")
+    return _v("web_search", "pass", detail, url, sites=[site])
+
+
+def _web_pass(hits: list[dict], what: str = "") -> dict:
+    """One pass naming every distinct website that agrees (at most three)."""
+    by_site: dict[str, dict] = {}
+    for h in hits:
+        by_site.setdefault(site_of(host_of(h.get("url"))), h)
+    sites = list(by_site)[:3]
+    hosts = " and ".join(host_of(by_site[s].get("url")) for s in sites)
+    detail = f"{hosts} {'state' if len(sites) > 1 else 'states'}: {what}"
+    return _v(
+        "web_search",
+        "pass",
+        detail if what else f"Listed on {hosts}",
+        by_site[sites[0]].get("url"),
+        sites=sites,
+    )
 
 
 def _obj(verifiers: list[dict]) -> dict:
-    passes = sum(1 for v in verifiers if v["status"] == "pass")
-    if any(v["status"] == "fail" for v in verifiers):
-        status = "conflict"
-    elif passes >= 2:
-        status = "verified"
-    else:
-        status = "partial" if passes else "unverified"
     return {
-        "status": status,
-        "passed": passes,
+        **evidence_status(verifiers),
+        "passed": sum(1 for v in verifiers if v["status"] == "pass"),
         "total": len(verifiers),
         "verifiers": verifiers,
     }
@@ -131,10 +167,8 @@ def _obj(verifiers: list[dict]) -> dict:
 
 def _as_checks(obj: dict) -> list[dict]:
     """The client shape of one number's evidence: a list of checks."""
-    return [
-        {k: v[k] for k in ("label", "status", "detail", "url")}
-        for v in obj["verifiers"]
-    ]
+    keys = ("id", "label", "status", "detail", "url", "as_of", "sites")
+    return [{k: v[k] for k in keys if k in v} for v in obj["verifiers"]]
 
 
 def _digits(value) -> str:
@@ -201,15 +235,11 @@ def _numbers_for_word(raw: str, field: str) -> set[str]:
 
 def _web_number_check(value, field: str, official: list[dict], ref_value) -> dict:
     ours = _alternatives(value)
-    for hit in official:
-        raw = _raw(hit)
-        if any(_number_near_word(raw, n, field) for n in ours):
-            return _v(
-                "web_search",
-                "pass",
-                f"Listed on {host_of(hit.get('url'))}",
-                hit.get("url"),
-            )
+    agree = [
+        h for h in official if any(_number_near_word(_raw(h), n, field) for n in ours)
+    ]
+    if agree:
+        return _web_pass(agree)
     ref = _digits(ref_value)
     for hit in official:
         raw = _raw(hit)
@@ -243,11 +273,12 @@ def _number_verifiers(
 ) -> dict:
     out: list[dict] = []
     src = entry.get("emergency_numbers_source")
-    # Crawler numbers overwrite the model's per service (crawler_facts)
-    has_official = isinstance(src, dict)
+    # Crawler numbers overwrite the model's per service (crawler_facts), which
+    # lists the ones it supplied: the others are still the model's own
+    has_official = isinstance(src, dict) and field in (src.get("fields") or [])
     if has_official:
         name = src.get("name") or src.get("source_id") or "official source"
-        out.append(_v("official_source", "pass", f"From {name}", src.get("url")))
+        out.append(_record(src, f"From {name}"))
     ref_value = (ref or {}).get(field)
     if ref_value is not None and _digits(ref_value):
         if _digits(ref_value) in _alternatives(value):
@@ -280,25 +311,11 @@ def _embassy_verifiers(embassy: dict, official: list[dict] | None) -> dict | Non
     out: list[dict] = []
     src = embassy.get("source")
     if isinstance(src, dict) and (src.get("name") or src.get("source_id")):
-        out.append(
-            _v(
-                "official_source",
-                "pass",
-                f"From {src.get('name') or src.get('source_id')}",
-                src.get("url"),
-            )
-        )
+        out.append(_record(src, f"From {src.get('name') or src.get('source_id')}"))
     tail = digits[-8:]
-    hit = next((h for h in official or [] if tail in _digits(_raw(h))), None)
-    if hit is not None:
-        out.append(
-            _v(
-                "web_search",
-                "pass",
-                f"Listed on {host_of(hit.get('url'))}",
-                hit.get("url"),
-            )
-        )
+    agree = [h for h in official or [] if tail in _digits(_raw(h))]
+    if agree:
+        out.append(_web_pass(agree))
     elif official is None:
         out.append(_v("web_search", "info", "Web search was unavailable this time"))
     else:
@@ -451,21 +468,19 @@ def _web_visa_check(family: str, hits: list[dict] | None, request) -> dict:
     official = _official_hits(hits, _VISA_OFFICIAL_EXTRA)
     names = _nationality_words(getattr(request, "nationality", "") or "")
     pattern = _FAMILY_RE.get(family)
-    for hit in official:
-        # The visa family and the traveller's nationality in ONE sentence:
-        # a page listing several nationalities never confirms the wrong one
-        for sentence in re.split(r"(?<=[.!?;])\s+", _raw(hit)):
-            if (
-                pattern
-                and re.search(pattern, sentence, re.I)
-                and names & words(sentence)
-            ):
-                return _v(
-                    "web_search",
-                    "pass",
-                    f"{host_of(hit.get('url'))} states: {family}",
-                    hit.get("url"),
-                )
+    # The visa family and the traveller's nationality in ONE sentence: a page
+    # listing several nationalities never confirms the wrong one
+    agree = [
+        h
+        for h in official
+        if pattern
+        and any(
+            re.search(pattern, sentence, re.I) and names & words(sentence)
+            for sentence in re.split(r"(?<=[.!?;])\s+", _raw(h))
+        )
+    ]
+    if agree:
+        return _web_pass(agree, family)
     if official:
         return _v(
             "web_search",
@@ -496,14 +511,7 @@ async def verify_visa(
                 name = src.get("name") or src.get("source_id") or "official source"
                 if _family(rule.get("visa_type")) == family:
                     official_ok = True
-                    verifiers.append(
-                        _v(
-                            "official_source",
-                            "pass",
-                            f"{name}: {rule.get('visa_type')}",
-                            src.get("url"),
-                        )
-                    )
+                    verifiers.append(_record(src, f"{name}: {rule.get('visa_type')}"))
                 else:
                     verifiers.append(
                         _v(

@@ -4,7 +4,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import i18n from 'i18next'
 import '../../i18n'
-import ItemVerifiedBadge, { normaliseItemVerification, numberVerification, itemSignal } from './ItemVerifiedBadge'
+import ItemVerifiedBadge, { normaliseItemVerification, itemSignal } from './ItemVerifiedBadge'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
@@ -39,20 +39,13 @@ describe('ItemVerifiedBadge (positive-only)', () => {
     expect(button().getAttribute('data-status')).toBe('verified')
   })
 
-  it('shows a teal Official chip when an official source verified the item', () => {
-    render(<ItemVerifiedBadge item={verifiedItem({ verification: { status: 'verified', passed: 2, total: 2, authority: 'official', verifiers } })} kind="place" />)
-    expect(button().textContent).toBe('Official')
-    expect(button().className).toContain('text-teal-')
-    expect(button().getAttribute('data-status')).toBe('official')
-  })
-
-  it('shows Official when a verifier id is official_source even without an authority flag', () => {
-    const item = { name: 'Embassy', verification: { status: 'verified', passed: 2, total: 2, verifiers: [
-      { id: 'official_source', status: 'pass', detail: 'gov.example names it', url: 'https://x.gov' },
-      { id: 'web_search', status: 'pass', detail: 'match', url: 'https://y.example' },
-    ] } }
-    render(<ItemVerifiedBadge item={item} kind="activity" />)
-    expect(button().getAttribute('data-status')).toBe('official')
+  it('never shows Official for an item: a page on a government host is one website', () => {
+    const official = [{ id: 'official_source', status: 'pass', detail: 'gov.example names it', url: 'https://x.gov' }]
+    render(<ItemVerifiedBadge item={{ verification: { status: 'verified', authority: 'official', verifiers: official } }} kind="activity" />)
+    expect(container.innerHTML).toBe('')
+    const two = [...official, { id: 'web_search', status: 'pass' }]
+    render(<ItemVerifiedBadge item={{ verification: { status: 'verified', authority: 'official', verifiers: two } }} kind="activity" />)
+    expect(button().textContent).toBe('Verified')
   })
 
   it('shows a Live fare chip for a flight with a live fare (even if not fully verified)', () => {
@@ -105,7 +98,12 @@ describe('ItemVerifiedBadge (positive-only)', () => {
     expect(document.activeElement).toBe(button())
   })
 
-  it('a verified flight popover says the fare is a live fare', () => {
+  it('a verified flight only claims a live fare when it has one', () => {
+    render(<ItemVerifiedBadge item={verifiedItem()} kind="flight" />)
+    act(() => button().click())
+    expect(popover().textContent).toContain('The price is an estimate')
+    expect(popover().textContent).not.toContain('live fare')
+    act(() => button().click())
     render(<ItemVerifiedBadge item={verifiedItem({ live_fare: true })} kind="flight" />)
     act(() => button().click())
     expect(popover().textContent).toContain('live fare')
@@ -132,33 +130,27 @@ describe('ItemVerifiedBadge (positive-only)', () => {
 })
 
 describe('itemSignal', () => {
-  it('prefers verified over found/live and marks official', () => {
-    expect(itemSignal({ verification: { status: 'verified', verifiers: [] } }, 'activity').tier).toBe('verified')
-    expect(itemSignal({ verification: { status: 'verified', authority: 'official', verifiers: [] } }, 'place').tier).toBe('official')
+  it('prefers verified over found/live', () => {
+    expect(itemSignal(verifiedItem({ link_verified: true }), 'activity').tier).toBe('verified')
     expect(itemSignal({ live_fare: true }, 'flight').tier).toBe('live')
     expect(itemSignal({ link_verified: true }, 'hotel').tier).toBe('found')
     expect(itemSignal({ verification: { status: 'partial', verifiers: [] } }, 'activity')).toBeNull()
     expect(itemSignal(null, 'activity')).toBeNull()
   })
+
+  it('never says "found online" about something a source contradicts', () => {
+    expect(itemSignal({ link_verified: true, verification: { status: 'conflict', verifiers: [] } }, 'activity')).toBeNull()
+  })
+
+  it('a live fare that an old search called verified is shown as what it is', () => {
+    const old = [{ id: 'reference', status: 'pass' }, { id: 'web_search', status: 'pass' }]
+    expect(itemSignal({ live_fare: true, verification: { status: 'verified', verifiers: old } }, 'flight').tier).toBe('live')
+  })
 })
 
-describe('normaliseItemVerification / numberVerification', () => {
+describe('normaliseItemVerification', () => {
   it('derives counts from verifiers when missing', () => {
     const n = normaliseItemVerification({ status: 'partial', verifiers: [{ status: 'pass' }, { status: 'fail' }, { status: 'info' }] })
     expect(n).toMatchObject({ status: 'partial', passed: 1, total: 2 })
-  })
-
-  it('flags authority from an official_source verifier', () => {
-    const n = normaliseItemVerification({ status: 'verified', verifiers: [{ id: 'official_source', status: 'pass' }] })
-    expect(n.authority).toBe(true)
-  })
-
-  it('turns per-number checks into a status', () => {
-    expect(numberVerification(null)).toBeNull()
-    expect(numberVerification([])).toBeNull()
-    expect(numberVerification([{ source: 'gov.example', ok: true }, { label: 'Reference', status: 'pass' }]).status).toBe('verified')
-    expect(numberVerification([{ status: 'pass' }]).status).toBe('partial')
-    expect(numberVerification([{ status: 'pass' }, { status: 'fail' }]).status).toBe('conflict')
-    expect(numberVerification({ status: 'verified', checks: [{ status: 'pass' }] }).status).toBe('verified')
   })
 })

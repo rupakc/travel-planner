@@ -16,7 +16,7 @@
     "numberNote": "已对照官方和政府来源核查。",
     "unverifiedNote": "我们尚未能独立确认此项——预订或前往前请再次核实。",
     "conflictNote": "各来源说法不一——依赖之前请核对详情。",
-    "independentNote": "每项检查均独立进行；仅凭 AI 检查绝不会将项目标记为已验证。",
+    "independentNote": "“已验证”表示至少有两个不同的网站确认了它。AI 检查从不计入。",
     "verifier": {
       "link": "其官方网站",
       "web_search": "独立网络搜索",
@@ -71,8 +71,8 @@
     "level": {
       "verified": "已验证",
       "partial": "部分已验证",
-      "unverified": "AI 生成",
-      "conflict": "请核对详情"
+      "unverified": "未确认",
+      "conflict": "来源不一致"
     },
     "checking": "检查中…",
     "checkingAria": "正在检查来源",

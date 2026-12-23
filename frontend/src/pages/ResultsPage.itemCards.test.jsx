@@ -145,21 +145,21 @@ describe('Logistics & Wallet trust badges (#13)', () => {
   // Positive-only section headers (new rule): an unverified / partial / conflict
   // section shows NO header chip — only a verified or official one does.
   it.each(['visa', 'emergency_card', 'tips'])('%s header shows no chip when not verified', (agent) => {
-    render(<SectionHeader agent={agent} status="done" isOpen onToggle={() => {}} verification={{ level: 'unverified', label: 'AI-generated', summary: 's', checks: [], confidence: 0.2 }} />)
+    render(<SectionHeader agent={agent} status="done" isOpen onToggle={() => {}} verification={{ level: 'unverified', label: 'Not confirmed', summary: 's', checks: [], rules: 2 }} />)
     expect(container.querySelector('[data-tid="verification.badge"]')).toBeNull()
   })
 
   it('a verified header shows the Verified chip; a partial/unverified one shows none', () => {
-    render(<SectionHeader agent="activities" status="done" isOpen onToggle={() => {}} verification={{ level: 'verified', label: 'Verified', checks: [], confidence: 1 }} />)
+    render(<SectionHeader agent="activities" status="done" isOpen onToggle={() => {}} verification={{ level: 'verified', label: 'Verified', checks: [], rules: 2 }} />)
     const badge = container.querySelector('[data-tid="verification.badge"]')
     expect(badge).not.toBeNull()
     expect(badge.textContent).toBe('Verified')
-    render(<SectionHeader agent="activities" status="done" isOpen onToggle={() => {}} verification={{ level: 'partial', label: 'Partly verified', checks: [], confidence: 0.72 }} />)
+    render(<SectionHeader agent="activities" status="done" isOpen onToggle={() => {}} verification={{ level: 'partial', label: 'Partly verified', checks: [], rules: 2 }} />)
     expect(container.querySelector('[data-tid="verification.badge"]')).toBeNull()
   })
 
   it('an official header shows the Official chip', () => {
-    render(<SectionHeader agent="visa" status="done" isOpen onToggle={() => {}} verification={{ level: 'verified', label: 'Verified', authority: 'official', as_of: '2026-11-02', checks: [] }} />)
+    render(<SectionHeader agent="visa" status="done" isOpen onToggle={() => {}} verification={{ level: 'verified', label: 'Verified', authority: 'official', as_of: '2026-11-02', checks: [], rules: 2 }} />)
     const badge = container.querySelector('[data-tid="verification.badge"]')
     expect(badge).not.toBeNull()
     expect(badge.textContent).toContain('Official')

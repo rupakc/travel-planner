@@ -16,7 +16,7 @@
     "numberNote": "Mit offiziellen und staatlichen Quellen abgeglichen.",
     "unverifiedNote": "Wir konnten das noch nicht unabhängig bestätigen – bitte vor dem Buchen oder Hingehen prüfen.",
     "conflictNote": "Die Quellen widersprechen sich – prüfe die Details, bevor du dich darauf verlässt.",
-    "independentNote": "Jede Prüfung lief unabhängig; eine KI-Prüfung allein markiert nie etwas als verifiziert.",
+    "independentNote": "Verifiziert heißt: Mindestens zwei verschiedene Websites bestätigen es. Eine KI-Prüfung zählt nie.",
     "verifier": {
       "link": "Eigene Website",
       "web_search": "Unabhängige Websuche",
@@ -72,8 +72,8 @@
     "level": {
       "verified": "Geprüft",
       "partial": "Teils geprüft",
-      "unverified": "KI-generiert",
-      "conflict": "Details prüfen"
+      "unverified": "Nicht bestätigt",
+      "conflict": "Quellen widersprechen sich"
     },
     "checking": "Prüfe …",
     "checkingAria": "Quellen werden geprüft",

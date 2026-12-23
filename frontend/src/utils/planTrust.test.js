@@ -2,7 +2,10 @@
 import { describe, it, expect } from 'vitest'
 import { computePlanTrust } from './planTrust'
 
-const verified = (extra = {}) => ({ verification: { status: 'verified' }, ...extra })
+const verified = (extra = {}) => ({
+  verification: { status: 'verified', verifiers: [{ id: 'link', status: 'pass' }, { id: 'web_search', status: 'pass' }] },
+  ...extra,
+})
 const unverified = (extra = {}) => ({ verification: { status: 'unverified' }, ...extra })
 
 describe('computePlanTrust — empty / absent', () => {
@@ -11,8 +14,6 @@ describe('computePlanTrust — empty / absent', () => {
     expect(t).toEqual({
       total: 0,
       confirmed: 0,
-      verified: 0,
-      official: 0,
       live: 0,
       foundOnline: 0,
       estimatedPrices: 0,
@@ -31,7 +32,6 @@ describe('computePlanTrust — activities', () => {
   it('counts a verified activity and an unverified activity', () => {
     const t = computePlanTrust({ activities: [verified(), unverified()] })
     expect(t.total).toBe(2)
-    expect(t.verified).toBe(1)
     expect(t.confirmed).toBe(1)
     expect(t.foundOnline).toBe(0)
     // Both activities carry an AI-estimated price.
@@ -46,9 +46,8 @@ describe('computePlanTrust — flights', () => {
     })
     expect(t.total).toBe(2)
     expect(t.live).toBe(1)
-    // The live-fare flight is a positive signal even without a verification block.
-    expect(t.confirmed).toBe(1)
-    expect(t.verified).toBe(0)
+    // One named source is not independent confirmation; it has its own line
+    expect(t.confirmed).toBe(0)
     // Only the non-live flight has an estimated price.
     expect(t.estimatedPrices).toBe(1)
   })
@@ -70,51 +69,47 @@ describe('computePlanTrust — hotel', () => {
     expect(t.confirmed).toBe(0)
   })
 
-  it('counts a link_verified hotel as confirmed/foundOnline', () => {
+  it('counts a link_verified hotel as found online, never as confirmed', () => {
     const t = computePlanTrust({ hotel: { link_verified: true } })
     expect(t.total).toBe(1)
-    expect(t.confirmed).toBe(1)
+    expect(t.confirmed).toBe(0)
     expect(t.foundOnline).toBe(1)
-    expect(t.verified).toBe(0)
     expect(t.estimatedPrices).toBe(1)
   })
 })
 
 describe('computePlanTrust — link_verified places', () => {
-  it('counts as confirmed/foundOnline but not verified, and no estimated price', () => {
+  it('counts as found online but not confirmed, and no estimated price', () => {
     const t = computePlanTrust({ places_to_see: [{ link_verified: true }] })
     expect(t.total).toBe(1)
-    expect(t.confirmed).toBe(1)
+    expect(t.confirmed).toBe(0)
     expect(t.foundOnline).toBe(1)
-    expect(t.verified).toBe(0)
     // Places show no price.
     expect(t.estimatedPrices).toBe(0)
   })
 
   it('does not double-count a verified item that is also link_verified', () => {
     const t = computePlanTrust({ activities: [verified({ link_verified: true })] })
-    expect(t.verified).toBe(1)
     expect(t.confirmed).toBe(1)
     expect(t.foundOnline).toBe(0)
   })
 })
 
-describe('computePlanTrust — official authority', () => {
-  it('increments official for an item with authority: official', () => {
-    const t = computePlanTrust({
-      events: [{ verification: { status: 'verified', authority: 'official' } }],
-    })
-    expect(t.official).toBe(1)
-    expect(t.verified).toBe(1)
-    expect(t.confirmed).toBe(1)
-    // Events show no price.
-    expect(t.estimatedPrices).toBe(0)
+describe('computePlanTrust — trips saved under the old rules', () => {
+  it('re-judges a stored "verified" from its evidence', () => {
+    const old = { verification: { status: 'verified', verifiers: [{ id: 'web_search', status: 'pass' }, { id: 'ai_crosscheck', status: 'pass' }] } }
+    expect(computePlanTrust({ activities: [old] }).confirmed).toBe(0)
+  })
+
+  it('does not count a contradicted item as found online', () => {
+    const t = computePlanTrust({ places_to_see: [{ link_verified: true, verification: { status: 'conflict' } }] })
+    expect(t.foundOnline).toBe(0)
   })
 })
 
 describe('computePlanTrust — officialFacts from sections', () => {
   it('reads visa/emergency_card/forex authority', () => {
-    const official = { verification: { authority: 'official' } }
+    const official = { verification: { authority: 'official', rules: 2 } }
     const sections = {
       visa: official,
       emergency_card: { verification: { authority: null } },
@@ -146,9 +141,7 @@ describe('computePlanTrust — malformed inputs do not throw', () => {
     }).not.toThrow()
     // null/undefined items are dropped; the two object activities + the one event count.
     expect(t.total).toBe(3)
-    expect(t.verified).toBe(0)
     expect(t.confirmed).toBe(0)
-    expect(t.official).toBe(0)
     expect(t.live).toBe(0)
     expect(t.foundOnline).toBe(0)
     // Two activities (estimated) + no event price.

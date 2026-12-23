@@ -34,7 +34,7 @@ REQ_UNKNOWN = _req(nationality="Brazilian", destination="Xyzzyville")
 
 
 def _shape_ok(v: dict) -> None:
-    assert set(v) == {
+    assert set(v) - {"basis", "authority", "as_of"} == {
         "level",
         "label",
         "summary",
@@ -43,29 +43,24 @@ def _shape_ok(v: dict) -> None:
         "items_total",
         "confidence",
         "pending",
+        "rules",
     }
+    assert v["rules"] == 2
     assert (
         v["label"]
         == {
             "verified": "Verified",
             "partial": "Partly verified",
-            "unverified": "AI-generated",
-            "conflict": "Check details",
+            "unverified": "Not confirmed",
+            "conflict": "Sources disagree",
         }[v["level"]]
     )
-    # confidence is a 0.0–1.0 number with at most 2 dp, consistent with level
-    conf = v["confidence"]
-    assert isinstance(conf, (int, float)) and not isinstance(conf, bool)
-    assert 0.0 <= conf <= 1.0
-    assert round(conf, 2) == conf
-    if v["pending"]:
-        assert conf == 0.0
-    elif v["level"] == "verified":
-        assert conf == 1.0
-    elif v["level"] == "partial":
-        assert 0.34 <= conf <= 0.99
-    elif v["level"] == "unverified":
-        assert conf <= 0.33
+    # The old score was never measured: the key stays (older clients), null
+    assert v["confidence"] is None
+    assert v.get("basis") in {None, "source", "reference"}
+    # "Verified" never rests on one source: a basis marks exactly that
+    if v["level"] == "verified":
+        assert "basis" not in v
     for c in v["checks"]:
         assert set(c) == {"label", "status", "detail", "url"}
         assert c["status"] in {"pass", "fail", "info"}
@@ -109,7 +104,7 @@ def test_missing_lists_do_not_crash():
 @pytest.mark.parametrize("name", ["something_new", "weather_v2", "mystery"])
 def test_unknown_sections_are_unverified(name):
     # Any section with no dedicated rule and no external evidence falls back to
-    # the honest "AI-generated" label.
+    # the honest "Not confirmed" label.
     v = verify_section(name, {"x": 1}, REQ)
     _shape_ok(v)
     assert v["level"] == "unverified"
@@ -122,15 +117,21 @@ def test_unknown_sections_are_unverified(name):
 
 
 @pytest.mark.parametrize("name", ["sim", "tips", "getting_around", "forex"])
-@pytest.mark.parametrize("source", ["static", "ai"])
-def test_reference_yields_are_verified_in_both_phases(name, source):
-    # The static Phase-0 yield AND the Phase-1 AI enhancement both keep the
-    # curated-reference label: no flip to "AI-generated" (bug fix).
-    v = verify_section(name, {"x": 1}, REQ, source=source)
+def test_curated_tables_are_reference_not_verified(name):
+    # Shown text really is from our table, but a table is not an outside source
+    v = verify_section(name, {"x": 1}, REQ, source="static")
     _shape_ok(v)
-    assert v["level"] == "verified", (name, source)
-    assert v["label"] == "Verified"
+    assert (v["level"], v["basis"]) == ("partial", "reference")
     assert v["summary"] == "From our curated reference data (may lag recent changes)"
+
+
+@pytest.mark.parametrize("name", ["sim", "tips", "getting_around", "forex"])
+def test_ai_text_never_inherits_the_reference_label(name):
+    # The agents never see the curated tables, so their text is unconfirmed
+    v = verify_section(name, {"x": 1}, REQ, source="ai")
+    _shape_ok(v)
+    assert v["level"] == "unverified" and "basis" not in v
+    assert "reference data" not in v["summary"]
 
 
 def test_derived_sections_have_no_verification_chip():
@@ -145,19 +146,20 @@ def test_derived_sections_have_no_verification_chip():
 # ── flights ───────────────────────────────────────────────────────────
 
 
-def test_flights_all_live_verified():
+def test_flights_all_live_is_a_named_source():
     data = {"results": [{"source": "google_flights", "live_fare": True}] * 3}
     v = verify_section("flights", data, REQ)
     _shape_ok(v)
-    assert v["level"] == "verified"
+    assert (v["level"], v["basis"]) == ("partial", "source")
     assert "Live fares from Google Flights" in v["summary"]
     assert (v["items_verified"], v["items_total"]) == (3, 3)
 
 
-def test_flights_mixed_partial():
+def test_flights_mixed_take_the_weakest():
     data = {"results": [{"live_fare": True}, {"source": "estimate"}]}
     v = verify_section("flights", data, REQ)
-    assert v["level"] == "partial"
+    assert v["level"] == "unverified"
+    assert "Some fares are live" in v["summary"]
     assert (v["items_verified"], v["items_total"]) == (1, 2)
 
 
@@ -182,7 +184,7 @@ def test_flights_empty_unverified():
 # ── hotels ────────────────────────────────────────────────────────────
 
 
-def test_hotels_all_found_verified():
+def test_hotels_all_found_by_name_is_only_partial():
     data = {
         "results": [
             {"name": "A", "link_verified": True},
@@ -191,12 +193,14 @@ def test_hotels_all_found_verified():
     }
     v = verify_section("hotels", data, REQ)
     _shape_ok(v)
-    assert v["level"] == "verified"
+    # A name in one search says nothing about price or availability
+    assert v["level"] == "partial" and "basis" not in v
     assert (v["items_verified"], v["items_total"]) == (2, 2)
     assert any(c["detail"] == "Found online by name: 2 of 2" for c in v["checks"])
+    assert any("AI estimates" in c["detail"] for c in v["checks"])
 
 
-def test_hotels_some_found_partial_and_absent_not_counted():
+def test_hotels_not_searched_count_as_not_found():
     data = {
         "results": [
             {"name": "A", "link_verified": True},
@@ -206,9 +210,9 @@ def test_hotels_some_found_partial_and_absent_not_counted():
         ]
     }
     v = verify_section("hotels", data, REQ)
-    assert v["level"] == "partial"
-    assert (v["items_verified"], v["items_total"]) == (1, 2)
-    assert any(c["detail"] == "Found online by name: 1 of 2" for c in v["checks"])
+    assert v["level"] == "unverified"
+    assert (v["items_verified"], v["items_total"]) == (1, 4)
+    assert any(c["detail"] == "Found online by name: 1 of 4" for c in v["checks"])
 
 
 def test_hotels_none_found_unverified():
@@ -218,18 +222,18 @@ def test_hotels_none_found_unverified():
     assert (v["items_verified"], v["items_total"]) == (0, 1)
 
 
-def test_hotels_never_searched_unverified_not_not_found():
+def test_hotels_never_searched_unverified():
     data = {"results": [{"name": "A"}, {"name": "B"}]}
     v = verify_section("hotels", data, REQ)
     assert v["level"] == "unverified"
-    assert v["items_total"] == 0
+    assert (v["items_verified"], v["items_total"]) == (0, 2)
 
 
 def test_hotels_truthy_non_bool_is_ignored():
     data = {"results": [{"name": "A", "link_verified": "yes"}]}
     v = verify_section("hotels", data, REQ)
     assert v["level"] == "unverified"
-    assert v["items_total"] == 0
+    assert v["items_verified"] == 0
 
 
 def test_hotels_pending():
@@ -243,7 +247,7 @@ def test_hotels_pending():
 # ── activities / places ───────────────────────────────────────────────
 
 
-def test_activities_some_listings_partial_with_price_info():
+def test_activities_some_listings_found_with_price_info():
     data = {
         "results": [
             {"name": "A", "link_checked": True, "link_verified": True},
@@ -252,7 +256,7 @@ def test_activities_some_listings_partial_with_price_info():
     }
     v = verify_section("activities", data, REQ)
     _shape_ok(v)
-    assert v["level"] == "partial"
+    assert v["level"] == "unverified"  # the weakest one shown decides
     assert (v["items_verified"], v["items_total"]) == (1, 2)
     passes = [c for c in v["checks"] if c["status"] == "pass"]
     assert passes[0]["detail"] == "1 of the 2 checked were found online by name"
@@ -324,8 +328,10 @@ def test_places_partial_and_unverified():
         REQ,
     )
     _shape_ok(v)
-    assert v["level"] == "partial"
+    assert v["level"] == "unverified"  # the second place was never found
     assert (v["items_verified"], v["items_total"]) == (1, 1)
+    found = {"results": [{"link_checked": True, "link_verified": True}]}
+    assert verify_section("places_to_see", found, REQ)["level"] == "partial"
     v = verify_section("places_to_see", {"results": [{}, {}]}, REQ)
     assert v["level"] == "unverified"
     v = verify_section("places_to_see", {"results": [{}]}, REQ, pending=True)
@@ -335,7 +341,7 @@ def test_places_partial_and_unverified():
 # ── walking tours ─────────────────────────────────────────────────────
 
 
-def test_walking_tours_verified_with_source_checks():
+def test_walking_tours_are_a_named_source():
     data = {
         "results": [{"title": "Old town"}],
         "sources": [
@@ -355,7 +361,7 @@ def test_walking_tours_verified_with_source_checks():
     }
     v = verify_section("walking_tours", data, REQ)
     _shape_ok(v)
-    assert v["level"] == "verified"
+    assert (v["level"], v["basis"]) == ("partial", "source")
     assert "Listings crawled from the providers' own pages" in v["summary"]
     passes = [c for c in v["checks"] if c["status"] == "pass"]
     infos = [c for c in v["checks"] if c["status"] == "info"]
@@ -375,22 +381,22 @@ def test_walking_tours_no_results_unverified():
 
 
 @pytest.mark.parametrize(
-    "source,level",
+    "source,level,basis",
     [
-        ("open-meteo", "verified"),
-        ("open-meteo+llm-estimate", "partial"),
-        ("llm-estimate", "unverified"),
-        (None, "unverified"),
+        ("open-meteo", "partial", "source"),
+        ("open-meteo+llm-estimate", "unverified", None),
+        ("llm-estimate", "unverified", None),
+        (None, "unverified", None),
     ],
 )
-def test_weather_sources(source, level):
+def test_weather_sources(source, level, basis):
     data = {"days": []}
     if source:
         data["source"] = source
     v = verify_section("weather", data, REQ)
     _shape_ok(v)
-    assert v["level"] == level
-    if level == "verified":
+    assert (v["level"], v.get("basis")) == (level, basis)
+    if basis:
         assert "Open-Meteo" in v["summary"]
 
 
@@ -419,12 +425,12 @@ def test_events_unverified_with_date_certainty_info():
 # ── visa ──────────────────────────────────────────────────────────────
 
 
-def test_visa_static_yield_verified():
+def test_visa_static_yield_is_reference():
     static = get_static_visa(REQ)
     assert static is not None
     v = verify_section("visa", static, REQ, source="static")
     _shape_ok(v)
-    assert v["level"] == "verified"
+    assert (v["level"], v["basis"]) == ("partial", "reference")
     check = v["checks"][0]
     assert check["label"] == "Matches our reference table"
     assert check["status"] == "pass"
@@ -434,10 +440,10 @@ def test_visa_static_yield_verified():
 @pytest.mark.parametrize(
     "ai_type", ["visa-free", "Visa-free", "visa free", "VISA_FREE", " Visa  Free "]
 )
-def test_visa_ai_same_type_normalised_verified(ai_type):
+def test_visa_ai_same_type_normalised_is_reference(ai_type):
     data = {"requirement": {"visa_type": ai_type, "official_url": "https://x"}}
     v = verify_section("visa", data, REQ)
-    assert v["level"] == "verified", ai_type
+    assert (v["level"], v["basis"]) == ("partial", "reference"), ai_type
 
 
 def test_visa_ai_conflict_never_overrides_ai_data():
@@ -449,7 +455,7 @@ def test_visa_ai_conflict_never_overrides_ai_data():
     v = verify_section("visa", data, REQ)
     _shape_ok(v)
     assert v["level"] == "conflict"
-    assert v["label"] == "Check details"
+    assert v["label"] == "Sources disagree"
     assert v["summary"] == (
         "AI says e-visa; our reference table says visa-free. Check the official site."
     )
@@ -483,19 +489,19 @@ def test_visa_ai_missing_type_is_not_verified():
 # ── emergency card ────────────────────────────────────────────────────
 
 
-def test_emergency_static_yield_verified():
+def test_emergency_static_yield_is_reference():
     static = get_static_emergency_card(REQ)
     v = verify_section("emergency_card", static, REQ, source="static")
     _shape_ok(v)
-    assert v["level"] == "verified"
+    assert (v["level"], v["basis"]) == ("partial", "reference")
 
 
-def test_emergency_equal_ignoring_formatting_verified():
+def test_emergency_equal_ignoring_formatting_is_reference():
     data = {
         "emergency_numbers": {"police": " 110", "ambulance": "1-1-9", "fire": "(119)"}
     }
     v = verify_section("emergency_card", data, REQ)
-    assert v["level"] == "verified"
+    assert (v["level"], v["basis"]) == ("partial", "reference")
 
 
 def test_emergency_conflict_names_field_and_values():
@@ -544,12 +550,13 @@ def test_emergency_multi_city():
             },
         ]
     }
-    assert verify_section("emergency_card", ok, req)["level"] == "verified"
-    partial = {
+    v = verify_section("emergency_card", ok, req)
+    assert (v["level"], v["basis"]) == ("partial", "reference")
+    unknown = {
         "cities": ok["cities"]
         + [{"city": "Xyzzyville", "emergency_numbers": {"police": "1"}}]
     }
-    assert verify_section("emergency_card", partial, req)["level"] == "partial"
+    assert verify_section("emergency_card", unknown, req)["level"] == "unverified"
     bad = {
         "cities": [
             {
@@ -571,83 +578,6 @@ def test_emergency_multi_city():
     assert "Paris" in v["summary"] and "112" in v["summary"] and "17" in v["summary"]
 
 
-# ── confidence (0.0–1.0, 2 dp, evidence only) ─────────────────────────
-
-
-def test_confidence_verified_is_one():
-    data = {"results": [{"source": "google_flights", "live_fare": True}] * 3}
-    assert verify_section("flights", data, REQ)["confidence"] == 1.0
-    assert verify_section("sim", {"x": 1}, REQ, source="static")["confidence"] == 1.0
-
-
-def test_confidence_partial_is_the_agreeing_fraction():
-    # 1 live fare of 2 → half the routes confirmed
-    data = {"results": [{"live_fare": True}, {"source": "estimate"}]}
-    v = verify_section("flights", data, REQ)
-    assert v["level"] == "partial" and v["confidence"] == 0.5
-    # hotels: 1 of 2 found online
-    hv = verify_section(
-        "hotels",
-        {
-            "results": [
-                {"name": "A", "link_verified": True},
-                {"name": "B", "link_verified": False},
-            ]
-        },
-        REQ,
-    )
-    assert hv["level"] == "partial" and hv["confidence"] == 0.5
-
-
-def test_confidence_partial_is_clamped_to_floor_and_ceiling():
-    # weather half (one city open-meteo, one AI estimate) → 0.5, inside band
-    wv = verify_section("weather", {"source": "open-meteo+llm-estimate"}, REQ)
-    assert wv["level"] == "partial" and 0.34 <= wv["confidence"] <= 0.99
-    # a listing fully link-found but with AI prices stays partial, near the top
-    av = verify_section(
-        "activities", {"results": [{"link_checked": True, "link_verified": True}]}, REQ
-    )
-    assert av["level"] == "partial" and av["confidence"] == 0.99
-
-
-def test_confidence_unverified_is_capped_at_a_third():
-    v = verify_section("flights", {"results": [{"source": "estimate"}] * 2}, REQ)
-    assert v["level"] == "unverified" and v["confidence"] == 0.0
-    # a section with no live data and no checks that pass stays at the floor
-    d = verify_section("weather", {}, REQ)
-    assert d["level"] == "unverified" and d["confidence"] == 0.0
-    hv = verify_section(
-        "hotels", {"results": [{"name": "A", "link_verified": False}]}, REQ
-    )
-    assert hv["confidence"] <= 0.33
-
-
-def test_confidence_conflict_is_the_agreeing_fraction():
-    # AI visa type disagrees with the only reference check → nothing agrees
-    data = {"requirement": {"visa_type": "e-visa", "official_url": "https://ai"}}
-    v = verify_section("visa", data, REQ)
-    assert v["level"] == "conflict" and v["confidence"] == 0.0
-    # emergency: one number conflicts, the matched ones were not re-listed as
-    # pass checks in the legacy path → agreeing fraction 0.0 over the lone fail
-    e = verify_section(
-        "emergency_card",
-        {"emergency_numbers": {"police": "911", "ambulance": "119", "fire": "119"}},
-        REQ,
-    )
-    assert e["level"] == "conflict" and e["confidence"] == 0.0
-
-
-def test_confidence_pending_is_zero():
-    v = verify_section("hotels", {"results": [{"name": "A"}]}, REQ, pending=True)
-    assert v["pending"] is True and v["confidence"] == 0.0
-    fv = verify_section(
-        "flights", {"results": [{"live_fare": True}]}, REQ, pending=True
-    )
-    assert (
-        fv["pending"] is True and fv["level"] == "verified" and fv["confidence"] == 0.0
-    )
-
-
 # ── orchestrator helper + cache guard ─────────────────────────────────
 
 
@@ -658,7 +588,7 @@ def test_attach_verification_returns_new_dict():
     out = _attach_verification("hotels", data, REQ)
     assert out is not data
     assert "verification" not in data
-    assert out["verification"]["level"] == "verified"
+    assert out["verification"]["level"] == "partial"
     assert "error" not in out["verification"]
     assert out["results"] is data["results"]
 
@@ -669,7 +599,7 @@ def test_attach_verification_pending_and_static():
     out = _attach_verification("hotels", {"results": []}, REQ, pending=True)
     assert out["verification"]["pending"] is True
     out = _attach_verification("sim", {"x": 1}, REQ, source="static")
-    assert out["verification"]["level"] == "verified"
+    assert out["verification"]["basis"] == "reference"
 
 
 def test_attach_verification_leaves_errors_alone():
@@ -815,7 +745,7 @@ async def test_stream_run_attaches_verification_everywhere():
         ]
 
     assert [v["pending"] for v in of("hotels")] == [True, False]
-    assert of("hotels")[-1]["level"] == "verified"
+    assert of("hotels")[-1]["level"] == "partial"
     # enrichment failed → pending resolved on the unenriched data
     assert [v["pending"] for v in of("activities")] == [True, False]
     assert of("places_to_see")[0]["pending"] is True
@@ -825,9 +755,9 @@ async def test_stream_run_attaches_verification_everywhere():
     assert visa[0]["pending"] is True
     assert visa[-1]["pending"] is False
     assert visa[-1]["level"] == "conflict"  # AI disagrees
-    # SIM is reference-backed in both phases, so it stays "verified" — it no
-    # longer flips to "AI-generated" when the AI-enhanced copy arrives.
-    assert of("sim")[0]["level"] == "verified" and of("sim")[-1]["level"] == "verified"
+    # SIM: our table first, then AI text the table does not support
+    assert of("sim")[0]["basis"] == "reference"
+    assert of("sim")[-1]["level"] == "unverified"
     # Derived sections are still streamed, just with no verification chip.
     streamed = {e["type"] for e in sections}
     for t in ["itinerary", "packing_list", "stress_test", "pricing_advisor"]:
@@ -835,8 +765,7 @@ async def test_stream_run_attaches_verification_everywhere():
     assert of("flights")
     # emergency AI errored → the retained static card is still independently
     # checked: "Checking…" first, then re-streamed as static. Offline (tests)
-    # only the reference table confirms the numbers — one source, so partial:
-    # "verified" needs two independent confirmations.
+    # only our own table matches the numbers, so reference, never verified.
     emergency = of("emergency_card")
     assert [v["pending"] for v in emergency] == [True, False]
     assert emergency[-1]["level"] == "partial"
@@ -924,7 +853,8 @@ def test_emergency_alternatives_match_any_digit_group():
     data = {
         "emergency_numbers": {"police": "110 or 112", "ambulance": "119", "fire": "119"}
     }
-    assert verify_section("emergency_card", data, REQ)["level"] == "verified"
+    v = verify_section("emergency_card", data, REQ)
+    assert (v["level"], v["basis"]) == ("partial", "reference")
 
 
 def test_emergency_alternatives_none_matching_conflict():
@@ -936,11 +866,11 @@ def test_emergency_alternatives_none_matching_conflict():
     assert "911 or 112" in v["summary"] and "110" in v["summary"]
 
 
-def test_hotels_none_checked_has_no_zero_of_zero_line():
-    v = verify_section("hotels", {"results": [{"name": "A"}]}, REQ)
+def test_hotels_empty_has_no_zero_of_zero_line():
+    v = verify_section("hotels", {"results": []}, REQ)
     assert v["level"] == "unverified"
     assert v["checks"] == []
-    assert "No hotels were checked online" in v["summary"]
+    assert "No hotel was confirmed online" in v["summary"]
 
 
 async def test_weather_llm_cannot_claim_open_meteo():
@@ -990,7 +920,7 @@ def test_static_emergency_entry_reuses_getter():
     assert _static_emergency_entry("Xyzzyville") is None
 
 
-# ── emergency: verified needs >= 2 numbers compared ───────────────────
+# ── emergency: our table alone never verifies ─────────────────────────
 
 
 def test_emergency_single_number_matched_is_partial():
@@ -999,9 +929,10 @@ def test_emergency_single_number_matched_is_partial():
     assert any(c["status"] == "pass" for c in v["checks"])
 
 
-def test_emergency_two_numbers_matched_is_verified():
+def test_emergency_two_numbers_matched_is_reference():
     data = {"emergency_numbers": {"police": "110", "ambulance": "119"}}
-    assert verify_section("emergency_card", data, REQ)["level"] == "verified"
+    v = verify_section("emergency_card", data, REQ)
+    assert (v["level"], v["basis"]) == ("partial", "reference")
 
 
 def test_emergency_single_number_mismatch_is_conflict():
@@ -1027,8 +958,7 @@ def test_emergency_multi_city_one_city_single_number_is_partial():
 
 
 def _base_shape_ok(v: dict) -> None:
-    # The six always-present keys are byte-identical to before; `authority` /
-    # `as_of` are the only permitted additions.
+    # `basis` / `authority` / `as_of` are the only permitted additions.
     assert {
         "level",
         "label",
@@ -1038,6 +968,7 @@ def _base_shape_ok(v: dict) -> None:
         "items_total",
         "confidence",
         "pending",
+        "rules",
     } <= set(v)
     assert set(v) <= {
         "level",
@@ -1048,6 +979,8 @@ def _base_shape_ok(v: dict) -> None:
         "items_total",
         "confidence",
         "pending",
+        "rules",
+        "basis",
         "authority",
         "as_of",
     }
@@ -1103,62 +1036,118 @@ def test_visa_reference_table_match_is_not_official():
     # A match against our curated static table is NOT an official source.
     static = get_static_visa(REQ)
     v = verify_section("visa", static, REQ, source="static")
-    assert v["level"] == "verified"
+    assert v["level"] == "partial"
     assert "authority" not in v and "as_of" not in v
 
 
-def test_forex_rates_are_official_with_latest_as_of():
+def _rate(quote, url, as_of, **src):
+    return {
+        "from_currency": "USD",
+        "to_currency": quote,
+        "rate_source": {"name": "Bank", "url": url, "as_of": as_of, **src},
+    }
+
+
+ECB_URL = "https://www.ecb.europa.eu/stats/eurofxref/"
+
+
+def test_forex_from_central_banks_is_official_with_the_oldest_as_of():
     data = {
         "exchange_rates": [
-            {
-                "from_currency": "USD",
-                "to_currency": "JPY",
-                "rate_source": {
-                    "name": "ECB",
-                    "url": "https://ecb.example",
-                    "as_of": "2026-11-30",
-                },
-            },
-            {
-                "from_currency": "USD",
-                "to_currency": "EUR",
-                "rate_source": {
-                    "name": "ECB",
-                    "url": "https://ecb.example",
-                    "as_of": "2026-12-15",
-                },
-            },
+            _rate("JPY", ECB_URL, "2026-12-15"),
+            _rate("EUR", "https://www.bankofcanada.ca/valet", "2026-11-30"),
         ]
     }
     v = verify_section("forex", data, REQ)
     _base_shape_ok(v)
-    assert v["level"] == "partial"
-    assert v["authority"] == "official"
-    assert v["as_of"] == "2026-12-15"  # most recent among the rate_sources
+    assert (v["level"], v["authority"]) == ("verified", "official")
+    assert v["as_of"] == "2026-11-30"  # never fresher than the oldest rate shown
+    assert "tips are AI-generated" in v["summary"]
+
+
+def test_forex_republished_rates_are_a_named_source_not_official():
+    frankfurter = "https://api.frankfurter.dev/v1/latest"
+    for rate in (
+        _rate("JPY", frankfurter, "2026-12-15"),
+        # a cross rate also rests on the sources under `also`
+        _rate("JPY", ECB_URL, "2026-12-15", also=[{"url": frankfurter}]),
+        _rate("JPY", "https://ecb.europa.eu.example.com/x", "2026-12-15"),
+    ):
+        v = verify_section("forex", {"exchange_rates": [rate]}, REQ)
+        assert (v["level"], v["basis"]) == ("partial", "source")
+        assert "authority" not in v
+
+
+def test_forex_one_model_rate_makes_the_section_unconfirmed():
+    ai = {"from_currency": "USD", "to_currency": "THB", "rate": 35}
+    data = {"exchange_rates": [_rate("JPY", ECB_URL, "2026-12-15"), ai]}
+    v = verify_section("forex", data, REQ)
+    assert v["level"] == "unverified" and "authority" not in v
+    assert "1 of 2" in v["summary"]
+
+
+NPA_SRC = {
+    "name": "NPA",
+    "url": "https://www.npa.go.jp/",
+    "as_of": "2026-09-01",
+    "fields": ["police", "ambulance", "fire"],
+}
+NUMBERS = {"police": "110", "ambulance": "119", "fire": "119"}
 
 
 def test_emergency_official_source_is_official_with_as_of():
-    data = {
-        "emergency_numbers_source": {
-            "name": "NPA",
-            "url": "https://www.npa.go.jp/",
-            "as_of": "2026-09-01",
-        }
-    }
+    data = {"emergency_numbers": NUMBERS, "emergency_numbers_source": NPA_SRC}
     v = verify_section("emergency_card", data, REQ)
     _base_shape_ok(v)
     assert v["level"] == "verified"
     assert v["authority"] == "official"
     assert v["as_of"] == "2026-09-01"
-    # Summary names the real basis — official source, not the reference table.
     assert v["summary"] == "Emergency numbers are from an official source."
 
 
+@pytest.mark.parametrize(
+    "src",
+    [
+        {**NPA_SRC, "fields": ["police"]},  # ambulance and fire are the model's
+        {k: v for k, v in NPA_SRC.items() if k != "fields"},  # unknown coverage
+        {**NPA_SRC, "as_of": None},  # undated
+    ],
+)
+def test_emergency_official_needs_every_number_and_a_date(src):
+    data = {"emergency_numbers": NUMBERS, "emergency_numbers_source": src}
+    v = verify_section("emergency_card", data, REQ)
+    assert v["level"] == "partial" and "authority" not in v
+
+
 def test_emergency_reference_table_only_is_not_official():
-    # Matched against the static reference table (not an official source) → the
-    # result is verified but carries no `authority`.
     data = {"emergency_numbers": {"police": "110", "ambulance": "119"}}
     v = verify_section("emergency_card", data, REQ)
-    assert v["level"] == "verified"
+    assert (v["level"], v["basis"]) == ("partial", "reference")
     assert "authority" not in v and "as_of" not in v
-    assert v["summary"] == "Emergency numbers match our reference table."
+    assert "match our reference table" in v["summary"]
+
+
+# ── the point of all this: nothing is "verified" on one source ───────────
+
+
+def test_no_section_is_verified_on_a_single_source():
+    static_card = get_static_emergency_card(REQ)
+    one_source = {
+        "flights": {"results": [{"live_fare": True}]},
+        "hotels": {"results": [{"name": "A", "link_verified": True}]},
+        "activities": {"results": [{"link_checked": True, "link_verified": True}]},
+        "places_to_see": {"results": [{"link_checked": True, "link_verified": True}]},
+        "walking_tours": {"results": [{}], "sources": [{"status": "ok"}]},
+        "weather": {"source": "open-meteo"},
+        "visa": get_static_visa(REQ),
+        "emergency_card": static_card,
+        "sim": {"plans": []},
+        "tips": {"tips": []},
+        "getting_around": {"options": []},
+        "forex": {"exchange_rates": [{"rate": 1}]},
+    }
+    for name, data in one_source.items():
+        for source in ("static", "ai"):
+            v = verify_section(name, data, REQ, source=source)
+            assert v["level"] != "verified", (name, source)
+            assert "authority" not in v, (name, source)

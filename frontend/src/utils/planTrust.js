@@ -3,13 +3,14 @@
 // per-item `verification` may be absent or malformed. Never throws.
 //
 // Signals come from the same evidence the backend attaches to each section:
-//   item.verification.status    'verified' | 'partial' | 'unverified' | 'conflict'
-//   item.verification.authority 'official' (an official fact backs the item)
+//   item.verification           two different websites confirm it (utils/evidence.js)
 //   item.live_fare === true     flights only — a live SerpAPI fare, not an estimate
 //   item.link_verified === true hotels/activities/places — the listing was found online
 //
 // Hotel/activity prices in this app are always AI estimates; flight prices are
 // estimates unless a live fare was found; places/events show no price.
+
+import { isItemVerified, isSectionOfficial } from './evidence'
 
 const isObj = (v) => !!v && typeof v === 'object'
 
@@ -17,27 +18,21 @@ const isObj = (v) => !!v && typeof v === 'object'
 // (sim, tips, getting_around, …) are ignored.
 const asItems = (v) => (Array.isArray(v) ? v.filter(isObj) : [])
 
-function verification(item) {
-  const v = isObj(item) ? item.verification : null
-  return isObj(v) ? v : null
-}
-
-const isVerified = (item) => verification(item)?.status === 'verified'
-const isOfficial = (item) => verification(item)?.authority === 'official'
-const isLinkVerified = (item) => isObj(item) && item.link_verified === true
-const hasLiveFare = (item) => isObj(item) && item.live_fare === true
+const isVerified = (item) => isItemVerified(item.verification)
+const isLinkVerified = (item) => item.link_verified === true && item.verification?.status !== 'conflict'
+const hasLiveFare = (item) => item.live_fare === true
 
 // An official fact backs a whole section (visa / emergency card / forex).
 function sectionIsOfficial(sections, key) {
   const sec = isObj(sections) ? sections[key] : null
-  return verification(sec)?.authority === 'official'
+  return isObj(sec) && isSectionOfficial(sec.verification)
 }
 
 /**
  * Tally the verification/trust signals across a plan's selectable items.
  * @param {object|null} selections My Plan selections.
  * @param {object|null} sections   Section payloads keyed by name (visa, emergency_card, forex).
- * @returns {{total:number, confirmed:number, verified:number, official:number,
+ * @returns {{total:number, confirmed:number,
  *            live:number, foundOnline:number, estimatedPrices:number,
  *            officialFacts:{visa:boolean, emergency:boolean, forex:boolean}}}
  */
@@ -59,8 +54,6 @@ export function computePlanTrust(selections, sections = null) {
 
   let total = 0
   let confirmed = 0
-  let verified = 0
-  let official = 0
   let live = 0
   let foundOnline = 0
   let estimatedPrices = 0
@@ -68,15 +61,15 @@ export function computePlanTrust(selections, sections = null) {
   for (const { item, kind } of items) {
     total += 1
 
+    // "Independently confirmed" is verified only: a live fare and a name found
+    // online are each one source, and have their own counts
     const ver = isVerified(item)
     const link = isLinkVerified(item)
     const fare = kind === 'flight' && hasLiveFare(item)
 
-    if (ver) verified += 1
-    if (isOfficial(item)) official += 1
+    if (ver) confirmed += 1
     if (fare) live += 1
     if (link && !ver) foundOnline += 1
-    if (ver || fare || link) confirmed += 1
 
     if (kind === 'flight') {
       if (!fare) estimatedPrices += 1
@@ -88,8 +81,6 @@ export function computePlanTrust(selections, sections = null) {
   return {
     total,
     confirmed,
-    verified,
-    official,
     live,
     foundOnline,
     estimatedPrices,

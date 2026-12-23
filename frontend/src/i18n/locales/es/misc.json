@@ -16,7 +16,7 @@
     "numberNote": "Comprobado con fuentes oficiales y gubernamentales.",
     "unverifiedNote": "Aún no hemos podido confirmarlo de forma independiente: compruébalo antes de reservar o ir.",
     "conflictNote": "Las fuentes no coinciden: revisa los detalles antes de fiarte.",
-    "independentNote": "Cada comprobación se hizo de forma independiente; una comprobación de IA por sí sola nunca marca algo como verificado.",
+    "independentNote": "Verificado significa que al menos dos sitios web distintos lo confirman. Una comprobación de IA nunca cuenta.",
     "verifier": {
       "link": "Su propio sitio web",
       "web_search": "Búsqueda web independiente",
@@ -73,8 +73,8 @@
     "level": {
       "verified": "Verificado",
       "partial": "Verificado en parte",
-      "unverified": "Generado por IA",
-      "conflict": "Revisa los datos"
+      "unverified": "Sin confirmar",
+      "conflict": "Las fuentes no coinciden"
     },
     "checking": "Comprobando…",
     "checkingAria": "Comprobando fuentes",

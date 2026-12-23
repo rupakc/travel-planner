@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { BadgeCheck, CircleCheck, CircleX, Info, Landmark, ShieldAlert, ExternalLink } from 'lucide-react'
 import { safeUrl } from '../utils/planPrint'
 import { fmtDate } from '../i18n/format'
+import { isSectionOfficial, isSectionVerified } from '../utils/evidence'
 
 // The section-header chip is POSITIVE-ONLY, so only two looks are needed: the
 // emerald "Verified" chip and the more authoritative teal "Official" chip. The
@@ -118,9 +119,6 @@ export function VerificationPopover({ id, verification, anchorRef, onClose, onDi
       style={placement(rect, window.innerWidth, window.innerHeight)}
       className={`${zClass} overflow-y-auto bg-white border border-gray-200 rounded-lg shadow-lg p-3 text-left text-xs text-gray-700 focus:outline-none`}>
       <p className="font-semibold text-sm text-gray-900">{verification.label}</p>
-      {typeof verification.confidence === 'number' && verification.confidence > 0 && verification.confidence < 1 && (
-        <p className="mt-0.5 text-[11px] font-medium text-gray-500">{t('verification.confidence', { score: verification.confidence.toFixed(2) })}</p>
-      )}
       {verification.summary && <p className="mt-1 text-gray-600">{verification.summary}</p>}
       {checks.length > 0 && (
         <ul className="mt-2 space-y-2">
@@ -151,11 +149,10 @@ export function VerificationPopover({ id, verification, anchorRef, onClose, onDi
 }
 
 // The section-header chip is POSITIVE-ONLY (mirrors the per-item chips in
-// items/ItemVerifiedBadge.jsx): it shows ONLY when a section is independently
-// *verified* or backed by an *official* source. `partial`, `unverified`
-// ("AI-generated"), `conflict` and the transient `pending` ("Checking…") state
-// show NO chip, so a header stays calm and the absence of a chip never reads as
-// "bad". `showUnverified` is vestigial and no longer gates anything.
+// items/ItemVerifiedBadge.jsx): it shows ONLY when two outside websites agree or
+// the authority's own record backs the section. Everything else shows NO chip,
+// so a header stays calm and an absent chip never reads as "bad".
+// `showUnverified` is vestigial and no longer gates anything.
 export default function VerificationBadge({ verification, showUnverified = false }) {
   const { t } = useTranslation('misc')
   const [open, setOpen] = useState(false)
@@ -165,32 +162,29 @@ export default function VerificationBadge({ verification, showUnverified = false
   const dismiss = useCallback(() => setOpen(false), [])
   if (!verification || typeof verification !== 'object') return null
 
-  const pending = verification.pending === true
-  // An official section (government / embassy / tourism-board source via the
-  // crawler) gets a distinct, more authoritative chip with an "as of" date,
-  // instead of the generic "Verified" label. Additive & back-compat: an older
-  // backend sends no `authority`, so this never fires there.
-  const official = !pending && verification.authority === 'official'
-  const verified = !pending && verification.level === 'verified'
+  // An official section (the authority's own dated record) gets a distinct chip
+  // with an "as of" date instead of the generic "Verified" label.
+  const official = isSectionOfficial(verification)
+  const verified = isSectionVerified(verification)
   // Positive-only gate: nothing to show unless the section is verified or official.
   if (!official && !verified) return null
 
   const Icon = official ? Landmark : BadgeCheck
   const chipClass = official ? OFFICIAL_CHIP : VERIFIED_CHIP
   const asOf = official ? officialAsOf(verification.as_of) : ''
-  const baseLabel = official ? t('verification.official') : (verification.label || t('verification.level.verified'))
+  const baseLabel = official ? t('verification.official') : t('verification.level.verified')
   const chipLabel = official && asOf ? `${baseLabel} · ${t('verification.asOf', { date: asOf })}` : baseLabel
   return (
     <span className="inline-flex shrink-0" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
       <button ref={buttonRef} type="button" data-tid="verification.badge" aria-expanded={open} aria-controls={open ? id : undefined} aria-haspopup="dialog"
         aria-label={t('verification.detailsAria', { label: baseLabel })}
-        title={verification.label}
+        title={baseLabel}
         onClick={() => setOpen((o) => !o)}
         className={`inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium border px-2 py-0.5 rounded-full transition-colors ${chipClass}`}>
         <Icon size={11} aria-hidden="true" />
         <span>{chipLabel}</span>
       </button>
-      {open && <VerificationPopover id={id} verification={verification} anchorRef={buttonRef} onClose={close} onDismiss={dismiss} />}
+      {open && <VerificationPopover id={id} verification={{ ...verification, label: baseLabel }} anchorRef={buttonRef} onClose={close} onDismiss={dismiss} />}
     </span>
   )
 }
