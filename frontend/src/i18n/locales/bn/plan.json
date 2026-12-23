@@ -23,6 +23,7 @@
       "flights_other": "ফ্লাইট ({{count}}টি পর্ব)",
       "hotel": "হোটেল",
       "activities": "অ্যাক্টিভিটি ({{count}})",
+      "placesToSee": "দেখার জায়গা ({{count}})",
       "sim": "সিম কার্ড",
       "gettingAround": "যাতায়াত ({{count}})",
       "tips": "টিপস ({{count}})",
@@ -69,6 +70,10 @@
       "activity": "কার্যক্রম",
       "note": "নোট",
       "notePlaceholder": "একটি নোট যোগ করুন…"
+    },
+    "place": {
+      "info": "বিবরণ",
+      "free": "বিনামূল্যে"
     }
   },
   "export": {

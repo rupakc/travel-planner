@@ -113,6 +113,18 @@ describe('ConfidenceBanner — single destination (new backend)', () => {
     expect(text()).toContain('Travel Ease is a 0-100 score')
     expect(text()).toContain('Grade thresholds')
   })
+
+  it('offers a bottom "Hide details" button that collapses the panel without the top toggle', () => {
+    render(singleNew)
+    const hide = () => container.querySelector('[data-tid="results.confidence.hide"]')
+    expect(hide()).toBeNull() // only present once expanded
+    click(toggle())
+    expect(hide()).not.toBeNull()
+    expect(text()).toContain('25% of score') // panel open
+    click(hide())
+    expect(hide()).toBeNull() // collapsed again
+    expect(text()).not.toContain('25% of score')
+  })
 })
 
 describe('ConfidenceBanner — multi destination (new backend)', () => {

@@ -211,7 +211,8 @@
   "toggle": {
     "less": "Less ▲",
     "details": "Details ▼",
-    "why": "Why? ▼"
+    "why": "Why? ▼",
+    "hideDetails": "Hide details ▲"
   },
   "filter": {
     "any": "Any",

@@ -153,3 +153,37 @@ describe('PlanViewModal place facts', () => {
     expect(document.body.textContent).not.toContain('AI-suggested')
   })
 })
+
+describe('PlanViewModal places to see', () => {
+  const plan = {
+    ...PLAN,
+    selections: {
+      places_to_see: [
+        { name: 'Belém Tower', category: 'Landmark', neighbourhood: 'Belém', admission_fee_usd: 0, info_url: 'https://example.org/belem' },
+        { name: 'Jerónimos Monastery', category: 'Landmark' },
+      ],
+    },
+  }
+
+  it('renders a Places to see section with each place and a details link', async () => {
+    await render(<PlanViewModal plan={plan} token="tok" inline />)
+    const section = tid('plan.section-places-to-see')
+    expect(section).not.toBeNull()
+    await act(async () => section.click())
+    expect(document.body.textContent).toContain('Belém Tower')
+    expect(document.body.textContent).toContain('Jerónimos Monastery')
+    expect(tid('plan.place-info-link').getAttribute('href')).toBe('https://example.org/belem')
+  })
+
+  it('editing=true exposes a Remove button for places; editing=false hides it', async () => {
+    await render(<PlanViewModal plan={plan} token="tok" inline editing />)
+    await act(async () => tid('plan.section-places-to-see').click())
+    expect(tid('plan.remove-places-to-see')).not.toBeNull()
+  })
+
+  it('read-only (editing=false) shows no Remove button for places', async () => {
+    await render(<PlanViewModal plan={plan} token="tok" inline editing={false} />)
+    await act(async () => tid('plan.section-places-to-see').click())
+    expect(tid('plan.remove-places-to-see')).toBeNull()
+  })
+})

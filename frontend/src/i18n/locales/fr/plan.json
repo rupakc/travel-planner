@@ -25,6 +25,7 @@
       "flights_other": "Vols ({{count}} tronçons)",
       "hotel": "Hôtel",
       "activities": "Activités ({{count}})",
+      "placesToSee": "Lieux à voir ({{count}})",
       "sim": "Carte SIM",
       "gettingAround": "Se déplacer ({{count}})",
       "tips": "Conseils ({{count}})",
@@ -73,6 +74,10 @@
       "activity": "Activité",
       "note": "Note",
       "notePlaceholder": "Ajouter une note…"
+    },
+    "place": {
+      "info": "Détails",
+      "free": "Gratuit"
     }
   },
   "export": {
