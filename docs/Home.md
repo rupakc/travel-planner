@@ -40,6 +40,7 @@ Every specialist agent uses Gemini 3.5 Flash-Lite on Vertex AI through `BaseAgen
 | [Configuration](Configuration.md) | Every environment variable and its default |
 | [Architecture](Architecture.md) | Components, orchestration phases, SSE, persistence, caching, rate limits |
 | [Agent System](Agent-System.md) | The 24 agent definitions, `BaseAgent`, static fallbacks, verification |
+| [Verification Architecture](Verification-Architecture.md) | How "Verified"/confidence works and the Trip Knowledge Graph design (STN, MLN/PGM, MDP, SMT) |
 | [Trip Planning Features](Trip-Planning-Features.md) | Search modes, every Results section, planning tools, itinerary, My Plan |
 | [Multi-City Trips](Multi-City-Trips.md) | Stops, day allocation, per-leg flights, per-city coverage |
 | [Chat Assistant](Chat-Assistant.md) | Routing, knowledge-first answers, comprehensive planning, refinement |
