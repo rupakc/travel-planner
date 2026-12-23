@@ -353,7 +353,9 @@ def test_official_host_pass_is_official_source_with_authority():
 
 def test_non_official_host_pass_has_no_authority():
     # Reputable but non-official host → ordinary web_search id, no authority.
-    data = {"results": [{"name": "Senso-ji Temple", "info_url": "https://www.senso-ji.jp/"}]}
+    data = {
+        "results": [{"name": "Senso-ji Temple", "info_url": "https://www.senso-ji.jp/"}]
+    }
     stub = Stub(
         pages={
             "https://www.senso-ji.jp/": {

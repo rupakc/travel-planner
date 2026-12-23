@@ -1070,16 +1070,17 @@ def _emergency(data: dict, request: TravelSearchRequest) -> dict:
     # Only an official source (not the static reference table) earns the
     # "official" authority, and never when a source contradicted a number.
     official_kw = (
-        {"authority": "official", "as_of": max(official_as_ofs) if official_as_ofs else None}
+        {
+            "authority": "official",
+            "as_of": max(official_as_ofs) if official_as_ofs else None,
+        }
         if official_contributed
         else {}
     )
     # Summary names the actual basis so it never claims a reference-table match
     # for numbers that in fact came straight from an official source.
     if official_contributed and reference_contributed:
-        verified_summary = (
-            "Emergency numbers are from an official source or match our reference table."
-        )
+        verified_summary = "Emergency numbers are from an official source or match our reference table."
         partial_summary = (
             "Some emergency numbers are from an official source or match our "
             "reference table; others could not be compared."
