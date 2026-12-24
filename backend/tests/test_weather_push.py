@@ -35,6 +35,13 @@ def rainy(hour=10):
 def _setup(client, monkeypatch):
     alerts_db.create_alert_tables()
     notify_db.create_notify_tables()
+    # The test DB is shared for the whole session and nothing clears notify_log;
+    # flush_due claims pending rows globally (LIMIT 100), so rows left by earlier
+    # tests (every trip/hotel watch writes a baseline) can crowd out this file's
+    # row and make a flush/drop assertion depend on the rest of the suite. Start
+    # each weather-push test from an empty notify_log so it stands on its own.
+    with get_connection() as c:
+        c.execute("DELETE FROM notify_log")
     monkeypatch.setattr("app.db.users_db._hash", lambda pw: "unused")
     wp._calls.clear()
 
