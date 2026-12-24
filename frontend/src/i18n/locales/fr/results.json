@@ -710,5 +710,46 @@
     "note": {
       "hotel_country_average": "Les facteurs hôteliers sont des moyennes nationales : changer d'hôtel ne réduit pas cette estimation."
     }
+  },
+  "budgetFit": {
+    "hidden": {
+      "flights_one": "{{count}} vol coûte pour votre groupe plus que tout le budget du voyage ({{budget}}) et est masqué.",
+      "flights_many": "{{count}} vols coûtent pour votre groupe plus que tout le budget du voyage ({{budget}}) et sont masqués.",
+      "flights_other": "{{count}} vols coûtent pour votre groupe plus que tout le budget du voyage ({{budget}}) et sont masqués.",
+      "hotels_one": "{{count}} hôtel coûte pour tout le séjour plus que tout le budget du voyage ({{budget}}) et est masqué.",
+      "hotels_many": "{{count}} hôtels coûtent pour tout le séjour plus que tout le budget du voyage ({{budget}}) et sont masqués.",
+      "hotels_other": "{{count}} hôtels coûtent pour tout le séjour plus que tout le budget du voyage ({{budget}}) et sont masqués.",
+      "activities_one": "{{count}} activité coûte pour votre groupe plus que tout le budget du voyage ({{budget}}) et est masquée.",
+      "activities_many": "{{count}} activités coûtent pour votre groupe plus que tout le budget du voyage ({{budget}}) et sont masquées.",
+      "activities_other": "{{count}} activités coûtent pour votre groupe plus que tout le budget du voyage ({{budget}}) et sont masquées.",
+      "places_to_see_one": "L'entrée de {{count}} lieu coûte pour votre groupe plus que tout le budget du voyage ({{budget}}) ; il est masqué.",
+      "places_to_see_many": "L'entrée de {{count}} lieux coûte pour votre groupe plus que tout le budget du voyage ({{budget}}) ; ils sont masqués.",
+      "places_to_see_other": "L'entrée de {{count}} lieux coûte pour votre groupe plus que tout le budget du voyage ({{budget}}) ; ils sont masqués.",
+      "events_one": "{{count}} événement coûte pour votre groupe plus que tout le budget du voyage ({{budget}}) et est masqué.",
+      "events_many": "{{count}} événements coûtent pour votre groupe plus que tout le budget du voyage ({{budget}}) et sont masqués.",
+      "events_other": "{{count}} événements coûtent pour votre groupe plus que tout le budget du voyage ({{budget}}) et sont masqués."
+    },
+    "shown": {
+      "flights_one": "{{count}} vol de cette liste coûte pour votre groupe plus que tout le budget du voyage ({{budget}}).",
+      "flights_many": "{{count}} vols de cette liste coûtent pour votre groupe plus que tout le budget du voyage ({{budget}}).",
+      "flights_other": "{{count}} vols de cette liste coûtent pour votre groupe plus que tout le budget du voyage ({{budget}}).",
+      "hotels_one": "{{count}} hôtel de cette liste coûte pour tout le séjour plus que tout le budget du voyage ({{budget}}).",
+      "hotels_many": "{{count}} hôtels de cette liste coûtent pour tout le séjour plus que tout le budget du voyage ({{budget}}).",
+      "hotels_other": "{{count}} hôtels de cette liste coûtent pour tout le séjour plus que tout le budget du voyage ({{budget}}).",
+      "activities_one": "{{count}} activité de cette liste coûte pour votre groupe plus que tout le budget du voyage ({{budget}}).",
+      "activities_many": "{{count}} activités de cette liste coûtent pour votre groupe plus que tout le budget du voyage ({{budget}}).",
+      "activities_other": "{{count}} activités de cette liste coûtent pour votre groupe plus que tout le budget du voyage ({{budget}}).",
+      "places_to_see_one": "L'entrée de {{count}} lieu de cette liste coûte pour votre groupe plus que tout le budget du voyage ({{budget}}).",
+      "places_to_see_many": "L'entrée de {{count}} lieux de cette liste coûte pour votre groupe plus que tout le budget du voyage ({{budget}}).",
+      "places_to_see_other": "L'entrée de {{count}} lieux de cette liste coûte pour votre groupe plus que tout le budget du voyage ({{budget}}).",
+      "events_one": "{{count}} événement de cette liste coûte pour votre groupe plus que tout le budget du voyage ({{budget}}).",
+      "events_many": "{{count}} événements de cette liste coûtent pour votre groupe plus que tout le budget du voyage ({{budget}}).",
+      "events_other": "{{count}} événements de cette liste coûtent pour votre groupe plus que tout le budget du voyage ({{budget}})."
+    },
+    "noneFitsCheapest": "Rien de ce qui a été trouvé ici ne tient dans tout le budget du voyage ({{budget}}). Voici les options les moins chères.",
+    "noneFits": "Rien de ce qui a été trouvé ici ne tient dans tout le budget du voyage ({{budget}}).",
+    "showThem": "Les afficher",
+    "showAll": "Tout afficher",
+    "hideThem": "Les masquer"
   }
 }

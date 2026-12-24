@@ -700,5 +700,36 @@
     "note": {
       "hotel_country_average": "Hotel factors are country averages, so a different hotel can't lower this estimate."
     }
+  },
+  "budgetFit": {
+    "hidden": {
+      "flights_one": "{{count}} flight costs more for your party than your whole trip budget of {{budget}} and is hidden.",
+      "flights_other": "{{count}} flights cost more for your party than your whole trip budget of {{budget}} and are hidden.",
+      "hotels_one": "{{count}} hotel costs more for the whole stay than your whole trip budget of {{budget}} and is hidden.",
+      "hotels_other": "{{count}} hotels cost more for the whole stay than your whole trip budget of {{budget}} and are hidden.",
+      "activities_one": "{{count}} activity costs more for your party than your whole trip budget of {{budget}} and is hidden.",
+      "activities_other": "{{count}} activities cost more for your party than your whole trip budget of {{budget}} and are hidden.",
+      "places_to_see_one": "{{count}} place costs more to enter for your party than your whole trip budget of {{budget}} and is hidden.",
+      "places_to_see_other": "{{count}} places cost more to enter for your party than your whole trip budget of {{budget}} and are hidden.",
+      "events_one": "{{count}} event costs more for your party than your whole trip budget of {{budget}} and is hidden.",
+      "events_other": "{{count}} events cost more for your party than your whole trip budget of {{budget}} and are hidden."
+    },
+    "shown": {
+      "flights_one": "{{count}} flight in this list costs more for your party than your whole trip budget of {{budget}}.",
+      "flights_other": "{{count}} flights in this list cost more for your party than your whole trip budget of {{budget}}.",
+      "hotels_one": "{{count}} hotel in this list costs more for the whole stay than your whole trip budget of {{budget}}.",
+      "hotels_other": "{{count}} hotels in this list cost more for the whole stay than your whole trip budget of {{budget}}.",
+      "activities_one": "{{count}} activity in this list costs more for your party than your whole trip budget of {{budget}}.",
+      "activities_other": "{{count}} activities in this list cost more for your party than your whole trip budget of {{budget}}.",
+      "places_to_see_one": "{{count}} place in this list costs more to enter for your party than your whole trip budget of {{budget}}.",
+      "places_to_see_other": "{{count}} places in this list cost more to enter for your party than your whole trip budget of {{budget}}.",
+      "events_one": "{{count}} event in this list costs more for your party than your whole trip budget of {{budget}}.",
+      "events_other": "{{count}} events in this list cost more for your party than your whole trip budget of {{budget}}."
+    },
+    "noneFitsCheapest": "Nothing found here fits your whole trip budget of {{budget}}. These are the cheapest options.",
+    "noneFits": "Nothing found here fits your whole trip budget of {{budget}}.",
+    "showThem": "Show them",
+    "showAll": "Show all",
+    "hideThem": "Hide them"
   }
 }
