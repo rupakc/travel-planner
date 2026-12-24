@@ -2081,7 +2081,7 @@
 <td><code>POST /auth/logout</code></td>
 <td>optional</td>
 <td><code>{"refresh_token"?}</code></td>
-<td><code>204</code>, and revokes that refresh token's family</td>
+<td><code>204</code>. Ends the session of the access token in <code>Authorization</code> (it answers <code>401 session_revoked</code> from then on) and revokes that refresh token's family</td>
 <td>—</td>
 </tr>
 <tr>
@@ -2423,7 +2423,7 @@
 
 204
 </code></pre>
-<p>This revokes that refresh token's family. Clear local tokens regardless of the response. <code>POST /auth/logout-all</code> (authenticated) revokes every device.</p>
+<p>This ends the access token's session and revokes that refresh token's family. Clear local tokens regardless of the response. <code>POST /auth/logout-all</code> (authenticated) revokes every device.</p>
 <h2 id="contract-notes">Contract notes</h2>
 <p>Clarifications of behaviour the frozen contract left implicit. None changes a request or response shape.</p>
 <ul>

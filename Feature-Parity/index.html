@@ -1816,7 +1816,7 @@
 <tr>
 <td>Create an account, verify email, reset password</td>
 <td>✅</td>
-<td>✅ password strength meter (same rules as web); a verify link opened while signed in asks to sign out first (web swaps accounts); the app has no sign-up cookie, so confirming a sign-up always asks for the password (web only in another browser than the one that signed up); both ask for it before a confirmed email is changed or a sign-in method is connected</td>
+<td>✅ password strength meter (same rules as web); a verify link for another account asks before switching, as on the web; the app has no sign-up cookie, so confirming a sign-up always asks for the password (web only in another browser than the one that signed up); both ask for it before a confirmed email is changed or a sign-in method is connected</td>
 <td>⏳ Phase 7</td>
 </tr>
 <tr>
@@ -1826,8 +1826,8 @@
 <td>⏳ Phase 7</td>
 </tr>
 <tr>
-<td>Sessions: sign out everywhere, refresh tokens on mobile</td>
-<td>✅</td>
+<td>Sessions: signing out ends the session on the server and deletes the person's data on the device; sign out everywhere; refresh tokens on mobile</td>
+<td>✅ all open tabs follow</td>
 <td>✅</td>
 <td>⏳ Phase 7</td>
 </tr>
@@ -2215,7 +2215,7 @@
 <tr>
 <td>Group collaboration: invite users to co-edit a saved plan (<code>/api/plans/{id}/collaborators</code>, editor or viewer role, ≤10, last-write-wins); the invited person accepts or declines (<code>/api/plan-invites</code>)</td>
 <td>✅ invite/list/leave in the plan modal; invitations on Trips and in the My Plan drawer</td>
-<td>✅ invite/list/leave on the plan; invitations on Trips; ⏳ choosing the role (a viewer already can't save changes)</td>
+<td>✅ invite/list/leave on the plan, the owner chooses the role; invitations on Trips</td>
 <td>⏳ Phase 7</td>
 </tr>
 <tr>

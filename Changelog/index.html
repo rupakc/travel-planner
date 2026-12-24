@@ -1657,6 +1657,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#2026-12-24-signing-out-on-the-web-is-complete" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2026-12-24: signing out on the web is complete
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#2026-12-24-daily-limits-by-use-and-room-for-saved-plans" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2052,6 +2063,15 @@
 
 <h1 id="changelog">Changelog</h1>
 <p>Changes since the project started on 2026-05-17. From 2026-08-30 on, every change went through a pull request; dates are merge dates (UTC). A "(#N)" inside a PR title refers to a backlog item, not a PR.</p>
+<hr />
+<h2 id="2026-12-24-signing-out-on-the-web-is-complete">2026-12-24: signing out on the web is complete</h2>
+<ul>
+<li>Signing out ends the session on the server too, not only in the browser.</li>
+<li>All open tabs follow: signing out, or switching account, in one tab does the same in the others.</li>
+<li>Signing out deletes everything the browser kept about the person (chat, packing ticks, quiz answers, queued expenses, offline trips). Language, theme and consent stay. After a session expires the data waits for the same person and is deleted when somebody else signs in.</li>
+<li>A confirmation link for another account asks before it switches.</li>
+</ul>
+<p>Reference: <a href="../Accounts-API/">Accounts API</a>.</p>
 <hr />
 <h2 id="2026-12-24-daily-limits-by-use-and-room-for-saved-plans">2026-12-24: daily limits by use, and room for saved plans</h2>
 <ul>
