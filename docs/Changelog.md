@@ -4,6 +4,16 @@ Changes since the project started on 2026-05-17. From 2026-08-30 on, every chang
 
 ---
 
+## 2026-12-24: production limits and backups
+
+- **Traffic.** Each day may use a share of the free 200 GiB a month. Heavy traffic closes the site until midnight Pacific time at most, not for the rest of the month, and costs nothing. Unusual traffic sends an email long before that.
+- **Containers.** Both run with a read-only file system and a process limit, and can't reach other machines on the private network except the crawler API. CI starts the real images this way.
+- **Backups.** Deleted backups can be restored for 7 days. Reads and writes of the secrets and the bucket are logged.
+- **Runbook.** How to replace every secret, step by step.
+- The owner applies these on the VM and in the project ([rollout](Deployment-GCP.md#rollout-of-the-daily-share-the-container-limits-and-the-audit-logs-once)).
+
+---
+
 ## 2026-12-24: self-hosting needs its own secrets
 
 - `docker compose up` no longer has a built-in signing key or admin password: set `JWT_SECRET_KEY` and `ADMIN_PASSWORD` in `.env`. The app doesn't start with an empty, short or example value.

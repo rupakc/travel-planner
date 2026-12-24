@@ -41,6 +41,9 @@ services:
       - /tmp:size=64m,mode=1777
     expose:
       - "8001" # never published on the host: only Caddy reaches it
+    # Nothing in the image can be changed at run time: only /data and /tmp
+    read_only: true
+    pids_limit: 256
     mem_limit: 550m
     memswap_limit: 800m
     # uvicorn graceful 5 s + push drain 5 s + backup flush (10 s timeout),
@@ -91,6 +94,10 @@ services:
       # file: deploy.sh switches releases by renaming symlinks, which a
       # single-file bind mount (pinned to one inode) would never see.
       - /var/lib/voyager/edge:/edge:ro
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    read_only: true
+    pids_limit: 256
     mem_limit: 96m
     stop_grace_period: 10s
     # Non-root (uid 10002, image USER) binding 80/443 without capabilities.
