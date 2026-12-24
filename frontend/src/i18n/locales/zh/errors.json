@@ -76,5 +76,8 @@
   "reauth_required": "请输入密码以进行此更改。",
   "fresh_login_required": "为了你的安全，请退出后重新登录，再进行此更改。",
   "confirm_password_required": "请输入你的 Voyager 密码以确认此邮箱地址。",
-  "confirm_sign_in_required": "请先登录你的帐号，然后重新打开此链接。"
+  "confirm_sign_in_required": "请先登录你的帐号，然后重新打开此链接。",
+  "plan_too_large": "此行程过大，无法保存。请删除部分内容后重试。",
+  "plan_limit": "已保存的行程数量已达上限。请删除一个后再保存。",
+  "plan_storage_full": "已保存的行程已用完可用空间。请删除一个后再保存。"
 }

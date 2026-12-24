@@ -141,7 +141,7 @@ Fare watch re-checks watched fares in the background and needs `SERPAPI_KEY`. Pr
 | `FARE_WATCH_ENABLED` | `true` | Starts the fare-watch scheduler at startup (only when `SERPAPI_KEY` is set). `false` stops background checks and hides "Watch fare" (`GET /health` reports `fare_watch_available`). The test suite sets it to `false`. |
 | `FARE_WATCH_TICK_SECONDS` | `300` | How often the scheduler looks for watches that are due. |
 | `FARE_WATCH_INTERVAL_HOURS` | `12` | Time between two checks of one watch, ±10 % jitter. |
-| `FARE_WATCH_DAILY_CALL_BUDGET` | `200` | SerpAPI calls per UTC day that all watches (fare, hotel, activity and trip) may spend together (scheduled checks, baselines and "Check now"). A fare check costs 1 call for exact dates or up to 7 with nearby dates; a hotel or activity check 1, a trip check up to 8; creating a price watch holds its worst case (hotel 2, activity 2, trip 10) and gives back what it didn't spend. Answers cached in the last 30 min cost nothing. When spent, remaining checks move to the next day and "Check now" answers `429`. Searches and the fare calendar are not counted. |
+| `FARE_WATCH_DAILY_CALL_BUDGET` | `200` | SerpAPI calls per UTC day that all watches (fare, hotel, activity and trip) may spend together (scheduled checks, baselines and "Check now"). A fare check costs 1 call for exact dates or up to 7 with nearby dates; a hotel or activity check 1, a trip check up to 8; creating a price watch holds its worst case (hotel 2, activity 2, trip 10) and gives back what it didn't spend. Answers cached in the last 30 min cost nothing. When spent, remaining checks move to the next day and "Check now" answers `429`. Searches and the fare calendar have their own budget (`SERPAPI_DAILY_CALL_BUDGET`). |
 | `FARE_WATCH_MAX_ACTIVE_PER_USER` | `10` | Active watches per user, of every kind together (paused and ended ones don't count). |
 | `FARE_WATCH_USER_DAILY_SHARE` | `0.3` | Largest share of `FARE_WATCH_DAILY_CALL_BUDGET` one user's watches may spend per UTC day (at least 1 call), so one account can't use up everyone's checks. Over it, that user's checks wait for the next day and their "Check now" answers `429`. |
 | `SMTP_HOST` | `""` | SMTP server for alert emails. Empty disables email (`GET /health` reports `email_alerts_available`). |
@@ -237,12 +237,16 @@ A signed-in user who has not verified their email cannot use AI routes (`403 ema
 | Variable | Default | Meaning |
 |---|---|---|
 | `AI_DAILY_QUOTA_ENABLED` | `true` | Master switch for the daily quota. |
-| `AI_DAILY_QUOTA_SEARCH` | `20` | Per day: `/api/search`, `/api/search/sync` and chat full plans. |
+| `AI_DAILY_QUOTA_SEARCH` | `20` | Per day: `/api/search`, `/api/search/sync`, and chat answers that make a full plan or search flights. |
 | `AI_DAILY_QUOTA_CHAT` | `100` | Per day: `/api/chat`. |
 | `AI_DAILY_QUOTA_COMPARE` | `40` | Per day: `/api/compare/destination`. |
 | `AI_DAILY_QUOTA_DISCOVER` | `20` | Per day: `/api/discover`. |
 | `AI_DAILY_QUOTA_LIGHT_AI` | `200` | Per day: the light-AI routes. |
 | `AI_DAILY_QUOTA_IMPORT` | `20` | Per day: `/api/import/extract`. |
+| `AI_DAILY_UNITS_USER` | `3000000` | Per day and caller: AI use by weight, whatever the route. A token read counts 1, a token generated 6 and a grounded web search 30,000. Over it, new AI requests answer the same `429 ai_daily_quota`. |
+| `AI_DAILY_UNITS_SITE` | `6000000` | The site's daily AI use by weight. From half of it on, every caller's allowance shrinks, down to a tenth, so the heaviest callers stop first. The site itself is never cut off here; the spend cap does that. |
+| `SERPAPI_DAILY_CALL_BUDGET` | `100` | SerpAPI calls per day for searches, the fare calendar, photos and booking links together. Photos and links stop at half, the rest is kept for fares. Over it, flights fall back to AI estimates. Watches have their own budget (`FARE_WATCH_DAILY_CALL_BUDGET`). A round trip reserves 4 calls. |
+| `SERPAPI_USER_DAILY_CALLS` | `25` | One caller's share of it. |
 | `GAME_ENABLED` | `true` | XP, badges, levels and streaks (`GET /api/game/*` answer 404 when off). |
 | `GAME_RULES_PATH` | `""` | Alternative rules file; empty uses `backend/app/game/rules.json`. |
 
@@ -268,7 +272,7 @@ AI-calling endpoints are rate-limited per signed-in user, or per client IP for a
 |---|---|---|
 | `RATE_LIMIT_ENABLED` | `true` | Master switch. The test suite sets it to `false`. |
 | `RATE_LIMIT_WINDOW_SECONDS` | `600` | Window length. |
-| `RATE_LIMIT_SEARCH` | `10` | `/api/search`, `/api/search/sync`, and full trip plans started from chat (`/api/chat` also charges its own bucket) |
+| `RATE_LIMIT_SEARCH` | `10` | `/api/search`, `/api/search/sync`, and full trip plans and flight searches started from chat (`/api/chat` also charges its own bucket) |
 | `RATE_LIMIT_CHAT` | `30` | `/api/chat` |
 | `RATE_LIMIT_COMPARE` | `30` | `/api/compare/destination` |
 | `RATE_LIMIT_DISCOVER` | `10` | `/api/discover` |

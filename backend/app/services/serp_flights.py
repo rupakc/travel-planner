@@ -12,6 +12,7 @@ from typing import Any
 
 import httpx
 
+from ..core import paid_usage
 from ..core.cache import get_cache
 from ..schemas.request import TravelSearchRequest
 from . import flight_links
@@ -327,6 +328,12 @@ def _extract_price_insights(data: dict) -> dict | None:
     return out
 
 
+async def _reserve(n: int) -> None:
+    """Take a search's calls from the day's budget before the first one."""
+    if not await paid_usage.take_searches(n):
+        raise SerpAPIError("Daily paid-search budget used", quota_exceeded=True)
+
+
 async def _call(params: dict) -> dict:
     """Make one SerpAPI request. Raises SerpAPIError on HTTP error or timeout."""
     t0 = time.monotonic()
@@ -351,6 +358,9 @@ async def _call(params: dict) -> dict:
 
 
 # ── Public API ────────────────────────────────────────────────────────────────
+
+
+_RETURN_LOOKUPS = 3
 
 
 async def search(
@@ -380,6 +390,8 @@ async def search(
         return cache[cache_key]
 
     base_params = _build_params(api_key, request, filters)
+    # A round trip asks for the outbound flights, then the returns of three
+    await _reserve(1 if ret is None else 1 + _RETURN_LOOKUPS)
 
     if ret is None:
         # ── One-way: single call ────────────────────────────────────────
@@ -413,7 +425,7 @@ async def search(
         if not all_outbounds:
             return {"results": []}
 
-        diverse = _pick_diverse_outbounds(all_outbounds, n=3)
+        diverse = _pick_diverse_outbounds(all_outbounds, n=_RETURN_LOOKUPS)
 
         async def fetch_returns(outbound_item: dict) -> tuple[dict, list]:
             token = outbound_item.get("departure_token")
@@ -604,6 +616,7 @@ async def search_calendar(
     async def lookup(key: str, shifted: TravelSearchRequest) -> float | None:
         try:
             async with sem:
+                await _reserve(1)
                 data = await _call(_build_params(api_key, shifted, None))
             cheapest = _cheapest(data)
         except Exception as exc:  # one bad date never fails the calendar
@@ -748,6 +761,8 @@ async def search_multi_city(
     if cache_key in cache:
         logger.info("SerpAPI multi-city cache hit")
         return cache[cache_key]
+
+    await _reserve(len(legs))
 
     # Resolve every endpoint to IATA codes; origin may already carry one.
     origin_code = request.origin_iata or lookup_city_iata(request.origin)

@@ -232,7 +232,8 @@ def purge_expired(now: datetime) -> dict[str, int]:
             (cut, cut),
         ).rowcount
         out["ai_usage_daily"] = conn.execute(
-            "DELETE FROM ai_usage_daily WHERE day < ?",
-            ((now - timedelta(days=8)).date().isoformat(),),
+            "DELETE FROM ai_usage_daily WHERE day < ?"
+            " OR (day < ? AND user_key LIKE 'kept:%')",
+            ((now - timedelta(days=8)).date().isoformat(), now.date().isoformat()),
         ).rowcount
     return out

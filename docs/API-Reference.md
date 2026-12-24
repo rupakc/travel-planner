@@ -87,7 +87,7 @@ Fields have limits too (`422`): place names 200 characters, 20 stops, trips up t
 | POST | `/api/import/booking` | user | Booked flights, stays and ground transport from a confirmation (link, text or screenshots); no personal data |
 | POST | `/api/import/resolve-place` | user | Place one unplaced spot in a typed town |
 | POST | `/api/chat` | user | SSE chat with plan commands and planning |
-| GET, POST | `/api/plans` | user | List own plans; save a plan |
+| GET, POST | `/api/plans` | user | List own plans; save a plan. A plan holds at most 1,000,000 characters of JSON (`422 plan_too_large`), a person at most 300 plans (`409 plan_limit`) and 60 million characters (`409 plan_storage_full`); updates are checked too, and a plan may always shrink |
 | GET, PUT, DELETE | `/api/plans/{id}` | user | Get, rename/update, delete a plan you own or collaborate on (`access` in the reply: `owner`, `editor` or `viewer`; a viewer can't update, `403`; only the owner deletes). `share_token` is `null` for everyone but the owner |
 | GET, POST | `/api/plans/{id}/collaborators` | user | List collaborators (owner or collaborator); invite a user by username (owner only; ≤10 with pending ones; `role`: `editor`, the default, or `viewer`; `collaborate` bucket). Each entry has `status`: `accepted`, or `pending` until the person accepts (only the owner sees pending ones). An invitation is answered the same way whether or not the username exists |
 | PUT | `/api/plans/{id}/collaborators/{username}` | user | `{"role": "editor"\|"viewer"}`: change what a collaborator, or a waiting invitation, may do (owner only) |

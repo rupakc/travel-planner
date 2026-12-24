@@ -21,6 +21,7 @@ from contextlib import aclosing, contextmanager
 from dataclasses import dataclass, field
 from typing import Literal
 
+from . import paid_usage
 from .config import settings
 
 logger = logging.getLogger(__name__)
@@ -902,6 +903,7 @@ def _log_usage(
         **(extra or {}),
     }
     logger.info("llm_usage " + " ".join(f"{k}={v}" for k, v in record.items()))
+    paid_usage.record_ai(record)
     sink = _usage_sink.get()
     if sink is not None:
         sink.append(record)

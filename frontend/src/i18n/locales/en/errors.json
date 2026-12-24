@@ -76,5 +76,8 @@
   "reauth_required": "Enter your password to make this change.",
   "fresh_login_required": "For your security, sign out and sign in again, then make this change.",
   "confirm_password_required": "Enter your Voyager password to confirm this email address.",
-  "confirm_sign_in_required": "Sign in to your account, then open this link again."
+  "confirm_sign_in_required": "Sign in to your account, then open this link again.",
+  "plan_too_large": "That plan is too big to save. Remove some items and try again.",
+  "plan_limit": "You've reached the limit for saved plans. Delete one to save another.",
+  "plan_storage_full": "Your saved plans use all the space they can. Delete one to save another."
 }

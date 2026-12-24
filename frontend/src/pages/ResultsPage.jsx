@@ -56,6 +56,7 @@ import TripTypeToggle from '../components/search/TripTypeToggle'
 import CarbonAppetiteSlider from '../components/search/CarbonAppetiteSlider'
 import { tripOptionsPayload, tripTypeForSearch } from '../utils/tripOptions'
 import { responseErrorMessage, axiosErrorDetail } from '../utils/httpError'
+import { saveFailure, isPlanLimit } from '../utils/planSave'
 import { snapshotFromResults, hasSnapshotData, searchMatchesPlan } from '../utils/tripSnapshot'
 import { putSnapshot } from '../services/tripsApi'
 import { useJourney } from '../hooks/useJourney'
@@ -2935,7 +2936,7 @@ export function MyPlanDrawer({ isOpen, onClose, selections, planName, onPlanName
         setSavedTripId(journey.enabled ? tripId : null)
         if (alertsV2.on && tripId != null) setSuggestPlanId(tripId)
         setTimeout(() => { setSaveMsg(''); setSavedTripId(null) }, journey.enabled ? 8000 : 3000)
-      } else setSaveMsg('failed')
+      } else setSaveMsg(await saveFailure(res))
     } catch { setSaveMsg('failed') }
     finally { setSaving(false) }
   }
@@ -2986,7 +2987,7 @@ export function MyPlanDrawer({ isOpen, onClose, selections, planName, onPlanName
         onClearSelections()
         onPlanNameChange(t('drawer.defaultPlanName'))
         setTimeout(() => setSaveMsg(''), 3000)
-      } else setSaveMsg('failed')
+      } else setSaveMsg(await saveFailure(res))
     } catch { setSaveMsg('failed') }
     finally { setSaving(false) }
   }
@@ -3423,9 +3424,9 @@ export function MyPlanDrawer({ isOpen, onClose, selections, planName, onPlanName
             </button>
           )}
           {saveMsg && (
-            <p className={`text-sm text-center font-medium ${saveMsg === 'failed' ? 'text-red-600' : 'text-green-600'}`}>
-              {t(`drawer.msg.${saveMsg}`)}
-              {journey.enabled && savedTripId && saveMsg !== 'failed' && (
+            <p className={`text-sm text-center font-medium ${saveMsg === 'failed' || isPlanLimit(saveMsg) ? 'text-red-600' : 'text-green-600'}`}>
+              {isPlanLimit(saveMsg) ? t(`errors:${saveMsg}`) : t(`drawer.msg.${saveMsg}`)}
+              {journey.enabled && savedTripId && saveMsg !== 'failed' && !isPlanLimit(saveMsg) && (
                 <>{' '}<Link data-tid="drawer.open-trip" to={tripPath(savedTripId)} className="underline text-teal-700">{tj('saved.openTrip')}</Link></>
               )}
             </p>

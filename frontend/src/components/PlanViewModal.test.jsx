@@ -61,6 +61,15 @@ describe('PlanViewModal', () => {
     expect(tid('plan.delete')).toBeNull()
   })
 
+  it('says why a plan is too big to save', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error_code: 'plan_too_large' }), { status: 422 })))
+    await render(<PlanViewModal plan={PLAN} token="tok" onClose={() => {}} />)
+    await act(async () => { tid('plan.save').click() })
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+    vi.unstubAllGlobals()
+    expect(document.body.textContent).toContain('too big to save')
+  })
+
   it('inline: no dialog role, no backdrop, no close button; the plan body and Save stay', async () => {
     await render(<PlanViewModal plan={PLAN} token="tok" inline />)
     expect(document.body.querySelector('[role="dialog"]')).toBeNull()

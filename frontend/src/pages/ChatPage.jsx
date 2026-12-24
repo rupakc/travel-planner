@@ -13,6 +13,7 @@ import {
 import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from 'react-leaflet'
 import { useMapTiles } from '../hooks/useMapTiles'
 import { tileLayerKey, tileLayerProps } from '../utils/mapTiles'
+import { saveFailure, isPlanLimit } from '../utils/planSave'
 import '../components/mapLook.css'
 import L from 'leaflet'
 import markerIconUrl from 'leaflet/dist/images/marker-icon.png'
@@ -684,7 +685,7 @@ export function ChatPlanDrawer({ isOpen, onClose, selections, searchContext, pla
         : JSON.stringify({ name: planName, search_data: {}, selections: saved })
       const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body })
       if (res.ok) { const savedId = await saveTripSnapshot(res, isUpdate ? loadedPlanId : null); if (alertsV2.on && savedId != null) setSuggestPlanId(savedId); setSaveMsg(isUpdate ? 'updated' : 'saved'); loadPlans(); setTimeout(() => setSaveMsg(''), 3000) }
-      else setSaveMsg('failed')
+      else setSaveMsg(await saveFailure(res))
     } catch { setSaveMsg('failed') }
     finally { setSaving(false) }
   }
@@ -735,7 +736,7 @@ export function ChatPlanDrawer({ isOpen, onClose, selections, searchContext, pla
         onClearSelections()
         onPlanNameChange(t('plan.defaultName'))
         setTimeout(() => setSaveMsg(''), 3000)
-      } else setSaveMsg('failed')
+      } else setSaveMsg(await saveFailure(res))
     } catch { setSaveMsg('failed') }
     finally { setSaving(false) }
   }
@@ -961,7 +962,7 @@ export function ChatPlanDrawer({ isOpen, onClose, selections, searchContext, pla
               <Bookmark size={12} /> {t('drawer.saveSend')}
             </button>
           )}
-          {saveMsg && <p className={`text-sm text-center font-medium ${saveMsg === 'failed' ? 'text-red-600' : 'text-green-600'}`}>{t(`drawer.msg.${saveMsg}`)}</p>}
+          {saveMsg && <p className={`text-sm text-center font-medium ${saveMsg === 'failed' || isPlanLimit(saveMsg) ? 'text-red-600' : 'text-green-600'}`}>{isPlanLimit(saveMsg) ? t(`errors:${saveMsg}`) : t(`drawer.msg.${saveMsg}`)}</p>}
 
           {/* Saved plans — drop zone for current plan */}
           <div

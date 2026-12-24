@@ -258,6 +258,9 @@ assistant. How can I help you plan your trip?\""""
 
 
 class ChatAgent:
+    # This request already took a search unit
+    _search_charged = False
+
     def __init__(self, agents_dir: str):
         self.agents_dir = agents_dir
         self.definition = load_agent_definition(agents_dir, "chat")
@@ -1973,11 +1976,13 @@ class ChatAgent:
                 self._consume_daily_search()
             except ApiError as exc:
                 return self._refusal_events(exc.detail)
+            self._search_charged = True
             return None
         minutes = math.ceil(wait / 60)
         when = "about a minute" if minutes <= 1 else f"about {minutes} minutes"
         text = (
-            "You've reached the limit for full trip plans for now (it's shared "
+            "You've reached the limit for full trip plans and flight searches "
+            "for now (it's shared "
             f"with the Search page) — try again in {when}, or ask me a quick "
             "question meanwhile."
         )
@@ -2016,6 +2021,15 @@ class ChatAgent:
         """Run named specialist agents in parallel, streaming each result the
         moment it completes (with live per-section status events)."""
         AGENT_CLASSES = self._specialist_classes()
+
+        # Flights are a paid search, as on the Search page: one search unit,
+        # unless this turn already took one
+        if "flights" in agent_names and not self._search_charged:
+            refusal = await asyncio.to_thread(self._full_plan_refusal)
+            if refusal:
+                for chunk in refusal:
+                    yield chunk
+                return
 
         request.taste_context = self._taste_context
         yield json.dumps({"type": "planning_start", "destination": request.destination})
