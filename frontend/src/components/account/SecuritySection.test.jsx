@@ -69,7 +69,7 @@ describe('SecuritySection', () => {
     getLinkStartUrl.mockResolvedValue({ start_url: '/api/auth/oauth/github/start?link=t&client=web' })
     await render()
     await click(tid('security.connect.github'))
-    expect(getLinkStartUrl).toHaveBeenCalledWith('tok', 'github')
+    expect(getLinkStartUrl).toHaveBeenCalledWith('tok', 'github', undefined)
     expect(navigateTo).toHaveBeenCalledWith('/api/auth/oauth/github/start?link=t&client=web')
   })
 
@@ -85,6 +85,21 @@ describe('SecuritySection', () => {
     await click(tid('security.connect.apple'))
     expect(getLinkStartUrl).not.toHaveBeenCalled()
     expect(tid('security.provider-msg').textContent).toMatch(/Apple sign-in is coming soon/)
+  })
+
+  it('Connect asks for the password when the server wants it', async () => {
+    getLinkStartUrl.mockRejectedValueOnce({ code: 'reauth_required', detail: 'x' })
+      .mockResolvedValueOnce({ start_url: '/api/auth/oauth/github/start?link=t&client=web' })
+    await render()
+    await click(tid('security.connect.github'))
+    const input = tid('password-prompt.input')
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'secret')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await click(tid('password-prompt.confirm'))
+    expect(getLinkStartUrl).toHaveBeenLastCalledWith('tok', 'github', 'secret')
+    expect(tid('password-prompt')).toBeNull()
   })
 
   it('Disconnect with 409 last_sign_in_method shows the set-password hint', async () => {

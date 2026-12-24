@@ -85,7 +85,8 @@
     "invalid": "Introduce una dirección completa, como nombre@ejemplo.com.",
     "saveFailed": "No se pudo guardar tu correo. Inténtalo de nuevo.",
     "helpOn": "Solo se usa para los seguimientos de tarifas que elijas recibir por correo. Déjalo vacío para quitarlo.",
-    "helpOff": "Este servidor aún no envía correos: seguirás recibiendo las alertas en la app."
+    "helpOff": "Este servidor aún no envía correos: seguirás recibiendo las alertas en la app.",
+    "pending": "Enviamos un enlace a {{email}}. La dirección se usará cuando lo abras."
   },
   "kinds": {
     "seeFare": "Ver tarifa",

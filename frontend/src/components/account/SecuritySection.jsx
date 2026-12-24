@@ -9,6 +9,7 @@ import { errorText } from '../../services/apiError'
 import { navigateTo } from '../auth/navigate'
 import { safeAuthStart } from '../../utils/navigate'
 import { fmtRelative } from '../../i18n/format'
+import PasswordPrompt from './PasswordPrompt'
 import PasswordStrengthMeter from '../auth/PasswordStrengthMeter'
 
 // Provider order follows the contract. Brand names are not translated.
@@ -31,6 +32,7 @@ export default function SecuritySection({ account, reload }) {
   const [providers, setProviders] = useState({})
   const [busy, setBusy] = useState(null)
   const [providerMsg, setProviderMsg] = useState(null) // {kind:'error'|'soon', text}
+  const [askFor, setAskFor] = useState(null) // the provider waiting for the password
   const [verifyMsg, setVerifyMsg] = useState(null)
   const [pw, setPw] = useState({ current: '', next: '' })
   const [pwMsg, setPwMsg] = useState(null)
@@ -64,24 +66,29 @@ export default function SecuritySection({ account, reload }) {
   const identities = Array.isArray(account.identities) ? account.identities : []
   const linked = Object.fromEntries(identities.map((i) => [i.provider, i]))
   const hasPassword = user.has_password !== false
+  // the address waiting for its link: a new one, or the account's own
+  const unconfirmed = user.pending_email || (user.email_verified === false ? user.email : null)
+
+  const openLink = async (p, password) => {
+    const start = safeAuthStart((await getLinkStartUrl(token, p.id, password))?.start_url)
+    if (start) navigateTo(start)
+    else setProviderMsg({ kind: 'error', text: t('errors:provider_unavailable') })
+    setAskFor(null)
+  }
 
   const connect = async (p) => {
     setProviderMsg(null)
+    setAskFor(null)
     if (!providers[p.id]?.configured) {
       setProviderMsg({ kind: 'soon', text: t('security:providers.comingSoon', { provider: p.name }) })
       return
     }
     setBusy(p.id)
     try {
-      const res = await getLinkStartUrl(token, p.id)
-      const start = safeAuthStart(res?.start_url)
-      if (!start) {
-        setProviderMsg({ kind: 'error', text: t('errors:provider_unavailable') })
-      } else {
-        navigateTo(start)
-      }
+      await openLink(p)
     } catch (err) {
-      setProviderMsg({ kind: 'error', text: errorText(t, err) })
+      if (err?.code === 'reauth_required') setAskFor(p)
+      else setProviderMsg({ kind: 'error', text: errorText(t, err) })
     } finally {
       setBusy(null)
     }
@@ -108,7 +115,7 @@ export default function SecuritySection({ account, reload }) {
     setBusy('verify')
     try {
       await requestEmailVerification(token)
-      setVerifyMsg({ kind: 'ok', text: t('security:email.sent', { email: user.email }) })
+      setVerifyMsg({ kind: 'ok', text: t('security:email.sent', { email: unconfirmed }) })
     } catch (err) {
       if (err?.code === 'already_verified') await reload?.()
       else setVerifyMsg({ kind: 'error', text: errorText(t, err) })
@@ -214,12 +221,16 @@ export default function SecuritySection({ account, reload }) {
             <p data-tid="security.provider-msg" className={`mt-2 text-sm ${msgCls(providerMsg.kind)}`}>{providerMsg.text}</p>
           )}
         </div>
+        {askFor && (
+          <PasswordPrompt key={askFor.id} message={t('errors:reauth_required')}
+            onConfirm={(password) => openLink(askFor, password)} onCancel={() => setAskFor(null)} />
+        )}
       </div>
 
-      {user.email && user.email_verified === false && (
+      {unconfirmed && (
         <div data-tid="security.email">
           <h3 className="text-sm font-semibold text-slate-800 mb-1">{t('security:email.title')}</h3>
-          <p className="text-sm text-slate-700 mb-2">{t('security:email.unverified', { email: user.email })}</p>
+          <p className="text-sm text-slate-700 mb-2">{t('security:email.unverified', { email: unconfirmed })}</p>
           <button type="button" className={btnPlain} disabled={busy === 'verify'}
             data-tid="security.verify-email" onClick={sendVerify}>
             {t('security:email.verify')}

@@ -1,5 +1,6 @@
 """Task 7: revocable sessions, mobile refresh tokens, additive auth routes."""
 
+import time
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -411,15 +412,18 @@ def test_set_password_when_no_password(client):
     from app.core.auth import create_access_token
 
     u = _user(password=None, password_hash="!", signup_method="oauth")
-    tok = create_access_token({"sub": u["username"], "uid": u["id"], "tv": 0})
+    claims = {"sub": u["username"], "uid": u["id"], "tv": 0}
+    tok = create_access_token(claims)
     assert (
         client.get("/api/auth/me", headers=_auth(tok)).json()["has_password"] is False
     )
-    r = client.post(
-        "/api/auth/change-password",
-        json={"current_password": "", "new_password": "Brand-New-Secret-77"},
-        headers=_auth(tok),
-    )
+    body = {"current_password": "", "new_password": "Brand-New-Secret-77"}
+    # a first password is a new way in: only right after signing in
+    r = client.post("/api/auth/change-password", json=body, headers=_auth(tok))
+    assert r.status_code == 403
+    assert r.json()["error_code"] == "fresh_login_required"
+    tok = create_access_token({**claims, "auth_time": int(time.time())})
+    r = client.post("/api/auth/change-password", json=body, headers=_auth(tok))
     assert r.status_code == 200
     new_tok = r.json()["access_token"]
     me = client.get("/api/auth/me", headers=_auth(new_tok)).json()
@@ -442,10 +446,10 @@ def test_has_password_account_needs_current_password(client):
 
 
 def test_update_email_additive_response(client, monkeypatch):
-    import sys
-
     # no account-email sender available → no link
-    monkeypatch.setitem(sys.modules, "app.services.account_email", None)
+    monkeypatch.setattr(
+        "app.services.account_email.email_delivery_available", lambda: False
+    )
     u = _user()
     tok = _login(client, u["username"]).json()["access_token"]
     email = f"{_name()}@example.com"
@@ -454,12 +458,14 @@ def test_update_email_additive_response(client, monkeypatch):
     assert r.json() == {
         "email": email,
         "email_verified": False,
+        "pending_email": None,
         "verification_sent": False,
     }
     r = client.put("/api/auth/email", json={"email": ""}, headers=_auth(tok))
     assert r.json() == {
         "email": None,
         "email_verified": False,
+        "pending_email": None,
         "verification_sent": False,
     }
 
@@ -477,10 +483,8 @@ def test_update_email_sends_link_when_available(client, monkeypatch):
     fake_email = types.ModuleType("app.services.account_email")
     fake_email.email_delivery_available = lambda: True
     fake_email.send_account_email = send_account_email
-    fake_tokens = types.ModuleType("app.db.account_tokens_db")
-    fake_tokens.issue_token = lambda user_id, purpose, email: "tok123"
     monkeypatch.setitem(sys.modules, "app.services.account_email", fake_email)
-    monkeypatch.setitem(sys.modules, "app.db.account_tokens_db", fake_tokens)
+    monkeypatch.setattr("app.api.routes.auth.issue_token", lambda *a: "tok123")
 
     u = _user()
     tok = _login(client, u["username"]).json()["access_token"]
@@ -489,6 +493,7 @@ def test_update_email_sends_link_when_available(client, monkeypatch):
     assert r.json() == {
         "email": email,
         "email_verified": False,
+        "pending_email": None,
         "verification_sent": True,
     }
     assert len(sent) == 1

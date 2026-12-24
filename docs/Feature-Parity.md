@@ -9,7 +9,7 @@ Legend: ✅ shipped · ⏳ Phase N planned · — not offered · ? not stated in
 | Feature | Web | Android | iOS |
 |---|---|---|---|
 | Sign in with username and password, change password | ✅ | ✅ | ⏳ Phase 7 |
-| Create an account, verify email, reset password | ✅ | ✅ password strength meter (same rules as web); a verify link opened while signed in asks to sign out first (web swaps accounts) | ⏳ Phase 7 |
+| Create an account, verify email, reset password | ✅ | ✅ password strength meter (same rules as web); a verify link opened while signed in asks to sign out first (web swaps accounts); the app has no sign-up cookie, so confirming a sign-up always asks for the password (web only in another browser than the one that signed up); both ask for it before a confirmed email is changed or a sign-in method is connected | ⏳ Phase 7 |
 | Sessions list and revoke one (`GET/DELETE /auth/sessions`) | ✅ (Account → Security; hidden on an older backend) | ✅ | ⏳ Phase 7 |
 | Sessions: sign out everywhere, refresh tokens on mobile | ✅ | ✅ | ⏳ Phase 7 |
 | Account area: profile, avatar, settings, linked sign-in methods | ✅ | ✅ including linking Google, GitHub and Facebook | ⏳ Phase 7 |

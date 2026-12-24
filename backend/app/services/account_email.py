@@ -1,4 +1,5 @@
-"""Localised account emails: verify, password reset, already registered.
+"""Localised account emails: verify, password reset, already registered,
+email changed.
 
 Multipart text + inline-styled HTML, no remote images. Wording comes from
 ``app/i18n/emails/<lang>.json`` (unknown locales fall back to English). With
@@ -20,11 +21,12 @@ from urllib.parse import urlparse
 
 from ..core.config import settings
 from ..core.urls import public_base_url, public_url
+from ..db.email_undo_db import TTL_DAYS as UNDO_DAYS
 from .alert_email import _POLICY, _mail_domain, _sender, send_message
 
 logger = logging.getLogger(__name__)
 
-Kind = Literal["verify", "reset", "already_registered"]
+Kind = Literal["verify", "reset", "already_registered", "email_changed"]
 _DIR = Path(__file__).resolve().parent.parent / "i18n" / "emails"
 _FALLBACK = "en"
 _LOCALES = frozenset({"bn", "de", "en", "es", "fr", "hi", "zh"})
@@ -62,6 +64,7 @@ def build_account_message(
     cat = _catalog(_lang(locale))
     values = {
         "minutes": str(settings.account_token_ttl_minutes),
+        "days": str(UNDO_DAYS),
         "username": username,
     }
     t = {

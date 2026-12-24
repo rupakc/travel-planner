@@ -11,6 +11,8 @@ from .errors import ApiError
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_HOURS = 24
 MIN_PASSWORD_LENGTH = 8
+# How long after signing in a session counts as a fresh sign-in
+FRESH_LOGIN_S = 15 * 60
 
 _bearer = HTTPBearer(auto_error=False)
 
@@ -95,6 +97,24 @@ def get_optional_user(
         return _user_for(payload)
     except (PyJWTError, HTTPException, ApiError):
         return None
+
+
+def fresh_login(
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
+) -> bool:
+    """Whether this session began with a sign-in in the last few minutes. A
+    refreshed session keeps no sign-in time, so it never counts."""
+    if not credentials:
+        return False
+    try:
+        at = jwt.decode(credentials.credentials, _secret(), algorithms=[ALGORITHM]).get(
+            "auth_time"
+        )
+    except PyJWTError:
+        return False
+    if not isinstance(at, int | float):
+        return False
+    return 0 <= datetime.now(UTC).timestamp() - at + 60 <= FRESH_LOGIN_S + 60
 
 
 def require_admin(user: dict = Depends(get_current_user)) -> dict:

@@ -4,6 +4,17 @@ Changes since the project started on 2026-05-17. From 2026-08-30 on, every chang
 
 ---
 
+## 2026-12-24: confirming an email address, and the password before sensitive changes
+
+- A new email address becomes the account's when its link is used. Until then the old one stays in use, and nobody else is kept from signing up with it.
+- Opening a confirmation link in another browser than the one that signed up asks for the account's password.
+- Changing or removing a confirmed address and connecting another sign-in method ask for the password. The old address gets an email with a link that undoes the change for 7 days.
+- The last three links sent to an address keep working until one is used. Changing the password cancels reset links.
+
+Reference: [Accounts API](Accounts-API.md#whose-address-it-is).
+
+---
+
 ## 2026-12-24: locked Python packages
 
 - The backend and its tests install exact package versions, each checked against its hash. Updates come through a pull request, with releases at least a week old, instead of arriving with the weekly rebuild.

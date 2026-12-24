@@ -16,13 +16,17 @@ def _avatar_url(user: dict) -> str | None:
 
 
 def user_payload(user: dict) -> dict:
+    email = user.get("email")
+    pending = user.get("pending_email")
     signup_method = user.get("signup_method") or "admin"
     return {
         "id": user["id"],
         "username": user["username"],
         "display_name": user.get("display_name") or user["username"],
-        "email": user.get("email"),
-        "email_verified": bool(user.get("email_verified")),
+        "email": email or pending,
+        "email_verified": bool(email and user.get("email_verified")),
+        # a new address waiting for its link, while ``email`` is still in use
+        "pending_email": pending if email else None,
         "is_admin": bool(user.get("is_admin")),
         "requires_password_change": bool(
             user.get("requires_password_change", user.get("is_first_login"))

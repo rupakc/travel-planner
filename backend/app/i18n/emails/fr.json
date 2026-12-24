@@ -14,5 +14,10 @@
   "already_registered.body": "Bonjour {{username}}, quelqu'un a essayé de s'inscrire sur Voyager avec cette adresse e-mail, mais vous avez déjà un compte. Vous pouvez vous connecter ou réinitialiser votre mot de passe si vous l'avez oublié.",
   "already_registered.button": "Aller sur Voyager",
   "already_registered.ignore": "Si ce n'était pas vous, ignorez ce message ; rien n'a changé.",
+  "email_changed.subject": "Votre adresse e-mail Voyager a été modifiée",
+  "email_changed.heading": "Votre adresse e-mail a été modifiée",
+  "email_changed.body": "Bonjour {{username}}, cette adresse n'est plus celle de votre compte Voyager. Si ce n'était pas vous, utilisez le bouton ci-dessous dans les {{days}} jours : il rétablit cette adresse, déconnecte tous les appareils et vous permet de choisir un nouveau mot de passe.",
+  "email_changed.button": "Annuler et changer le mot de passe",
+  "email_changed.ignore": "Si vous êtes à l'origine de ce changement, vous n'avez rien à faire.",
   "footer": "Envoyé par Voyager. Merci de ne pas répondre à ce message."
 }
