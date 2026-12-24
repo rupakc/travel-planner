@@ -14,6 +14,7 @@ import { tripFromPlan } from '../utils/fareWatch'
 import { QuickWatchHotel, QuickWatchActivity, QuickWatchFare, QuickWatchTrip } from './alerts2/QuickWatchFor'
 import { ActivityTripContext } from './alerts/activityTripContext'
 import { computePlanCost, planBudgetStatus, budgetTone } from '../utils/planHelpers'
+import { useAirportCities } from '../hooks/useAirportCities'
 import { enumLabel } from '../utils/enumLabel'
 import PlanExport from './PlanExport'
 import { safeUrl } from '../utils/planPrint'
@@ -70,6 +71,8 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
   const { t } = useTranslation('plan')
   const tod = (v) => t(`modal.timeOfDay.${v}`, { defaultValue: v })
   const [name, setName]           = useState(plan.name)
+  // Stops are kept as airport codes: look their cities up, so the money ledger can place a hotel by its city
+  useAirportCities(plan.search_data?.destinations || [])
   const [sel,  setSel]            = useState(() => ({
     flight: null, flights: [], hotel: null, activities: [], places_to_see: [], sim: null, tips: [], getting_around: [], events: [], walking_tours: [],
     itinerary_notes: {}, itinerary_edits: {}, itinerary_slots: [],

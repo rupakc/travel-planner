@@ -58,7 +58,8 @@ function ActiveTripButton({ plan, variant, source = 'saved_plan', label: labelPr
   const style = STYLES[variant] || STYLES.inline
   const watching = watch && watch.status !== 'expired'
   const sd = useMemo(() => plan.search_data || {}, [plan.search_data])
-  const name = useAirportCities([sd.destination])
+  // the stops too, so the money ledger can place the plan's hotel by its city
+  const name = useAirportCities([sd.destination, ...(sd.destinations || [])])
   const city = String(sd.destination || '').split(',')[0]
 
   // The preview's labels are written in the reader's language: built again when it changes

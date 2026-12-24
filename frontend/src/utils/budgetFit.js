@@ -12,7 +12,8 @@
 // the whole budget. An item without a usable price is "unknown": it is never
 // over and never hidden. Without a budget nothing is judged at all.
 
-import { defaultRooms, fareForParty, partySize, perPersonForParty, positiveAmount, stayForParty, toCents, tripNights } from './tripCost'
+import { defaultRooms, fareForParty, hotelStop, partySize, perPersonForParty, positiveAmount, stayForParty, stopNights, toCents, tripNights, tripStops } from './tripCost'
+import { cachedCityName } from './cityNames'
 import { sameFlight } from './planHelpers'
 
 /** Results sections that are judged, and the kind of item each one lists. */
@@ -67,8 +68,21 @@ export function itemPartyCost(kind, item, search) {
   const travellers = partySize(search).travellers
   if (kind === 'flight') return fareForParty(item, travellers)
   if (kind === 'hotel') {
+    const rooms = defaultRooms(travellers)
+    const stops = tripStops(search)
+    if (stops) {
+      // Multi-city: price the hotel for its OWN city's nights (the stop it
+      // names, by a city already looked up, or the stop_index the server
+      // wrote), so the budget filter judges a per-city stay, not the whole
+      // trip. A hotel in no city of the trip stays unknown.
+      const at = hotelStop(item, stops, stops.map(cachedCityName))
+      if (!Number.isInteger(at)) return null
+      const per = stopNights(search)
+      const nights = per && per[at] >= 1 ? per[at] : null
+      return nights === null ? null : stayForParty(item, nights, rooms)
+    }
     const nights = hotelNights(item, search)
-    return nights === null ? null : stayForParty(item, nights, defaultRooms(travellers))
+    return nights === null ? null : stayForParty(item, nights, rooms)
   }
   if (kind === 'activity') return perPersonForParty(item.price_usd, travellers)
   if (kind === 'place') return perPersonForParty(item.admission_fee_usd, travellers)

@@ -4,7 +4,7 @@ import {
   groupTotals, totalDifference, tripPreview, tripUnpriced, isWatchablePlan, percent, rowBadge, rowPrice, tripReplanFare, tripRows,
   tripWatchingLabel, whatChanged,
 } from './tripWatch'
-import { computePlanCost, planCostDetail } from './planHelpers'
+import { computePlanCost, costHow, planCostDetail, unknownNames } from './planHelpers'
 import { computeTripCost } from './tripCost'
 
 const row = (over) => ({
@@ -193,5 +193,40 @@ describe('totalDifference', () => {
   it('is null when they agree or there is no plan total', () => {
     expect(totalDifference(w, 685.4)).toBeNull()
     expect(totalDifference(w, null)).toBeNull()
+  })
+})
+
+describe('a multi-city trip watch follows the money ledger', () => {
+  // Lisbon then Porto, 4 nights with 1 asked for Lisbon: Porto has 3
+  const search = { departure_date: '2026-12-10', return_date: '2026-12-14', num_travelers: 2, destinations: ['Lisbon, Portugal', 'Porto, Portugal'], destination_nights: [1, null] }
+  const sel = { flights: [{ price_usd: 100 }, { price_usd: 150 }], hotel: { name: 'Casa do Rio', city: 'Porto', price_per_night_usd: 110, total_price_usd: 440 } }
+  const t = (key, opts) => `${key} ${JSON.stringify(opts || {})}`
+
+  it('the hotel part is the ledger\'s line, for its own city\'s nights, and says so', () => {
+    const preview = tripPreview(sel, search)
+    const hotel = preview.parts.find(p => p.key === 'hotel')
+    const line = computeTripCost({ search, selections: sel }).lines.find(l => l.kind === 'hotel')
+    // 110 × 3 nights in Porto × 1 room: never × the trip's 4 nights, never the stated 440
+    expect(hotel.amount).toBe(330)
+    expect(hotel.amount).toBe(line.lo)
+    expect(line.params).toMatchObject({ nights: 3, city: 'Porto, Portugal', rooms: 1 })
+    expect(costHow(hotel.cost, preview.party, t)).toBe('cost.how.hotelCity {"city":"Porto","nights":3,"rooms":1}')
+    expect(preview.total).toBe((100 + 150) * 2 + 330)
+    expect(preview.total).toBe(computePlanCost(sel, search))
+    // the city with no hotel is named, in no total
+    expect(preview.unknown).toEqual([{ kind: 'hotel', label: 'Stay in Lisbon', reason: 'no_hotel', city: 'Lisbon, Portugal', stop: 0 }])
+  })
+
+  it('a watched trip names the city without a hotel from the server\'s list', () => {
+    const watch = { subject: { unpriced: [
+      { id: 'stay-0', type: 'hotel', group: 'stay', label: 'Stay in Lisbon', reason: 'no_hotel', city: 'Lisbon', stop: 0 },
+      { id: 'stay-2', type: 'hotel', group: 'stay', label: 'Stay in Rome (stop 3)', reason: 'no_hotel', city: 'Rome', stop: 2, visit: 2 },
+      { id: 'hotel', type: 'hotel', group: 'stay', label: 'Namba', reason: 'city_not_in_trip' },
+    ] } }
+    const unknown = tripUnpriced(watch)
+    expect(unknown[0]).toEqual({ kind: 'hotel', label: 'Stay in Lisbon', reason: 'no_hotel', city: 'Lisbon', stop: 0 })
+    expect(unknownNames(unknown, t)).toEqual([
+      'cost.stayIn {"city":"Lisbon"}', 'cost.stayInStop {"city":"Rome","stop":3}', 'Namba',
+    ])
   })
 })

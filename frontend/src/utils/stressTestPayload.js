@@ -10,13 +10,19 @@ const withoutVerification = (section) => {
   return rest
 }
 
-// Just the prices: the budget check reads nothing else from a hotel.
+// Just what the budget check reads from a hotel: its prices and, on a
+// multi-city trip, which city it is in (a stay is priced for its own city's
+// nights), by name and by the stop the server wrote on it.
 function hotelPrices(section) {
   if (!section || typeof section !== 'object' || section.error || !Array.isArray(section.results)) return null
   return {
     results: section.results
       .filter((h) => h && typeof h === 'object')
-      .map(({ name, price_per_night_usd, total_price_usd }) => ({ name, price_per_night_usd, total_price_usd })),
+      .map(({ name, price_per_night_usd, total_price_usd, city, stop_index }) => ({
+        name, price_per_night_usd, total_price_usd,
+        ...(city !== undefined ? { city } : {}),
+        ...(stop_index !== undefined ? { stop_index } : {}),
+      })),
   }
 }
 

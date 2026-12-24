@@ -1,5 +1,5 @@
 {
- "about": "Hand-worked cases for the money ledger. Shared by backend/app/services/trip_cost.py, frontend/src/utils/tripCost.js and Android TripCost.kt ('plan' cases). Amounts in dollars. 'expect' lists only what a case is about. A case with 'skip' is not run on the platforms it names.",
+ "about": "Hand-worked cases for the money ledger. Shared by backend/app/services/trip_cost.py, frontend/src/utils/tripCost.js and Android TripCost.kt ('plan' cases). Amounts in dollars. 'expect' lists only what a case is about. A case with 'skip' is not run on the platforms it names. An expected 'unknown' entry is compared on the keys it lists (kind, reason and, for a city's stay, city, stop and visit; a listed null means the key is absent). 'stop_names', beside 'search', are the cities the caller looked up for stops held as airport codes.",
  "cases": [
   {
    "name": "worked_example",
@@ -296,7 +296,7 @@
   {
    "name": "multi_city",
    "mode": "plan",
-   "why": "Each leg's fare counts (300 x 2 + 200 x 2); one hotel cannot be priced for two cities.",
+   "why": "Each leg's fare counts (300 x 2 + 200 x 2). The hotel names no city, so nobody can say which city's nights to price: it stays unknown, and it is never multiplied by the whole trip.",
    "req": {
     "search": {
      "departure_date": "2027-04-01",
@@ -342,7 +342,7 @@
     "unknown": [
      {
       "kind": "hotel",
-      "reason": "multi_city"
+      "reason": "no_city"
      }
     ],
     "verdict": "cannot_tell"
@@ -1456,7 +1456,7 @@
   {
    "name": "search_legs",
    "mode": "search",
-   "why": "Multi-city: each leg's range is added; hotels cannot be priced per city yet.",
+   "why": "Multi-city: each leg's range is added. The one hotel names no city, so it is an option for neither city: both stays have no price.",
    "req": {
     "search": {
      "departure_date": "2027-04-01",
@@ -1523,7 +1523,13 @@
     "unknown": [
      {
       "kind": "hotel",
-      "reason": "multi_city"
+      "reason": "no_hotel",
+      "city": "Tokyo"
+     },
+     {
+      "kind": "hotel",
+      "reason": "no_hotel",
+      "city": "Kyoto"
      }
     ]
    }
@@ -1766,6 +1772,1051 @@
     ],
     "assumptions": [],
     "budget": null
+   }
+  },
+  {
+   "name": "multi_city_one_city_without_hotel",
+   "mode": "plan",
+   "why": "7 nights, 3 asked for Paris, so Rome gets 4. The Paris hotel is 150 x 3 nights x 1 room = 450 (its stated 1,050 is for the whole trip and is neither used nor noted); the fare is 400 x 2. Nobody picked a hotel in Rome: that stay is listed, so the total is never silently short.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-08",
+     "num_travelers": 2,
+     "budget_usd": 3000,
+     "destinations": [
+      "Paris, France",
+      "Rome, Italy"
+     ],
+     "destination_nights": [
+      3,
+      null
+     ]
+    },
+    "selections": {
+     "flight": {
+      "price_usd": 400,
+      "outbound": {
+       "origin": "JFK",
+       "destination": "CDG"
+      }
+     },
+     "hotel": {
+      "name": "Hôtel Lumière",
+      "city": "Paris",
+      "price_per_night_usd": 150,
+      "total_price_usd": 1050
+     }
+    },
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": {
+     "lo": 1250,
+     "hi": 1250,
+     "basis": "agent"
+    },
+    "lines": [
+     {
+      "kind": "flight",
+      "lo": 800,
+      "hi": 800,
+      "basis": "agent"
+     },
+     {
+      "kind": "hotel",
+      "lo": 450,
+      "hi": 450,
+      "basis": "agent"
+     }
+    ],
+    "unknown": [
+     {
+      "kind": "hotel",
+      "reason": "no_hotel",
+      "city": "Rome, Italy"
+     }
+    ],
+    "notes": [],
+    "assumptions": [
+     "rooms_default"
+    ],
+    "verdict": "cannot_tell",
+    "party": {
+     "travellers": 2,
+     "nights": 7,
+     "rooms": 1
+    }
+   }
+  },
+  {
+   "name": "multi_city_even_split_rounds_half_to_even",
+   "mode": "plan",
+   "why": "5 nights over 2 cities with no nights asked: the server splits 2 + 3 (2.5 rounds to the even 2, as Python's round does), so the Porto hotel is 100 x 3 nights x 1 room. 'porto, portugal' and 'Porto' are the same city.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-06",
+     "num_travelers": 2,
+     "destinations": [
+      "Lisbon",
+      "Porto"
+     ]
+    },
+    "selections": {
+     "hotel": {
+      "name": "Casa do Rio",
+      "city": "porto, portugal",
+      "price_per_night_usd": 100
+     }
+    }
+   },
+   "expect": {
+    "total": {
+     "lo": 300,
+     "hi": 300,
+     "basis": "agent"
+    },
+    "unknown": [
+     {
+      "kind": "hotel",
+      "reason": "no_hotel",
+      "city": "Lisbon"
+     }
+    ],
+    "party": {
+     "travellers": 2,
+     "nights": 5,
+     "rooms": 1
+    }
+   }
+  },
+  {
+   "name": "multi_city_hotel_in_no_city_of_the_trip",
+   "mode": "plan",
+   "why": "A hotel in Osaka on a Tokyo and Kyoto trip belongs to neither stay: it has no price here, and it is not guessed into one of them.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-08",
+     "num_travelers": 2,
+     "budget_usd": 3000,
+     "destinations": [
+      "Tokyo",
+      "Kyoto"
+     ]
+    },
+    "selections": {
+     "hotel": {
+      "name": "Hotel Namba",
+      "city": "Osaka",
+      "price_per_night_usd": 100
+     }
+    },
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": null,
+    "unknown": [
+     {
+      "kind": "hotel",
+      "reason": "city_not_in_trip"
+     }
+    ],
+    "verdict": "cannot_tell"
+   }
+  },
+  {
+   "name": "multi_city_stop_index_three_travellers",
+   "mode": "plan",
+   "why": "The apps keep stops as airport codes, which 'Rome' cannot be matched to; the server wrote stop_index 1 on the hotel. 7 nights with 2 asked for the second stop: 5 + 2. Three travellers need 2 rooms: 120 x 2 nights x 2 rooms = 480.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-08",
+     "num_travelers": 3,
+     "destinations": [
+      "CDG",
+      "FCO"
+     ],
+     "destination_nights": [
+      null,
+      2
+     ]
+    },
+    "selections": {
+     "hotel": {
+      "name": "Albergo Sole",
+      "city": "Rome",
+      "stop_index": 1,
+      "price_per_night_usd": 120
+     }
+    }
+   },
+   "expect": {
+    "total": {
+     "lo": 480,
+     "hi": 480,
+     "basis": "agent"
+    },
+    "unknown": [
+     {
+      "kind": "hotel",
+      "reason": "no_hotel",
+      "city": "CDG"
+     }
+    ],
+    "assumptions": [
+     "rooms_default"
+    ],
+    "party": {
+     "travellers": 3,
+     "nights": 7,
+     "rooms": 2
+    }
+   }
+  },
+  {
+   "name": "multi_city_five_travellers_three_cities",
+   "mode": "plan",
+   "why": "7 nights over 3 cities: 2 + 3 + 2. Five travellers need 3 rooms: 80.50 x 2 nights x 3 rooms = 483, plus an activity at 20 x 5. 'Krakow' is 'Kraków'. The two other cities have no hotel.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-08",
+     "num_travelers": 5,
+     "budget_usd": 5000,
+     "destinations": [
+      "Kraków, Poland",
+      "Vienna, Austria",
+      "Prague"
+     ]
+    },
+    "selections": {
+     "hotel": {
+      "name": "Hotel Wawel",
+      "city": "Krakow",
+      "price_per_night_usd": 80.5
+     },
+     "activities": [
+      {
+       "name": "Salt mine",
+       "price_usd": 20
+      }
+     ]
+    },
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": {
+     "lo": 583,
+     "hi": 583,
+     "basis": "agent"
+    },
+    "lines": [
+     {
+      "kind": "hotel",
+      "lo": 483,
+      "hi": 483,
+      "basis": "agent"
+     },
+     {
+      "kind": "activity",
+      "lo": 100,
+      "hi": 100,
+      "basis": "agent"
+     }
+    ],
+    "unknown": [
+     {
+      "kind": "hotel",
+      "reason": "no_hotel",
+      "city": "Vienna, Austria"
+     },
+     {
+      "kind": "hotel",
+      "reason": "no_hotel",
+      "city": "Prague"
+     }
+    ],
+    "verdict": "cannot_tell",
+    "party": {
+     "travellers": 5,
+     "nights": 7,
+     "rooms": 3
+    }
+   }
+  },
+  {
+   "name": "multi_city_nights_unknown",
+   "mode": "plan",
+   "why": "Without a return date nobody knows how the trip is split, and the nights asked for are honoured only when they fit the trip: the nightly rate cannot be multiplied, and the stated total is not used because it may cover other nights than this city's.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "num_travelers": 2,
+     "budget_usd": 3000,
+     "destinations": [
+      "Paris",
+      "Rome"
+     ],
+     "destination_nights": [
+      3,
+      2
+     ]
+    },
+    "selections": {
+     "hotel": {
+      "name": "Albergo Sole",
+      "city": "Rome",
+      "price_per_night_usd": 100,
+      "total_price_usd": 500
+     }
+    },
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": null,
+    "unknown": [
+     {
+      "kind": "hotel",
+      "reason": "no_dates",
+      "city": "Rome"
+     },
+     {
+      "kind": "hotel",
+      "reason": "no_hotel",
+      "city": "Paris"
+     }
+    ],
+    "verdict": "cannot_tell",
+    "party": {
+     "travellers": 2,
+     "nights": null,
+     "rooms": 1
+    }
+   }
+  },
+  {
+   "name": "multi_city_stated_total_without_nightly_rate",
+   "mode": "plan",
+   "why": "A hotel with a stay total and no nightly rate: the total is the stay, x 2 rooms for 4 travellers = 1,200. The other city has no hotel.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-08",
+     "num_travelers": 4,
+     "destinations": [
+      "Paris",
+      "Rome"
+     ]
+    },
+    "selections": {
+     "hotel": {
+      "name": "Albergo Sole",
+      "city": "Rome",
+      "total_price_usd": 600
+     }
+    }
+   },
+   "expect": {
+    "total": {
+     "lo": 1200,
+     "hi": 1200,
+     "basis": "agent"
+    },
+    "unknown": [
+     {
+      "kind": "hotel",
+      "reason": "no_hotel",
+      "city": "Paris"
+     }
+    ],
+    "assumptions": [
+     "rooms_default"
+    ]
+   }
+  },
+  {
+   "name": "multi_city_one_way",
+   "mode": "plan",
+   "why": "One way: no return flight, but the return date is still the trip's end, so 6 nights split 3 + 3. Each leg's fare is per person (200 x 2 + 50 x 2); the Chiang Mai hotel is 60 x 3 nights x 1 room.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-07",
+     "num_travelers": 2,
+     "budget_usd": 2000,
+     "trip_type": "one_way",
+     "destinations": [
+      "Bangkok",
+      "Chiang Mai"
+     ]
+    },
+    "selections": {
+     "flights": [
+      {
+       "price_usd": 200,
+       "leg_index": 0,
+       "outbound": {
+        "origin": "SIN",
+        "destination": "BKK"
+       }
+      },
+      {
+       "price_usd": 50,
+       "leg_index": 1,
+       "outbound": {
+        "origin": "BKK",
+        "destination": "CNX"
+       }
+      }
+     ],
+     "hotel": {
+      "name": "Baan Doi",
+      "city": "Chiang Mai",
+      "price_per_night_usd": 60
+     }
+    },
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": {
+     "lo": 680,
+     "hi": 680,
+     "basis": "agent"
+    },
+    "unknown": [
+     {
+      "kind": "hotel",
+      "reason": "no_hotel",
+      "city": "Bangkok"
+     }
+    ],
+    "verdict": "cannot_tell",
+    "party": {
+     "travellers": 2,
+     "nights": 6,
+     "rooms": 1
+    }
+   }
+  },
+  {
+   "name": "multi_city_same_city_twice",
+   "mode": "plan",
+   "why": "Rome is the first and the last stop. One hotel is one stay: it is priced for the first stop that names its city (1 night asked there; the other 6 split 3 + 3). The second Rome stay is a stay of its own with no hotel, marked as visit 2 so the two can be told apart.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-08",
+     "num_travelers": 2,
+     "destinations": [
+      "Rome",
+      "Florence",
+      "Rome"
+     ],
+     "destination_nights": [
+      1,
+      null,
+      null
+     ]
+    },
+    "selections": {
+     "hotel": {
+      "name": "Albergo Sole",
+      "city": "Rome",
+      "price_per_night_usd": 100
+     }
+    }
+   },
+   "expect": {
+    "total": {
+     "lo": 100,
+     "hi": 100,
+     "basis": "agent"
+    },
+    "unknown": [
+     {
+      "kind": "hotel",
+      "reason": "no_hotel",
+      "city": "Florence",
+      "visit": null
+     },
+     {
+      "kind": "hotel",
+      "reason": "no_hotel",
+      "city": "Rome",
+      "stop": 2,
+      "visit": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "search_multi_city_every_city_has_a_hotel",
+   "mode": "search",
+   "why": "3 nights in Paris and 4 in Rome, 1 room. Paris: 100 to 200 a night = 300 to 600; Rome: 90 to 150 a night = 360 to 600 (the Rome hotel without a price is no option). Every stay has a price, so the budget can be judged: 1,200 at most is within 1,500.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-08",
+     "num_travelers": 2,
+     "budget_usd": 1500,
+     "destinations": [
+      "Paris, France",
+      "Rome, Italy"
+     ],
+     "destination_nights": [
+      3,
+      4
+     ]
+    },
+    "results": {
+     "hotels": {
+      "results": [
+       {
+        "name": "P1",
+        "city": "Paris, France",
+        "price_per_night_usd": 200,
+        "total_price_usd": 1400
+       },
+       {
+        "name": "P2",
+        "city": "Paris",
+        "price_per_night_usd": 100
+       },
+       {
+        "name": "R1",
+        "city": "Rome",
+        "price_per_night_usd": 150
+       },
+       {
+        "name": "R2",
+        "city": "rome, italy",
+        "price_per_night_usd": 90
+       },
+       {
+        "name": "R3",
+        "city": "Rome"
+       }
+      ]
+     }
+    },
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": {
+     "lo": 660,
+     "hi": 1200,
+     "basis": "agent"
+    },
+    "lines": [
+     {
+      "kind": "hotel",
+      "lo": 300,
+      "hi": 600,
+      "basis": "agent"
+     },
+     {
+      "kind": "hotel",
+      "lo": 360,
+      "hi": 600,
+      "basis": "agent"
+     }
+    ],
+    "unknown": [],
+    "notes": [],
+    "verdict": "within",
+    "by_estimates": true
+   }
+  },
+  {
+   "name": "search_multi_city_a_city_without_hotels",
+   "mode": "search",
+   "why": "6 nights over 3 cities: 2 each; five travellers need 3 rooms. Paris: 100 x 2 x 3 = 600. Rome has no hotel in the list (the Milan one is in no city of the trip) and the only Athens hotel has no price: both stays are unknown, each for its own reason.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-07",
+     "num_travelers": 5,
+     "budget_usd": 5000,
+     "destinations": [
+      "Paris",
+      "Rome",
+      "Athens"
+     ]
+    },
+    "results": {
+     "hotels": {
+      "results": [
+       {
+        "name": "P1",
+        "city": "Paris",
+        "price_per_night_usd": 100
+       },
+       {
+        "name": "M1",
+        "city": "Milan",
+        "price_per_night_usd": 50
+       },
+       {
+        "name": "A1",
+        "city": "Athens"
+       }
+      ]
+     }
+    },
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": {
+     "lo": 600,
+     "hi": 600,
+     "basis": "agent"
+    },
+    "unknown": [
+     {
+      "kind": "hotel",
+      "reason": "no_hotel",
+      "city": "Rome"
+     },
+     {
+      "kind": "hotel",
+      "reason": "no_price",
+      "city": "Athens"
+     }
+    ],
+    "assumptions": [
+     "rooms_default"
+    ],
+    "verdict": "cannot_tell"
+   }
+  },
+  {
+   "name": "search_multi_city_no_dates",
+   "mode": "search",
+   "why": "Hotels in both cities, but no return date: the nights in each city are not known, so no stay can be priced.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "num_travelers": 2,
+     "budget_usd": 3000,
+     "destinations": [
+      "Paris",
+      "Rome"
+     ]
+    },
+    "results": {
+     "hotels": {
+      "results": [
+       {
+        "name": "P1",
+        "city": "Paris",
+        "price_per_night_usd": 100
+       },
+       {
+        "name": "R1",
+        "city": "Rome",
+        "price_per_night_usd": 90
+       }
+      ]
+     }
+    },
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": null,
+    "unknown": [
+     {
+      "kind": "hotel",
+      "reason": "no_dates",
+      "city": "Paris"
+     },
+     {
+      "kind": "hotel",
+      "reason": "no_dates",
+      "city": "Rome"
+     }
+    ],
+    "verdict": "cannot_tell"
+   }
+  },
+  {
+   "name": "multi_city_stops_named_by_the_caller",
+   "mode": "plan",
+   "why": "The stops are airport codes and the hotel has no stop_index (a plan saved before the server wrote one). The caller looked the codes up and passes the cities in stop_names: 'rome' is the second stop. 7 nights split 4 + 3 (3.5 rounds to the even 4): 120 x 3 nights x 1 room = 360.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-08",
+     "num_travelers": 2,
+     "destinations": [
+      "CDG",
+      "FCO"
+     ]
+    },
+    "stop_names": [
+     "Paris",
+     "Rome, Italy"
+    ],
+    "selections": {
+     "hotel": {
+      "name": "Albergo Sole",
+      "city": "rome",
+      "price_per_night_usd": 120
+     }
+    }
+   },
+   "expect": {
+    "total": {
+     "lo": 360,
+     "hi": 360,
+     "basis": "agent"
+    },
+    "unknown": [
+     {
+      "kind": "hotel",
+      "reason": "no_hotel",
+      "city": "CDG",
+      "visit": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "multi_city_two_airports_of_one_city",
+   "mode": "plan",
+   "why": "Two stops in one city (two Paris airports): the one hotel is one stay, priced for the first of them (2 nights asked: 100 x 2 x 1 room = 200). The other 5 nights are a second stay in the same city with no hotel: visit 2.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-08",
+     "num_travelers": 2,
+     "destinations": [
+      "ORY",
+      "CDG"
+     ],
+     "destination_nights": [
+      2,
+      null
+     ]
+    },
+    "stop_names": [
+     "Paris",
+     "Paris"
+    ],
+    "selections": {
+     "hotel": {
+      "name": "Lumen",
+      "city": "Paris",
+      "price_per_night_usd": 100
+     }
+    }
+   },
+   "expect": {
+    "total": {
+     "lo": 200,
+     "hi": 200,
+     "basis": "agent"
+    },
+    "unknown": [
+     {
+      "kind": "hotel",
+      "reason": "no_hotel",
+      "city": "CDG",
+      "stop": 1,
+      "visit": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "whole_numbers_written_as_floats",
+   "mode": "plan",
+   "why": "3.0 travellers are 3 travellers, 2.0 nights are 2 nights, stop 1.0 is stop 1 and 1.0 children is a child: JSON has one number type and a browser cannot tell 2 from 2.0. 7 nights with 2 asked for the second stop: 5 + 2. 120 x 2 nights x 2 rooms = 480, plus an activity at 10 x 3.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-08",
+     "num_travelers": 3.0,
+     "children": 1.0,
+     "destinations": [
+      "CDG",
+      "FCO"
+     ],
+     "destination_nights": [
+      null,
+      2.0
+     ]
+    },
+    "selections": {
+     "hotel": {
+      "name": "Albergo Sole",
+      "city": "Rome",
+      "stop_index": 1.0,
+      "price_per_night_usd": 120
+     },
+     "activities": [
+      {
+       "name": "Walk",
+       "price_usd": 10
+      }
+     ]
+    }
+   },
+   "expect": {
+    "total": {
+     "lo": 510,
+     "hi": 510,
+     "basis": "agent"
+    },
+    "unknown": [
+     {
+      "kind": "hotel",
+      "reason": "no_hotel",
+      "city": "CDG"
+     }
+    ],
+    "assumptions": [
+     "children_full_price",
+     "rooms_default"
+    ],
+    "party": {
+     "travellers": 3,
+     "nights": 7,
+     "rooms": 2
+    }
+   }
+  },
+  {
+   "name": "fractions_and_text_are_not_counts",
+   "mode": "plan",
+   "why": "2.5 travellers is no traveller count (one traveller, as an assumption), and nights asked as '3' or 2.5 are not asked at all: 7 nights split 4 + 3. The Rome hotel is 100 x 3 nights x 1 room.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-08",
+     "num_travelers": 2.5,
+     "destinations": [
+      "Paris",
+      "Rome"
+     ],
+     "destination_nights": [
+      "3",
+      2.5
+     ]
+    },
+    "selections": {
+     "hotel": {
+      "name": "Albergo Sole",
+      "city": "Rome",
+      "price_per_night_usd": 100
+     }
+    }
+   },
+   "expect": {
+    "total": {
+     "lo": 300,
+     "hi": 300,
+     "basis": "agent"
+    },
+    "unknown": [
+     {
+      "kind": "hotel",
+      "reason": "no_hotel",
+      "city": "Paris"
+     }
+    ],
+    "assumptions": [
+     "rooms_default",
+     "travellers_default"
+    ],
+    "party": {
+     "travellers": 1,
+     "nights": 7,
+     "rooms": 1
+    }
+   }
+  },
+  {
+   "name": "stop_index_fraction_is_no_stop",
+   "mode": "plan",
+   "why": "Stop 1.4 is not a stop (it is never rounded to 1), and 'Rome' cannot be matched to an airport code: the hotel is in no city of the trip that we can tell.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-08",
+     "num_travelers": 2,
+     "destinations": [
+      "CDG",
+      "FCO"
+     ]
+    },
+    "selections": {
+     "hotel": {
+      "name": "Albergo Sole",
+      "city": "Rome",
+      "stop_index": 1.4,
+      "price_per_night_usd": 100
+     }
+    }
+   },
+   "expect": {
+    "total": null,
+    "unknown": [
+     {
+      "kind": "hotel",
+      "reason": "city_not_in_trip"
+     }
+    ]
+   }
+  },
+  {
+   "name": "stop_index_text_is_no_stop",
+   "mode": "plan",
+   "why": "A stop written as the text '1' is not read as a number.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-08",
+     "num_travelers": 2,
+     "destinations": [
+      "CDG",
+      "FCO"
+     ]
+    },
+    "selections": {
+     "hotel": {
+      "name": "Albergo Sole",
+      "city": "Rome",
+      "stop_index": "1",
+      "price_per_night_usd": 100
+     }
+    }
+   },
+   "expect": {
+    "total": null,
+    "unknown": [
+     {
+      "kind": "hotel",
+      "reason": "city_not_in_trip"
+     }
+    ]
+   }
+  },
+  {
+   "name": "nights_beyond_any_trip",
+   "mode": "plan",
+   "why": "A trillion nights asked for the first city cannot fit a 7-night trip, so (as on the server) none of the asked nights is honoured and the trip splits 4 + 3; the number is never dropped as if it had not been asked, which would give Rome its 2. 100 x 3 nights x 1 room.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-08",
+     "num_travelers": 2,
+     "destinations": [
+      "Paris",
+      "Rome"
+     ],
+     "destination_nights": [
+      1000000000000,
+      2
+     ]
+    },
+    "selections": {
+     "hotel": {
+      "name": "Albergo Sole",
+      "city": "Rome",
+      "price_per_night_usd": 100
+     }
+    }
+   },
+   "expect": {
+    "total": {
+     "lo": 300,
+     "hi": 300,
+     "basis": "agent"
+    },
+    "unknown": [
+     {
+      "kind": "hotel",
+      "reason": "no_hotel",
+      "city": "Paris"
+     }
+    ]
+   }
+  },
+  {
+   "name": "search_same_city_twice",
+   "mode": "search",
+   "why": "Rome, Florence, Rome with 1 night asked first: 1 + 3 + 3. A Rome hotel is an option for both Rome stays, each priced for its own nights: 100 to 150 for the first, 300 to 450 for the last; Florence 80 x 3 = 240. Every stay has a price, so the budget can be judged.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-08",
+     "num_travelers": 2,
+     "budget_usd": 1000,
+     "destinations": [
+      "Rome, Italy",
+      "Florence, Italy",
+      "Rome, Italy"
+     ],
+     "destination_nights": [
+      1,
+      null,
+      null
+     ]
+    },
+    "results": {
+     "hotels": {
+      "results": [
+       {
+        "name": "R1",
+        "city": "Rome",
+        "price_per_night_usd": 100
+       },
+       {
+        "name": "R2",
+        "city": "Rome, Italy",
+        "price_per_night_usd": 150
+       },
+       {
+        "name": "F1",
+        "city": "Florence",
+        "price_per_night_usd": 80
+       }
+      ]
+     }
+    },
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": {
+     "lo": 640,
+     "hi": 840,
+     "basis": "agent"
+    },
+    "lines": [
+     {
+      "kind": "hotel",
+      "lo": 100,
+      "hi": 150,
+      "basis": "agent"
+     },
+     {
+      "kind": "hotel",
+      "lo": 240,
+      "hi": 240,
+      "basis": "agent"
+     },
+     {
+      "kind": "hotel",
+      "lo": 300,
+      "hi": 450,
+      "basis": "agent"
+     }
+    ],
+    "unknown": [],
+    "verdict": "within"
    }
   }
  ]

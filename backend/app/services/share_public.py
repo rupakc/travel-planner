@@ -256,6 +256,9 @@ def sanitize_plan(plan: dict, options: dict | None, owner_name: str | None) -> d
     opts = normalize_options(options)
     search = plan.get("search_data") or {}
     public = public_search(search)
+    if opts["dates"] != "exact":
+        # how long each city's stay is belongs with the dates
+        public.pop("destination_nights", None)
     if opts["dates"] == "hidden":
         public.pop("departure_date", None)
         public.pop("return_date", None)

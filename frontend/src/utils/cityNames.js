@@ -19,3 +19,16 @@ export function withCityNames(sd, name) {
   if (Array.isArray(sd.destinations)) out.destinations = sd.destinations.map(name)
   return out
 }
+
+// Airport code → city, as looked up so far in this browser session
+// (hooks/useAirportCities fills it; null = looked up and not found). Kept
+// here, free of React and of the network, so pure helpers can read it.
+export const cityCache = new Map()
+
+/** The city already looked up for an airport code, else null (never a lookup). */
+export function cachedCityName(value) {
+  return (isAirportCode(value) && cityCache.get(value.trim())) || null
+}
+
+/** `value` named as its city when it is an airport code already looked up, else unchanged. */
+export const cachedOrSame = (value) => cachedCityName(value) || value

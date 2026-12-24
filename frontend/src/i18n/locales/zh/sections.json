@@ -26,7 +26,15 @@
       "depends": "预算检查：全体 {{amount}}，取决于你选的航班和酒店。你的预算是 {{limit}}。这些是估算。",
       "mayBeOver": "预算检查：即使选最便宜的方案，全体也约需 {{amount}}。你的预算是 {{limit}}。这些是估算。",
       "over": "预算检查：仅实时票价就已超过你的 {{limit}} 预算。最便宜的方案全体需 {{amount}}。",
-      "cannotTell": "预算检查：行程有一部分没有价格，因此无法判断是否符合你的 {{limit}} 预算。"
+      "cannotTell": "预算检查：行程有一部分没有价格，因此无法判断是否符合你的 {{limit}} 预算。",
+      "cannotTellParts_other": "预算检查：行程的这些部分没有价格，因此无法判断是否符合你的 {{limit}} 预算：{{parts}}。",
+      "part": {
+        "flights": "航班",
+        "hotel": "酒店",
+        "stayIn": "{{city}}的住宿",
+        "stayInStop": "{{city}}的住宿（行程第 {{stop}} 站）",
+        "activities": "活动和餐饮"
+      }
     },
     "engine": {
       "overBudget": {

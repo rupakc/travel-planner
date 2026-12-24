@@ -34,7 +34,17 @@
       "depends": "Control de presupuesto: {{amount}} para todo el grupo, según el vuelo y el hotel que elijas. Tu presupuesto es {{limit}}. Son estimaciones.",
       "mayBeOver": "Control de presupuesto: incluso las opciones más baratas suman unos {{amount}} para todo el grupo. Tu presupuesto es {{limit}}. Son estimaciones.",
       "over": "Control de presupuesto: solo las tarifas en vivo ya superan tu presupuesto de {{limit}}. Las opciones más baratas cuestan {{amount}} para todo el grupo.",
-      "cannotTell": "Control de presupuesto: no podemos saber si esto cabe en tu presupuesto de {{limit}}, porque una parte del viaje no tiene precio."
+      "cannotTell": "Control de presupuesto: no podemos saber si esto cabe en tu presupuesto de {{limit}}, porque una parte del viaje no tiene precio.",
+      "cannotTellParts_one": "Control de presupuesto: no podemos saber si esto cabe en tu presupuesto de {{limit}}, porque esta parte del viaje no tiene precio: {{parts}}.",
+      "cannotTellParts_many": "Control de presupuesto: no podemos saber si esto cabe en tu presupuesto de {{limit}}, porque estas partes del viaje no tienen precio: {{parts}}.",
+      "cannotTellParts_other": "Control de presupuesto: no podemos saber si esto cabe en tu presupuesto de {{limit}}, porque estas partes del viaje no tienen precio: {{parts}}.",
+      "part": {
+        "flights": "los vuelos",
+        "hotel": "el hotel",
+        "stayIn": "el alojamiento en {{city}}",
+        "stayInStop": "el alojamiento en {{city}} (parada {{stop}} del viaje)",
+        "activities": "las actividades y las comidas"
+      }
     },
     "engine": {
       "overBudget": {

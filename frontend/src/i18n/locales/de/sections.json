@@ -30,7 +30,16 @@
       "depends": "Budget-Prüfung: {{amount}} für die ganze Gruppe, je nach gewähltem Flug und Hotel. Dein Budget ist {{limit}}. Das sind Schätzungen.",
       "mayBeOver": "Budget-Prüfung: Selbst die günstigsten Optionen kosten etwa {{amount}} für die ganze Gruppe. Dein Budget ist {{limit}}. Das sind Schätzungen.",
       "over": "Budget-Prüfung: Schon die Live-Tarife liegen über deinem Budget von {{limit}}. Die günstigsten Optionen kosten {{amount}} für die ganze Gruppe.",
-      "cannotTell": "Budget-Prüfung: Wir können nicht sagen, ob das in dein Budget von {{limit}} passt, weil ein Teil der Reise keinen Preis hat."
+      "cannotTell": "Budget-Prüfung: Wir können nicht sagen, ob das in dein Budget von {{limit}} passt, weil ein Teil der Reise keinen Preis hat.",
+      "cannotTellParts_one": "Budget-Prüfung: Wir können nicht sagen, ob das in dein Budget von {{limit}} passt, weil dieser Teil der Reise keinen Preis hat: {{parts}}.",
+      "cannotTellParts_other": "Budget-Prüfung: Wir können nicht sagen, ob das in dein Budget von {{limit}} passt, weil diese Teile der Reise keinen Preis haben: {{parts}}.",
+      "part": {
+        "flights": "die Flüge",
+        "hotel": "das Hotel",
+        "stayIn": "die Unterkunft in {{city}}",
+        "stayInStop": "die Unterkunft in {{city}} (Stopp {{stop}} der Reise)",
+        "activities": "Aktivitäten und Mahlzeiten"
+      }
     },
     "engine": {
       "overBudget": {

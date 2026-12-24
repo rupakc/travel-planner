@@ -7,6 +7,7 @@ from ..schemas.request import TravelSearchRequest
 from ..services import budget_fit
 from ..services.item_images import strip_model_images
 from ..services.party import budget_line
+from ..services.trip_cost import stamp_hotel_stops
 from .base_agent import ToolAgent, _URLSearchMixin, locale_kw, strip_link_verified
 from .loader import load_agent_definition
 
@@ -69,6 +70,24 @@ class HotelsAgent(ToolAgent, _URLSearchMixin):
             if request.return_date
             else 7
         )
+        # On a multi-city trip the dates are the whole trip's, and each hotel
+        # is for one city's part of them (given below when it is known).
+        if request.is_multi_city:
+            stay_lines = (
+                f"Trip starts: {request.departure_date}\n"
+                f"Trip ends: {request.return_date or 'N/A'}\n"
+                + (
+                    f"Nights on the whole trip, across all cities: {nights}\n"
+                    if request.return_date
+                    else ""
+                )
+            )
+        else:
+            stay_lines = (
+                f"Check-in: {request.departure_date}\n"
+                f"Check-out: {request.return_date or 'N/A'}\n"
+                f"Number of nights: {nights}\n"
+            )
         # With a budget the agent is asked only for the tiers that fit it;
         # without one the prompt is what it always was.
         has_budget = budget_fit.limits(request) is not None
@@ -78,9 +97,7 @@ class HotelsAgent(ToolAgent, _URLSearchMixin):
         )
         prompt = (
             f"Find hotels in {request.destination} (identify the country and use the full location, e.g. 'Tokyo, Japan').\n"
-            f"Check-in: {request.departure_date}\n"
-            f"Check-out: {request.return_date or 'N/A'}\n"
-            f"Number of nights: {nights}\n"
+            f"{stay_lines}"
             f"Number of travelers: {request.num_travelers}\n"
             f"Budget: {budget_line(request)}\n"
             f"{tiers_line}\n"
@@ -96,8 +113,30 @@ class HotelsAgent(ToolAgent, _URLSearchMixin):
                     if has_budget
                     else "still covering multiple budget tiers per city. "
                 )
-                + "Order the results city by city in trip order."
+                + "Order the results city by city in trip order. "
+                "Write each hotel's 'city' exactly as the city is named "
+                "in this list."
             )
+            if request.return_date:
+                # Each city's own stay: a hotel there is booked for these
+                # nights only, never for the whole trip.
+                stays = "; ".join(
+                    f"{s['city']}: {s['nights']} night(s), "
+                    f"{s['start_date']} to {s['end_date']}"
+                    for s in request.city_stays or []
+                )
+                prompt += (
+                    f"\nSTAY PER CITY: {stays}. Price each hotel for the "
+                    "nights in ITS OWN city only: total_price_usd = "
+                    "price_per_night_usd x that city's nights."
+                )
+            else:
+                # Without a return date nobody knows how long each stay is:
+                # no nights are stated and no total is asked for.
+                prompt += (
+                    "\nThe nights in each city are not known: give "
+                    "price_per_night_usd only and leave total_price_usd out."
+                )
         if request.taste_context:
             prompt += (
                 f"\n{request.taste_context}\n"
@@ -150,10 +189,22 @@ class HotelsAgent(ToolAgent, _URLSearchMixin):
         return result
 
     async def _ask(self, prompt: str, request: TravelSearchRequest) -> dict:
-        """One request to the model, cleaned and marked against the budget
-        (``budget_fit`` on every hotel; nothing without a budget)."""
+        """One request to the model, cleaned, stamped with each hotel's stop
+        on a multi-city trip (for the money ledger), then marked against the
+        budget (``budget_fit`` on every hotel; nothing without a budget).
+        The stamp runs first so a placed multi-city hotel is judged by its
+        own city's nights, not the whole trip's."""
         data = strip_link_verified(
             strip_model_images(await self.execute(prompt, **locale_kw(request)))
+        )
+        # Multi-city: which stop each hotel is in, and its total for that
+        # stop's nights. Without a return date the split is only a guess, so
+        # no total is worked out.
+        stays = request.city_stays if request.return_date else None
+        stamp_hotel_stops(
+            data,
+            request.destinations,
+            [s["nights"] for s in stays] if stays else None,
         )
         return budget_fit.mark_section("hotels", data, request)
 

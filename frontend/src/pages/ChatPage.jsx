@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from 'react-leaflet'
 import { useMapTiles } from '../hooks/useMapTiles'
+import { useAirportCities } from '../hooks/useAirportCities'
 import { tileLayerKey, tileLayerProps } from '../utils/mapTiles'
 import { withoutPlaceholderCosts } from '../utils/itineraryLayout'
 import { saveFailure, isPlanLimit } from '../utils/planSave'
@@ -628,6 +629,8 @@ export function ChatPlanDrawer({ isOpen, onClose, selections, searchContext, pla
   const [saving, setSaving] = useState(false)
   const [saveMsg, setSaveMsg] = useState('')
   const [savedPlans, setSavedPlans] = useState([])
+  // Saved plans keep their stops are kept as airport codes: look their cities up, so the money ledger can place a hotel by its city
+  useAirportCities([...(searchContext?.destinations || []), ...savedPlans.flatMap((p) => p?.search_data?.destinations || [])])
   const [loadingPlans, setLoadingPlans] = useState(false)
   const [deletingId, setDeletingId] = useState(null)
   const [sharingId, setSharingId] = useState(null)

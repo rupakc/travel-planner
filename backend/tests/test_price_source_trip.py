@@ -503,6 +503,110 @@ def test_multi_city_plans_price_flight_legs_as_estimates(stubs):
     assert stubs.calls == []
 
 
+def test_a_multi_city_watch_counts_the_hotel_for_its_own_citys_nights(stubs):
+    """Lisbon then Porto, 4 nights with 1 asked for Lisbon: Porto has 3. The
+    Porto hotel is 110 x 3 nights x 1 room = 330 (never x 4, and never its
+    stated 440), which is the money ledger's own line, and the watch says
+    whose nights they are. Lisbon has no hotel: named, in no total."""
+    user = _user()
+    search = {
+        **SEARCH,
+        "destinations": ["Lisbon, Portugal", "Porto, Portugal"],
+        "destination_nights": [1, None],
+    }
+    hotel = {**HOTEL, "name": "Casa do Rio", "city": "Porto"}
+    sel = {
+        "flights": [{"price_usd": 100.0}, {"price_usd": 150.0}],
+        "hotel": hotel,
+        "activities": [{"name": "Jeronimos Monastery", "city": "Lisbon"}],
+    }
+    created = _create(user, _plan(user, sel, search)["id"])
+    comps = _by_id(created.subject["components"])
+    ledger = _ledger(sel, search)
+    line = next(ln for ln in ledger["lines"] if ln["kind"] == "hotel")
+    assert comps["hotel"]["price"] == line["lo"] == 330.0
+    assert (line["params"]["nights"], line["params"]["city"]) == (3, "Porto, Portugal")
+    assert comps["hotel"]["detail"] == (
+        "3 nights in Porto · 1 room · $110 per room per night (estimate)"
+    )
+    assert comps["hotel"]["live"] is False  # no live look for one city's stay yet
+    # the city with no hotel is the ledger's own unknown stay
+    assert created.subject["unpriced"] == [
+        {
+            "id": "stay-0",
+            "type": "hotel",
+            "group": "stay",
+            "label": "Stay in Lisbon",
+            "reason": "no_hotel",
+            "city": "Lisbon",
+            "stop": 0,
+        }
+    ]
+    assert [
+        (u["label"], u["reason"]) for u in ledger["unknown"] if u["kind"] == "hotel"
+    ] == [("Stay in Lisbon", "no_hotel")]
+    # the estimates in the watch are the ledger's priced lines, to the cent
+    estimates = sum(c["price"] for c in comps.values() if not c["live"])
+    assert estimates == ledger["total"]["lo"] == (100 + 150) * 2 + 330
+
+
+def test_plan_parts_keeps_each_items_own_answer_on_a_multi_city_trip():
+    from app.services import trip_cost
+
+    search = {
+        "departure_date": "2027-04-01",
+        "return_date": "2027-04-08",
+        "num_travelers": 2,
+        "destinations": ["CDG", "FCO", "CDG"],
+    }
+    req = {"search": search, "stop_names": ["Paris", "Rome", "Paris"]}
+    hotel = {"name": "Lumen", "city": "Paris", "price_per_night_usd": 100}
+    parts = trip_cost.plan_parts({**req, "selections": {"hotel": hotel}})["parts"]
+    # 7 nights over three stops: 2 + 3 + 2; the hotel is the first Paris stay
+    assert [(p["kind"], p["line"] and p["line"]["lo"]) for p in parts] == [
+        ("hotel", 200.0),
+        ("stay", None),
+        ("stay", None),
+    ]
+    assert [(p["unknown"]["city"], p["unknown"].get("visit")) for p in parts[1:]] == [
+        ("FCO", None),
+        ("CDG", 2),
+    ]
+    # a placed hotel without a price keeps its own reason, not a stay's
+    bare = {"name": "Lumen", "city": "Paris"}
+    parts = trip_cost.plan_parts({**req, "selections": {"hotel": bare}})["parts"]
+    assert [(p["kind"], p["unknown"]["reason"]) for p in parts] == [
+        ("hotel", "no_price"),
+        ("stay", "no_hotel"),
+        ("stay", "no_hotel"),
+    ]
+    # one that cannot be placed leaves no stays to list
+    lost = {"name": "Namba", "city": "Osaka", "price_per_night_usd": 100}
+    parts = trip_cost.plan_parts({**req, "selections": {"hotel": lost}})["parts"]
+    assert [(p["kind"], p["unknown"]["reason"]) for p in parts] == [
+        ("hotel", "city_not_in_trip")
+    ]
+
+
+def test_stops_saved_as_airport_codes_are_named_for_the_ledger(stubs):
+    """The web saves stops as airport codes: the watch names them from the
+    local airport data, so a hotel saved without ``stop_index`` is placed."""
+    ctx = {"sd": {**SEARCH, "destinations": ["LIS", "OPO"]}}
+    hotel = {"name": "Casa do Rio", "city": "Porto", "price_per_night_usd": 110.0}
+    by_kind, _ = trip._ledger_parts({"hotel": hotel}, ctx)
+    # 4 nights split 2 + 2
+    assert by_kind["hotel"][0]["line"]["lo"] == 220.0
+    assert trip._unknown(by_kind["stay"]) == [
+        {
+            "label": "Stay in LIS",
+            "reason": "no_hotel",
+            "id": "stay-0",
+            "city": "Lisbon",
+            "stop": 0,
+        }
+    ]
+
+
 # ── One arithmetic with My Plan (the money ledger) ────────────────────────────
 
 FAMILY = {**SEARCH, "num_travelers": 3, "adults": 2, "infants": 1}

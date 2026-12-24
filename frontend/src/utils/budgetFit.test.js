@@ -5,6 +5,7 @@ import {
   BUDGET_KINDS, CHEAPEST_SHOWN, budgetFitOf, eventPriceFloor, inPlan, itemPartyCost, judgeItem,
   resultsWithinBudget, sectionWithinBudget, splitByBudget,
 } from './budgetFit'
+import { cityCache } from './cityNames'
 import { buildBestValuePackage } from './bestValuePackage'
 import { defaultAllocation, fitResults } from './budgetPlanner'
 
@@ -34,6 +35,28 @@ describe('the shared cases', () => {
   for (const row of EVENT_PRICES) it(`event price ${JSON.stringify(row.text)}`, () => expect(eventPriceFloor(row.text)).toBe(row.floor))
   it('never reads a price from a number or junk', () => {
     for (const junk of [30, null, undefined, true, ['$30'], { usd: 30 }, `$${'9'.repeat(90)}`]) expect(eventPriceFloor(junk)).toBeNull()
+  })
+})
+
+describe('multi-city hotels are judged for their own city (web budgetFit)', () => {
+  const MC = { ...SEARCH, destinations: ['Paris', 'Rome'] } // 7 nights → Paris 4, Rome 3
+  it('a placed hotel is judged per-city: over by its own nights, affordable within, unplaceable unknown', () => {
+    expect(itemPartyCost('hotel', hotel('P', 900, { city: 'Paris' }), MC)).toBe(3600) // 900×4×1, not ×7
+    expect(judgeItem('hotel', hotel('P', 900, { city: 'Paris' }), MC)).toEqual({ fit: 'over', cost: 3600 })
+    expect(judgeItem('hotel', hotel('P', 150, { city: 'Paris' }), MC)).toEqual({ fit: 'within', cost: 600 })
+    expect(judgeItem('hotel', hotel('O', 150, { city: 'Osaka' }), MC)).toEqual({ fit: 'unknown', cost: null })
+  })
+  it('stops saved as airport codes are matched through the cities already looked up, else by stop_index', () => {
+    const codes = { ...MC, destinations: ['CDG', 'FCO'] }
+    const h = hotel('R', 120, { city: 'Rome' }) // no match to CDG/FCO by name, no stop_index
+    expect(judgeItem('hotel', h, codes)).toEqual({ fit: 'unknown', cost: null })
+    cityCache.set('FCO', 'Rome')
+    try {
+      // Rome = stop 1 = 3 nights: 120×3×1 = 360, within 1,500
+      expect(itemPartyCost('hotel', h, codes)).toBe(360)
+      // the server's stop_index also places it (Rome is stop 1)
+      expect(itemPartyCost('hotel', hotel('R', 120, { stop_index: 1 }), codes)).toBe(360)
+    } finally { cityCache.delete('FCO') }
   })
 })
 

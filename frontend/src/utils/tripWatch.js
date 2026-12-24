@@ -173,7 +173,15 @@ export function tripUnpriced(watch) {
   const kind = { flight: 'flight', hotel: 'hotel', activity: 'activity', other: 'sim' }
   return rows
     .filter(r => r && typeof r === 'object')
-    .map(r => ({ kind: kind[r.type] || 'activity', label: typeof r.label === 'string' ? r.label : '', reason: r.reason }))
+    .map(r => ({
+      kind: kind[r.type] || 'activity',
+      label: typeof r.label === 'string' ? r.label : '',
+      reason: r.reason,
+      // a city of a multi-city plan with no hotel: which stay it is, so it reads "stay in Rome"
+      ...(typeof r.city === 'string' ? { city: r.city } : {}),
+      ...(Number.isInteger(r.stop) ? { stop: r.stop } : {}),
+      ...(Number.isInteger(r.visit) ? { visit: r.visit } : {}),
+    }))
 }
 
 /** True when the watch's estimates were priced by the money ledger, as My Plan. */

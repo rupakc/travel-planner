@@ -106,6 +106,10 @@
     "unknown_one": "{{count}} elemento no tiene precio y no se cuenta: {{names}}.",
     "unknown_many": "{{count}} elementos no tienen precio y no se cuentan: {{names}}.",
     "unknown_other": "{{count}} elementos no tienen precio y no se cuentan: {{names}}.",
+    "stayIn": "alojamiento en {{city}} (sin hotel elegido)",
+    "stayInStop": "alojamiento en {{city}}, parada {{stop}} del viaje (sin hotel elegido)",
+    "stayNoHotel": "un alojamiento sin hotel elegido",
+    "hotelCity": "No podemos saber en qué ciudad de este viaje está {{name}}, así que no sabemos cuántas noches contar.",
     "assume": {
       "rooms_one": "Supusimos {{count}} habitación: una por cada dos viajeros.",
       "rooms_many": "Supusimos {{count}} habitaciones: una por cada dos viajeros.",
@@ -119,7 +123,9 @@
       "flightParty": "tarifa en vivo, ya para todos los viajeros",
       "perPerson": "precio por persona × {{n}}",
       "flightMixed": "tarifas en vivo tal cual; las demás, por persona × viajeros",
-      "hotel": "precio por noche × noches ({{nights}}) × habitaciones ({{rooms}})"
+      "hotel": "precio por noche × noches ({{nights}}) × habitaciones ({{rooms}})",
+      "hotelCity": "precio por noche × noches en {{city}} ({{nights}}) × habitaciones ({{rooms}})",
+      "hotelCityStop": "precio por noche × noches en {{city}}, parada {{stop}} del viaje ({{nights}}) × habitaciones ({{rooms}})"
     },
     "someEstimates": "Algunos de estos precios los escribió la IA y no son precios en vivo."
   },

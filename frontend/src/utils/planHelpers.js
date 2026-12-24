@@ -1,6 +1,7 @@
 import i18n from '../i18n'
 import { fmtNumber } from '../i18n/format'
-import { planLedger } from './tripCost'
+import { cachedOrSame } from './cityNames'
+import { cityName, planLedger } from './tripCost'
 
 const usd0 = (n) => fmtNumber(Math.round(n), { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
 
@@ -106,17 +107,25 @@ export function planCostDetail(selections, searchData = null) {
  * × 3"), or null when there is nothing to add. One wording for every screen
  * that lists a plan's parts (the cost breakdown, the trip watch preview).
  * `part` is one of planCostDetail's `parts`, `party` its `party`, `t` the
- * plan namespace's.
+ * plan namespace's. On a multi-city trip the hotel says which city's nights
+ * it is for (`name` turns an airport code into its city, as in unknownNames).
  */
-export function costHow(part, party, t) {
+export function costHow(part, party, t, name = null) {
   if (part.key === 'flights') {
     const live = part.lines.filter((l) => l.params?.party_total !== undefined).length
     if (live === part.lines.length) return t('cost.how.flightParty')
     if (live === 0) return party.travellers > 1 ? t('cost.how.perPerson', { n: party.travellers }) : null
     return t('cost.how.flightMixed')
   }
-  if (part.key === 'hotel' && party.nights && part.lines.every((l) => l.params?.nightly !== undefined)) {
-    return t('cost.how.hotel', { nights: party.nights, rooms: party.rooms })
+  if (part.key === 'hotel' && part.lines.length > 0 && part.lines.every((l) => l.params?.nightly !== undefined)) {
+    // The nights the line was priced for: its own city's on a multi-city trip
+    const { nights, city, stop, visit } = part.lines[0].params
+    const where = city === undefined ? '' : stopName(city, name)
+    if (!where) return t('cost.how.hotel', { nights, rooms: party.rooms })
+    // a city the trip comes to twice: say which stop this stay is
+    return visit !== undefined
+      ? t('cost.how.hotelCityStop', { city: where, stop: stop + 1, nights, rooms: party.rooms })
+      : t('cost.how.hotelCity', { city: where, nights, rooms: party.rooms })
   }
   if (part.key === 'activities' && party.travellers > 1) return t('cost.how.perPerson', { n: party.travellers })
   return null
@@ -127,16 +136,42 @@ const FALLBACK_LABELS = new Set(['Hotel', 'Activity', 'SIM', 'Flight'])
 
 /**
  * Names for the items that have no price, in the reader's language: the
- * item's own name, else its category ("Flights"); each name once.
- * `t` is the plan namespace's.
+ * item's own name, else its category ("Flights"); each name once. A city of
+ * a multi-city trip with no hotel picked reads "stay in Rome (no hotel
+ * picked)", and when the trip comes to that city more than once it says
+ * which stop of the trip. `t` is the plan namespace's; `name` turns an
+ * airport code into its city (from useAirportCities; by default the cities
+ * already looked up in this session, so a printed plan names them too).
  */
-export function unknownNames(unknown, t) {
-  const names = (unknown || []).map((u) => (
-    u.kind === 'flight' || !u.label || FALLBACK_LABELS.has(u.label)
+export function unknownNames(unknown, t, name = null) {
+  const names = (unknown || []).map((u) => {
+    if (u.kind === 'hotel' && u.reason === 'no_hotel') {
+      const city = stopName(u.city, name)
+      if (!city) return t('cost.stayNoHotel')
+      return u.visit !== undefined && Number.isInteger(u.stop)
+        ? t('cost.stayInStop', { city, stop: u.stop + 1 })
+        : t('cost.stayIn', { city })
+    }
+    return u.kind === 'flight' || !u.label || FALLBACK_LABELS.has(u.label)
       ? t(`cost.cat.${UNKNOWN_CAT[u.kind]}`, { defaultValue: u.label || '' })
       : u.label
-  ))
+  })
   return [...new Set(names.filter(Boolean))]
+}
+
+/** A stop of the trip as people say it ("Rome"), an airport code named by `name` when it can. */
+export function stopName(city, name = null) {
+  return cityName((name && name(city)) || cachedOrSame(city))
+}
+
+/**
+ * The hotels left out because nobody can say which city of a multi-city
+ * trip they are in (so there are no nights to price them for), by name.
+ */
+export function unplacedHotels(unknown, t) {
+  return (unknown || [])
+    .filter((u) => u.kind === 'hotel' && (u.reason === 'no_city' || u.reason === 'city_not_in_trip'))
+    .map((u) => (!u.label || FALLBACK_LABELS.has(u.label) ? t('cost.cat.hotel') : u.label))
 }
 
 // Per-category split of the plan's cost, biggest first. Only categories with

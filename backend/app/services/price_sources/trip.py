@@ -37,9 +37,11 @@ fare for one would be wrong for a family:
 A part with neither a live price nor an estimate is **not counted as 0**: it
 is left out of the components and named in ``subject.unpriced`` (``{id,
 type, group, label, reason}``; the label and the reason are the ledger's own:
-``no_price``, ``no_dates``, ``multi_city``; the id is the component's, or
-``flight-<n>`` for the n-th leg of ``selections.flights``, from 0, since
-priced and unpriced legs share the one ``flight`` component), so the apps
+``no_price``, ``no_dates``, ``no_city``, ``city_not_in_trip``, ``no_hotel``;
+the id is the component's, or ``flight-<n>`` for the n-th leg of
+``selections.flights``, from 0, since priced and unpriced legs share the one
+``flight`` component, or ``stay-<stop>`` with ``city`` and ``stop`` for a
+city of a multi-city plan that has no hotel), so the apps
 can say which parts the total does not cover. ``subject.ledger`` (1) marks a watch whose estimates were
 priced this way; older watches keep the estimates they were created with
 (a check never recomputes an estimate, so they cannot move or alert).
@@ -383,7 +385,19 @@ def _ledger_parts(sel: dict, ctx: dict) -> tuple[dict[str, list[dict]], int]:
     """Each selected item as the money ledger prices it (``trip_cost``, the
     arithmetic of My Plan), by kind, and the party the ledger priced them
     for."""
-    ledger = trip_cost.plan_parts({"search": _ledger_search(ctx), "selections": sel})
+    search = _ledger_search(ctx)
+    stops = search.get("destinations")
+    ledger = trip_cost.plan_parts(
+        {
+            "search": search,
+            "selections": sel,
+            # stops saved as airport codes, named from the local airport
+            # data, so the plan's hotel can be placed by its city
+            "stop_names": [_city(s) for s in stops]
+            if isinstance(stops, list)
+            else None,
+        }
+    )
     by_kind: dict[str, list[dict]] = {}
     for part in ledger["parts"]:
         by_kind.setdefault(part["kind"], []).append(part)
@@ -401,6 +415,13 @@ def _unknown(parts: list[dict], ids: dict[int, str] | None = None) -> list[dict]
         entry = {"label": p["unknown"]["label"], "reason": p["unknown"]["reason"]}
         if ids and id(p["item"]) in ids:
             entry["id"] = ids[id(p["item"])]
+        if p["kind"] == "stay":
+            # a city of a multi-city plan with no hotel: its own id, and the
+            # city by name so every client can say "stay in Rome"
+            u = p["unknown"]
+            entry.update(id=f"stay-{u['stop']}", city=_city(u["city"]), stop=u["stop"])
+            if "visit" in u:
+                entry["visit"] = u["visit"]
         out.append(entry)
     return out
 
@@ -430,8 +451,14 @@ def _stay_detail(line: dict | None, nights: int) -> str:
     """How the hotel estimate is counted: the rate per room, × nights × rooms."""
     params = line["params"] if line else {}
     if "nightly" in params:
+        # on a multi-city trip: the nights of the hotel's own city, by name
+        where = _city(params.get("city")) if "city" in params else ""
+        where = f" in {where}" if where else ""
+        if where and "visit" in params:
+            where += f" (stop {params['stop'] + 1})"
         return (
-            f"{_plural(params['nights'], 'night')} · {_plural(params['rooms'], 'room')}"
+            f"{_plural(params['nights'], 'night')}{where}"
+            f" · {_plural(params['rooms'], 'room')}"
             f" · {_money(params['nightly'])} per room per night (estimate)"
         )
     if "stay" in params:
@@ -490,7 +517,8 @@ def _drafts(plan: dict, ctx: dict) -> list[dict]:
             name or "Hotel",
             _lines_total(stays),
             detail=_stay_detail(stays[0]["line"] if stays else None, _nights(dep, ret)),
-            _unknown=_unknown(stays),
+            # the hotel's own missing price, then the cities with no hotel
+            _unknown=_unknown(stays) + _unknown(ledger.get("stay", [])),
         )
         if name and city and ret and not ctx["multi_city"]:
             d["_try"] = {"name": name, "city": city}
@@ -550,6 +578,8 @@ def _unpriced(drafts: list[dict]) -> list[dict]:
             # "Flight" / "Hotel" / "Activity" / "SIM" clients localise)
             "label": u["label"],
             "reason": u["reason"],
+            # a city of a multi-city plan with no hotel: which stay it is
+            **{k: u[k] for k in ("city", "stop", "visit") if k in u},
         }
         for d in drafts
         if not d["live"]

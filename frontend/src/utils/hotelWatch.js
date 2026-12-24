@@ -1,7 +1,7 @@
 // Pure helpers for hotel price watches: which stay a hotel card is for (dates,
 // guests, rooms) and the spec the backend's hotel source matches to a live
 // Google Hotels property. API shapes: docs/API-Reference.md.
-import { allocateDays, cityKey } from './mustInclude'
+import { allocateDays, allocateDaysHalfUp, cityKey } from './mustInclude'
 import i18n from '../i18n'
 import { intlLocale } from '../i18n/format'
 import { isEnglish } from './fareCalendar'
@@ -48,7 +48,7 @@ export function hotelGuests(sd) {
  * the dates can't be told (no return date, a multi-city hotel we can't place
  * in one of the trip's cities) or check-in is today or past.
  */
-export function hotelStay(hotel, sd, now = new Date()) {
+export function hotelStay(hotel, sd, now = new Date(), split = allocateDays) {
   if (!hotel || !sd?.departure_date || !sd?.return_date) return null
   const stops = sd.destinations || []
   let stay
@@ -56,7 +56,7 @@ export function hotelStay(hotel, sd, now = new Date()) {
     const at = stops.findIndex(c => hotel.city && cityKey(c) === cityKey(hotel.city))
     if (at < 0) return null
     const total = Math.max(stops.length, nightsBetween(sd.departure_date, sd.return_date))
-    const alloc = allocateDays(stops.length, total, sd.destination_nights)
+    const alloc = split(stops.length, total, sd.destination_nights)
     const start = alloc.slice(0, at).reduce((t, d) => t + d, 0)
     stay = {
       check_in: addDays(sd.departure_date, start),
@@ -84,14 +84,28 @@ const perRoomEstimate = (hotel, nights) => stayForParty(hotel, nights, 1)
  * watched. `estimate_total` is the AI estimate for the rooms watched: the
  * rate × nights × rooms, which is My Plan's hotel line up to 16 travellers
  * (see hotelGuests for larger parties). */
-export function hotelWatchSpec(hotel, sd, now = new Date()) {
+export function hotelWatchSpec(hotel, sd, now = new Date(), split = allocateDays) {
   const name = String(hotel?.name || '').trim()
-  const stay = name && hotelStay(hotel, sd, now)
+  const stay = name && hotelStay(hotel, sd, now, split)
   if (!stay) return null
   const spec = { name, city: stay.city, check_in: stay.check_in, check_out: stay.check_out, ...hotelGuests(sd) }
   const perRoom = perRoomEstimate(hotel, nightsBetween(stay.check_in, stay.check_out))
   if (perRoom) spec.estimate_total = stayForParty(hotel, nightsBetween(stay.check_in, stay.check_out), spec.rooms)
   return spec
+}
+
+/**
+ * The spec this hotel card had before the app split a multi-city trip the
+ * way the server does (a half used to go up: 5 nights over 2 cities was
+ * 3 + 2, now 2 + 3), or null when the dates are the same. A watch made back
+ * then has those dates, so it is looked for under them too and the card
+ * still reads "Watching"; nothing new is ever created with them.
+ */
+export function legacyHotelWatchSpec(hotel, sd, now = new Date()) {
+  const spec = hotelWatchSpec(hotel, sd, now)
+  const old = hotelWatchSpec(hotel, sd, now, allocateDaysHalfUp)
+  if (!spec || !old) return null
+  return old.check_in === spec.check_in && old.check_out === spec.check_out ? null : old
 }
 
 /** '10–14 Dec', '30 Dec – 2 Jan' (UTC calendar days). */

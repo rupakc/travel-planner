@@ -192,7 +192,7 @@
       "fit": "unknown"
     },
     {
-      "name": "hotel: a multi-city trip splits its nights, so one hotel is unknown",
+      "name": "hotel: a placed multi-city hotel is judged for its own city's nights (over)",
       "kind": "hotel",
       "search": {
         "departure_date": "2027-04-01",
@@ -208,6 +208,48 @@
         "name": "Paris hotel",
         "city": "Paris",
         "price_per_night_usd": 900
+      },
+      "cost": 3600.0,
+      "fit": "over"
+    },
+    {
+      "name": "hotel: an affordable multi-city hotel priced per-city is within, never hidden",
+      "kind": "hotel",
+      "search": {
+        "departure_date": "2027-04-01",
+        "return_date": "2027-04-08",
+        "num_travelers": 2,
+        "budget_usd": 1500,
+        "destinations": [
+          "Paris",
+          "Rome"
+        ]
+      },
+      "item": {
+        "name": "Paris hotel",
+        "city": "Paris",
+        "price_per_night_usd": 150
+      },
+      "cost": 600.0,
+      "fit": "within"
+    },
+    {
+      "name": "hotel: a multi-city hotel in no city of the trip stays unknown",
+      "kind": "hotel",
+      "search": {
+        "departure_date": "2027-04-01",
+        "return_date": "2027-04-08",
+        "num_travelers": 2,
+        "budget_usd": 1500,
+        "destinations": [
+          "Paris",
+          "Rome"
+        ]
+      },
+      "item": {
+        "name": "Osaka hotel",
+        "city": "Osaka",
+        "price_per_night_usd": 150
       },
       "cost": null,
       "fit": "unknown"

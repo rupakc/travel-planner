@@ -1,7 +1,8 @@
 import { Info } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { fmtNumber } from '../i18n/format'
-import { costHow, planCostDetail, unknownNames } from '../utils/planHelpers'
+import { useAirportCities } from '../hooks/useAirportCities'
+import { costHow, planCostDetail, unknownNames, unplacedHotels } from '../utils/planHelpers'
 
 // Literal class names so Tailwind keeps them; hues match the plan drawer cards
 const COLORS = {
@@ -20,15 +21,20 @@ const percentLabel = (share) => (share > 0 && share < 0.005 ? '<1%' : `${Math.ro
  * the whole party. Under the rows, in plain sentences: who and what the
  * total is for, that AI-written prices are estimates, which items have no
  * price (they are not counted, and never shown as $0), and what is left out.
+ * On a multi-city trip the hotel line says which city's nights it is for,
+ * and a city with no hotel picked is named among the items without a price.
  */
 export default function CostBreakdown({ selections, searchData }) {
   const { t } = useTranslation('plan')
+  // Stops are kept as airport codes: name them as cities where they show
+  const cityOf = useAirportCities(searchData?.destinations || [])
   const detail = planCostDetail(selections, searchData)
   const { parts, total, party, unknown, assumptions } = detail
   if (!parts.length && !unknown.length) return null
   const label = (p) => t(`cost.cat.${p.key}`, { defaultValue: p.label })
-  const how = (p) => costHow(p, party, t)
-  const names = unknownNames(unknown, t)
+  const how = (p) => costHow(p, party, t, cityOf)
+  const names = unknownNames(unknown, t, cityOf)
+  const unplaced = unplacedHotels(unknown, t)
 
   return (
     <section className="border border-gray-200 rounded-xl p-3" aria-labelledby="cost-breakdown-heading">
@@ -72,6 +78,9 @@ export default function CostBreakdown({ selections, searchData }) {
             {t('cost.unknown', { count: unknown.length, names: names.join(', ') })}
           </p>
         )}
+        {unplaced.map((name) => (
+          <p key={name} className="text-gray-800" data-testid="cost-hotel-city">{t('cost.hotelCity', { name })}</p>
+        ))}
         {assumptions.includes('rooms_default') && <p>{t('cost.assume.rooms', { count: party.rooms })}</p>}
         {assumptions.includes('children_full_price') && <p>{t('cost.assume.children')}</p>}
         {assumptions.includes('live_fare_all_adults') && <p>{t('cost.assume.liveAdults')}</p>}

@@ -31,9 +31,10 @@ def check(out: dict, expect: dict) -> None:
         elif key == "budget":
             assert out["budget"] is want
         elif key == "unknown":
-            assert [
-                {"kind": u["kind"], "reason": u["reason"]} for u in out[key]
-            ] == want
+            # each entry on the keys the case lists (kind, reason, and the
+            # city of a stay nobody priced)
+            assert len(out[key]) == len(want)
+            assert [{k: u.get(k) for k in w} for u, w in zip(out[key], want)] == want
         elif key == "assumptions":
             assert sorted(a["code"] for a in out[key]) == sorted(want)
         elif key == "notes":
@@ -386,3 +387,239 @@ def test_a_budget_too_small_to_be_one_is_no_budget():
         }
     )
     assert out["budget"] is None
+
+
+# ── Multi-city stays ─────────────────────────────────────────────────────
+
+
+def test_nights_per_city_are_the_servers_own_split():
+    """The ledger prices a city's stay for the nights the planner gave that
+    city (TravelSearchRequest.city_stays), ties and asked nights included."""
+    from app.schemas.request import TravelSearchRequest
+
+    for days, asked in [(5, None), (7, None), (7, [3, None]), (6, [9, None])]:
+        req = TravelSearchRequest(
+            origin="JFK",
+            destination="Rome",
+            destinations=["Paris", "Rome"],
+            destination_nights=asked,
+            departure_date=date(2027, 4, 1),
+            return_date=date(2027, 4, 1 + days),
+            nationality="American",
+        )
+        search = trip_cost._search_fields(req)
+        got = trip_cost._stop_nights(search, search["destinations"], days)
+        assert got == [s["nights"] for s in req.city_stays]
+    # 2.5 rounds to the even 2: 2 + 3, never 3 + 2
+    assert trip_cost._stop_nights({}, ["A", "B"], 5) == [2, 3]
+    # junk nights are "not asked", never a count
+    assert trip_cost._stop_nights(
+        {"destination_nights": [True, "3", -1, 2.0]}, ["A", "B"], 6
+    ) == [3, 3]
+    assert trip_cost._stop_nights({}, ["A", "B"], None) is None
+
+
+def test_a_hotel_is_tied_to_its_city_or_not_at_all():
+    stops = ["Paris, France", "São Paulo", "CDG"]
+    assert trip_cost.stop_of({"city": "paris"}, stops) == 0
+    assert trip_cost.stop_of({"city": "Sao Paulo, Brazil"}, stops) == 1
+    # the name wins over a stale index; the index stands in for a code
+    assert trip_cost.stop_of({"city": "Paris", "stop_index": 2}, stops) == 0
+    assert trip_cost.stop_of({"city": "Lyon", "stop_index": 2}, stops) == 2
+    assert trip_cost.stop_of({"city": "Lyon"}, stops) == "city_not_in_trip"
+    assert trip_cost.stop_of({"city": "Lyon", "stop_index": 3}, stops) == (
+        "city_not_in_trip"
+    )
+    assert trip_cost.stop_of({"stop_index": True}, stops) == "no_city"
+    assert trip_cost.stop_of({"city": ["Paris"]}, stops) == "no_city"
+    assert trip_cost.stop_of({}, stops) == "no_city"
+
+
+def test_the_server_writes_each_hotels_stop_and_never_guesses():
+    data = {
+        "results": [
+            {"name": "A", "city": "Rome"},
+            {"name": "B", "city": "paris, france", "stop_index": 7},
+            {"name": "C", "city": "Milan", "stop_index": 0},
+            {"name": "D"},
+            "junk",
+        ]
+    }
+    trip_cost.stamp_hotel_stops(data, ["Paris, France", "Rome, Italy"])
+    assert [h.get("stop_index") for h in data["results"][:4]] == [1, 0, None, None]
+    # one city, an error or junk: nothing is written and nothing raises
+    single = {"results": [{"name": "A", "city": "Rome"}]}
+    trip_cost.stamp_hotel_stops(single, ["Rome"])
+    trip_cost.stamp_hotel_stops(single, None)
+    assert "stop_index" not in single["results"][0]
+    for junk in (None, [], {"error": "x"}, {"results": "no"}):
+        trip_cost.stamp_hotel_stops(junk, ["A", "B"])
+
+
+def test_a_multi_city_search_prices_each_citys_stay():
+    request = _request(
+        return_date=date(2027, 4, 8),
+        destinations=["Paris, France", "Rome, Italy"],
+        destination_nights=[3, None],
+    )
+    hotels = {
+        "results": [
+            {"name": "P", "city": "Paris", "price_per_night_usd": 100},
+            {"name": "R", "city": "Rome", "price_per_night_usd": 50},
+        ]
+    }
+    led = trip_cost.search_ledger(
+        request,
+        {"flights": {"results": [dict(FARE, price_usd=500)]}, "hotels": hotels},
+        ITIN,
+    )
+    stays = [ln for ln in led["lines"] if ln["kind"] == "hotel"]
+    # 3 nights in Paris and the other 4 in Rome, 1 room for 2 travellers
+    assert [(s["label"], s["lo"], s["params"]["nights"]) for s in stays] == [
+        ("Hotel in Paris", 300.0, 3),
+        ("Hotel in Rome", 200.0, 4),
+    ]
+    assert led["unknown"] == []
+    # 1,000 fares + 500 stays + 100 itinerary
+    assert led["total"]["lo"] == 1600.0 and led["budget"]["verdict"] == "within"
+    check = trip_cost.budget_check(led)
+    assert check["unknown"] == 0 and check["unknown_parts"] == []
+    text = trip_cost.prompt_block(led)
+    assert "Hotel in Paris: $300 (AI estimate)" in text
+    assert "Hotel in Rome: $200 (AI estimate)" in text
+
+
+def test_the_budget_check_names_the_stay_that_has_no_price():
+    request = _request(destinations=["Paris, France", "Rome, Italy"])
+    hotels = {"results": [{"name": "P", "city": "Paris", "price_per_night_usd": 100}]}
+    led = trip_cost.search_ledger(
+        request,
+        {"flights": {"results": [dict(FARE, price_usd=500)]}, "hotels": hotels},
+        ITIN,
+    )
+    check = trip_cost.budget_check(led)
+    assert check["verdict"] == "cannot_tell" and check["unknown"] == 1
+    assert check["unknown_parts"] == [
+        {"kind": "hotel", "reason": "no_hotel", "city": "Rome, Italy", "stop": 1}
+    ]
+    assert trip_cost.ledger_findings(led) == []
+    assert "- Stay in Rome: no price known (no_hotel)" in trip_cost.prompt_block(led)
+    # a part without a city carries none
+    led = trip_cost.search_ledger(_request(), {"flights": None, "hotels": HOTELS}, ITIN)
+    assert trip_cost.budget_check(led)["unknown_parts"] == [
+        {"kind": "flight", "reason": "no_results"}
+    ]
+
+
+def test_a_city_visited_twice_gets_a_price_for_each_stay():
+    """Rome, Florence, Rome (or two airports of one city): a Rome hotel is an
+    option for both Rome stays, each for its own nights, so the budget can
+    be judged; the two lines and a missing stay can be told apart."""
+    stops = ["Rome, Italy", "Florence, Italy", "Rome, Italy"]
+    assert trip_cost.stops_of({"city": "rome"}, stops) == [0, 2]
+    assert trip_cost.stops_of({"city": "Florence"}, stops) == [1]
+    assert trip_cost.stops_of({"city": "Pisa"}, stops) == "city_not_in_trip"
+    assert trip_cost.stops_of({}, stops) == "no_city"
+    # codes: the index names one stop, and the other visit of that city follows
+    codes = ["FCO", "FLR", "FCO"]
+    assert trip_cost.stops_of({"city": "Rome", "stop_index": 0}, codes) == [0, 2]
+    assert trip_cost.stops_of({"city": "Rome"}, ["ORY", "CDG"], ["Paris", "Paris"]) == (
+        "city_not_in_trip"
+    )
+    assert trip_cost.stops_of(
+        {"city": "Paris"}, ["ORY", "CDG"], ["Paris", "Paris"]
+    ) == [
+        0,
+        1,
+    ]
+    # a picked hotel is one stay: the first
+    assert trip_cost.stop_of({"city": "Rome"}, stops) == 0
+    assert trip_cost.visits(trip_cost.stop_keys(stops)) == [1, None, 2]
+
+    request = _request(
+        return_date=date(2027, 4, 8),
+        destinations=stops,
+        destination_nights=[1, None, None],
+    )
+    hotels = {
+        "results": [
+            {"name": "R", "city": "Rome", "price_per_night_usd": 100},
+            {"name": "F", "city": "Florence", "price_per_night_usd": 80},
+        ]
+    }
+    led = trip_cost.search_ledger(request, {"flights": None, "hotels": hotels}, ITIN)
+    stays = [ln for ln in led["lines"] if ln["kind"] == "hotel"]
+    # 7 nights: 1 asked, then 3 + 3
+    assert [(s["label"], s["lo"], s["params"].get("visit")) for s in stays] == [
+        ("Hotel in Rome (stop 1)", 100.0, 1),
+        ("Hotel in Florence", 240.0, None),
+        ("Hotel in Rome (stop 3)", 300.0, 2),
+    ]
+    assert [u["kind"] for u in led["unknown"]] == ["flight"]
+    # only Florence has a hotel: both Rome stays are named, each by its stop
+    led = trip_cost.search_ledger(
+        request, {"flights": None, "hotels": {"results": hotels["results"][1:]}}, ITIN
+    )
+    parts = trip_cost.budget_check(led)["unknown_parts"]
+    assert parts[1:] == [
+        {
+            "kind": "hotel",
+            "reason": "no_hotel",
+            "city": "Rome, Italy",
+            "stop": 0,
+            "visit": 1,
+        },
+        {
+            "kind": "hotel",
+            "reason": "no_hotel",
+            "city": "Rome, Italy",
+            "stop": 2,
+            "visit": 2,
+        },
+    ]
+    assert (
+        "- Stay in Rome (stop 3): no price known (no_hotel)"
+        in trip_cost.prompt_block(led)
+    )
+
+
+def test_the_card_total_is_only_written_when_it_is_true_of_the_stay():
+    """A city visited twice for different lengths has no one "stay total":
+    the model's figure is removed, never replaced by one of the two. The
+    same without the nights (no return date)."""
+    stops = ["Rome", "Florence", "Rome"]
+
+    def stamped(nights):
+        data = {
+            "results": [
+                {
+                    "name": "R",
+                    "city": "Rome",
+                    "price_per_night_usd": 100,
+                    "total_price_usd": 700,
+                },
+                {
+                    "name": "F",
+                    "city": "Florence",
+                    "price_per_night_usd": 80,
+                    "total_price_usd": 560,
+                },
+                {"name": "T", "city": "Rome", "total_price_usd": 500},
+            ]
+        }
+        trip_cost.stamp_hotel_stops(data, stops, nights)
+        return [
+            (h.get("stop_index"), h.get("total_price_usd")) for h in data["results"]
+        ]
+
+    assert stamped([1, 3, 3]) == [(0, None), (1, 240.0), (0, 500)]
+    assert stamped([2, 3, 2]) == [(0, 200.0), (1, 240.0), (0, 500)]
+    assert stamped(None) == [(0, None), (1, None), (0, 500)]
+
+
+def test_whole_numbers_whatever_their_spelling():
+    assert [trip_cost._whole(v) for v in (2, 2.0, -3.0, 0)] == [2, 2, -3, 0]
+    for junk in (2.5, "2", True, None, float("inf"), float("nan"), [2], {}):
+        assert trip_cost._whole(junk) is None
+    assert trip_cost.default_rooms(3.0) == 2 and trip_cost.default_rooms(2.5) == 1
+    assert trip_cost.compute({"rooms": 2.0, "search": {}})["party"]["rooms"] == 2
