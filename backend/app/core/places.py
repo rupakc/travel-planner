@@ -5,6 +5,9 @@ import re
 import unicodedata
 from pathlib import Path
 
+# Longest place name a request may carry ("BCN — Barcelona, Spain")
+MAX_PLACE_LENGTH = 200
+
 # US state code → state name
 _US_STATES = {
     "al": "alabama", "ak": "alaska", "az": "arizona", "ar": "arkansas",

@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from ...core.auth import get_current_user
 from ...core.config import settings
 from ...core.errors import ApiError
+from ...core.json_guard import check_json
 from ...core.trip_access import owned_trip
 from ...db import trip_prep_db, trip_snapshot_db
 from ...services import trip_prep
@@ -25,8 +26,8 @@ async def put_snapshot(
 ):
     owned_trip(trip_id, user)
     try:
-        body = await request.json()
-    except ValueError:
+        body = check_json(await request.json())
+    except (ValueError, RecursionError):
         body = None
     if not isinstance(body, dict):
         raise ApiError(422, "snapshot_invalid", "Snapshot must be a JSON object")

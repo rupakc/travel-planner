@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 
 from ...core.auth import get_current_user, require_admin
+from ...core.json_guard import JsonObject
 from ...db.feedback_db import list_feedback, submit_feedback
 
 router = APIRouter()
@@ -12,7 +13,7 @@ class FeedbackRequest(BaseModel):
     rating: int = Field(..., ge=1, le=5)
     category: str = Field(..., pattern=r"^(bug|feature_request|general|praise)$")
     message: str | None = Field(None, max_length=500)
-    metadata: dict | None = None
+    metadata: JsonObject | None = None
 
 
 @router.post("/feedback", status_code=201)

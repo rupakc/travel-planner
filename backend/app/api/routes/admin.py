@@ -4,7 +4,7 @@ import logging
 import sqlite3
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 from ...core.auth import require_admin
 from ...core.errors import ApiError
@@ -24,9 +24,9 @@ router = APIRouter()
 
 
 class CreateUserRequest(BaseModel):
-    username: str
-    password: str
-    email: str | None = None
+    username: str = Field(max_length=254)
+    password: str = Field(max_length=1024)
+    email: str | None = Field(None, max_length=254)
     is_admin: bool = False
 
     @field_validator("email", mode="before")
@@ -44,7 +44,7 @@ class CreateUserRequest(BaseModel):
 
 
 class ResetPasswordRequest(BaseModel):
-    new_password: str
+    new_password: str = Field(max_length=1024)
 
 
 def _check_password(password: str, *, username: str, email: str | None) -> None:

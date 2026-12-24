@@ -33,7 +33,7 @@ class RecentSearchIn(BaseModel):
     residence_permits: list[_Tag] = Field(default_factory=list, max_length=20)
     existing_visas: list[_Tag] = Field(default_factory=list, max_length=20)
     interests: list[_Tag] = Field(default_factory=list, max_length=20)
-    budget_usd: float | None = Field(None, ge=0)
+    budget_usd: float | None = Field(None, ge=0, allow_inf_nan=False)
     adults: int = Field(1, ge=0, le=20)
     children: int = Field(0, ge=0, le=20)
     seniors: int = Field(0, ge=0, le=20)

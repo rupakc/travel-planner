@@ -166,14 +166,14 @@ def test_one_decode_at_a_time(monkeypatch):
     real_open = Image.open
 
     def spy(*a, **k):
-        seen.append(av._DECODE_SLOT.acquire(blocking=False))
+        seen.append(av.DECODE_SLOT.acquire(blocking=False))
         return real_open(*a, **k)
 
     monkeypatch.setattr(av.Image, "open", spy)
     av.process_upload(_img("PNG", (300, 300)), "image/png")
     assert seen == [False]  # already held by this decode
-    assert av._DECODE_SLOT.acquire(blocking=False)  # released afterwards
-    av._DECODE_SLOT.release()
+    assert av.DECODE_SLOT.acquire(blocking=False)  # released afterwards
+    av.DECODE_SLOT.release()
 
 
 def test_truncated_image_is_422():

@@ -562,6 +562,44 @@ def test_gif_becomes_png_on_gemini(client, admin_headers, agent, gemini_provider
     assert base64.b64decode(image["data_base64"]).startswith(b"\x89PNG")
 
 
+def test_gif_with_too_many_pixels_is_refused_before_decoding(
+    client, admin_headers, agent, gemini_provider
+):
+    # A header that claims 65,535 × 65,535 pixels, in a few bytes
+    data = b"GIF89a" + b"\xff\xff\xff\xff" + b"\x80\x00\x00" + b"\x00" * 6
+    data += b"\x2c\x00\x00\x00\x00\xff\xff\xff\xff\x00\x02\x02\x44\x01\x00\x3b"
+    with patch("PIL.Image.Image.convert") as decode:
+        r = client.post(
+            "/api/import/extract",
+            headers=admin_headers,
+            json={"images": [_img(data, "image/gif")]},
+        )
+    assert r.status_code == 422
+    assert r.json()["detail"]["code"] == "gif_unsupported"
+    decode.assert_not_called()
+
+
+def test_images_are_checked_off_the_event_loop(client, admin_headers, agent):
+    import threading
+
+    from app.api.routes import link_import
+
+    seen = []
+    real = link_import._sniff
+
+    def spy(data):
+        seen.append(threading.current_thread().name)
+        return real(data)
+
+    with patch.object(link_import, "_sniff", spy):
+        client.post(
+            "/api/import/extract",
+            headers=admin_headers,
+            json={"images": [_img(b"not an image", "image/png")]},
+        )
+    assert seen and all("asyncio_" in n or "ThreadPool" in n for n in seen)
+
+
 def test_gif_without_pillow_is_a_clear_422_on_gemini(
     client, admin_headers, agent, gemini_provider
 ):

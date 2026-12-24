@@ -25,6 +25,9 @@ Endpoints that call the AI agents are rate-limited per caller (the signed-in use
 | tripadvisor | `POST /api/tripadvisor/attractions` (signed-in only; not an AI route) | 10 |
 | carbon | `POST /api/carbon/trip` (pure computation, anonymous-friendly; not an AI route) | 120 |
 | light_ai | `POST /api/flights`, `/hotels`, `/activities` and their `/filtered` variants, `/flights/fare-calendar`, `/visa`, `/sim`, `/tips`, `/getting-around`, `/forex`, `/itinerary`, `/events`, `/place-facts`, `/plan-name`, `/walking-tours`, `/layover`, `/stress-test`, `/nearby`, `/live-check`, `/fare-watches` (create), `/fare-watches/{id}/check`, `/price-watches` (create), `/price-watches/{id}/check`, `PUT /auth/email` | 60 |
+| collaborate | `POST /api/plans/{id}/collaborators` (per user) | 20 |
+| watch_match | `POST /api/fare-watches/match`, `POST /api/price-watches/match` (per user) | 240 |
+| health | `GET /health/agents` | 30 |
 
 Each bucket is counted separately, with one exception: a chat turn that starts a full trip plan (including a refinement that rebuilds the itinerary) also takes one token from the caller's **search** bucket, so searches and chat-planned trips share one budget; over it, the already-open chat stream answers with a friendly `delta` saying roughly how many minutes to wait, then `done` (no `429`, no `error`). Over the limit the API answers `429 Too Many Requests` with a `Retry-After` header (seconds) and:
 
@@ -33,6 +36,24 @@ Each bucket is counted separately, with one exception: a chat turn that starts a
 ```
 
 Limits are configurable (see [Configuration](Configuration.md#rate-limits)). The counter is in-process, so each backend process counts on its own.
+
+## Request size limits
+
+`backend/app/core/body_limit.py` counts every request body as it arrives and refuses one over its route's limit with `413` and a string `detail`, before it is parsed:
+
+| Route | Limit |
+|---|---|
+| Everything not listed | 256 KB |
+| `/api/import/*` | 30 MB |
+| `/api/account/avatar` | 2 MB file (`avatar_too_large`) |
+| `/api/chat`, `/api/plans*` | 2 MB |
+| `/api/trips/{id}/snapshot` | 1 MB (`snapshot_too_large`; the stored snapshot has its own limit) |
+| `/api/stress-test` | 1 MB |
+| `/api/carbon/*` | 512 KB |
+
+A body over 256 KB on a route that needs a sign-in is refused with `401` when there is no valid access token. All large bodies being received share 64 MB; when that is used up, the answer is `503` with `Retry-After: 5`.
+
+Fields have limits too (`422`): place names 200 characters, 20 stops, trips up to 366 days ending by 2100, passwords 1024 characters, and a new chat message 20,000 characters (older turns are shortened instead). Free-form JSON (saved plans, snapshots, feedback metadata) must be finite numbers, at most 60 levels deep. A `422` lists `{type, loc, msg}` per problem and never repeats the submitted value.
 
 ---
 
@@ -67,8 +88,10 @@ Limits are configurable (see [Configuration](Configuration.md#rate-limits)). The
 | POST | `/api/chat` | user | SSE chat with plan commands and planning |
 | GET, POST | `/api/plans` | user | List own plans; save a plan |
 | GET, PUT, DELETE | `/api/plans/{id}` | user | Get, rename/update, delete a plan you own or collaborate on (collaborators can read/edit; only the owner deletes) |
-| GET, POST | `/api/plans/{id}/collaborators` | user | List collaborators (owner or collaborator); invite a user by username to co-edit (owner only; ≤10, `editor` role) |
-| DELETE | `/api/plans/{id}/collaborators/{username}` | user | Remove a collaborator (owner removes anyone; a collaborator can remove themselves) |
+| GET, POST | `/api/plans/{id}/collaborators` | user | List collaborators (owner or collaborator); invite a user by username to co-edit (owner only; ≤10 with pending ones, `editor` role; `collaborate` bucket). Each entry has `status`: `accepted`, or `pending` until the person accepts (only the owner sees pending ones). An invitation is answered the same way whether or not the username exists |
+| DELETE | `/api/plans/{id}/collaborators/{username}` | user | Remove a collaborator or withdraw an invitation (owner removes anyone; a collaborator can remove themselves) |
+| GET | `/api/plan-invites` | user | Invitations waiting for the caller: `{invites: [{plan_id, plan_name, invited_by, created_at}]}` |
+| POST, DELETE | `/api/plan-invites/{plan_id}/accept`, `/api/plan-invites/{plan_id}` | user | Accept (the plan then appears in `GET /api/plans`) or decline an invitation; `404` if there is none. The owner is not told about a decline |
 | POST | `/api/plans/{id}/share` | user | Create (or return) the public share token |
 | any | `/api/trips*` | user | Trips: phases, prep checklist, offline snapshot and pack, expenses, journal, place ratings and visits, check-ins, recap, stats. Specified in [Trips API](Trips-API.md) |
 | DELETE | `/api/plans/{id}/share` | user | Revoke the share token (no UI uses it) |
@@ -381,7 +404,7 @@ Plan from a link: reads a web page, pasted text or screenshots and returns the p
 | `no_places` | Nothing was found ("We couldn't spot any places — try pasting the part of the article with the list.") |
 | `heic_unsupported`, `gif_unsupported`, `unsupported_image`, `image_too_large`, `too_many_images` | A screenshot problem |
 
-`413` (string `detail`) means the request body is over 30 MB. It is refused before it is parsed, whether the size is declared or streamed (chunked). Each image's base64 must be at most 5 MB (`image_too_large`). The browser shrinks screenshots before uploading them: long edge ≤ 1568 px, WebP or JPEG at quality 0.85.
+`413` (string `detail`) means the request body is over 30 MB (see [Request size limits](#request-size-limits)). It is refused before it is parsed, whether the size is declared or streamed (chunked). Each image's base64 must be at most 5 MB (`image_too_large`). The browser shrinks screenshots before uploading them: long edge ≤ 1568 px, WebP or JPEG at quality 0.85.
 
 `502` with `code: extract_failed` means the extraction agent failed; `503` with `code: ai_limit` means the monthly AI spend cap has tripped (`ai_billing`: billing is disabled for the AI service). Plain FastAPI `422` validation errors mean the body did not carry exactly one source. Successful previews are cached for 30 minutes, keyed by a hash of the request.
 
@@ -981,4 +1004,4 @@ Nationality typeahead over 202 seeded rows.
 
 ### GET /health/agents
 
-A deep check: one tiny call (15 s timeout, no retries) to the configured provider, cached for 5 minutes. Reports `llm` (`ok`, `empty-response`, `spend-cap`, `billing-disabled` or `error: <ExceptionType>`), `llm_provider` (`gemini` or `anthropic`), `llm_provider_reason` (how `LLM_PROVIDER` resolved, e.g. `auto: GCP_PROJECT set`), `serpapi_configured` and `backup_configured`.
+A deep check: one tiny call (15 s timeout, no retries) to the configured provider, cached for 5 minutes and shared by simultaneous requests (`health` bucket). Reports `llm` (`ok`, `empty-response`, `spend-cap`, `billing-disabled` or `error: <ExceptionType>`), `llm_provider` (`gemini` or `anthropic`), `llm_provider_reason` (how `LLM_PROVIDER` resolved, e.g. `auto: GCP_PROJECT set`; only for a signed-in admin, who also sees the `<ExceptionType>`; others get `error`), `serpapi_configured` and `backup_configured`.

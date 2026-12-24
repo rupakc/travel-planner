@@ -5,6 +5,7 @@ requests inside the window. Single-process only — fine for one uvicorn
 worker; a multi-instance deployment would need a shared store.
 """
 
+import hashlib
 import ipaddress
 import math
 import threading
@@ -19,21 +20,43 @@ from .config import settings
 from .errors import ApiError
 from .session_payload import user_payload
 
+# Callers choose part of some keys (a login name): long ones are stored as a
+# digest, and the number kept is capped, so keys can't use up memory.
+MAX_KEY_LENGTH = 128
+MAX_KEYS = 50_000
+
+
+def _short(key: str) -> str:
+    if len(key) <= MAX_KEY_LENGTH:
+        return key
+    digest = hashlib.sha256(key.encode("utf-8", "surrogatepass")).hexdigest()
+    return f"{key[:40]}#{digest}"
+
 
 class SlidingWindowLimiter:
-    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
+    def __init__(
+        self,
+        clock: Callable[[], float] = time.monotonic,
+        max_keys: int = MAX_KEYS,
+    ) -> None:
         self._clock = clock
+        self._max_keys = max_keys
         self._hits: dict[str, deque[float]] = {}
         self._lock = threading.Lock()
         self._last_sweep = clock()
 
     def hit(self, key: str, limit: int, window: float) -> int | None:
         """Record a request. Returns None if allowed, else seconds to wait."""
+        key = _short(key)
         with self._lock:
             now = self._clock()
             if now - self._last_sweep >= window:  # drop idle keys once a window
                 self._prune_locked(now, window)
-            hits = self._hits.setdefault(key, deque())
+            # Re-inserted at the end, so the first key is the longest unused
+            hits = self._hits.pop(key, None) or deque()
+            self._hits[key] = hits
+            while len(self._hits) > self._max_keys:
+                del self._hits[next(iter(self._hits))]
             while hits and hits[0] <= now - window:
                 hits.popleft()
             if len(hits) >= limit:
@@ -48,6 +71,7 @@ class SlidingWindowLimiter:
     def peek(self, key: str, limit: int, window: float) -> int | None:
         """Like hit(), without recording: None if a request would be allowed,
         else seconds to wait."""
+        key = _short(key)
         with self._lock:
             now = self._clock()
             hits = [t for t in self._hits.get(key, ()) if t > now - window]

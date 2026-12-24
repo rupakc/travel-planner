@@ -42,16 +42,22 @@ PASSWORD_DETAIL = {
 }
 
 
+# Accepted input, well past any real value: a new password over
+# MAX_PASSWORD_LENGTH still gets its own message.
+MAX_LOGIN_LENGTH = 254
+MAX_PASSWORD_INPUT = 1024
+
+
 class LoginRequest(BaseModel):
-    username: str
-    password: str
+    username: str = Field(max_length=MAX_LOGIN_LENGTH)
+    password: str = Field(max_length=MAX_PASSWORD_INPUT)
     client: Client = "web"
     device_name: str | None = Field(None, max_length=64)
 
 
 class ChangePasswordRequest(BaseModel):
-    current_password: str
-    new_password: str
+    current_password: str = Field(max_length=MAX_PASSWORD_INPUT)
+    new_password: str = Field(max_length=MAX_PASSWORD_INPUT)
     client: Client = "web"
     device_name: str | None = Field(None, max_length=64)
 
@@ -93,14 +99,29 @@ def login(req: LoginRequest, request: Request):
     return issue_session(user, req.client, req.device_name)
 
 
-@router.post("/auth/change-password")
+def confirm_password(user: dict, password: str, request: Request) -> bool:
+    """Whether ``password`` is the signed-in user's. Wrong guesses count with
+    failed logins (429 past the limit), so a borrowed session is no way around
+    the login lock."""
+    lock_key, caller = user["username"].lower(), caller_key(request, None)
+    wait = login_locked(lock_key, caller)
+    if wait is not None:
+        raise too_many(wait)
+    if authenticate_user(user["username"], password):
+        return True
+    record_login_failure(lock_key, caller)
+    return False
+
+
+@router.post("/auth/change-password", dependencies=[Depends(rate_limit("account"))])
 def change_password_endpoint(
     req: ChangePasswordRequest,
+    request: Request,
     current_user: dict = Depends(get_current_user),
 ):
     has_password = current_user.get("password_hash") != "!"
-    if has_password and not authenticate_user(
-        current_user["username"], req.current_password
+    if has_password and not confirm_password(
+        current_user, req.current_password, request
     ):
         raise HTTPException(status_code=400, detail="Current password is incorrect")
     problem = password_problem(

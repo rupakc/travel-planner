@@ -217,7 +217,16 @@
     "inviteFailed": "无法添加该用户。",
     "removeFailed": "无法移除该用户。",
     "remove": "移除协作者",
-    "leave": "退出此行程"
+    "leave": "退出此行程",
+    "pending": "已邀请",
+    "withdraw": "撤回邀请",
+    "invites": {
+      "title": "行程邀请",
+      "text": "{{user}} 邀请你一起编辑“{{plan}}”。",
+      "accept": "接受",
+      "decline": "拒绝",
+      "failed": "无法回复该邀请，它可能已被撤回。"
+    }
   },
   "trust": {
     "heading": "信任与验证",

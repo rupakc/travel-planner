@@ -10,6 +10,7 @@ from fastapi import APIRouter, Body, Depends, Response
 
 from ...core.auth import get_current_user
 from ...core.errors import ApiError
+from ...core.json_guard import clean_text
 from ...core.trip_access import owned_trip
 from ...db import trip_journal_db as db
 from ...game import trip_hooks
@@ -23,7 +24,7 @@ PLACE_KEY_RE = re.compile(r"[a-z]+:[a-z0-9-]{1,60}")
 
 
 def _clean(text: str) -> str:
-    text = unicodedata.normalize("NFC", text)
+    text = unicodedata.normalize("NFC", clean_text(text))
     text = "".join(c for c in text if c == "\n" or unicodedata.category(c) != "Cc")
     return text.strip()
 

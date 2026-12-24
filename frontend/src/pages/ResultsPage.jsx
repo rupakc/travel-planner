@@ -66,6 +66,7 @@ import { tripPath } from '../journey/paths'
 import CompletenessMeter from '../components/trips/CompletenessMeter'
 import { buildStressTestPayload, recheckFingerprint, recheckErrorMessage } from '../utils/stressTestPayload'
 import PlanViewModal from '../components/PlanViewModal'
+import PlanInvites from '../components/PlanInvites'
 import ShareDialog from '../components/share/ShareDialog'
 import PublishIdeaButton from '../components/social/PublishIdeaButton'
 import { sharingEnabled } from '../utils/share'
@@ -3444,6 +3445,7 @@ export function MyPlanDrawer({ isOpen, onClose, selections, planName, onPlanName
             <h3 className={`text-xs font-semibold uppercase tracking-wide mb-2 px-2 py-1.5 rounded-lg transition-all ${isDragOverSaved ? 'bg-teal-100 text-teal-700 border-2 border-dashed border-teal-400' : 'text-gray-500'}`}>
               {isDragOverSaved ? t('drawer.dropHere') : t('drawer.savedPlans')}
             </h3>
+            {isOpen && <PlanInvites token={token} onAccepted={loadPlans} className="mb-2" />}
             {loadingPlans && <div className="text-xs text-gray-400 text-center py-2">{t('drawer.loading')}</div>}
             {savedPlans.length === 0 && !loadingPlans && !isDragOverSaved && (
               <p className="text-xs text-gray-300 text-center py-2">{t('drawer.noSaved')}</p>

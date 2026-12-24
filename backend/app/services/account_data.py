@@ -34,6 +34,7 @@ logger = logging.getLogger(__name__)
 USER_TABLES: dict[str, tuple[str, Literal["id", "username"]]] = {
     "plans": ("username", "username"),
     "plan_collaborators": ("username", "username"),
+    "plan_invites": ("invitee", "username"),
     "preferences": ("username", "username"),
     "recent_searches": ("username", "username"),
     "taste_signals": ("username", "username"),
@@ -111,6 +112,8 @@ KEYED_TABLES: dict[str, str] = {
         for t in ("idea_likes", "idea_saves", "comments")
     },
     "h2h_matches": "? IN (creator_id, opponent_id)",
+    # invitations to the user's own plans (the ones sent to them: USER_TABLES)
+    "plan_invites": _USER_PLANS,
 }
 
 # rows that outlive the user, with the reference cleared: table → column

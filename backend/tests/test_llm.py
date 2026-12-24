@@ -510,18 +510,21 @@ def test_resolved_provider_is_logged(monkeypatch, caplog):
     assert "LLM provider: gemini (auto: GCP_PROJECT set)" in caplog.text
 
 
-def test_health_agents_uses_the_configured_provider(client, gemini):
+def test_health_agents_uses_the_configured_provider(client, admin_headers, gemini):
     from app.core.cache import get_cache
 
     get_cache().pop("health:agents", None)
     gemini.replies = [_gemini_reply("OK")]
 
-    body = client.get("/health/agents").json()
+    body = client.get("/health/agents", headers=admin_headers).json()
+    public = client.get("/health/agents").json()
     get_cache().pop("health:agents", None)
 
     assert body["llm"] == "ok" and body["llm_provider"] == "gemini"
     assert body["llm_provider_reason"] == "LLM_PROVIDER=gemini"
     assert gemini.calls[0]["model"] == "gemini-3.5-flash-lite"
+    # signed out: whether it works, not how it is set up
+    assert public["llm"] == "ok" and "llm_provider_reason" not in public
 
 
 # ─── Error classification details ─────────────────────────────────────────

@@ -5,7 +5,8 @@ import { useOptionalAuth } from '../context/AuthContext'
 import { getPlanCollaborators, addPlanCollaborator, removePlanCollaborator } from '../services/api'
 
 // Shared-plan collaboration panel for a saved plan (Workspace v2 / plan modal).
-// The owner can invite co-editors by username and remove them; a collaborator
+// The owner can invite co-editors by username (they join once they accept, see
+// PlanInvites) and remove them; a collaborator
 // sees the list and can leave. Backend: /api/plans/{id}/collaborators. Degrades
 // quietly on older backends (404 → the panel just hides itself).
 export default function PlanCollaborators({ planId, token, ownerUsername }) {
@@ -70,10 +71,17 @@ export default function PlanCollaborators({ planId, token, ownerUsername }) {
               const canRemove = isOwner || c.username === me
               return (
                 <li key={c.username} className="flex items-center justify-between gap-2 text-sm" data-tid="plan.collaborator">
-                  <span className="text-gray-800 dark:text-gray-100">{c.username}</span>
+                  <span className="min-w-0 break-words text-gray-800 dark:text-gray-100">
+                    {c.username}
+                    {c.status === 'pending' && (
+                      <span data-tid="plan.collaborator-pending" className="ml-2 text-xs text-gray-500 dark:text-gray-400">
+                        {t('collab.pending')}
+                      </span>
+                    )}
+                  </span>
                   {canRemove && (
                     <button type="button" onClick={() => remove(c.username)} disabled={busy}
-                      data-tid="plan.collaborator-remove" aria-label={c.username === me ? t('collab.leave') : t('collab.remove')}
+                      data-tid="plan.collaborator-remove" aria-label={c.username === me ? t('collab.leave') : t(c.status === 'pending' ? 'collab.withdraw' : 'collab.remove')}
                       className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700 disabled:opacity-40 dark:hover:bg-gray-800">
                       <X size={14} aria-hidden="true" />
                     </button>

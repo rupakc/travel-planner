@@ -84,7 +84,7 @@ Legend: ✅ shipped · ⏳ Phase N planned · — not offered · ? not stated in
 |---|---|---|---|
 | Select items into My Plan, save and load plans | ✅ | ✅ | ⏳ Phase 7 |
 | Share link | ✅ | ✅ | ⏳ Phase 7 |
-| Group collaboration: invite users to co-edit a saved plan (`/api/plans/{id}/collaborators`, editor role, ≤10, last-write-wins) | ✅ invite/list/leave in the plan modal | ⏳ to mirror | ⏳ Phase 7 |
+| Group collaboration: invite users to co-edit a saved plan (`/api/plans/{id}/collaborators`, editor role, ≤10, last-write-wins); the invited person accepts or declines (`/api/plan-invites`) | ✅ invite/list/leave in the plan modal; invitations on Trips and in the My Plan drawer | ⏳ to mirror | ⏳ Phase 7 |
 | Public share viewer | ✅ | ✅ deep link, plus paste-a-link; recap, savings, quiz and status kinds | ✅ universal link plus paste-a-link; plan, recap, savings and unknown-kind views |
 | Share links 2.0: choose what is revealed (dates, origin, name), share card (link and story sizes), list and revoke links | ✅ | ✅ share sheet with the card PNG, My shares with revoke ([Sharing API](Sharing-API.md)) | ✅ share sheet with reveal options and the card PNG, My shares with revoke |
 | Share a trip recap or savings card as a link | ✅ | ✅ | ✅ savings and plan entries; ⏳ recap entry not yet (no Recap screen on iOS) |

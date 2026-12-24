@@ -19,15 +19,6 @@ def seeded_db(client):
     """The session client seeds the airports table on startup."""
 
 
-@pytest.fixture(autouse=True)
-def no_web(monkeypatch):
-    def _fail(*_a, **_kw):
-        raise AssertionError("city → airport resolution must not hit the web")
-
-    monkeypatch.setattr("app.db.database._web_search_iata", _fail)
-    monkeypatch.setattr("app.db.database._llm_extract_city_country", _fail)
-
-
 @pytest.fixture
 def extra_airports():
     """Insert test-only airports; removed afterwards."""

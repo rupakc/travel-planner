@@ -46,6 +46,17 @@ describe('PlanCollaborators', () => {
     expect(q('plan.collaborator-input')).toBeTruthy()
   })
 
+  it('marks someone who has not accepted yet', async () => {
+    api.getPlanCollaborators.mockResolvedValue({
+      owner: 'owner',
+      collaborators: [{ username: 'friend', status: 'accepted' }, { username: 'newbie', status: 'pending' }],
+    })
+    await render()
+    expect(qa('plan.collaborator-pending')).toHaveLength(1)
+    expect(qa('plan.collaborator')[1].textContent).toContain('collab.pending')
+    expect(qa('plan.collaborator-remove')[1].getAttribute('aria-label')).toBe('collab.withdraw')
+  })
+
   it('owner invites by username and reloads', async () => {
     await render()
     const input = q('plan.collaborator-input')

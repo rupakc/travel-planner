@@ -2,12 +2,12 @@
 
 import json
 import logging
-from typing import Any
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from ...core.auth import get_current_user
+from ...core.json_guard import JsonObject
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 class AnalyticsEvent(BaseModel):
     feature: str = Field(..., max_length=64)
     page: str = Field(..., max_length=64)
-    metadata: dict[str, Any] | None = None
+    metadata: JsonObject | None = None
     ts: int | None = None
 
 

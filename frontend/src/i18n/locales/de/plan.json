@@ -225,7 +225,16 @@
     "inviteFailed": "Diese Person konnte nicht hinzugefügt werden.",
     "removeFailed": "Diese Person konnte nicht entfernt werden.",
     "remove": "Mitbearbeitenden entfernen",
-    "leave": "Diesen Plan verlassen"
+    "leave": "Diesen Plan verlassen",
+    "pending": "Eingeladen",
+    "withdraw": "Einladung zurückziehen",
+    "invites": {
+      "title": "Einladungen zu Plänen",
+      "text": "{{user}} hat dich eingeladen, „{{plan}}“ gemeinsam zu bearbeiten.",
+      "accept": "Annehmen",
+      "decline": "Ablehnen",
+      "failed": "Die Einladung konnte nicht beantwortet werden. Vielleicht wurde sie zurückgezogen."
+    }
   },
   "trust": {
     "heading": "Vertrauen & Verifizierung",

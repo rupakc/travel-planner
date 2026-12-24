@@ -19,6 +19,7 @@ import markerIconUrl from 'leaflet/dist/images/marker-icon.png'
 import markerIcon2xUrl from 'leaflet/dist/images/marker-icon-2x.png'
 import markerShadowUrl from 'leaflet/dist/images/marker-shadow.png'
 import PlanViewModal from '../components/PlanViewModal'
+import PlanInvites from '../components/PlanInvites'
 import { MarkdownContent } from '../components/MarkdownContent'
 import ShareDialog from '../components/share/ShareDialog'
 import PublishIdeaButton from '../components/social/PublishIdeaButton'
@@ -978,6 +979,7 @@ export function ChatPlanDrawer({ isOpen, onClose, selections, searchContext, pla
             <h3 className={`text-xs font-semibold uppercase tracking-wide mb-2 px-2 py-1.5 rounded-lg transition-all ${isDragOverSaved ? 'bg-teal-100 text-teal-700 border-2 border-dashed border-teal-400' : 'text-gray-500'}`}>
               {isDragOverSaved ? t('drawer.dropToSave') : t('drawer.savedPlans')}
             </h3>
+            {isOpen && <PlanInvites token={token} onAccepted={loadPlans} className="mb-2" />}
             {loadingPlans && <p className="text-xs text-gray-400 text-center py-2">{t('drawer.loading')}</p>}
             {savedPlans.length === 0 && !loadingPlans && !isDragOverSaved && (
               <p className="text-xs text-gray-300 text-center py-2">{t('drawer.noSaved')}</p>

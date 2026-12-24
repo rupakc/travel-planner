@@ -1,7 +1,6 @@
 import bisect
 import csv
 import functools
-import json
 import logging
 import re
 import sqlite3
@@ -221,25 +220,17 @@ def search_nationalities(query: str, limit: int = 10) -> list[dict]:
 
 
 def lookup_iata(code: str) -> dict | None:
-    """Look up an IATA code and return {iata_code, city, country}, or None.
-
-    Falls back to a DuckDuckGo web search if the code isn't in the DB,
-    and persists the result for future lookups.
-    """
-    code = code.strip().upper()
-    if not code:
+    """``{iata_code, city, country}`` for an airport or metropolitan code, or
+    None. Local data only: requests are validated with this, so an unknown
+    code is simply unknown (never a web search, never a new airport row)."""
+    info = _iata_city_country(code)
+    if info is None:
         return None
-    with get_connection() as conn:
-        row = conn.execute(
-            "SELECT iata_code, city, country FROM airports WHERE iata_code = :code",
-            {"code": code},
-        ).fetchone()
-    if row:
-        return dict(row)
-    replaced = _replaced_code_info(code)
-    if replaced:
-        return replaced
-    return _web_search_iata(code)
+    return {
+        "iata_code": info["code"],
+        "city": info["city"],
+        "country": info["country"],
+    }
 
 
 def airport_city(text: str) -> str:
@@ -346,7 +337,7 @@ def resolve_iata_codes(codes: Iterator[str]) -> dict[str, dict]:
 
 def _replaced_code_info(code: str) -> dict | None:
     """A retired code the old curated list used ("PNH", now KTI): the city
-    and country of its replacement, so it never needs a web search."""
+    and country of its replacement, read from the local data."""
     from .seed_airports import REPLACED_CODES
 
     if code not in REPLACED_CODES:
@@ -686,79 +677,6 @@ def _lookup_place(stripped: str, max_codes: int) -> str | None:
         dataset = _single_city_rows(sorted(matching, key=lambda r: r["id"]), stated)
         codes = [r["iata_code"] for r in dataset or ()]
     return ",".join(codes[:max_codes]) or None
-
-
-def _web_search_iata(code: str) -> dict | None:
-    """Search the web for an IATA airport code, use the LLM to extract city/country,
-    persist to DB, and return info."""
-    try:
-        from ddgs import DDGS
-
-        results = list(
-            DDGS().text(f"{code} IATA airport code city country", max_results=5)
-        )
-        if not results:
-            return None
-
-        combined = "\n".join(
-            f"- {r.get('title', '')}: {r.get('body', '')}" for r in results
-        )
-        city, country = _llm_extract_city_country(code, combined)
-        if not city:
-            return None
-
-        info = {"iata_code": code, "city": city, "country": country or "Unknown"}
-        try:
-            with get_connection() as conn:
-                conn.execute(
-                    "INSERT OR IGNORE INTO airports (iata_code, name, city, country) VALUES (?, ?, ?, ?)",
-                    (code, f"{city} Airport", city, info["country"]),
-                )
-        except Exception:
-            pass
-        logger.info(f"Web-resolved IATA {code} -> {city}, {info['country']}")
-        return info
-    except Exception as e:
-        logger.warning(f"Web search fallback failed for IATA {code}: {e}")
-        return None
-
-
-def _llm_extract_city_country(
-    code: str, search_text: str
-) -> tuple[str | None, str | None]:
-    """Use the agent LLM to reliably extract city and country from search results."""
-    try:
-        from ..core import llm
-
-        resp = llm.generate_sync(
-            [
-                {
-                    "role": "user",
-                    "content": (
-                        f"What city and country does the IATA airport code {code} belong to? "
-                        f"Here are web search results:\n{search_text}\n\n"
-                        f'Reply with ONLY a JSON object: {{"city": "...", "country": "..."}}\n'
-                        f"Use the major/nearest city name, not the suburb. No other text."
-                    ),
-                }
-            ],
-            max_tokens=100,
-            json_output=True,
-            label="iata-lookup",
-        )
-        text = resp.text.strip()
-        # Strip markdown code fences if present
-        if text.startswith("```"):
-            text = re.sub(r"^```(?:json)?\s*", "", text)
-            text = re.sub(r"\s*```$", "", text)
-        data = json.loads(text.strip())
-        city = data.get("city", "").strip()
-        country = data.get("country", "").strip()
-        if city and country:
-            return city, country
-    except Exception as e:
-        logger.warning(f"LLM extraction failed for IATA {code}: {e}")
-    return None, None
 
 
 # Autocomplete match classes, best first.
