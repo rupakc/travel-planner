@@ -121,6 +121,73 @@ describe('WalkingToursSection', () => {
     expect(onSelect).toHaveBeenCalledWith('walking_tours', t)
   })
 
+  describe('About in the detail modal', () => {
+    const FIRST = 'Discover the Gothic Quarter on a relaxed stroll led by a local historian.'
+    const LONG = Array.from({ length: 40 }, (_, i) => `Sentence ${i + 1} of the provider's own long description.`).join(' ') + ' THE-END'
+    const AI = 'This walk through the Gothic Quarter suits first-time visitors.\n\nPlaça Nova still shows a stretch of the old Roman wall.'
+    const AI_NOTE = "Written by AI from the details above; check the provider's page."
+    const PARTIAL_NOTE = "This is only the beginning of the provider's description. The rest is on their page."
+    const open = (t) => {
+      render({ data: { results: [t], sources: [] } })
+      act(() => document.body.querySelector('[data-tid="results.tour.details"]').click())
+      return document.body.querySelector('[role="dialog"]')
+    }
+    const paragraphs = (dialog) => [...dialog.querySelectorAll('[data-testid="item-modal-body"] p')]
+
+    it('shows the whole provider text, unclamped, with no note and no AI sentence', () => {
+      const dialog = open(tour({ description: 'Teaser', about: LONG }))
+      const p = paragraphs(dialog).find(n => n.textContent.startsWith('Sentence 1 '))
+      expect(p.textContent).toBe(LONG)
+      expect(p.className).not.toMatch(/line-clamp|truncate|text-ellipsis|max-h-/)
+      expect(p.className).toContain('break-words')
+      expect(dialog.querySelector('[data-testid="item-modal-body"]').className).toContain('overflow-y-auto')
+      expect(dialog.querySelector('[data-testid="item-modal-note"]')).toBeNull()
+      expect(dialog.textContent).not.toContain('Written by AI')
+    })
+
+    it('an older backend record (description only) renders as before', () => {
+      const dialog = open(tour({ description: FIRST }))
+      expect(paragraphs(dialog).map(n => n.textContent)).toEqual([FIRST])
+      expect(dialog.querySelector('[data-testid="item-modal-note"]')).toBeNull()
+    })
+
+    it('puts the AI text under the provider snippet with the plain AI sentence', () => {
+      const dialog = open(tour({ description: FIRST, about_truncated: true, about_ai: AI }))
+      const texts = paragraphs(dialog).map(n => n.textContent)
+      expect(texts).toEqual([FIRST, AI, AI_NOTE])
+      const ai = paragraphs(dialog)[1]
+      expect(ai.className).toContain('whitespace-pre-line')
+      expect(ai.className).not.toMatch(/line-clamp|truncate/)
+      // One sentence only: the AI note replaces the "beginning of" note.
+      expect(dialog.querySelectorAll('[data-testid="item-modal-note"]').length).toBe(1)
+      expect(dialog.textContent).not.toContain(PARTIAL_NOTE)
+      // The sentence is plain text, not a badge/chip/pill.
+      const note = dialog.querySelector('[data-testid="item-modal-note"]')
+      expect(note.tagName).toBe('P')
+      expect(note.className).not.toMatch(/rounded|bg-|border/)
+      // The provider's page is one tap away.
+      expect(dialog.querySelector('[data-tid="modal.book"]').getAttribute('href')).toBe(tour().url)
+    })
+
+    it('shows the AI sentence only with the AI field', () => {
+      const dialog = open(tour({ description: FIRST, about_truncated: true }))
+      expect(paragraphs(dialog).map(n => n.textContent)).toEqual([FIRST, PARTIAL_NOTE])
+      expect(dialog.textContent).not.toContain('Written by AI')
+      expect(dialog.querySelector('[data-tid="modal.book"]').getAttribute('href')).toBe(tour().url)
+    })
+
+    it('ignores blank or non-string AI text and a non-boolean flag', () => {
+      const dialog = open(tour({ description: FIRST, about_ai: '   ', about_truncated: 'yes' }))
+      expect(paragraphs(dialog).map(n => n.textContent)).toEqual([FIRST])
+    })
+
+    it('with no provider text, the short reason is titled as a summary', () => {
+      const dialog = open(tour({ description: null, reason: 'Matches your history interest' }))
+      expect(dialog.textContent).toContain('Why we picked it')
+      expect(dialog.querySelector('[data-testid="item-modal-note"]')).toBeNull()
+    })
+  })
+
   it('error and empty states', () => {
     render({ data: { error: 'boom' } })
     expect(document.body.textContent).toContain("Couldn't reach the walking-tour sites this time — the rest of your plan is unaffected.")

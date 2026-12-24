@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Star, Clock, Check, Plus, ExternalLink, MapPin, X, Info } from 'lucide-react'
 import { safeUrl } from '../utils/planPrint'
 import { fmtNumber } from '../i18n/format'
+import { tourAboutRows } from '../utils/tourAbout'
 import ItemDetailModal from './ItemDetailModal'
 
 const LINK_REL = 'noopener noreferrer'
@@ -20,14 +21,8 @@ function tourModalContent(tour, tr) {
   ] }]
   if (tour.languages?.length) rows.push({ type: 'chips', title: tr('detail.languages'), items: tour.languages })
   if (tour.highlights?.length) rows.push({ type: 'bullets', title: tr('detail.highlights'), items: tour.highlights })
-  // C4: the About is the COMPLETE text — the provider's full detail-page text
-  // (`about`) when present, else the full `description`, else the reason.
-  // Never clamped or shortened here.
-  const text = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null)
-  const desc = text(tour.about) || text(tour.description)
-  if (desc) rows.push({ type: 'paragraph', title: tr('detail.about'), text: desc })
-  // Only our short AI reason exists: label it as a summary, not the provider's About.
-  else if (text(tour.reason)) rows.push({ type: 'paragraph', title: tr('detailAbout.summary'), text: text(tour.reason) })
+  // The complete About (provider text, then any labelled AI text): utils/tourAbout.js.
+  rows.push(...tourAboutRows(tour, tr))
   return {
     title: tour.name, subtitle: tour.provider, kind: 'walkingTour', accent: 'green', rows,
     bookingUrl: tour.url, bookingLabel: tr('detail.book'),

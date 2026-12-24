@@ -74,6 +74,12 @@ class Settings(BaseSettings):
     # switches only: both on by default.
     item_images_enabled: bool = True
     item_verification_enabled: bool = True
+    # Free walking tours: when a provider's description reached us cut off and
+    # the tour's own page did not give the rest, one batched model call writes
+    # a fuller text from the tour's own record into the separate `about_ai`
+    # field (clients label it as written by AI). Kill switch, on by default;
+    # off = the provider's text alone, as far as its last complete sentence.
+    walking_tour_about_ai_enabled: bool = True
     # Map tiles for every client map (`map` block of /api/config;
     # services/map_tiles.py, docs/Map-Tiles.md). auto = Esri ArcGIS Static
     # Basemap Tiles (arcgis/navigation, English labels) when MAP_TILE_API_KEY

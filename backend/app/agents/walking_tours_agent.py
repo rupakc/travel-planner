@@ -1,22 +1,30 @@
 import asyncio
+import logging
 import math
 import re
 
 from ..schemas.request import TravelSearchRequest
 from ..services.walking_tours import (
     city_slug,
+    complete_sentences,
     enrich_tour_details,
     fetch_city_tours,
+    finalize_about,
     split_city_country,
 )
 from .base_agent import BaseAgent, locale_kw
 from .loader import load_agent_definition
+from .walking_tour_about_agent import add_about_ai
+
+logger = logging.getLogger(__name__)
 
 _MAX_PER_CITY = 8
 _MAX_TOP_PICKS = 2
 _MIN_PER_CITY = 4
 _MAX_REASON_CHARS = 200
 _URL_RE = re.compile(r"https?://|www\.", re.I)
+# The spend cap or billing is off: a second model call cannot succeed either.
+_AI_DOWN_CODES = frozenset({"ai_limit", "ai_billing"})
 
 
 def _one_line(text: object) -> str:
@@ -30,7 +38,17 @@ def _clean_reason(reason: object) -> str | None:
     text = reason.strip()
     if not text or _URL_RE.search(text):
         return None
-    return text[:_MAX_REASON_CHARS].rstrip()
+    if len(text) <= _MAX_REASON_CHARS:
+        return text
+    # Over the cap: end at a complete sentence, else at a whole word. Never
+    # mid-word, and no "…" is added.
+    head = text[:_MAX_REASON_CHARS]
+    whole = complete_sentences(head)
+    if whole:
+        return whole
+    if not text[_MAX_REASON_CHARS].isspace():
+        head = head.rsplit(None, 1)[0] if " " in head.strip() else head
+    return head.rstrip(" ,;:-–—") or None
 
 
 def build_prompt(
@@ -196,4 +214,21 @@ class WalkingToursAgent(BaseAgent):
         # Complete "About" text from each shown tour's own page when the
         # listing only had a teaser (crawled provider text, never generated).
         results = await enrich_tour_details(results)
+        # Text the provider itself cut off ends at its last complete sentence
+        # and is flagged; only then, as the last resort, the model may write a
+        # fuller text from the tour's own record into the separate `about_ai`.
+        results = finalize_about(results)
+        ai_down = isinstance(llm, dict) and llm.get("error_code") in _AI_DOWN_CODES
+        if not ai_down:
+            results = await add_about_ai(
+                results, locale=locale_kw(request).get("locale")
+            )
+        cut_off = [t for t in results if t.get("about_truncated")]
+        logger.info(
+            "walking-tour about: %d tour(s) shown, %d with cut-off provider text, "
+            "%d of those with an AI text",
+            len(results),
+            len(cut_off),
+            sum(1 for t in cut_off if t.get("about_ai")),
+        )
         return {"results": results, "sources": sources}

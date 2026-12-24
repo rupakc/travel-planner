@@ -29,6 +29,7 @@ There are 24 definition files:
 | `activities.md` | `activities_agent.py` | search, `/activities`, chat |
 | `places.md` | `places_agent.py` | search (`places_to_see`) |
 | `walking_tours.md` | `walking_tours_agent.py` | search, `/walking-tours` |
+| `walking_tour_about.md` | `walking_tour_about_agent.py` | search, `/walking-tours`: the last-resort `about_ai` for a tour whose provider text is cut off |
 | `events.md` | `events_agent.py` | search, `/events`, chat warnings |
 | `visa.md` | `visa_agent.py` | search, `/visa`, compare, chat |
 | `sim.md` | `sim_agent.py` | search, `/sim`, chat |
@@ -79,7 +80,7 @@ Every specialist subclass overrides `run(request)` to build its user prompt and 
 
 **Places to See.** Landmarks and sights. With `SERPER_KEY`, Google Places data from Serper is passed to the model; otherwise the model works alone.
 
-**Free Walking Tours.** `services/walking_tours.py` crawls the public city pages of GuruWalk, FreeTour.com, FreeWalkingTour.com and SANDEMANs NewEurope (free and pay-what-you-wish tours only; cached per provider and city). The LLM only picks and explains tours by candidate id, so every URL comes from the crawl. Each city is topped up to at least `min(4, available)` tours; if the LLM fails, a rating-and-reviews ranking is used.
+**Free Walking Tours.** `services/walking_tours.py` crawls the public city pages of GuruWalk, FreeTour.com, FreeWalkingTour.com and SANDEMANs NewEurope (free and pay-what-you-wish tours only; cached per provider and city). The LLM only picks and explains tours by candidate id, so every URL comes from the crawl. Each city is topped up to at least `min(4, available)` tours; if the LLM fails, a rating-and-reviews ranking is used. The About text is the provider's own, whole: a listing teaser is completed from the tour's page (`enrich_tour_details`), a text the provider itself cut off ends at its last complete sentence with `about_truncated: true` (`finalize_about`; never an ellipsis of ours), and only then may the `walking_tour_about` agent write a fuller text from the tour's own record into the separate `about_ai` field (one batched call, 25 s cap, numbers/links/prices not in the record refused, `WALKING_TOUR_ABOUT_AI_ENABLED`), which clients show under the provider's words with a plain "Written by AI" sentence.
 
 **Events (What's On).** Festivals, concerts and markets during the dates. A `~` on a date marks a typical-season estimate.
 

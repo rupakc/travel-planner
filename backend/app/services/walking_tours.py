@@ -175,7 +175,23 @@ _READ_MORE_RE = re.compile(
     re.I,
 )
 _ELLIPSIS_END_RE = re.compile(r"(?:\.{3,}|…)\s*$")
-_TERMINAL_END_RE = re.compile(r"[.!?。！？\"'”’»)\]]\s*$")
+# "।" ends a sentence in Hindi and Bengali.
+_TERMINAL_END_RE = re.compile(r"[.!?。！？।\"'”’»)\]]\s*$")
+# A sentence end inside a text: Latin marks need a space (or the end) after
+# them, so "4.5" and "guruwalk.com" are not sentence ends; CJK marks do not.
+_SENTENCE_END_RE = re.compile(
+    r"(?:[.!?।](?=[\"'”’»)\]]*(?:\s|$))|[。！？])[\"'”’»)\]]*"
+)
+# A full stop after one of these is not a sentence end.
+_ABBREVIATIONS = frozenset(
+    "st mr mrs ms dr prof sr jr vs etc approx no av ave mt ft e.g i.e a.m p.m".split()
+)
+# A text with no closing mark counts as cut off only from this length on: a
+# short unpunctuated line ("Free tour of the old town") is a whole line, while
+# sites cut their meta descriptions mid-sentence at about 150-160 characters.
+_CUT_MIN_CHARS = 120
+# The shortest text worth showing as a description.
+_MIN_ABOUT_CHARS = 40
 
 
 def _html_to_text(value: str) -> str:
@@ -209,11 +225,80 @@ def clean_text(value: Any) -> str | None:
     return text or None
 
 
+def _without_decoration(text: str) -> str:
+    """``text`` without trailing spaces, emoji and other symbols, so a
+    description that ends "… see you there! 🎉" still ends on its "!"."""
+    end = len(text)
+    while end and (
+        text[end - 1].isspace()
+        or unicodedata.category(text[end - 1]) in ("So", "Sk", "Mn", "Me", "Cf", "Cn")
+    ):
+        end -= 1
+    return text[:end]
+
+
 def looks_truncated(text: str | None) -> bool:
-    """True when a listing description is missing or is a cut-off teaser."""
+    """True when a listing description is missing or may be a cut-off teaser
+    (broad on purpose: it only decides whether the tour's own page is read)."""
     if not text:
         return True
-    return bool(_ELLIPSIS_END_RE.search(text)) or not _TERMINAL_END_RE.search(text)
+    if _ELLIPSIS_END_RE.search(text):
+        return True
+    return not _TERMINAL_END_RE.search(_without_decoration(text))
+
+
+def is_cut_off(text: str | None) -> bool:
+    """True when provider text plainly stops before its end: it ends in an
+    ellipsis, or it is at least ``_CUT_MIN_CHARS`` long and stops without any
+    closing mark. Stricter than ``looks_truncated``: this one decides what we
+    tell the traveller, so a short line without a full stop is not "cut off"."""
+    if not text or not text.strip():
+        return False
+    if _ELLIPSIS_END_RE.search(text):
+        return True
+    core = _without_decoration(text)
+    return (
+        len(core) == len(text.rstrip())
+        and len(core) >= _CUT_MIN_CHARS
+        and not _TERMINAL_END_RE.search(core)
+    )
+
+
+def _is_abbreviation(head: str) -> bool:
+    words = head.split()
+    last = words[-1].rstrip("\"'”’»)]") if words else ""
+    if not last.endswith("."):
+        return False
+    stem = last[:-1].lstrip("(\"'“‘«").casefold()
+    return stem in _ABBREVIATIONS or (len(stem) == 1 and stem.isalpha())
+
+
+def complete_sentences(text: str | None) -> str | None:
+    """``text`` up to the end of its last complete sentence: the unfinished
+    tail and any trailing ellipsis are dropped, nothing is added. None when
+    less than ``_MIN_ABOUT_CHARS`` of complete sentences is left."""
+    if not text:
+        return None
+    body = _ELLIPSIS_END_RE.sub("", text).rstrip()
+    # "…the sea...." is a full stop followed by an ellipsis: keep the stop.
+    if re.search(r"\.{4,}\s*$", text):
+        body += "."
+    for match in reversed(list(_SENTENCE_END_RE.finditer(body))):
+        head = body[: match.end()]
+        if _is_abbreviation(head):
+            continue
+        return head if len(head) >= _MIN_ABOUT_CHARS else None
+    return None
+
+
+def presentable(text: str) -> str:
+    """Provider text as it is shown. Complete text is returned unchanged. Cut-off
+    text ends at its last complete sentence, with no "…". When not even one
+    sentence is complete the text stays exactly as the provider wrote it: we
+    never add an ellipsis of our own and never drop the only words we have."""
+    if not is_cut_off(text):
+        return text
+    return complete_sentences(text) or text
 
 
 def _comparable(text: str) -> str:
@@ -619,9 +704,9 @@ async def fetch_city_tours(
 # Only the tours actually shown are enriched (at most 8 per city), a few at a
 # time, inside one overall budget, each page once per cache TTL: polite.
 _DETAIL_CONCURRENCY = 3
-_DETAIL_BUDGET = 9.0
+_DETAIL_BUDGET = 12.0
 _DETAIL_MAX_TOURS = 24
-_DETAIL_MIN_CHARS = 40
+_DETAIL_MIN_CHARS = _MIN_ABOUT_CHARS
 # A larger block is a page wrapper, not a description.
 _DETAIL_MAX_CHARS = 12_000
 _DETAIL_LD_TYPES = frozenset(
@@ -727,9 +812,134 @@ def _in_skipped_block(el: Any) -> bool:
     )
 
 
+# Keys that hold a tour's long text in a page's embedded JSON state.
+_STATE_KEY_RE = re.compile(
+    r"^(?:(?:long|full|short|tour|meta)[-_]?)?"
+    r"(?:description|about|overview|summary|body|content|details?)"
+    r"(?:[-_]?(?:html|text|long|full))?$",
+    re.I,
+)
+_STATE_NAME_KEYS = ("name", "title", "tour_name", "tourName", "headline")
+_STATE_MAX_NODES = 20_000
+# How much of the listing teaser must open a text for it to be the same text.
+_STEM_CHARS = 80
+_STEM_MIN_CHARS = 30
+_INLINE_TAGS = frozenset(
+    {"span", "strong", "em", "b", "i", "u", "small", "a", "mark", "font"}
+)
+# A wrapper made only of these holds one running text (a description split
+# into paragraphs), not a page section with other things in it.
+_TEXT_ONLY_TAGS = _INLINE_TAGS | {"p", "br", "ul", "ol", "li"}
+
+
+def _teaser_stem(tour: dict | None) -> str:
+    """The start of the tour's listing teaser, to recognise the same text
+    elsewhere on its page ("" when there is no usable teaser)."""
+    desc = tour.get("description") if tour else None
+    if not isinstance(desc, str):
+        return ""
+    stem = _comparable(desc)[:_STEM_CHARS]
+    # A cut-off teaser may end mid-word: the last word is not compared.
+    if len(_comparable(desc)) <= _STEM_CHARS and is_cut_off(desc) and " " in stem:
+        stem = stem.rsplit(" ", 1)[0]
+    return stem if len(stem) >= _STEM_MIN_CHARS else ""
+
+
+def _same_name(value: Any, tour: dict | None) -> bool:
+    want = " ".join(str((tour or {}).get("name") or "").split()).casefold()
+    return bool(
+        want and isinstance(value, str) and " ".join(value.split()).casefold() == want
+    )
+
+
+def _state_descriptions(soup: BeautifulSoup, tour: dict | None) -> list[str]:
+    """Long texts in the page's embedded JSON state (``__NEXT_DATA__`` and
+    other ``application/json`` scripts), where script-rendered sites keep the
+    whole description. A text counts only when it is plainly THIS tour's: it
+    opens with the listing teaser, or sits beside this tour's exact name."""
+    stem = _teaser_stem(tour)
+    found: list[str] = []
+    budget = _STATE_MAX_NODES
+    for script in soup.find_all("script", type="application/json"):
+        try:
+            data = json.loads(script.string or script.get_text())
+        except ValueError:
+            continue
+        for node in _ld_nodes(data):
+            budget -= 1
+            if budget < 0:
+                return found
+            named = any(_same_name(node.get(k), tour) for k in _STATE_NAME_KEYS)
+            for key, value in node.items():
+                if not isinstance(value, str) or not _STATE_KEY_RE.match(str(key)):
+                    continue
+                if len(value) < _DETAIL_MIN_CHARS or len(value) > 4 * _DETAIL_MAX_CHARS:
+                    continue
+                text = clean_text(value)
+                if not text or len(text) > _DETAIL_MAX_CHARS:
+                    continue
+                if named or (stem and _comparable(text).startswith(stem)):
+                    found.append(text)
+    return found
+
+
+def _block_text(el: Any) -> str | None:
+    blocks = el.find_all(["p", "li"])
+    if blocks and el.name not in ("p", "li"):
+        raw = "\n\n".join(b.get_text(" ") for b in blocks)
+    else:
+        raw = el.get_text(" ")
+    return clean_text(raw)
+
+
+def _teaser_continuations(soup: BeautifulSoup, tour: dict | None) -> list[str]:
+    """The on-page text that the listing teaser is the beginning of, whatever
+    the page calls its element: the element that opens with the teaser, widened
+    to a wrapper that holds nothing but that running text."""
+    stem = _teaser_stem(tour)
+    if not stem:
+        return []
+    probe = stem[:_STEM_MIN_CHARS]
+    found: list[str] = []
+    for node in soup.find_all(string=True):
+        if probe not in " ".join(str(node).split()).casefold():
+            continue
+        el = node.parent
+        while el is not None and el.name in _INLINE_TAGS:
+            el = el.parent
+        if el is None or el.name in ("script", "style", "title", "[document]"):
+            continue
+        if _in_skipped_block(el) or _DETAIL_SKIP_RE.search(_attr_text(el)):
+            continue
+        text = _block_text(el)
+        if not text or not _comparable(text).startswith(stem):
+            continue
+        while True:
+            parent = el.parent
+            if parent is None or parent.name not in ("div", "section", "article"):
+                break
+            if _DETAIL_SKIP_RE.search(_attr_text(parent)):
+                break
+            if any(c.name not in _TEXT_ONLY_TAGS for c in parent.find_all(True)):
+                break
+            wider = _block_text(parent)
+            if (
+                not wider
+                or len(wider) > _DETAIL_MAX_CHARS
+                or not _comparable(wider).startswith(stem)
+            ):
+                break
+            el, text = parent, wider
+        if len(text) <= _DETAIL_MAX_CHARS:
+            found.append(text)
+    return found
+
+
 def _detail_candidates(soup: BeautifulSoup, tour: dict | None = None) -> list[str]:
     """Every plausible full description on a tour page, provider text only."""
     found: list[str] = _ld_descriptions(soup, tour)
+    found += _state_descriptions(soup, tour)
+    found += _teaser_continuations(soup, tour)
     for el in soup.find_all(True):
         attrs = _attr_text(el)
         if not _DETAIL_CLASS_RE.search(attrs) or _DETAIL_SKIP_RE.search(attrs):
@@ -757,10 +967,19 @@ def _detail_candidates(soup: BeautifulSoup, tour: dict | None = None) -> list[st
     return [t for t in found if len(t) >= _DETAIL_MIN_CHARS]
 
 
-def extract_tour_about(html: str, tour: dict | None = None) -> str | None:
-    """The longest complete provider description on a tour's detail page.
+def _about_rank(text: str) -> tuple[int, bool]:
+    """How much complete text a candidate gives, then whether it is whole: a
+    long text cut in its last sentence still beats a one-line meta tag, and
+    of two equally long texts the complete one wins."""
+    return len(presentable(text)), not is_cut_off(text)
 
-    Crawled text only: nothing is generated, summarised or shortened.
+
+def extract_tour_about(html: str, tour: dict | None = None) -> str | None:
+    """The fullest provider description on a tour's detail page.
+
+    Crawled text only, exactly as the provider wrote it: nothing is generated,
+    summarised or shortened here (``finalize_about`` decides how a text that
+    the provider itself cut off is shown).
     """
     try:
         soup = BeautifulSoup(html, "html.parser")
@@ -770,8 +989,7 @@ def extract_tour_about(html: str, tour: dict | None = None) -> str | None:
     except Exception:
         logger.warning("walking-tour detail parse failed", exc_info=True)
         return None
-    # Prefer complete text over a cut-off one of similar length.
-    candidates.sort(key=lambda t: (len(t), not looks_truncated(t)), reverse=True)
+    candidates.sort(key=_about_rank, reverse=True)
     return candidates[0] if candidates else None
 
 
@@ -795,6 +1013,43 @@ def merge_about(tour: dict, about: str | None) -> dict:
         stem = _comparable(desc)[:120]
         if stem and _comparable(about).startswith(stem):
             out["description"] = about
+    return out
+
+
+def provider_about(tour: dict) -> str | None:
+    """The provider text a client shows as a tour's About: the detail-page
+    ``about`` when there is one, else the listing ``description``."""
+    for key in ("about", "description"):
+        value = tour.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return None
+
+
+def finalize_about(tours: list[dict]) -> list[dict]:
+    """How each tour's provider text is shown once every source was tried
+    (new dicts, same order).
+
+    Text the provider itself cut off (a teaser ending in "…", or a meta
+    description that stops mid-sentence) ends at its last complete sentence,
+    and the tour gets ``about_truncated: True`` so clients can say, in a plain
+    sentence, that the provider's page has the rest. Complete text is never
+    touched and gets no flag.
+    """
+    out = []
+    for tour in tours:
+        if not isinstance(tour, dict):
+            out.append(tour)
+            continue
+        tour = dict(tour)
+        shown = provider_about(tour)
+        for key in ("about", "description"):
+            value = tour.get(key)
+            if isinstance(value, str) and value.strip():
+                tour[key] = presentable(value.strip())
+        if shown and is_cut_off(shown):
+            tour["about_truncated"] = True
+        out.append(tour)
     return out
 
 

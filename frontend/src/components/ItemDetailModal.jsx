@@ -245,6 +245,10 @@ function Row({ row, theme }) {
       <div>
         {row.title && <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-1">{row.title}</h3>}
         <p className="text-sm leading-relaxed text-gray-600 dark:text-gray-300 whitespace-pre-line break-words">{row.text}</p>
+        {/* A plain sentence about the text above (e.g. who wrote it). Never a badge. */}
+        {row.note && (
+          <p data-testid="item-modal-note" className="mt-1.5 text-xs leading-relaxed text-gray-500 dark:text-gray-400 break-words">{row.note}</p>
+        )}
       </div>
     )
   }
