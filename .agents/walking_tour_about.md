@@ -19,6 +19,8 @@ For every tour, one `about` of 90–160 words in plain prose (2 short paragraphs
 ## Rules (absolute)
 
 - Use ONLY the record and general, well-established knowledge about the places it names. Never add a stop, sight, neighbourhood or route the record does not name.
+- Name NO place, landmark, street, square, neighbourhood or monument that is not already written in the record — not even a famous one. Describe the area only in general words.
+- State NO stop count, distance, number of stops, group size, step count or any other specific the record does not contain.
 - Never invent anything a traveller could check and find wrong: no start time, schedule, days of operation, price, tip amount, group size, guide name, meeting point, booking rule, rating, review count, accessibility claim or language that is not in the record.
 - Write NO numbers at all (no digits, no years, no times, no amounts) unless the exact number is in the record.
 - No URLs, domain names, email addresses, phone numbers, hashtags, markdown, lists, headings or emoji.

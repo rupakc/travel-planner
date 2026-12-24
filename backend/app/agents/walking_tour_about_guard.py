@@ -25,9 +25,24 @@ import unicodedata
 _NO_WORD_BOUNDARY = re.compile(r"[\u3000-\u9fff\uf900-\ufaff\uff00-\uffef]")
 
 
+# Hyphens of several kinds are folded to spaces so "number-one", "most-visited"
+# and "ten-thirty" match the spaced forms.
+_HYPHENS = str.maketrans(
+    {
+        "-": " ",
+        "\u2010": " ",
+        "\u2011": " ",
+        "\u2012": " ",
+        "\u2013": " ",
+        "\u2014": " ",
+        "\u2212": " ",
+    }
+)
+
+
 def fold(text: str) -> str:
-    """Lowercase, strip diacritics, collapse whitespace — the comparison form."""
-    nfkd = unicodedata.normalize("NFKD", str(text).casefold())
+    """Lowercase, strip diacritics, fold hyphens, collapse whitespace."""
+    nfkd = unicodedata.normalize("NFKD", str(text).casefold().translate(_HYPHENS))
     stripped = "".join(c for c in nfkd if not unicodedata.combining(c))
     return re.sub(r"\s+", " ", stripped)
 
@@ -478,7 +493,20 @@ _LANGUAGES = {
 
 # Guide-identity wording (an invented named guide).
 _GUIDE = {
-    "en": ["your guide", "guide named", "guide called", "led by a guide named"],
+    "en": [
+        "your guide",
+        "our guide",
+        "guide named",
+        "guide called",
+        "led by a guide named",
+        "led by",
+        "guided by",
+        "with your guide",
+        "with our guide",
+        "with a local guide",
+        "your local guide",
+        "led by a local",
+    ],
     "es": ["tu guía", "su guía", "guía llamado", "guía llamada"],
     "de": ["dein guide", "ihr guide", "guide namens"],
     "fr": ["votre guide", "guide nommé", "guide appelé"],
@@ -549,6 +577,100 @@ _MEETING = {
 }
 
 _CATEGORIES = (_TIME, _SCHEDULE, _RATING, _FREE, _LANGUAGES, _GUIDE)
+
+# Second-pass English hardening (B1–B5, M-A, M-B). Kept here as explicit
+# augmentations so the forms above stay readable; all are matched the same way
+# (hyphens folded to spaces, so "most-visited" / "number-one" match too).
+_TIME["en"] += [
+    # "half past" / "quarter past" / "quarter to" are matched by _WORD_CLOCK_RE
+    # (they need a following hour), so a landmark like "Gothic Quarter to life"
+    # is not mistaken for a time.
+    "first thing",
+    "mid morning",
+    "mid afternoon",
+    "each morning",
+    "every morning",
+    "each afternoon",
+    "every afternoon",
+    "each evening",
+    "every evening",
+    "at night",
+    "after dark",
+    "before dawn",
+    "at sunrise",
+    "at sunset",
+    "sets off at",
+    "sets off each",
+    "departs each",
+    "runs every",
+    "runs until",
+]
+_SCHEDULE["en"] += [
+    "weekly",
+    "biweekly",
+    "bi weekly",
+    "fortnightly",
+    "monthly",
+    "twice weekly",
+    "twice a week",
+    "three times a week",
+    "mon",
+    "tue",
+    "tues",
+    "wed",
+    "weds",
+    "thu",
+    "thur",
+    "thurs",
+    "fri",
+]
+_RATING["en"] += [
+    "iconic",
+    "legendary",
+    "unmissable",
+    "favourite",
+    "favorite",
+    "most visited",
+    "most famous",
+    "top pick",
+    "number one",
+]
+_FREE["en"] += [
+    "donations",
+    "on the house",
+    "no cost",
+    "free of charge",
+]
+_MEETING["en"] += [
+    "meeting spot",
+    "starting point is",
+    "meet up",
+    "gather in",
+    "assemble in",
+    "convene",
+    "rendezvous",
+]
+_LANGUAGES["en"] += [
+    "flemish",
+    "ukrainian",
+    "slovak",
+    "slovenian",
+    "serbian",
+    "bulgarian",
+    "persian",
+    "farsi",
+    "indonesian",
+    "malay",
+    "tagalog",
+    "filipino",
+    "welsh",
+    "irish",
+    "gaelic",
+    "icelandic",
+    "estonian",
+    "latvian",
+    "lithuanian",
+]
 
 
 # ── Geography: a known-place gate. Each entry is one place with its surface
@@ -660,6 +782,104 @@ def _place_forms(entry: tuple[str, ...]) -> list[str]:
     return list(entry[1:])
 
 
+# Word-number and phrased clock times (B1), e.g. "ten o'clock", "half past
+# nine", "ten thirty", "nine am". Run against the folded text (hyphens already
+# spaces). Bare number words are NOT banned — only when paired with a clock unit.
+_NUMBER_WORD = r"(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)"
+_WORD_CLOCK_RE = re.compile(
+    rf"\b{_NUMBER_WORD}\s+(?:o'?clock|thirty|fifteen|forty five|am|pm)\b"
+    rf"|\b(?:half|quarter)\s+(?:past|to)\s+"
+    rf"(?:{_NUMBER_WORD}|the hour|noon|midday|midnight)\b"
+)
+
+# Connectors that may sit inside a proper-noun phrase (articles / genitives).
+# "and"/"&"/commas are NOT connectors — they separate two names.
+_CONNECTORS = frozenset(
+    "of the de la del le les du des van von da do dos al el e".split()
+)
+_UPPER_RE = re.compile(r"[A-Z\u00c0-\u00dd\u0100-\u017f]")
+_SENTENCE_SPLIT_RE = re.compile(r"[.!?؟。！？\n]+")
+_STRIP = "\"'“”‘’«»(),;:.!?¿¡"
+
+
+def _is_capitalized(token: str) -> bool:
+    """A word whose first cased letter is uppercase (so "Barcelona's" counts)."""
+    t = token.lstrip(_STRIP)
+    return bool(t) and bool(_UPPER_RE.match(t[0]))
+
+
+# Words that follow "guide" but are not a guide's name.
+_GUIDE_STOP = frozenset(
+    "your our the a an local city tour walking history expert friendly "
+    "knowledgeable my his her their this that who will to and of in on native "
+    "professional licensed official certified".split()
+)
+
+
+def _named_guide(about: str, folded_record: str) -> str | None:
+    """A capitalized name immediately after "guide" (e.g. "guide Maria") that is
+    not in the record — an invented guide (B2)."""
+    tokens = about.split()
+    for k, tok in enumerate(tokens[:-1]):
+        if fold(tok.strip(_STRIP)) != "guide":
+            continue
+        nxt = tokens[k + 1]
+        if not _is_capitalized(nxt):
+            continue
+        name = fold(nxt.strip(_STRIP))
+        if len(name) >= 2 and name not in _GUIDE_STOP and name not in folded_record:
+            return name
+    return None
+
+
+def _proper_noun_violation(
+    about: str, folded_record: str, home_forms: list[str]
+) -> str | None:
+    """B6/B7 structural gate: a multi-word Capitalized proper-noun phrase (a
+    candidate place or landmark) that is neither present in the record nor the
+    record's own city. Conservative by design — some over-block is accepted —
+    and only for cased scripts (Latin, etc.); CJK/Indic have no case, so this
+    gate does not apply there.
+    """
+    for sentence in _SENTENCE_SPLIT_RE.split(about):
+        tokens = sentence.split()
+        if len(tokens) < 2:
+            continue
+        # Drop the sentence-initial word (capitalized by grammar, not because
+        # it is a proper noun) to avoid flagging "Explore the ...".
+        tokens = tokens[1:]
+        i = 0
+        while i < len(tokens):
+            if not _is_capitalized(tokens[i]):
+                i += 1
+                continue
+            run: list[str] = []
+            caps = 0
+            j = i
+            while j < len(tokens):
+                tok = tokens[j]
+                if _is_capitalized(tok):
+                    run.append(tok)
+                    caps += 1
+                elif fold(tok.strip(_STRIP)) in _CONNECTORS:
+                    run.append(tok)
+                else:
+                    break
+                j += 1
+            while run and fold(run[-1].strip(_STRIP)) in _CONNECTORS:
+                run.pop()
+            if caps >= 2 and len(run) >= 2:
+                phrase = fold(" ".join(run).strip(_STRIP))
+                if (
+                    phrase
+                    and phrase not in folded_record
+                    and not any(h and h in phrase for h in home_forms)
+                ):
+                    return phrase
+            i = max(j, i + 1)
+    return None
+
+
 def check(
     about: str,
     record_text: str,
@@ -684,6 +904,17 @@ def check(
             if _mentions(folded_about, term) and not _mentions(folded_record, term):
                 return f"invented fact: {term.strip()!r}"
 
+    # B1: word-number / phrased clock times (unless the same wording is in the
+    # record). Digit times are caught by the caller's numeric guard.
+    for m in _WORD_CLOCK_RE.finditer(folded_about):
+        if m.group(0) not in folded_record:
+            return f"invented time: {m.group(0)!r}"
+
+    # B2: a named guide — "guide" next to a capitalized token not in the record.
+    guide_name = _named_guide(about, folded_record)
+    if guide_name:
+        return f"invented guide: {guide_name!r}"
+
     # Geography: which known places are the record's own (allowed), and which
     # other known place the model named (rejected).
     home = [
@@ -698,4 +929,10 @@ def check(
         for form in _place_forms(entry):
             if _mentions(folded_about, form):
                 return f"wrong place: {entry[0]!r}"
+
+    # B6/B7: any OTHER multi-word proper-noun phrase (candidate stop/landmark).
+    home_forms = [fold(f) for entry in home for f in _place_forms(entry)]
+    phrase = _proper_noun_violation(about, folded_record, home_forms)
+    if phrase:
+        return f"invented place/landmark: {phrase!r}"
     return None

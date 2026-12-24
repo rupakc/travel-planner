@@ -40,6 +40,13 @@ from app.services.walking_tours import (
     presentable,
 )
 
+
+@pytest.fixture(autouse=True)
+def _enable_about_ai(monkeypatch):
+    # about_ai is OPT-IN (off by default); enable it for the AI-path tests.
+    monkeypatch.setattr(settings, "walking_tour_about_ai_enabled", True)
+
+
 # What a listing really gives: the site's own teaser, cut by the site.
 FIRST = "Discover the Gothic Quarter on a relaxed stroll led by a local historian."
 SECOND = "We start at Plaça Nova, beside the remains of the Roman wall."
@@ -401,10 +408,12 @@ async def test_add_about_ai_kill_switch(monkeypatch):
     assert "about_ai" not in out and out["description"] == TEASER
 
 
-def test_kill_switch_is_on_by_default():
+def test_about_ai_is_off_by_default_opt_in():
+    # The AI expansion can introduce specifics not in the record (an LLM can
+    # invent beyond any keyword gate), so it ships OFF; the owner opts in.
     from app.core.config import Settings
 
-    assert Settings().walking_tour_about_ai_enabled is True
+    assert Settings().walking_tour_about_ai_enabled is False
 
 
 @pytest.mark.parametrize(
@@ -609,6 +618,130 @@ def test_guard_allows_facts_that_are_in_the_record():
         "The walk explores the Gothic Quarter of Barcelona.",  # the record's own city
     ):
         assert guard.check(ok, record, allow_meeting=True) is None
+
+
+# Record: a Barcelona Gothic Quarter tour with no time, schedule, rating, free,
+# language, guide or extra place in it.
+_REC = (
+    "Gothic Quarter Free Tour GuruWalk Barcelona Discover the Gothic Quarter on "
+    "a relaxed stroll led by a local historian. We start at Plaça Nova, beside "
+    "the remains of the old Roman wall."
+)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        # B1: phrased / word-number clock times.
+        "The walk meets at ten o'clock by the old square.",  # word clock
+        "It sets off at half past nine near the wall.",  # half past <hour>
+        "The tour begins at ten-thirty and lasts a while.",  # <word>-thirty
+        "Tours set off each morning from the quarter.",  # verb + time-of-day
+        "A relaxed mid-morning stroll through the lanes.",  # mid-morning
+        "The group leaves first thing before the crowds.",  # first thing
+        # B2: guide identity.
+        "Your guide Maria leads you through the backstreets.",  # named guide
+        "Our guide Pablo shares the city's hidden secrets.",  # named guide
+        "You are guided by a historian through the lanes.",  # guided by
+        # B3: recurrence + weekday abbreviations.
+        "Walks run weekly through the old town.",  # weekly
+        "A fortnightly stroll for curious visitors.",  # fortnightly
+        "Tours leave on Wed and Fri from the square.",  # weekday abbrev
+        # B4: free / tip variants.
+        "The walk is on the house, just leave a tip.",  # on the house
+        "The guides welcome donations at the very end.",  # donations
+        "It is free of charge for anyone who joins.",  # free of charge
+        # B5: ratings / popularity (hyphens folded).
+        "See the iconic corners of the old quarter.",  # iconic
+        "This is the number-one walk in the city.",  # number-one -> number one
+        "Visit the most-visited lanes of the old town.",  # most-visited
+        "A legendary, unmissable favourite with travellers.",  # legendary
+        # M-A: meeting phrasings.
+        "We convene by the cathedral before setting off.",  # convene
+        "The rendezvous is near the old city wall.",  # rendezvous
+        "The meeting spot is a short walk from the metro.",  # meeting spot
+        # M-B: a language not in the record.
+        "The walk is offered in Portuguese for visitors.",  # language
+        "A friendly tour given in Japanese and Korean.",  # languages
+    ],
+)
+def test_guard_rejects_every_hardened_category(bad):
+    from app.agents import walking_tour_about_guard as guard
+
+    assert guard.check(bad, _REC) is not None
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "The route passes the Sagrada Familia and the old port.",  # landmark
+        "You will see Santa Maria del Mar along the way.",  # multi-word landmark
+        "The walk climbs up to Park Guell for the views.",  # invented park
+        "It ends near the Picasso Museum by the water.",  # invented museum
+    ],
+)
+def test_proper_noun_guard_rejects_invented_landmarks(bad):
+    from app.agents import walking_tour_about_guard as guard
+
+    assert guard.check(bad, _REC) is not None
+
+
+def test_proper_noun_guard_allows_record_landmarks_and_the_city():
+    from app.agents import walking_tour_about_guard as guard
+
+    # "Gothic Quarter" is in the record; "Barcelona's ..." carries the city.
+    assert (
+        guard.check("A stroll through the Gothic Quarter of Barcelona.", _REC) is None
+    )
+    assert guard.check("Explore Barcelona's Gothic Quarter on foot.", _REC) is None
+    # A single capitalized proper noun (e.g. Barcino) is not a multi-word phrase.
+    assert guard.check("Built over the Roman colony of Barcino long ago.", _REC) is None
+
+
+def test_word_number_clock_needs_a_clock_unit_not_a_bare_number():
+    from app.agents import walking_tour_about_guard as guard
+
+    # Bare number words in prose are fine; a number + clock unit is not.
+    assert (
+        guard.check("One of the oldest corners, with two quiet squares.", _REC) is None
+    )
+    assert guard.check("The route has three stops over two hours.", _REC) is None
+    assert guard.check("It starts at nine am sharp by the wall.", _REC) is not None
+
+
+def test_hyphen_folding_catches_spaced_and_hyphenated_forms():
+    from app.agents import walking_tour_about_guard as guard
+
+    assert guard.check("The number-one, most-visited walk here.", _REC) is not None
+    assert guard.check("The number one, most visited walk here.", _REC) is not None
+
+
+GOOD_PARAGRAPHS = [
+    "This walk through the Gothic Quarter suits first-time visitors who want the "
+    "old city's history told on foot by a local historian. The quarter is a tight "
+    "web of medieval lanes, and the route lingers over the corners most people "
+    "hurry past.",
+    "A relaxed stroll through the Gothic Quarter of Barcelona, led by a local "
+    "historian who shares how the old city grew from a small Roman settlement into "
+    "a Mediterranean trading power. Expect quiet lanes, hidden courtyards and "
+    "plenty of stories.",
+    "Join a local historian for an unhurried look at the Gothic Quarter, the "
+    "medieval heart of Barcelona. The walk weaves through narrow streets and opens "
+    "onto old squares, with time to ask questions and take photographs.",
+    "Discover the Gothic Quarter on foot with someone who knows its history well. "
+    "You will hear how the old city was built over Roman foundations and how its "
+    "lanes have carried traders, pilgrims and locals for centuries.",
+    "An easy-paced walk for anyone curious about the old heart of Barcelona. A "
+    "local historian brings the Gothic Quarter to life with tales of the people "
+    "who shaped it, pausing often so the group can look closely.",
+]
+
+
+@pytest.mark.parametrize("good", GOOD_PARAGRAPHS)
+def test_guard_keeps_realistic_grounded_paragraphs(good):
+    from app.agents import walking_tour_about_guard as guard
+
+    assert guard.check(good, _REC) is None
 
 
 def test_guard_runs_in_the_asked_locale_and_keeps_english():
