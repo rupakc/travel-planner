@@ -51,6 +51,31 @@ def test_shared_cases(case):
     check(trip_cost.compute(case["req"]), case["expect"])
 
 
+_PLAN_CASES = [c for c in CASES if isinstance(c["req"].get("selections"), dict)]
+
+
+@pytest.mark.parametrize("case", _PLAN_CASES, ids=[c["name"] for c in _PLAN_CASES])
+def test_plan_parts_is_the_same_ledger_item_by_item(case):
+    """The per-item view (used by the trip price watch) is the plan ledger
+    itself: the same lines, the same unknowns, the same party, in order."""
+    whole, parts = trip_cost.compute(case["req"]), trip_cost.plan_parts(case["req"])
+    assert [p["line"] for p in parts["parts"] if p["line"]] == whole["lines"]
+    assert [p["unknown"] for p in parts["parts"] if p["unknown"]] == whole["unknown"]
+    assert all((p["line"] is None) != (p["unknown"] is None) for p in parts["parts"])
+    assert parts["party"] == whole["party"]
+
+
+def test_plan_parts_keeps_each_item_and_never_raises():
+    act = {"name": "Walk", "price_usd": 10}
+    out = trip_cost.plan_parts(
+        {"search": {"num_travelers": 2}, "selections": {"activities": [act, "x"]}}
+    )
+    assert [(p["kind"], p["item"] is act) for p in out["parts"]] == [("activity", True)]
+    assert out["parts"][0]["line"]["lo"] == 20.0
+    for bad in (None, [], {"selections": "x"}, {"search": 3}):
+        assert trip_cost.plan_parts(bad)["parts"] == []
+
+
 def test_cases_cover_both_modes():
     assert {c["mode"] for c in CASES} == {"plan", "search"}
     assert len({c["name"] for c in CASES}) == len(CASES)

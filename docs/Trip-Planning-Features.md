@@ -24,7 +24,7 @@ What a user can do in the app, and where each feature lives in the code. Chat, m
 - **Trip.** Departure and return dates, budget in USD, nationality (`NationalitySearch` → `GET /api/nationalities/search`), residence permits and existing visas, interests.
 - **Travellers** (`TravelerPanel`): adults 18–64, seniors 65+, children 5–17, infants 0–4, plus accessibility needs (wheelchair, visual, hearing, cognitive).
 - **Discovery style** slider (serendipity 0–1): Famous classics, Balanced mix, Hidden gems.
-- Submitting records a recent search and writes the fields back to Preferences. Saved preferences pre-fill the form on load; the budget category maps to USD as low 1000, medium 3000, high 8000.
+- Submitting records a recent search and writes the fields back to Preferences. Saved preferences pre-fill the form on load, except the budget: it is typed for each trip, for the whole trip and everyone travelling (the sentence under every budget field), and the saved spending style is never turned into an amount. With no budget and a saved style of Budget or Luxury, the form says that the style is used as a hint, not as a limit.
 - There is no pace control on the form. `pace` (relaxed / balanced / packed) is set by the "Slow it down" remix or through the API.
 
 ### "Surprise me 🎲"

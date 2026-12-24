@@ -102,6 +102,35 @@ export function planCostDetail(selections, searchData = null) {
   }
 }
 
+/**
+ * How one cost category was counted, as a short phrase ("price per person
+ * × 3"), or null when there is nothing to add. One wording for every screen
+ * that lists a plan's parts (the cost breakdown, the trip watch preview).
+ * `part` is one of planCostDetail's `parts`, `party` its `party`, `t` the
+ * plan namespace's. On a multi-city trip the hotel says which city's nights
+ * it is for (`name` turns an airport code into its city, as in unknownNames).
+ */
+export function costHow(part, party, t, name = null) {
+  if (part.key === 'flights') {
+    const live = part.lines.filter((l) => l.params?.party_total !== undefined).length
+    if (live === part.lines.length) return t('cost.how.flightParty')
+    if (live === 0) return party.travellers > 1 ? t('cost.how.perPerson', { n: party.travellers }) : null
+    return t('cost.how.flightMixed')
+  }
+  if (part.key === 'hotel' && part.lines.length > 0 && part.lines.every((l) => l.params?.nightly !== undefined)) {
+    // The nights the line was priced for: its own city's on a multi-city trip
+    const { nights, city, stop, visit } = part.lines[0].params
+    const where = city === undefined ? '' : stopName(city, name)
+    if (!where) return t('cost.how.hotel', { nights, rooms: party.rooms })
+    // a city the trip comes to twice: say which stop this stay is
+    return visit !== undefined
+      ? t('cost.how.hotelCityStop', { city: where, stop: stop + 1, nights, rooms: party.rooms })
+      : t('cost.how.hotelCity', { city: where, nights, rooms: party.rooms })
+  }
+  if (part.key === 'activities' && party.travellers > 1) return t('cost.how.perPerson', { n: party.travellers })
+  return null
+}
+
 const UNKNOWN_CAT = { flight: 'flights', hotel: 'hotel', activity: 'activities', sim: 'sim' }
 const FALLBACK_LABELS = new Set(['Hotel', 'Activity', 'SIM', 'Flight'])
 

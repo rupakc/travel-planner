@@ -92,6 +92,14 @@ def get_preferences(username: str) -> dict:
 
 def save_preferences(username: str, prefs: dict) -> dict:
     with get_connection() as conn:
+        # The spending style: an absent (or null) one keeps what is stored
+        budget_category = prefs.get("budget_category")
+        if budget_category is None:
+            stored = conn.execute(
+                "SELECT budget_category FROM preferences WHERE username = ?",
+                (username,),
+            ).fetchone()
+            budget_category = (stored and stored["budget_category"]) or "medium"
         conn.execute(
             """INSERT INTO preferences (username, budget_category, nationality, current_residence,
                residence_permits, existing_visas, interests, num_travelers,
@@ -117,7 +125,7 @@ def save_preferences(username: str, prefs: dict) -> dict:
             """,
             (
                 username,
-                prefs.get("budget_category", "medium"),
+                budget_category,
                 prefs.get("nationality", ""),
                 prefs.get("current_residence", ""),
                 json.dumps(prefs.get("residence_permits", [])),

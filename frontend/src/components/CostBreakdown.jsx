@@ -2,7 +2,7 @@ import { Info } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { fmtNumber } from '../i18n/format'
 import { useAirportCities } from '../hooks/useAirportCities'
-import { planCostDetail, stopName, unknownNames, unplacedHotels } from '../utils/planHelpers'
+import { costHow, planCostDetail, unknownNames, unplacedHotels } from '../utils/planHelpers'
 
 // Literal class names so Tailwind keeps them; hues match the plan drawer cards
 const COLORS = {
@@ -32,26 +32,7 @@ export default function CostBreakdown({ selections, searchData }) {
   const { parts, total, party, unknown, assumptions } = detail
   if (!parts.length && !unknown.length) return null
   const label = (p) => t(`cost.cat.${p.key}`, { defaultValue: p.label })
-  const how = (p) => {
-    if (p.key === 'flights') {
-      const live = p.lines.filter((l) => l.params?.party_total !== undefined).length
-      if (live === p.lines.length) return t('cost.how.flightParty')
-      if (live === 0) return party.travellers > 1 ? t('cost.how.perPerson', { n: party.travellers }) : null
-      return t('cost.how.flightMixed')
-    }
-    if (p.key === 'hotel' && p.lines.length > 0 && p.lines.every((l) => l.params?.nightly !== undefined)) {
-      // The nights the line was priced for: its own city's on a multi-city trip
-      const { nights, city, stop, visit } = p.lines[0].params
-      const where = city === undefined ? '' : stopName(city, cityOf)
-      if (!where) return t('cost.how.hotel', { nights, rooms: party.rooms })
-      // a city the trip comes to twice: say which stop this stay is
-      return visit !== undefined
-        ? t('cost.how.hotelCityStop', { city: where, stop: stop + 1, nights, rooms: party.rooms })
-        : t('cost.how.hotelCity', { city: where, nights, rooms: party.rooms })
-    }
-    if (p.key === 'activities' && party.travellers > 1) return t('cost.how.perPerson', { n: party.travellers })
-    return null
-  }
+  const how = (p) => costHow(p, party, t, cityOf)
   const names = unknownNames(unknown, t, cityOf)
   const unplaced = unplacedHotels(unknown, t)
 

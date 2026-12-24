@@ -434,7 +434,8 @@
       "flight": "los vuelos son la tarifa en directo más barata en tus fechas, no el vuelo que elegiste",
       "hotel": "el hotel tiene su precio en directo de Google Hotels",
       "activityPer": "las actividades se cuentan por persona × {{n}}",
-      "activityLive": "las actividades usan sus precios «desde» en directo"
+      "activityLive": "las actividades usan sus precios «desde» en directo",
+      "older": "esta alerta se creó antes de que las estimaciones se contaran para todo el grupo"
     }
   },
   "time": {

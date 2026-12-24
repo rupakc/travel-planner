@@ -11,7 +11,11 @@ router = APIRouter()
 
 
 class PreferencesUpdate(BaseModel):
-    budget_category: str = Field("medium", pattern="^(low|medium|high)$")
+    # The traveller's usual spending style: a hint for the kind of places we
+    # suggest, never an amount of money (services/party). Left out, the
+    # stored value is kept ("medium" for a first save), so a client that only
+    # syncs the Search form cannot reset a style chosen in Preferences.
+    budget_category: str | None = Field(None, pattern="^(low|medium|high)$")
     nationality: str = Field("", max_length=200)
     current_residence: str = Field("", max_length=200)
     residence_permits: Tags = Field(default_factory=list)

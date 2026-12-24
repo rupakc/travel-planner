@@ -658,17 +658,34 @@ def _section_list(section) -> list[dict] | None:
     return _dicts(section.get("results"))
 
 
-def _from_selections(led: _Ledger, sel: dict) -> None:
+def _selection_items(sel: dict):
+    """My Plan's priced items in the ledger's order, as (kind, item)."""
     if isinstance(sel.get("flight"), dict):
-        led.selected_flight(sel["flight"])
+        yield "flight", sel["flight"]
     for f in _dicts(sel.get("flights")):
-        led.selected_flight(f)
+        yield "flight", f
     if isinstance(sel.get("hotel"), dict):
-        led.selected_hotel(sel["hotel"])
+        yield "hotel", sel["hotel"]
     for a in _dicts(sel.get("activities")):
-        led.activity(a)
+        yield "activity", a
     if isinstance(sel.get("sim"), dict):
-        led.sim(sel["sim"])
+        yield "sim", sel["sim"]
+
+
+def _add_item(led: _Ledger, kind: str, item: dict) -> None:
+    if kind == "flight":
+        led.selected_flight(item)
+    elif kind == "hotel":
+        led.selected_hotel(item)
+    elif kind == "activity":
+        led.activity(item)
+    else:
+        led.sim(item)
+
+
+def _from_selections(led: _Ledger, sel: dict) -> None:
+    for kind, item in _selection_items(sel):
+        _add_item(led, kind, item)
     led.not_included = ["meals", "local_transport"]
     for key, value in sel.items():
         if key in _KNOWN_KEYS or key == "itinerary_slots":
@@ -768,6 +785,52 @@ def compute(req: dict) -> dict:
         "not_included": led.not_included,
         "party": {"travellers": led.n, "nights": led.nights, "rooms": led.rooms},
         "budget": budget,
+    }
+
+
+def plan_parts(req: dict) -> dict:
+    """My Plan's items one by one, each with what the ledger says of it.
+
+    For callers that show a plan part by part and must agree with My Plan to
+    the cent (the trip price watch): the same request as :func:`compute`
+    with ``selections``, the same arithmetic, but every item keeps its own
+    answer. Returns ``{"parts": [{"kind", "item", "line", "unknown"}],
+    "party"}``: ``line`` is the item's ledger line when it has a price, else
+    None with ``unknown`` saying why (``no_price``, ``no_dates``, or for a
+    multi-city hotel that cannot be placed ``no_city`` /
+    ``city_not_in_trip``). On a multi-city trip the hotel's line is for its
+    own city's nights, and each other city follows it as a part of kind
+    ``stay`` with no item and no line (``unknown`` reason ``no_hotel``, with
+    its ``city`` and ``stop``): a stay nobody has priced, exactly as My Plan
+    lists it. Never raises on bad data."""
+    req = req if isinstance(req, dict) else {}
+    led = _Ledger(req)
+    sel = req.get("selections") if isinstance(req.get("selections"), dict) else {}
+    parts = []
+    for kind, item in _selection_items(sel):
+        before, missing = len(led.lines), len(led.unknown)
+        _add_item(led, kind, item)
+        priced = len(led.lines) > before
+        # what this item left unknown: its own price when it has none, and
+        # after a multi-city hotel the cities with no hotel
+        new = led.unknown[missing:]
+        own = None if priced else new[0]
+        parts.append(
+            {
+                "kind": kind,
+                "item": item,
+                "line": led.lines[-1] if priced else None,
+                "unknown": own,
+            }
+        )
+        parts.extend(
+            {"kind": "stay", "item": None, "line": None, "unknown": u}
+            for u in new
+            if u is not own
+        )
+    return {
+        "parts": parts,
+        "party": {"travellers": led.n, "nights": led.nights, "rooms": led.rooms},
     }
 
 

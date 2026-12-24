@@ -4,13 +4,16 @@ from ...agents.hotels_agent import HotelsAgent
 from ...core.config import settings
 from ...schemas.request import HotelFilteredSearchRequest, TravelSearchRequest
 from ...services import item_images
+from ...services.party import clear_client_style
 from ...services.verification import attach_verification
 
+# The spending style is set by the server on /search and chat only
 router = APIRouter()
 
 
 @router.post("/hotels")
 async def get_hotels(request: TravelSearchRequest):
+    clear_client_style(request)
     agent = HotelsAgent(agents_dir=settings.agents_dir)
     return await agent.run(request)
 
@@ -18,6 +21,7 @@ async def get_hotels(request: TravelSearchRequest):
 @router.post("/hotels/filtered")
 async def get_hotels_filtered(request: HotelFilteredSearchRequest):
     """Run a hotels-only search with optional filters, including URL enrichment."""
+    clear_client_style(request)
     agent = HotelsAgent(agents_dir=settings.agents_dir)
     filters = {}
     if request.num_beds is not None:
