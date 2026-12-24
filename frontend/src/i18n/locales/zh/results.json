@@ -590,6 +590,7 @@
   },
   "itemHero": {
     "credit": "照片：{{credit}}",
+    "illustrative": "示意图片：{{credit}}",
     "photoAlt": "照片"
   },
   "detail": {

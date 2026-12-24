@@ -1,9 +1,14 @@
+import { isStockUrl } from './stockPhotos'
+
 // Pure helpers behind ItemHero (components/items/ItemHero.jsx).
 //
 // safeImageUrl(value) -> the URL when it is an absolute http(s) URL, else null.
 // heroImageOf(item)   -> the item's REAL image ({url, alt, attribution,
 //                        license, pageUrl, source}) when its URL is a safe
-//                        http(s) URL, else null.
+//                        http(s) URL, else null. `fallbackUrl` (the same photo
+//                        elsewhere) and `depicts` (what a photo that is not of
+//                        the item itself shows) only when the backend sent them.
+//                        A stock library's (watermarked) picture is no image.
 //
 // ItemHero shows ONLY a real photo (with its credit) or nothing: there is no
 // generated illustration / initials fallback. Real images come from the
@@ -25,6 +30,11 @@ export function safeImageUrl(value) {
   }
 }
 
+const usable = (value) => {
+  const url = safeImageUrl(value)
+  return url && !isStockUrl(url) ? url : null
+}
+
 const cleanText = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null)
 
 /**
@@ -35,8 +45,10 @@ export function heroImageOf(item) {
   if (!item || typeof item !== 'object') return null
   const img = item.image
   if (img && typeof img === 'object') {
-    const url = safeImageUrl(img.url)
-    if (url) {
+    const url = usable(img.url)
+    if (url && !isStockUrl(img.page_url)) {
+      const fallbackUrl = usable(img.fallback_url)
+      const depicts = cleanText(img.depicts)
       return {
         url,
         alt: cleanText(img.alt),
@@ -44,10 +56,12 @@ export function heroImageOf(item) {
         license: cleanText(img.license),
         pageUrl: safeImageUrl(img.page_url),
         source: cleanText(img.source),
+        ...(fallbackUrl && fallbackUrl !== url ? { fallbackUrl } : {}),
+        ...(depicts ? { depicts } : {}),
       }
     }
   }
-  const legacy = safeImageUrl(typeof img === 'string' ? img : item.image_url)
+  const legacy = usable(typeof img === 'string' ? img : item.image_url)
   return legacy
     ? { url: legacy, alt: null, attribution: null, license: null, pageUrl: null, source: 'provider' }
     : null

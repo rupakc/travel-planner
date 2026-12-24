@@ -4,6 +4,18 @@ Changes since the project started on 2026-05-17. From 2026-08-30 on, every chang
 
 ---
 
+## 2026-12-24: a photo on every card, never a watermarked one
+
+- Every hotel, activity, place and event card gets a photo. A quick pass (the item's page, Wikipedia, Wikimedia Commons) shows with the section; a second one searches the web for the rest, looks at each candidate with the AI model, and widens the search (local names, venues, main sights) when the obvious one finds nothing.
+- When no photo of the item exists, the card shows a photo of its area, labelled "Illustrative photo" with what it shows. A hotel never gets another hotel's photo.
+- Stock-library pictures are never used, also not from saved plans: they are refused by site and caption, and every page or search photo is checked for a watermark.
+- A photo that doesn't load is replaced, first by the search engine's copy and then by another photo (`POST /api/item-images`). Filtered hotel and activity results have photos too.
+- Names in any script and names made of common words are matched; found photos are kept across deploys.
+
+Reference: [Configuration](Configuration.md), [API Reference](API-Reference.md#post-apiitem-images).
+
+---
+
 ## 2026-12-24: request limits and plan invitations
 
 - Being invited to co-edit a plan now asks first: the invitation shows on Trips and in the My Plan drawer, and the plan is shared once it is accepted. Existing collaborators keep their access.

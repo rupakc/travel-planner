@@ -26,6 +26,7 @@ github-sa-key.json
 # SQLite / data
 backend/data/
 *.db
+*.sqlite
 *.db-shm
 *.db-wal
 

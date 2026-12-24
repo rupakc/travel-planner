@@ -3,6 +3,7 @@ from fastapi import APIRouter
 from ...agents.activities_agent import ActivitiesAgent
 from ...core.config import settings
 from ...schemas.request import ActivityFilteredSearchRequest, TravelSearchRequest
+from ...services import item_images
 from ...services.verification import attach_verification
 
 router = APIRouter()
@@ -33,5 +34,9 @@ async def get_activities_filtered(request: ActivityFilteredSearchRequest):
     result = await agent.run(request, filters=filters if filters else None)
     if not result.get("error"):
         result = await agent.enrich(result)
+        # The answer replaces the whole section: its photos must come with it
+        result = await item_images.attach_images(
+            "activities", result, request, budget_s=item_images.ROUTE_BUDGET_S
+        )
     # Final (non-pending) label so the chip survives the section replacement
     return attach_verification("activities", result, request)

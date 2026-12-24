@@ -19,60 +19,64 @@ that has a real image gets::
         "attribution": str | None,          # e.g. "Jane Doe / Wikimedia Commons"
         "license": str | None,              # e.g. "CC BY-SA 4.0" (wikimedia)
         "page_url": str | None,             # page the image came from / licence page
+        # only when they apply:
+        "fallback_url": str,                # same photo elsewhere, if "url" fails
+        "depicts": str,                     # not the item itself: what it shows
     }
 
-No image found → the ``image`` key is ABSENT (clients then draw their labelled
-illustration). It never raises, never fetches more than ``MAX_ITEMS`` items, and
-finishes within ``SECTION_BUDGET_S`` (items still being looked up then simply get
-no image). Call it from background enrichment, never before first paint.
+The work comes in two passes, so nothing waits for the slow part:
 
-Sources, in order (first that yields a valid image wins):
+* ``quick_images`` — the sources that name the item themselves: the data, the
+  item's own page, Wikipedia and Wikimedia Commons (and earlier finds);
+* ``complete_images`` — for every item still without an image: web image search,
+  every candidate looked at by the model, the search widened by the model when
+  the obvious query finds nothing, and in the end a photo of the area.
+
+``attach_images`` runs both. They never raise, and stop at their time budget.
+An item goes without an image only when no source could be reached.
+
+A photo that does not show the item itself says so: ``image["depicts"]`` names
+what it does show ("Alfama, Lisbon"), the attribution starts with it (so clients
+that don't know the field still label it), and clients mark it "Illustrative
+photo". Hotels never get another hotel's photo, only one of the area.
+
+No watermarks: stock libraries are refused by site or caption (``image_rules``),
+Commons files by category, and every page or search photo is looked at before it
+is used (``image_review``). When the model can't be asked, only a photo from the
+listing's own site or a known travel platform whose caption names the item is
+used; everything else falls through to the licensed photos.
+
+Sources, in order:
 
 1. ``provider`` / ``serp`` — an image already in the data: a C5 ``image`` dict
-   set by our own code, or a SerpAPI thumbnail (``serpapi_thumbnail``,
-   ``thumbnail``, ``images[]``) on a Google/SerpAPI image host. Agent (LLM)
-   output must not carry image keys: call ``strip_model_images`` right after an
-   agent's ``execute`` (as with ``strip_link_verified``), so a model can never
-   invent a photo.
+   set by our own code, or a SerpAPI thumbnail on a Google/SerpAPI image host.
+   Agent (LLM) output must not carry image keys: call ``strip_model_images``
+   right after an agent's ``execute``, so a model can never invent a photo.
 2. ``og`` — the item's own page (hotel/activity ``booking_url``, place
    ``info_url``, event ``url``) fetched through the SSRF-safe
-   ``link_fetch.fetch_url``; ``og:image`` / ``twitter:image`` / ``image_src``,
-   resolved against the final URL. Only when the page title names the item (or
-   the link was already verified by title), never for search/landing pages.
+   ``link_fetch.fetch_url``; ``og:image`` / ``twitter:image`` / ``image_src``.
+   Only when the page title names the item (or the link was already verified by
+   title), never for search/landing pages, and only if the image loads.
 3. ``wikimedia`` — the English Wikipedia page image of the article whose title
-   names the item and whose text mentions the destination, with licence and
-   author from the Commons file's ``extmetadata`` (non-free or unlicensed files
-   are rejected). For ``places_to_see`` Wikimedia is tried before ``og``:
-   landmark sites' share images are often logos, Commons photos are not.
-4. ``search`` — a real web image search, used only when 1–3 found nothing. This
-   is the source that actually covers ordinary hotels, activities and events
-   (which rarely have a crawlable own page or a Wikipedia article). Two image
-   providers are tried in order, and the first acceptable hit wins:
-     (a) **DuckDuckGo Images** (``ddgs``) — no API key, same reachability as the
-         link-enrichment text search, so it works in production out of the box;
-     (b) **SerpAPI Google Images** (``engine=google_images``, the same
-         ``SERPAPI_KEY`` the flight/price code uses) — only when a key is set.
-   A result is kept when its image URL is a safe https photo (``acceptable_image_url``)
-   AND one of: the host is a *reputable* source or the listing's own domain, or
-   the result's title names the item (``name_matches``) — so a generic search
-   never attaches an unrelated picture. The page link becomes ``page_url`` and
-   the source site the ``attribution``. For ``places_to_see`` the Wikipedia REST
-   ``page/summary`` endpoint is also tried (via the SSRF-safe fetcher,
-   host-restricted to ``*.wikipedia.org`` / ``*.wikimedia.org``), whose
-   ``originalimage`` / ``thumbnail`` is kept when it is a Wikimedia upload and
-   the article names the item and mentions the destination. A ``search`` image
-   is a real, attributed photo whose licence we cannot always state (``license``
-   is then ``None``); it never replaces a licensed Wikimedia or the listing's
-   own ``og`` image.
+   names the item and whose text mentions the destination, or a Commons file
+   whose title does; with licence and author (non-free or unlicensed files are
+   rejected). For ``places_to_see`` this comes before ``og``.
+4. ``search`` — web image search: DuckDuckGo (``ddgs``, keyless, with Bing behind
+   it), then SerpAPI Google Images when a key is set. ``fallback_url`` is the
+   search engine's own copy, for a site that refuses to show its picture
+   elsewhere. For ``places_to_see`` also the Wikipedia REST ``page/summary``.
+5. The area — licensed Commons photos of the destination, a different one per
+   item while they last.
 
 Rejected: non-https URLs, IP-literal / local hosts, credentials or odd ports,
 svg/ico/gif/bmp, logo/icon/sprite/pixel/placeholder-like file names, declared
-sizes under ``MIN_DIMENSION`` px, and any og image shared by two different
-items of a section (a site-wide default, not a photo of the item).
+sizes under ``MIN_DIMENSION`` px, stock libraries, and any og image shared by two
+different items of a section (a site-wide default, not a photo of the item).
 
 Privacy: requests carry no user data (no cookies, no account, no query beyond
-the item's public name and destination). Caching: lookups that completed are
-cached in memory for 24 h (negative results too); transient failures are not.
+the item's public name and destination). Caching: finds are kept in memory and in
+``image_cache`` (survives restarts); "nothing on the quick sources" for 24 h in
+memory; transient failures are not cached.
 """
 
 from __future__ import annotations
@@ -81,18 +85,22 @@ import asyncio
 import ipaddress
 import json
 import logging
+import random
 import re
 import unicodedata
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from typing import Any
-from urllib.parse import parse_qsl, quote, urljoin, urlsplit
+from urllib.parse import parse_qsl, quote, unquote, urljoin, urlsplit
 
 import httpx
 from bs4 import BeautifulSoup
 from cachetools import TTLCache
 
 from ..core.config import settings
-from . import link_fetch, serp_flights
+from . import image_cache, image_review, link_fetch, serp_flights
+from .image_review import Candidate, Expansion, Photo, Unreachable, Unusable, Verdict
+from .image_rules import is_stock_text, is_stock_url
 from .name_match import distinctive_words, match_score, min_matches, words
 
 logger = logging.getLogger(__name__)
@@ -100,21 +108,36 @@ logger = logging.getLogger(__name__)
 IMAGE_SECTIONS = ("hotels", "activities", "places_to_see", "events")
 SOURCES = ("og", "wikimedia", "provider", "serp", "search")
 
-SECTION_BUDGET_S = 12.0
+SECTION_BUDGET_S = 12.0  # quick_images
+OG_REVIEW_S = 8.0  # … and then looking at the pages' own images
+COMPLETE_BUDGET_S = 50.0  # complete_images: runs behind the shown section
+ROUTE_BUDGET_S = 25.0  # … when someone waits for the answer
+AREA_RESERVE_S = 8.0  # of it, kept for the last resort
 PAGE_TIMEOUT_S = 7.0
 WIKI_TIMEOUT_S = 5.0
-SEARCH_TIMEOUT_S = 6.0
-MAX_ITEMS = 24
+# ddgs asks a second engine when the first fails, 5 s each: a shorter limit
+# would cut the second one off
+SEARCH_TIMEOUT_S = 11.0
+SEARCH_RETRIES = 1
+DDG_MAX_FAILURES = 4  # in a row, then no more calls for DDG_PAUSE_S
+DDG_PAUSE_S = 60.0
+MAX_ITEMS = 40
 PAGE_CONCURRENCY = 4
-WIKI_CONCURRENCY = 2  # Wikimedia etiquette: keep parallel requests low
-SEARCH_CONCURRENCY = 3  # image search: keep parallel calls (and quota) low
-DDG_IMAGE_RESULTS = 12  # DuckDuckGo images asked for per item
+WIKI_CONCURRENCY = 3  # Wikimedia etiquette: keep parallel requests low
+SEARCH_CONCURRENCY = 4  # process-wide: search engines throttle bursts
+PHOTO_CONCURRENCY = 6  # process-wide: each holds a download in memory
+CANDIDATES = 3  # pictures looked at per item and round
+DDG_IMAGE_RESULTS = 25  # images asked for per query
 MIN_DIMENSION = 200
 MAX_URL_LEN = 2048
 CACHE_TTL_S = 24 * 3600
+STORE_EXACT_S = 30 * 24 * 3600  # a photo of the item itself
+STORE_SIMILAR_S = 3 * 24 * 3600  # an illustrative one: look again soon
+STORE_AREA_S = 14 * 24 * 3600
 _HEAD_CHARS = 300_000  # og/twitter tags live in <head>: never parse 2 MB bodies
 
 WIKI_API = "https://en.wikipedia.org/w/api.php"
+COMMONS_API = "https://commons.wikimedia.org/w/api.php"
 _WIKI_IMAGE_HOSTS = ("upload.wikimedia.org",)
 _SERP_IMAGE_HOSTS = (
     "serpapi.com",
@@ -175,6 +198,13 @@ ImageSearcher = Callable[[str], Awaitable[list[dict]]]
 _image_search: ImageSearcher | None = None
 _ddg_image_search: ImageSearcher | None = None
 _rest_fetcher: PageFetcher | None = None
+# … and the pictures themselves and the model's part (image_review)
+_photo_loader: Callable[[str], Awaitable[Photo]] | None = None
+_load_check: Callable[[str], Awaitable[bool]] | None = None
+_reviewer: Callable[[list[Candidate]], Awaitable[dict[int, Verdict]]] | None = None
+_expander: Callable[[str, list[dict], str], Awaitable[dict[int, Expansion]]] | None = (
+    None
+)
 
 _cache: TTLCache = TTLCache(maxsize=4096, ttl=CACHE_TTL_S)
 _NONE = object()  # cached "looked, found nothing"
@@ -234,11 +264,33 @@ def _city_names(item: dict, dests: list[str]) -> list[str]:
     """City-level names for this item: its own ``city`` first, else every
     destination; "Kyoto, Japan" → "Kyoto"."""
     raw = [item.get("city")] if _str(item.get("city")) else dests
-    return [
-        n
-        for n in dict.fromkeys(_str(r).split(",")[0].strip() for r in raw)
-        if n and _str(n)
-    ]
+    return [n for n in dict.fromkeys(_city_name(_str(r)) for r in raw) if n]
+
+
+def _city_name(place: str) -> str:
+    """ "BCN — Barcelona, Spain" → "Barcelona"."""
+    name = place.split(",")[0]
+    return re.sub(r"^\s*[A-Z]{3}\s*[—–:-]\s*", "", name).strip()
+
+
+def _compact(text: str) -> str:
+    """Letters and digits of any script, without case, accents or spaces."""
+    norm = unicodedata.normalize("NFKD", text or "").casefold()
+    return "".join(c for c in norm if c.isalnum())
+
+
+def _same_phrase(name: str, title: str, exclude: list[str]) -> bool:
+    """The whole name stands in the title. Covers what the word rules can't:
+    names in other scripts ("浅草寺"), and names made of common words ("Food
+    Market Walking Tour"), which also need the destination in the title."""
+    phrase = _compact(name)
+    if not phrase or phrase not in _compact(title):
+        return False
+    if not phrase.isascii():
+        return len(phrase) >= 2 and phrase not in {_compact(e) for e in exclude}
+    return len(phrase) >= 10 and any(
+        _compact(e) and _compact(e) in _compact(title) for e in exclude
+    )
 
 
 def name_matches(name: str, title: str, exclude: list[str]) -> bool:
@@ -246,6 +298,8 @@ def name_matches(name: str, title: str, exclude: list[str]) -> bool:
     the title (``name_match`` rules), or the title's own distinctive words are
     all in the name (Wikipedia's "Sensō-ji" for "Senso-ji Temple"). Destination
     words never count on their own."""
+    if _same_phrase(name, title, exclude):
+        return True
     name_f, title_f = _fold(name), _fold(title)
     excl = [_fold(e) for e in exclude]
     name_words = distinctive_words(name_f, excl)
@@ -271,26 +325,12 @@ def _mentions_place(text: str, cities: list[str]) -> bool:
 # ── Image URL checks ─────────────────────────────────────────────────────────
 
 _BAD_EXT = (".svg", ".svgz", ".ico", ".gif", ".bmp", ".cur")
-_BAD_TOKENS = (
-    "logo",
-    "favicon",
-    "sprite",
-    "placeholder",
-    "pixel",
-    "spacer",
-    "blank",
-    "noimage",
-    "no-image",
-    "no_image",
-    "default-image",
-    "default_image",
-    "avatar",
-    "icon",
-    "badge",
-    "tracking",
-    "1x1",
-    "transparent",
-    "apple-touch",
+# File names that say "not a photo". Short ones only as whole words, or a
+# perfectly good "iconic-view.jpg" or "blankenberge.jpg" would go with them.
+_BAD_NAME = re.compile(
+    r"(?<!cata)logo|favicon|sprite|placeholder|spacer|no[-_]?image|"
+    r"default[-_]image|apple-touch|"
+    r"(?<![a-z])(pixel|blank|avatar|icon|badge|tracking|1x1|transparent)s?(?![a-z])"
 )
 
 
@@ -341,11 +381,13 @@ def acceptable_image_url(url: Any, width: Any = None, height: Any = None) -> str
         pass
     if host == "localhost" or host.endswith((".local", ".internal", ".localhost")):
         return None
+    if is_stock_url(url):
+        return None  # watermarked previews
     path = parts.path.lower()
     if path.endswith(_BAD_EXT):
         return None
     filename = path.rsplit("/", 1)[-1]
-    if any(tok in filename for tok in _BAD_TOKENS) or any(
+    if _BAD_NAME.search(filename) or any(
         f"/{tok}" in path for tok in ("logo", "logos/", "icons/", "favicon")
     ):
         return None
@@ -369,8 +411,13 @@ def _image(
     attribution: str | None = None,
     license: str | None = None,  # noqa: A002 — the C5 field name
     page_url: str | None = None,
+    fallback_url: str | None = None,
+    depicts: str | None = None,
 ) -> dict:
-    return {
+    if depicts:
+        alt = depicts
+        attribution = " · ".join(filter(None, (depicts, attribution)))
+    img = {
         "url": url,
         "source": source,
         "alt": alt[:200],
@@ -380,6 +427,11 @@ def _image(
         if isinstance(page_url, str) and page_url.startswith(("https://", "http://"))
         else None,
     }
+    if fallback_url and fallback_url != url:
+        img["fallback_url"] = fallback_url
+    if depicts:
+        img["depicts"] = depicts
+    return img
 
 
 # ── 1. Images already in the data ────────────────────────────────────────────
@@ -389,7 +441,9 @@ def _existing_image(item: dict, alt: str) -> dict | None:
     img = item.get("image")
     if isinstance(img, dict) and img.get("source") in SOURCES:
         url = acceptable_image_url(img.get("url"))
-        if url:
+        if url and not is_stock_url(img.get("page_url")):
+            if _str(img.get("depicts")):
+                return None  # an illustrative one: look for the item's own
             return _image(
                 url,
                 img["source"],
@@ -397,6 +451,7 @@ def _existing_image(item: dict, alt: str) -> dict | None:
                 attribution=_str(img.get("attribution")) or None,
                 license=_str(img.get("license")) or None,
                 page_url=img.get("page_url"),
+                fallback_url=acceptable_image_url(img.get("fallback_url")),
             )
     candidates: list[Any] = [item.get("serpapi_thumbnail"), item.get("thumbnail")]
     images = item.get("images")
@@ -502,6 +557,17 @@ def extract_og_image(html: str, base_url: str) -> dict | None:
     }
 
 
+def _https(url: Any) -> Any:
+    """Clients only show https; nearly every site serves its pictures there."""
+    if isinstance(url, str) and url.startswith("http://"):
+        return "https://" + url[len("http://") :]
+    return url
+
+
+async def _loads(url: str) -> bool:
+    return await (_load_check or image_review.loads)(url)
+
+
 async def _default_fetch(url: str) -> link_fetch.FetchedPage:
     return await link_fetch.fetch_url(url)
 
@@ -529,8 +595,8 @@ async def _og_image(
     verified_link = item.get("link_verified") is True and final_path not in ("", "/")
     if not (titled or verified_link):
         return None
-    img = acceptable_image_url(meta["url"], meta["width"], meta["height"])
-    if not img:
+    img = acceptable_image_url(_https(meta["url"]), meta["width"], meta["height"])
+    if not img or is_stock_text(meta["site_name"]) or not await _loads(img):
         return None
     site = meta["site_name"] or (urlsplit(page.final_url).hostname or "").removeprefix(
         "www."
@@ -552,7 +618,7 @@ def _wiki_semaphore() -> asyncio.Semaphore:
     return _wiki_sem[1]
 
 
-async def _wiki_get(params: dict) -> dict:
+async def _wiki_get(params: dict, api: str = WIKI_API) -> dict:
     query = {"format": "json", "formatversion": "2", **params}
     async with _wiki_semaphore():
         try:
@@ -563,7 +629,7 @@ async def _wiki_get(params: dict) -> dict:
                 follow_redirects=False,
                 trust_env=True,
             ) as client:
-                resp = await client.get(WIKI_API, params=query)
+                resp = await client.get(api, params=query)
         except httpx.HTTPError as exc:
             raise _Transient(type(exc).__name__) from exc
     if resp.status_code != 200:
@@ -584,6 +650,104 @@ def _commons_meta(info: dict) -> dict:
     return {
         k: (v.get("value") if isinstance(v, dict) else None) for k, v in meta.items()
     }
+
+
+def _commons_licence(info: dict) -> tuple[str, str] | None:
+    """(licence, attribution) of a file we may show: free, with a stated
+    licence, and not filed under the watermarked images."""
+    meta = _commons_meta(info)
+    if _str(str(meta.get("NonFree") or "")).lower() in ("true", "1", "yes"):
+        return None
+    if "watermark" in _str(meta.get("Categories")).lower():
+        return None
+    licence = _strip_html(meta.get("LicenseShortName"), 80)
+    if not licence:
+        return None  # never show a file whose licence we can't state
+    artist = _strip_html(meta.get("Artist")) or _strip_html(meta.get("Credit"))
+    return licence, f"{artist} / Wikimedia Commons" if artist else "Wikimedia Commons"
+
+
+_NOT_A_VIEW = re.compile(
+    r"\b(maps?|plans?|coat of arms|logos?|flags?|diagrams?|charts?|posters?|"
+    r"drawings?|paintings?|engravings?|documents?|stamps?|signatures?|"
+    r"book|portraits?|locator)\b",
+    re.I,
+)
+
+
+async def _commons_photos(query: str, limit: int = 12) -> list[dict]:
+    """Licensed Commons photos for ``query``:
+    ``{title, url, attribution, license, page_url}``, best match first."""
+    body = await _wiki_get(
+        {
+            "action": "query",
+            "generator": "search",
+            "gsrsearch": f"{query[:200]} filetype:bitmap",
+            "gsrnamespace": "6",
+            "gsrlimit": str(limit),
+            "prop": "imageinfo",
+            "iiprop": "url|size|mime|extmetadata",
+            "iiurlwidth": "960",
+            "iiextmetadatafilter": "LicenseShortName|Artist|Credit|NonFree|Categories",
+        },
+        COMMONS_API,
+    )
+    pages = (body.get("query") or {}).get("pages")
+    pages = [p for p in pages if isinstance(p, dict)] if isinstance(pages, list) else []
+    pages.sort(key=lambda p: p["index"] if isinstance(p.get("index"), int) else 99)
+    out = []
+    for page in pages:
+        infos = page.get("imageinfo")
+        info = infos[0] if isinstance(infos, list) and infos else None
+        if not isinstance(info, dict) or info.get("mime") != "image/jpeg":
+            continue
+        width, height = _int(info.get("width")) or 0, _int(info.get("height")) or 0
+        if min(width, height) < 400 or not 0.7 <= width / height <= 2.6:
+            continue
+        title = re.sub(r"^File:|\.\w+$", "", _str(page.get("title")))
+        cats = _str(_commons_meta(info).get("Categories")).replace("|", ". ")
+        if _NOT_A_VIEW.search(title) or _NOT_A_VIEW.search(cats):
+            continue
+        licensed = _commons_licence(info)
+        url = acceptable_image_url(info.get("thumburl") or info.get("url"))
+        if not licensed or not url:
+            continue
+        if not _host_in((urlsplit(url).hostname or "").lower(), _WIKI_IMAGE_HOSTS):
+            continue
+        out.append(
+            {
+                "title": title,
+                "url": url,
+                "license": licensed[0],
+                "attribution": licensed[1],
+                "page_url": _str(info.get("descriptionurl")) or None,
+            }
+        )
+    return out
+
+
+def _from_commons(photo: dict, alt: str, depicts: str | None = None) -> dict:
+    return _image(
+        photo["url"],
+        "wikimedia",
+        alt,
+        attribution=photo["attribution"],
+        license=photo["license"],
+        page_url=photo["page_url"],
+        depicts=depicts,
+    )
+
+
+async def _commons_image_by_name(alt: str, cities: list[str]) -> dict | None:
+    """A Commons photo whose title names the item (and the place, when we know
+    one: there are many Grand Hotels)."""
+    for photo in await _commons_photos(f"{alt} {cities[0]}" if cities else alt):
+        title = photo["title"].replace("_", " ")
+        if name_matches(alt, title, cities) and (
+            _mentions_place(title, cities) or len(distinctive_words(_fold(alt))) > 1
+        ):
+            return _from_commons(photo, alt)
+    return None
 
 
 async def _wiki_image(item: dict, alt: str, cities: list[str]) -> dict | None:
@@ -641,7 +805,7 @@ async def _commons_image(file_name: str, page: dict, alt: str) -> dict | None:
             "iiprop": "url|extmetadata",
             "iiurlwidth": "960",
             "iiextmetadatafilter": "LicenseShortName|Artist|Credit|NonFree"
-            "|AttributionRequired|UsageTerms",
+            "|AttributionRequired|UsageTerms|Categories",
         }
     )
     files = (info_body.get("query") or {}).get("pages")
@@ -652,14 +816,10 @@ async def _commons_image(file_name: str, page: dict, alt: str) -> dict | None:
             info = infos[0]
     if not info:
         return None
-    meta = _commons_meta(info)
-    if _str(str(meta.get("NonFree") or "")).lower() in ("true", "1", "yes"):
+    licensed = _commons_licence(info)
+    if not licensed:
         return None
-    licence = _strip_html(meta.get("LicenseShortName"), 80)
-    if not licence:
-        return None  # never show a file whose licence we can't state
-    artist = _strip_html(meta.get("Artist")) or _strip_html(meta.get("Credit"))
-    attribution = f"{artist} / Wikimedia Commons" if artist else "Wikimedia Commons"
+    licence, attribution = licensed
     thumb = page.get("thumbnail") if isinstance(page.get("thumbnail"), dict) else {}
     for raw in (info.get("thumburl"), thumb.get("source"), info.get("url")):
         url = acceptable_image_url(raw, None, None)
@@ -678,6 +838,10 @@ async def _commons_image(file_name: str, page: dict, alt: str) -> dict | None:
 # ── 4. Web image search (SerpAPI Google Images + Wikipedia REST) ─────────────
 
 
+_ddg_failures = 0
+_ddg_paused_until = 0.0
+
+
 async def _ddg_images(query: str) -> list[dict]:
     """Real image results from DuckDuckGo for ``query`` (no API key).
 
@@ -689,15 +853,35 @@ async def _ddg_images(query: str) -> list[dict]:
 
     def _run() -> list[dict]:
         from ddgs import DDGS
+        from ddgs.exceptions import DDGSException
 
-        return list(
-            DDGS().images(query, safesearch="on", max_results=DDG_IMAGE_RESULTS)
-        )
+        try:
+            return DDGS(timeout=5).images(
+                query, safesearch="on", max_results=DDG_IMAGE_RESULTS
+            )
+        except DDGSException as exc:
+            if "No results found" in str(exc):
+                return []
+            raise
 
-    try:
-        raw = await asyncio.wait_for(asyncio.to_thread(_run), SEARCH_TIMEOUT_S)
-    except (TimeoutError, Exception) as exc:  # noqa: BLE001 — treat all as transient
-        raise _Transient(type(exc).__name__) from exc
+    global _ddg_failures, _ddg_paused_until
+    now = asyncio.get_running_loop().time
+    for attempt in range(SEARCH_RETRIES + 1):
+        if now() < _ddg_paused_until:
+            raise _Transient("paused")
+        try:
+            raw = await asyncio.wait_for(asyncio.to_thread(_run), SEARCH_TIMEOUT_S)
+            _ddg_failures = 0
+            break
+        except Exception as exc:  # noqa: BLE001 — throttled, timed out, changed page
+            _ddg_failures += 1
+            if _ddg_failures >= DDG_MAX_FAILURES:
+                # Asking on would only prolong the throttling, and the waits
+                # would use up the time the other sources need
+                _ddg_failures, _ddg_paused_until = 0, now() + DDG_PAUSE_S
+            if attempt == SEARCH_RETRIES:
+                raise _Transient(type(exc).__name__) from exc
+            await asyncio.sleep(1 + random.random())  # noqa: S311
     out: list[dict] = []
     for r in raw or []:
         if not isinstance(r, dict):
@@ -751,80 +935,107 @@ async def _serp_google_images(query: str) -> list[dict]:
     return results if isinstance(results, list) else []
 
 
-def _search_image_url(entry: dict) -> str | None:
-    for key in ("original", "image", "original_image", "source"):
-        url = acceptable_image_url(
-            entry.get(key), entry.get("original_width"), entry.get("original_height")
-        )
-        if url:
-            return url
-    return None
+@dataclass
+class _Found:
+    """A search hit that may be shown, before anyone looked at it."""
+
+    url: str
+    thumb: str | None
+    page_url: str | None
+    site: str
+    caption: str
+    titled: bool  # the caption or an address names the item
+    known: bool  # the listing's own site or a known travel platform
+    commons: dict | None = None
+    stands_for: str = ""  # found as the place that stands for the item
+    photo: Photo | None = None
+
+    @property
+    def rank(self) -> tuple:
+        return (not self.titled, not self.known, self.commons is None)
 
 
-def _pick_search_image(
-    results: Any, alt: str, cities: list[str], item_domain: str
-) -> dict | None:
-    """First acceptable image from a provider's ``images_results``: a safe photo
-    whose host is reputable or the listing's own, or whose title names the item
-    (so a generic search never attaches an unrelated picture)."""
-    if not isinstance(results, list):
+def _path_words(url: str) -> str:
+    """ "/hotel/pt/lumen-lisbon.html" → "hotel pt lumen lisbon html"."""
+    return re.sub(r"[\W_]+", " ", unquote(urlsplit(url).path)) if url else ""
+
+
+def _found(entry: Any, alt: str, cities: list[str], item_domain: str) -> _Found | None:
+    if not isinstance(entry, dict):
         return None
-    for entry in results[:20]:
-        if not isinstance(entry, dict):
-            continue
-        img_url = _search_image_url(entry)
-        if not img_url:
-            continue
-        page_link = _str(entry.get("link")) or _str(entry.get("source_url"))
-        page_host = (urlsplit(page_link).hostname or "").lower() if page_link else ""
-        img_host = (urlsplit(img_url).hostname or "").lower()
-        hosts = [h for h in (page_host, img_host) if h]
-        reputable = any(_host_in(h, _REPUTABLE_IMAGE_HOSTS) for h in hosts)
-        own = bool(item_domain) and any(_base_domain(h) == item_domain for h in hosts)
-        title = _str(entry.get("title"))
-        titled = bool(title) and name_matches(alt, title, cities)
-        if not (reputable or own or titled):
-            continue
-        site = _str(entry.get("source")) or (page_host or img_host).removeprefix("www.")
-        page_url = page_link if page_link.startswith(("https://", "http://")) else None
-        return _image(
-            img_url, "search", alt, attribution=site or None, page_url=page_url
+    url = None
+    for key in ("original", "image", "original_image"):
+        url = url or acceptable_image_url(
+            _https(entry.get(key)),
+            entry.get("original_width"),
+            entry.get("original_height"),
         )
-    return None
-
-
-async def _search_image(
-    item: dict,
-    alt: str,
-    cities: list[str],
-    item_url: str | None,
-    sem: asyncio.Semaphore,
-) -> dict | None:
-    """Real web image search for ordinary listings: DuckDuckGo first (keyless),
-    then SerpAPI Google Images (only with a key); the first acceptable hit wins,
-    kept as a ``search`` image with its page link + attribution."""
-    query = f"{alt} {cities[0]}".strip() if cities else alt
-    if not query:
+    page = _str(entry.get("link")) or _str(entry.get("source_url"))
+    caption, site = _str(entry.get("title")), _str(entry.get("source"))
+    if not url or is_stock_url(page) or is_stock_text(caption, site):
         return None
-    item_domain = _base_domain(urlsplit(item_url).hostname or "") if item_url else ""
+    page_host = (urlsplit(page).hostname or "").lower() if page else ""
+    img_host = (urlsplit(url).hostname or "").lower()
+    hosts = [h for h in (page_host, img_host) if h]
+    return _Found(
+        url=url,
+        thumb=acceptable_image_url(_https(entry.get("thumbnail"))),
+        page_url=page if page.startswith(("https://", "http://")) else None,
+        site=(site or page_host or img_host).removeprefix("www."),
+        caption=caption,
+        titled=any(
+            name_matches(alt, text, cities)
+            for text in (caption, _path_words(page), _path_words(url))
+            if text
+        ),
+        known=any(_host_in(h, _REPUTABLE_IMAGE_HOSTS) for h in hosts)
+        or (bool(item_domain) and any(_base_domain(h) == item_domain for h in hosts)),
+    )
+
+
+async def _web_search(
+    query: str, alt: str, cities: list[str], item_domain: str
+) -> list[_Found]:
+    """What the image search engines have for ``query``, best first: DuckDuckGo
+    (keyless), then SerpAPI Google Images (only with a key) when it had nothing.
+    Raises _Transient when no engine could be asked."""
     providers: list[ImageSearcher] = [
         _ddg_image_search or _ddg_images,
         _image_search or _serp_google_images,
     ]
     transient: _Transient | None = None
-    async with sem:
+    async with _shared_semaphore("search", SEARCH_CONCURRENCY):
         for provider in providers:
             try:
                 results = await provider(query[:200])
-            except _Transient as exc:  # one provider flaked; still try the next
+            except _Transient as exc:  # one engine flaked; still try the next
                 transient = exc
                 continue
-            pick = _pick_search_image(results, alt, cities, item_domain)
-            if pick:
-                return pick
+            found = [
+                f
+                for f in (
+                    _found(e, alt, cities, item_domain)
+                    for e in (results if isinstance(results, list) else [])[:40]
+                )
+                if f
+            ]
+            if found:
+                return sorted(found, key=lambda f: f.rank)
     if transient is not None:
-        raise transient  # all providers that ran flaked → retry, don't cache
-    return None
+        raise transient
+    return []
+
+
+_shared: dict[str, tuple[asyncio.AbstractEventLoop, asyncio.Semaphore]] = {}
+
+
+def _shared_semaphore(name: str, limit: int) -> asyncio.Semaphore:
+    """One process-wide semaphore per name (and event loop): all sections of
+    all searches together stay within ``limit``."""
+    loop = asyncio.get_running_loop()
+    if name not in _shared or _shared[name][0] is not loop:
+        _shared[name] = (loop, asyncio.Semaphore(limit))
+    return _shared[name][1]
 
 
 async def _default_rest_fetch(url: str) -> link_fetch.FetchedPage:
@@ -884,7 +1095,7 @@ async def _wiki_rest_image(item: dict, alt: str, cities: list[str]) -> dict | No
     return None
 
 
-# ── Per item, per section ────────────────────────────────────────────────────
+# ── First pass: sources that name the item themselves ────────────────────────
 
 
 def _item_url(section: str, item: dict) -> str | None:
@@ -895,43 +1106,70 @@ def _item_url(section: str, item: dict) -> str | None:
     return None
 
 
+def _cache_key(section: str, item: dict, cities: list[str]) -> str:
+    name = unicodedata.normalize("NFKC", _str(item.get("name"))).casefold()
+    place = [c.casefold() for c in cities]
+    return json.dumps([section, name, place], ensure_ascii=False)
+
+
+def _known(key: str) -> str | None:
+    """The address already kept in memory for an item."""
+    hit = _cache.get(key)
+    return hit.get("url") if isinstance(hit, dict) else None
+
+
+async def _cached(key: str) -> dict | None:
+    hit = _cache.get(key)
+    if hit is None:
+        hit = await asyncio.to_thread(image_cache.get, key)
+        if isinstance(hit, dict):
+            _cache[key] = hit
+    if not isinstance(hit, dict) or not acceptable_image_url(hit.get("url")):
+        return None
+    return dict(hit)
+
+
+async def _remember(key: str, img: dict) -> None:
+    _cache[key] = dict(img)
+    ttl = STORE_SIMILAR_S if img.get("depicts") else STORE_EXACT_S
+    await asyncio.to_thread(image_cache.put, key, img, ttl)
+
+
 async def _lookup(
     section: str,
     item: dict,
     dests: list[str],
     page_sem: asyncio.Semaphore,
-    search_sem: asyncio.Semaphore,
+    avoid: frozenset[str],
 ) -> dict | None:
     alt = _str(item.get("name"))
     existing = _existing_image(item, alt)
-    if existing:
+    if existing and existing["url"] not in avoid:
         return existing
     cities = _city_names(item, dests)
     url = _item_url(section, item)
-    key = (section, _fold(alt).lower(), tuple(c.lower() for c in cities), url or "")
-    cached = _cache.get(key)
-    if cached is not None:
-        return None if cached is _NONE else dict(cached)
+    key = _cache_key(section, item, cities)
+    cached = await _cached(key)
+    if cached and not cached.get("depicts") and cached["url"] not in avoid:
+        return {**cached, "alt": alt[:200]}
+    looked = ("looked", key, url or "")
+    if looked in _cache:
+        return None
 
     exclude = list(dict.fromkeys([*cities, *dests]))
-    steps: list[Callable[[], Awaitable[dict | None]]] = []
     og = (
         (lambda: _og_image(item, url, alt, exclude, page_sem))
         if url and is_item_page(url)
         else None
     )
     wiki = lambda: _wiki_image(item, alt, cities)  # noqa: E731
-    # Real web image search is a LAST resort, after the licensed / own-page
-    # sources above have each had their turn and found nothing.
-    search = lambda: _search_image(item, alt, cities, url, search_sem)  # noqa: E731
-    if section == "places_to_see":
-        rest = lambda: _wiki_rest_image(item, alt, cities)  # noqa: E731
-        steps = [wiki, og, search, rest]
-    else:
-        steps = [og, wiki, search]
+    rest = lambda: _wiki_rest_image(item, alt, cities)  # noqa: E731
+    commons = lambda: _commons_image_by_name(alt, cities)  # noqa: E731
+    steps: list[Callable[[], Awaitable[dict | None]] | None] = (
+        [wiki, og, rest, commons] if section == "places_to_see" else [og, wiki, commons]
+    )
 
     transient = False
-    result: dict | None = None
     for step in steps:
         if step is None:
             continue
@@ -941,11 +1179,11 @@ async def _lookup(
             transient = True
             logger.info("item_images: %s lookup deferred (%s)", section, exc)
             continue
-        if result:
-            break
-    if result or not transient:
-        _cache[key] = dict(result) if result else _NONE
-    return result
+        if result and result["url"] not in avoid:
+            return result
+    if not transient:
+        _cache[looked] = True
+    return None
 
 
 def _drop_shared_og(images: dict[int, dict], names: dict[int, str]) -> None:
@@ -960,83 +1198,544 @@ def _drop_shared_og(images: dict[int, dict], names: dict[int, str]) -> None:
         del images[idx]
 
 
-async def attach_images(section: str, data: dict, request: Any = None) -> dict:
-    """See the module docstring. Never raises; returns ``data`` itself when
-    there is nothing to do."""
+async def _drop_marked_og(
+    section: str, images: dict[int, dict], names: dict[int, str], place: str
+) -> set[int]:
+    """Look at the pages' own images too: some are logos or carry a watermark.
+    One nobody could look at stays, as the listing's own picture, but isn't kept
+    for later searches. Returns those that passed."""
+    idxs = [i for i, img in images.items() if img.get("source") == "og"]
+    photos = await _load_photos([images[i]["url"] for i in idxs])
+    looked = [
+        (
+            i,
+            Candidate(
+                section,
+                names[i],
+                place,
+                names[i],
+                _str(images[i]["attribution"]),
+                p,
+                True,
+            ),
+        )
+        for i, p in zip(idxs, photos, strict=True)
+        if isinstance(p, Photo)
+    ]
+    verdicts = await _review([c for _, c in looked])
+    for n, (i, _) in enumerate(looked):
+        if n in verdicts and not verdicts[n].clean:
+            del images[i]
+    return {i for n, (i, _) in enumerate(looked) if n in verdicts and i in images}
+
+
+# ── Second pass: search, look, widen, and the area ───────────────────────────
+
+
+async def _load_photos(urls: list[str | None]) -> list[Photo | None]:
+    """The pictures, None for one that can't be used or fetched."""
+    sem = _shared_semaphore("photos", PHOTO_CONCURRENCY)
+    loader = _photo_loader or image_review.load_photo
+
+    async def one(url: str | None) -> Photo | None:
+        if not url:
+            return None
+        async with sem:
+            try:
+                return await loader(url)
+            except (Unusable, Unreachable):
+                return None
+
+    return list(await asyncio.gather(*(one(u) for u in urls)))
+
+
+async def _review(candidates: list[Candidate]) -> dict[int, Verdict]:
+    if not candidates:
+        return {}
+    return await (_reviewer or image_review.review)(candidates)
+
+
+@dataclass
+class _Search:
+    """One item on its way to a photo."""
+
+    idx: int
+    item: dict
+    name: str
+    cities: list[str]
+    queries: list[str]
+    scene: str = ""
+    similar: dict | None = None  # clean, but not certainly this very item
+
+
+def _first_queries(name: str, cities: list[str], item: dict) -> list[str]:
+    city = cities[0] if cities else ""
+    first = name if city and _compact(city) in _compact(name) else f"{name} {city}"
+    queries = [first.strip()]
+    venue = _str(item.get("venue"))
+    if venue and _compact(venue) not in _compact(name):
+        queries.append(f"{name} {venue}")
+    return queries
+
+
+async def _candidates(s: _Search, section: str, commons: bool) -> list[_Found]:
+    """The few best hits over the item's queries, with their pictures loaded."""
+    url = _item_url(section, s.item)
+    domain = _base_domain(urlsplit(url).hostname or "") if url else ""
+    if domain in {_base_domain(h) for h in _SEARCH_HOSTS}:
+        domain = ""
+    found: list[_Found] = []
+    for query in s.queries:
+        try:
+            found += await _web_search(query, s.name, s.cities, domain)
+        except _Transient as exc:
+            logger.info("item_images: image search unavailable (%s)", exc)
+        if sum(f.titled for f in found) >= CANDIDATES:
+            break
+    if commons:
+        for query in [q for q in (s.scene, *s.queries[:1]) if q]:
+            try:
+                hits = await _commons_photos(query, 6)
+            except _Transient:
+                continue
+            found += [
+                _Found(
+                    url=h["url"],
+                    thumb=None,
+                    page_url=h["page_url"],
+                    site="Wikimedia Commons",
+                    caption=h["title"],
+                    titled=name_matches(s.name, h["title"], s.cities),
+                    known=True,
+                    commons=h,
+                    stands_for=s.scene
+                    if query == s.scene
+                    and _mentions_place(h["title"], [_city_name(s.scene)])
+                    else "",
+                )
+                for h in hits[:2]
+            ]
+    unique = list({f.url: f for f in reversed(found)}.values())
+    unique.sort(key=lambda f: f.rank)
+    picked: list[_Found] = []
+    # Pictures that don't load make room for the next ones, twice
+    for start in range(0, 3 * CANDIDATES, CANDIDATES):
+        batch = unique[start : start + CANDIDATES]
+        for f, photo in zip(
+            batch, await _load_photos([f.thumb or f.url for f in batch]), strict=True
+        ):
+            if photo is not None:
+                f.photo = photo
+                picked.append(f)
+        if len(picked) >= CANDIDATES or not batch:
+            break
+    return picked[:CANDIDATES]
+
+
+async def _as_image(f: _Found, alt: str, depicts: str | None = None) -> dict | None:
+    """The find as a C5 image, at an address that really serves it."""
+    if f.commons:
+        return _from_commons(f.commons, alt, depicts)
+    url, spare = f.url, f.thumb
+    if not await _loads(url):
+        if not spare:
+            return None
+        url, spare = spare, None  # the search engine's copy
+    return _image(
+        url,
+        "search",
+        alt,
+        attribution=f.site or None,
+        page_url=f.page_url,
+        fallback_url=spare,
+        depicts=depicts,
+    )
+
+
+async def _round(
+    section: str, searches: list[_Search], place: str, used: set[str], commons: bool
+) -> dict[int, dict]:
+    """Search for every item, look at what came back, keep the good ones."""
+    lists = await asyncio.gather(*(_candidates(s, section, commons) for s in searches))
+    flat = [(s, f) for s, found in zip(searches, lists, strict=True) for f in found]
+    verdicts = await _review(
+        [
+            Candidate(
+                section=section,
+                name=s.name,
+                place=", ".join(s.cities) or place,
+                caption=f.caption,
+                site=f.site,
+                photo=f.photo,
+                titled=f.titled,
+                about=_str(s.item.get("description")),
+            )
+            for s, f in flat
+        ]
+    )
+    exact: dict[int, dict] = {}
+    for n, (s, f) in enumerate(flat):
+        if s.idx in exact or f.url in used:
+            continue
+        verdict = verdicts.get(n)
+        if verdict is None:  # nobody looked: only what is safe unseen
+            if not (f.titled and f.known):
+                continue
+        elif not verdict.clean:
+            continue
+        elif not verdict.same:
+            # Labelled with what it is: the place, or the source's own caption.
+            # Never another hotel or sight in place of this one.
+            label = f.stands_for or (
+                f.caption[:80]
+                if verdict.kind and section in ("activities", "events")
+                else ""
+            )
+            if label and s.similar is None:
+                s.similar = await _as_image(f, s.name, depicts=label)
+                if s.similar:
+                    used |= {f.url, s.similar["url"]}
+            continue
+        img = await _as_image(f, s.name)
+        if img:
+            exact[s.idx] = img
+            used |= {f.url, img["url"]}
+    return exact
+
+
+async def _area_photos(city: str) -> list[dict]:
+    """Licensed photos of a destination, looked at once and kept."""
+    key = json.dumps(["area", city.casefold()], ensure_ascii=False)
+    kept = _cache.get(key)
+    if kept is None:
+        kept = await asyncio.to_thread(image_cache.get, key)
+    if isinstance(kept, list) and kept:
+        _cache[key] = kept
+        return kept
+    photos: dict[str, dict] = {}
+    for query in (f'"{city}" skyline', f'"{city}" landmark', f'"{city}" street', city):
+        try:
+            for p in await _commons_photos(query, 20):
+                if _mentions_place(p["title"], [city]) or _compact(city) in _compact(
+                    p["title"]
+                ):
+                    photos.setdefault(p["url"], p)
+        except _Transient as exc:
+            logger.info("item_images: area photos deferred (%s)", exc)
+        if len(photos) >= MAX_ITEMS // 2:
+            break
+    listed = list(photos.values())[: MAX_ITEMS // 2]
+    loaded = await _load_photos([p["url"] for p in listed])
+    looked = [(p, img) for p, img in zip(listed, loaded, strict=True) if img]
+    verdicts = await _review(
+        [
+            Candidate("area", city, city, p["title"], "Wikimedia Commons", img, True)
+            for p, img in looked
+        ]
+    )
+    # Licensed files need no second opinion, but take it when there is one
+    good = [
+        p for n, (p, _) in enumerate(looked) if n not in verdicts or verdicts[n].clean
+    ]
+    if not good:
+        good = await _area_from_web(city)
+    if good:
+        _cache[key] = good
+        await asyncio.to_thread(image_cache.put, key, good, STORE_AREA_S)
+    return good
+
+
+async def _area_from_web(city: str) -> list[dict]:
+    """The same from the image search, for a place Commons has nothing on."""
+    s = _Search(0, {"name": city}, city, [city], [f"{city} skyline", f"{city} travel"])
+    found = await _candidates(s, "area", commons=False)
+    verdicts = await _review(
+        [Candidate("area", city, city, f.caption, f.site, f.photo) for f in found]
+    )
+    out = []
+    for n, f in enumerate(found):
+        if n in verdicts and verdicts[n].clean and verdicts[n].same:
+            img = await _as_image(f, city)
+            if img:
+                out.append({**img, "title": f.caption, "source": "search"})
+    return out
+
+
+async def _area_images(places: list[str]) -> dict[str, list[dict]]:
+    out: dict[str, list[dict]] = {}
+    for place in places:
+        out[place] = await _area_photos(place)
+    return out
+
+
+def _area_image(photo: dict, alt: str, place: str) -> dict:
+    if photo.get("source") != "search":
+        return _from_commons(photo, alt, depicts=place)
+    return _image(
+        photo["url"],
+        "search",
+        alt,
+        attribution=photo.get("attribution"),
+        page_url=photo.get("page_url"),
+        fallback_url=photo.get("fallback_url"),
+        depicts=place,
+    )
+
+
+async def _until(deadline: float, coro: Awaitable) -> Any:
+    """The result, or None when it isn't there by ``deadline`` or failed."""
+    left = deadline - asyncio.get_running_loop().time()
+    task = asyncio.ensure_future(coro)
     try:
-        if not getattr(settings, "item_images_enabled", True):
-            return data
-        if section not in IMAGE_SECTIONS or not isinstance(data, dict):
-            return data
-        if data.get("error"):
-            return data
-        results = data.get("results")
-        if not isinstance(results, list) or not results:
+        return await asyncio.wait_for(task, max(left, 0.01))
+    except TimeoutError:
+        logger.info("item_images: time budget reached")
+    except Exception:  # noqa: BLE001 — one failed step must not end the pass
+        logger.warning("item_images: step failed", exc_info=True)
+    return None
+
+
+async def _search_missing(
+    section: str,
+    missing: dict[int, dict],
+    images: dict[int, dict],
+    dests: list[str],
+    budget_s: float,
+    avoid: frozenset[str],
+) -> None:
+    """Fill ``images`` for every item of ``missing``."""
+    deadline = asyncio.get_running_loop().time() + budget_s
+    search_deadline = deadline - AREA_RESERVE_S
+    place = _city_name(dests[0]) if dests else ""
+    used = {img["url"] for img in images.values()} | set(avoid)
+
+    searches: list[_Search] = []
+    for idx, item in missing.items():
+        name, cities = _str(item.get("name")), _city_names(item, dests)
+        s = _Search(idx, item, name, cities, _first_queries(name, cities, item))
+        kept = await _cached(_cache_key(section, item, cities))
+        if kept and kept["url"] not in avoid and kept.get("depicts"):
+            s.similar = kept
+        searches.append(s)
+    # The last resort is prepared alongside, so it is there when time runs out
+    places = list(dict.fromkeys(s.cities[0] if s.cities else place for s in searches))
+    area_task = asyncio.create_task(_area_images([p for p in places if p]))
+
+    try:
+        todo = [s for s in searches if s.similar is None]
+        for widened in (False, True):
+            if not todo:
+                break
+            if widened:
+                asked = await _until(
+                    search_deadline,
+                    (_expander or image_review.expand)(
+                        section, [s.item for s in todo], place
+                    ),
+                )
+                for i, more in (asked or {}).items():
+                    todo[i].queries = more.queries
+                    todo[i].scene = more.scene
+                todo = [s for s in todo if s.queries and (asked or {})]
+            # In groups, so a time limit keeps what is already found
+            rounds = [
+                _until(
+                    search_deadline,
+                    _round(section, todo[i : i + 6], place, used, widened),
+                )
+                for i in range(0, len(todo), 6)
+            ]
+            for got in await asyncio.gather(*rounds):
+                images.update(got or {})
+            todo = [s for s in todo if s.idx not in images and s.similar is None]
+        areas = await _until(deadline, asyncio.shield(area_task)) or {}
+    finally:
+        area_task.cancel()
+
+    for s in searches:
+        fresh = s.idx in images
+        if not fresh and s.similar:
+            images[s.idx], fresh = s.similar, True
+            used.add(s.similar["url"])
+        if fresh:
+            key = _cache_key(section, s.item, s.cities)
+            await _remember(key, images[s.idx])
+    for n, s in enumerate(x for x in searches if x.idx not in images):
+        spot = s.cities[0] if s.cities else place
+        photos = [p for p in areas.get(spot, []) if p["url"] not in avoid]
+        if photos:
+            unused = [p for p in photos if p["url"] not in used]
+            pick = unused[0] if unused else photos[n % len(photos)]
+            used.add(pick["url"])
+            images[s.idx] = _area_image(pick, s.name, spot)
+
+
+# ── Per section ──────────────────────────────────────────────────────────────
+
+
+def _named(results: list) -> dict[int, dict]:
+    named = {
+        i: item
+        for i, item in enumerate(results)
+        if isinstance(item, dict) and _str(item.get("name"))
+    }
+    return dict(list(named.items())[:MAX_ITEMS])
+
+
+def _usable(section: str, data: Any) -> bool:
+    return (
+        bool(getattr(settings, "item_images_enabled", True))
+        and section in IMAGE_SECTIONS
+        and isinstance(data, dict)
+        and not data.get("error")
+        and isinstance(data.get("results"), list)
+        and bool(_named(data["results"]))
+    )
+
+
+def _with_images(data: dict, images: dict[int, dict]) -> dict:
+    """A copy of ``data`` whose named items carry exactly these images."""
+    results = list(data["results"])
+    for idx in _named(results):
+        copy = {k: v for k, v in results[idx].items() if k != "image"}
+        if idx in images:
+            copy["image"] = images[idx]
+        results[idx] = copy
+    return {**data, "results": results}
+
+
+def missing_images(section: str, data: Any) -> bool:
+    """Whether ``complete_images`` has anything to do for this section."""
+    return _usable(section, data) and any(
+        not isinstance(item.get("image"), dict)
+        for item in _named(data["results"]).values()
+    )
+
+
+async def quick_images(
+    section: str,
+    data: dict,
+    request: Any = None,
+    *,
+    avoid: frozenset[str] = frozenset(),
+) -> dict:
+    """The first pass (see the module docstring). Never raises; returns ``data``
+    itself when there is nothing to do."""
+    try:
+        if not _usable(section, data):
             return data
         dests = _destinations(request)
+        named = _named(data["results"])
         page_sem = asyncio.Semaphore(PAGE_CONCURRENCY)
-        search_sem = asyncio.Semaphore(SEARCH_CONCURRENCY)
-        tasks: dict[asyncio.Task, int] = {}
-        names: dict[int, str] = {}
-        for idx, item in enumerate(results):
-            if len(tasks) >= MAX_ITEMS:
-                break
-            if not isinstance(item, dict) or not _str(item.get("name")):
-                continue
-            names[idx] = _str(item.get("name"))
-            task = asyncio.create_task(
-                _lookup(section, item, dests, page_sem, search_sem)
-            )
-            tasks[task] = idx
-        if not tasks:
-            return data
-        done, pending = await asyncio.wait(tasks, timeout=SECTION_BUDGET_S)
+        tasks = {
+            asyncio.create_task(_lookup(section, item, dests, page_sem, avoid)): idx
+            for idx, item in named.items()
+        }
+        try:
+            done, pending = await asyncio.wait(tasks, timeout=SECTION_BUDGET_S)
+        except asyncio.CancelledError:
+            for task in tasks:
+                task.cancel()
+            raise
         for task in pending:
             task.cancel()
         if pending:
             await asyncio.gather(*pending, return_exceptions=True)
-            logger.info(
-                "item_images: %s budget hit, %d item(s) without image",
-                section,
-                len(pending),
-            )
         images: dict[int, dict] = {}
         for task in done:
-            if task.cancelled() or task.exception() is not None:
-                if not task.cancelled():
-                    logger.warning(
-                        "item_images: %s lookup failed: %r", section, task.exception()
-                    )
+            if task.cancelled():
                 continue
-            img = task.result()
-            if img:
-                images[tasks[task]] = img
+            if task.exception() is not None:
+                logger.warning(
+                    "item_images: %s lookup failed: %r", section, task.exception()
+                )
+                continue
+            if task.result():
+                images[tasks[task]] = task.result()
+        names = {i: _str(item.get("name")) for i, item in named.items()}
         _drop_shared_og(images, names)
-        new_results = []
-        for idx, item in enumerate(results):
-            if isinstance(item, dict) and idx in names:
-                copy = dict(item)
-                if idx in images:
-                    copy["image"] = images[idx]
-                else:
-                    copy.pop("image", None)
-                new_results.append(copy)
-            else:
-                new_results.append(item)
-        out = dict(data)
-        out["results"] = new_results
+        place = _city_name(dests[0]) if dests else ""
+        fresh = {
+            i: img
+            for i, img in images.items()
+            if (_known(_cache_key(section, named[i], _city_names(named[i], dests))))
+            != img["url"]
+        }
+        kept = dict(fresh)
+        passed = await _until(
+            asyncio.get_running_loop().time() + OG_REVIEW_S,
+            _drop_marked_og(section, kept, names, place),
+        )
+        for i, img in fresh.items():
+            if i not in kept:
+                del images[i]
+            elif img["source"] == "wikimedia" or i in (passed or ()):
+                key = _cache_key(section, named[i], _city_names(named[i], dests))
+                await _remember(key, img)
         logger.info(
-            "item_images: %s %d/%d item(s) with image",
+            "item_images: %s %d/%d item(s) with image, first pass",
             section,
             len(images),
-            len(names),
+            len(named),
         )
-        return out
+        return _with_images(data, images)
     except Exception:  # noqa: BLE001 — enrichment must never break a section
         logger.exception("item_images: %s failed; section unchanged", section)
         return data
 
 
+async def complete_images(
+    section: str,
+    data: dict,
+    request: Any = None,
+    *,
+    avoid: frozenset[str] = frozenset(),
+    budget_s: float = COMPLETE_BUDGET_S,
+) -> dict:
+    """The second pass: an image for every item that has none yet. Never raises;
+    returns ``data`` itself when nothing was found or needed."""
+    try:
+        if not missing_images(section, data):
+            return data
+        named = _named(data["results"])
+        images = {
+            i: item["image"]
+            for i, item in named.items()
+            if isinstance(item.get("image"), dict)
+        }
+        missing = {i: item for i, item in named.items() if i not in images}
+        had = len(images)
+        await _search_missing(
+            section, missing, images, _destinations(request), budget_s, avoid
+        )
+        logger.log(
+            logging.INFO if len(images) == len(named) else logging.WARNING,
+            "item_images: %s %d/%d item(s) with image, %d illustrative",
+            section,
+            len(images),
+            len(named),
+            sum("depicts" in img for img in images.values()),
+        )
+        return _with_images(data, images) if len(images) > had else data
+    except Exception:  # noqa: BLE001 — enrichment must never break a section
+        logger.exception("item_images: %s failed; section unchanged", section)
+        return data
+
+
+async def attach_images(
+    section: str,
+    data: dict,
+    request: Any = None,
+    *,
+    avoid: frozenset[str] = frozenset(),
+    budget_s: float = COMPLETE_BUDGET_S,
+) -> dict:
+    """Both passes, for callers that answer once."""
+    data = await quick_images(section, data, request, avoid=avoid)
+    return await complete_images(section, data, request, avoid=avoid, budget_s=budget_s)
+
+
 def clear_cache() -> None:
     """Forget cached lookups (tests, admin)."""
     _cache.clear()
+    image_cache.clear()

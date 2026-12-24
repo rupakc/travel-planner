@@ -153,6 +153,7 @@ class Settings(BaseSettings):
     rate_limit_compare: int = 30  # /compare/destination
     rate_limit_discover: int = 10  # /discover
     rate_limit_light_ai: int = 60  # single-agent routes, /stress-test, /*/filtered
+    rate_limit_images: int = 40  # /item-images (photos for cards without one)
     rate_limit_import: int = 20  # /import/extract (plan from a link)
     rate_limit_share_public: int = 120  # public share page, JSON and card (per IP)
     rate_limit_share_manage: int = 30  # /shares create, list, revoke (per user)

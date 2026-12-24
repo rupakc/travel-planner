@@ -33,6 +33,7 @@ import WalkingToursSection, { WalkingTourPlanRow } from '../components/WalkingTo
 import PlaceFactsSection, { hasPlaceFacts, SelectedFact } from '../components/PlaceFactsSection'
 import ItemDetailModal from '../components/ItemDetailModal'
 import ItemHero from '../components/items/ItemHero'
+import ItemPhotoProvider from '../components/items/ItemPhotoProvider'
 import SectionFooter from '../components/SectionFooter'
 import { useAirportCities } from '../hooks/useAirportCities'
 import { mergeSlots, removeSlotsByKey } from '../utils/itineraryPlan'
@@ -4792,6 +4793,7 @@ export default function ResultsPage() {
 
   return (
     <ActivityTripContext.Provider value={activityTrip}>
+    <ItemPhotoProvider token={token} ready={isDone}>
     <div className="min-h-screen bg-gray-50">
       {/* Sticky header: top bar + badges */}
       <div className="sticky top-14 z-30">
@@ -4964,6 +4966,7 @@ export default function ResultsPage() {
         searchData={searchData}
       />
     </div>
+    </ItemPhotoProvider>
     </ActivityTripContext.Provider>
   )
 }

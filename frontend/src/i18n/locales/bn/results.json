@@ -597,6 +597,7 @@
   },
   "itemHero": {
     "credit": "ছবি: {{credit}}",
+    "illustrative": "প্রতীকী ছবি: {{credit}}",
     "photoAlt": "ছবি"
   },
   "detail": {
