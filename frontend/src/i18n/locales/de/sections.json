@@ -47,6 +47,27 @@
         "titleMaybe": "Die Reise könnte mehr kosten als dein Budget",
         "detail": "Selbst die günstigsten Optionen kosten etwa {{total}} für die ganze Gruppe; dein Budget ist {{limit}}."
       }
+    },
+    "review": {
+      "progress": {
+        "start": "Deine Reiseroute wird auf Risiken geprüft …",
+        "revising_one": "Prüfrunde {{round}} von höchstens {{max}}: {{count}} hohes Risiko wird behoben",
+        "revising_other": "Prüfrunde {{round}} von höchstens {{max}}: {{count}} hohe Risiken werden behoben",
+        "checking": "Prüfrunde {{round}} von höchstens {{max}}: Der überarbeitete Plan wird geprüft",
+        "fallback": "Letzter Schritt der Prüfung: direkte Korrektur, dann wird der Plan noch einmal geprüft"
+      },
+      "open_one": "{{count}} Problem ist noch offen: Unsere Prüfung konnte es im Plan nicht beheben. Es steht unten an erster Stelle.",
+      "open_other": "{{count}} Probleme sind noch offen: Unsere Prüfung konnte sie im Plan nicht beheben. Sie stehen unten an erster Stelle.",
+      "openNote": "Unsere Prüfung konnte das nicht beheben. Wähle es aus und plane neu, oder ändere diesen Teil des Plans selbst und prüfe erneut.",
+      "advisoryTitle": "Das kannst nur du klären",
+      "advisoryBlurb": "Keine Änderung am Tagesplan behebt das, deshalb hat unsere Prüfung den Plan so gelassen. Bitte kümmere dich darum, bevor du buchst.",
+      "advisoryDo": "Was zu tun ist:",
+      "planClear": "Am Plan selbst ist nichts mehr zu beheben.",
+      "fix": {
+        "moved": "„{{activity}}“ von Tag {{from}} auf Tag {{to}} verschoben.",
+        "swapped": "„{{activity}}“ (Tag {{from}}) mit „{{other}}“ (Tag {{to}}) getauscht.",
+        "removed": "„{{activity}}“ von Tag {{from}} entfernt."
+      }
     }
   },
   "clientItinerary": {

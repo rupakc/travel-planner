@@ -67,6 +67,20 @@ class Settings(BaseSettings):
     # re-plan met its carbon targets (services/carbon_targets.py). No model,
     # no network. Off = neither is sent.
     trip_ledgers_enabled: bool = True
+    # The adversarial review of the itinerary (services/itinerary_optimization
+    # .py): the plan is audited, revised and audited again until no high
+    # finding the itinerary can fix is left. At most this many revision
+    # rounds (0 = audit only, never revise); a clean first audit costs one
+    # model call whatever the value.
+    itinerary_max_revisions: int = 5
+    # Wall-clock budget of the whole review, in seconds; no new round starts
+    # with less than 8 s of it left. The search stream stays open for it
+    # (keepalives every sse_keepalive_seconds).
+    itinerary_review_budget_s: float = 300.0
+    # After the last round, try the rule-based fixes (move or drop the slot
+    # the auditor named) for plan faults the model did not fix, then audit
+    # once more.
+    itinerary_fallback_fixes_enabled: bool = True
     # Background passes after each search section (never block first paint):
     # real hero images (item page og:image, licensed Wikimedia photos —
     # services/item_images.py) and independent multi-verifier checks

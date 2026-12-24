@@ -42,6 +42,25 @@
         "titleMaybe": "这趟行程可能超出你的预算",
         "detail": "即使选最便宜的方案，全体也约需 {{total}}；你的预算是 {{limit}}。"
       }
+    },
+    "review": {
+      "progress": {
+        "start": "正在检查行程中的风险…",
+        "revising_other": "第 {{round}} 轮审查（最多 {{max}} 轮）：正在修复 {{count}} 个高风险",
+        "checking": "第 {{round}} 轮审查（最多 {{max}} 轮）：正在检查修改后的行程",
+        "fallback": "审查的最后一步：直接修正后再检查一次行程"
+      },
+      "open_other": "仍有 {{count}} 个问题未解决：我们的审查无法在行程中修复。它们列在下方最前面。",
+      "openNote": "我们的审查未能修复这一项。选中它并重新规划，或自行修改行程的这一部分后重新检查。",
+      "advisoryTitle": "这些只能由您来处理",
+      "advisoryBlurb": "调整每日行程无法解决这些问题，因此我们的审查没有改动行程。请在预订前处理。",
+      "advisoryDo": "该怎么做：",
+      "planClear": "行程本身已没有需要修复的地方。",
+      "fix": {
+        "moved": "已将“{{activity}}”从第 {{from}} 天移到第 {{to}} 天。",
+        "swapped": "已将“{{activity}}”（第 {{from}} 天）与“{{other}}”（第 {{to}} 天）对调。",
+        "removed": "已将“{{activity}}”从第 {{from}} 天移除。"
+      }
     }
   },
   "clientItinerary": {
