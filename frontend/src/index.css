@@ -32,18 +32,33 @@
   }
 }
 
-/* On phones the journey shell shows a fixed bottom tab bar (BottomTabs sets
-   body[data-bottom-tabs]). Lift the right-side floating buttons above it so
-   they aren't hidden behind the bar. Desktop (>=640px) has no visible bar, so
-   the offset is scoped to phones; the bar is ~56px tall plus the home-indicator
-   safe area. */
-@media (max-width: 639px) {
-  body[data-bottom-tabs] [data-tid="page.my-plan"] {
-    bottom: calc(4.75rem + env(safe-area-inset-bottom));
+/* Floating buttons (Feedback, My Plan, Trip co-pilot): the only place their
+   height is set. They share one level, .fab-level, so they always line up; when
+   My Plan holds the right corner the co-pilot takes .fab-level-raised, one step
+   up. Move the level by changing the variables here, never with a bottom-* class
+   or a rule for one button: that is how the buttons drifted apart before. */
+:root {
+  --fab-bottom: 5rem;
+  --fab-step: 4rem;
+}
+/* Phones with the journey's tab bar (BottomTabs sets body[data-bottom-tabs]):
+   clear the bar (~57px) plus the home-indicator safe area it is padded by. */
+body[data-bottom-tabs] {
+  --fab-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+}
+@media (min-width: 640px) {
+  :root,
+  body[data-bottom-tabs] {
+    --fab-bottom: 1.5rem;
+    --fab-step: 4.5rem;
   }
-  body[data-bottom-tabs] [data-tid="page.copilot-open"] {
-    bottom: calc(8.75rem + env(safe-area-inset-bottom));
-  }
+}
+
+@layer components {
+  .fab-level { bottom: var(--fab-bottom); }
+  .fab-level-raised { bottom: calc(var(--fab-bottom) + var(--fab-step)); }
+  /* A panel opened from a button on .fab-level: button height (2.5rem) + 1rem gap. */
+  .fab-panel { bottom: calc(var(--fab-bottom) + 3.5rem); }
 }
 
 @layer utilities {
