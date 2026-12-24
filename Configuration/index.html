@@ -2986,11 +2986,26 @@
 <tr>
 <td><code>RATE_LIMIT_ACCOUNT</code></td>
 <td><code>30</code></td>
-<td>Account writes: profile, settings, onboarding, avatar, delete</td>
+<td>Account writes: profile, settings, onboarding, avatar, password change, delete. Wrong passwords given to the last two also count as failed logins.</td>
+</tr>
+<tr>
+<td><code>RATE_LIMIT_COLLABORATE</code></td>
+<td><code>20</code></td>
+<td>Invitations to co-edit a plan, per user</td>
+</tr>
+<tr>
+<td><code>RATE_LIMIT_WATCH_MATCH</code></td>
+<td><code>240</code></td>
+<td><code>/api/fare-watches/match</code> and <code>/api/price-watches/match</code>, per user</td>
+</tr>
+<tr>
+<td><code>RATE_LIMIT_HEALTH</code></td>
+<td><code>30</code></td>
+<td><code>/health/agents</code> per caller</td>
 </tr>
 </tbody>
 </table>
-<p>Counters live in process memory: they reset on restart and are not shared between processes or instances, so a multi-instance deployment would need a shared store. Anonymous callers are keyed by the connecting address; behind a reverse proxy all anonymous traffic shares one key unless the proxy address is replaced (for example with uvicorn <code>--proxy-headers</code>).</p>
+<p>Counters live in process memory (at most 50,000 keys, the least recently used go first): they reset on restart and are not shared between processes or instances, so a multi-instance deployment would need a shared store. Anonymous callers are keyed by the connecting address; behind a reverse proxy all anonymous traffic shares one key unless the proxy address is replaced (for example with uvicorn <code>--proxy-headers</code>).</p>
 <h2 id="production-container-entrypoint">Production (container entrypoint)</h2>
 <p>The image starts with <code>python -m app.entrypoint</code>, which execs uvicorn (one worker, <code>--timeout-graceful-shutdown 5</code>).</p>
 <table>

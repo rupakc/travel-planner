@@ -1657,6 +1657,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#2026-12-24-request-limits-and-plan-invitations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2026-12-24: request limits and plan invitations
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#2026-12-24-verification-design-three-ledgers-docs-only" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1953,6 +1964,16 @@
 
 <h1 id="changelog">Changelog</h1>
 <p>Changes since the project started on 2026-05-17. From 2026-08-30 on, every change went through a pull request; dates are merge dates (UTC). A "(#N)" inside a PR title refers to a backlog item, not a PR.</p>
+<hr />
+<h2 id="2026-12-24-request-limits-and-plan-invitations">2026-12-24: request limits and plan invitations</h2>
+<ul>
+<li>Being invited to co-edit a plan now asks first: the invitation shows on Trips and in the My Plan drawer, and the plan is shared once it is accepted. Existing collaborators keep their access.</li>
+<li>Every request has a size limit that fits its route, and text fields, trip lengths and lists have sensible maximums.</li>
+<li>Saved plans, snapshots and feedback only store values that can be read back; one damaged row no longer affects the rest of a list or an export.</li>
+<li>Airport codes are looked up in local data only.</li>
+<li>Screenshots are checked in a worker thread, and changing a password is rate limited.</li>
+</ul>
+<p>Reference: <a href="../API-Reference/#request-size-limits">API Reference</a>, <a href="../Configuration/">Configuration</a>.</p>
 <hr />
 <h2 id="2026-12-24-verification-design-three-ledgers-docs-only">2026-12-24: verification design, three ledgers (docs only)</h2>
 <ul>

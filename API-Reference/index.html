@@ -1303,6 +1303,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#request-size-limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Request size limits
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#endpoint-index" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2659,12 +2670,69 @@
 <td><code>POST /api/flights</code>, <code>/hotels</code>, <code>/activities</code> and their <code>/filtered</code> variants, <code>/flights/fare-calendar</code>, <code>/visa</code>, <code>/sim</code>, <code>/tips</code>, <code>/getting-around</code>, <code>/forex</code>, <code>/itinerary</code>, <code>/events</code>, <code>/place-facts</code>, <code>/plan-name</code>, <code>/walking-tours</code>, <code>/layover</code>, <code>/stress-test</code>, <code>/nearby</code>, <code>/live-check</code>, <code>/fare-watches</code> (create), <code>/fare-watches/{id}/check</code>, <code>/price-watches</code> (create), <code>/price-watches/{id}/check</code>, <code>PUT /auth/email</code></td>
 <td>60</td>
 </tr>
+<tr>
+<td>collaborate</td>
+<td><code>POST /api/plans/{id}/collaborators</code> (per user)</td>
+<td>20</td>
+</tr>
+<tr>
+<td>watch_match</td>
+<td><code>POST /api/fare-watches/match</code>, <code>POST /api/price-watches/match</code> (per user)</td>
+<td>240</td>
+</tr>
+<tr>
+<td>health</td>
+<td><code>GET /health/agents</code></td>
+<td>30</td>
+</tr>
 </tbody>
 </table>
 <p>Each bucket is counted separately, with one exception: a chat turn that starts a full trip plan (including a refinement that rebuilds the itinerary) also takes one token from the caller's <strong>search</strong> bucket, so searches and chat-planned trips share one budget; over it, the already-open chat stream answers with a friendly <code>delta</code> saying roughly how many minutes to wait, then <code>done</code> (no <code>429</code>, no <code>error</code>). Over the limit the API answers <code>429 Too Many Requests</code> with a <code>Retry-After</code> header (seconds) and:</p>
 <pre><code class="language-json">{&quot;detail&quot;: &quot;Too many requests — please wait 42 seconds and try again.&quot;}
 </code></pre>
 <p>Limits are configurable (see <a href="../Configuration/#rate-limits">Configuration</a>). The counter is in-process, so each backend process counts on its own.</p>
+<h2 id="request-size-limits">Request size limits</h2>
+<p><code>backend/app/core/body_limit.py</code> counts every request body as it arrives and refuses one over its route's limit with <code>413</code> and a string <code>detail</code>, before it is parsed:</p>
+<table>
+<thead>
+<tr>
+<th>Route</th>
+<th>Limit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Everything not listed</td>
+<td>256 KB</td>
+</tr>
+<tr>
+<td><code>/api/import/*</code></td>
+<td>30 MB</td>
+</tr>
+<tr>
+<td><code>/api/account/avatar</code></td>
+<td>2 MB file (<code>avatar_too_large</code>)</td>
+</tr>
+<tr>
+<td><code>/api/chat</code>, <code>/api/plans*</code></td>
+<td>2 MB</td>
+</tr>
+<tr>
+<td><code>/api/trips/{id}/snapshot</code></td>
+<td>1 MB (<code>snapshot_too_large</code>; the stored snapshot has its own limit)</td>
+</tr>
+<tr>
+<td><code>/api/stress-test</code></td>
+<td>1 MB</td>
+</tr>
+<tr>
+<td><code>/api/carbon/*</code></td>
+<td>512 KB</td>
+</tr>
+</tbody>
+</table>
+<p>A body over 256 KB on a route that needs a sign-in is refused with <code>401</code> when there is no valid access token. All large bodies being received share 64 MB; when that is used up, the answer is <code>503</code> with <code>Retry-After: 5</code>.</p>
+<p>Fields have limits too (<code>422</code>): place names 200 characters, 20 stops, trips up to 366 days ending by 2100, passwords 1024 characters, and a new chat message 20,000 characters (older turns are shortened instead). Free-form JSON (saved plans, snapshots, feedback metadata) must be finite numbers, at most 60 levels deep. A <code>422</code> lists <code>{type, loc, msg}</code> per problem and never repeats the submitted value.</p>
 <hr />
 <h2 id="endpoint-index">Endpoint index</h2>
 <table>
@@ -2843,13 +2911,25 @@
 <td>GET, POST</td>
 <td><code>/api/plans/{id}/collaborators</code></td>
 <td>user</td>
-<td>List collaborators (owner or collaborator); invite a user by username to co-edit (owner only; ≤10, <code>editor</code> role)</td>
+<td>List collaborators (owner or collaborator); invite a user by username to co-edit (owner only; ≤10 with pending ones, <code>editor</code> role; <code>collaborate</code> bucket). Each entry has <code>status</code>: <code>accepted</code>, or <code>pending</code> until the person accepts (only the owner sees pending ones). An invitation is answered the same way whether or not the username exists</td>
 </tr>
 <tr>
 <td>DELETE</td>
 <td><code>/api/plans/{id}/collaborators/{username}</code></td>
 <td>user</td>
-<td>Remove a collaborator (owner removes anyone; a collaborator can remove themselves)</td>
+<td>Remove a collaborator or withdraw an invitation (owner removes anyone; a collaborator can remove themselves)</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/api/plan-invites</code></td>
+<td>user</td>
+<td>Invitations waiting for the caller: <code>{invites: [{plan_id, plan_name, invited_by, created_at}]}</code></td>
+</tr>
+<tr>
+<td>POST, DELETE</td>
+<td><code>/api/plan-invites/{plan_id}/accept</code>, <code>/api/plan-invites/{plan_id}</code></td>
+<td>user</td>
+<td>Accept (the plan then appears in <code>GET /api/plans</code>) or decline an invitation; <code>404</code> if there is none. The owner is not told about a decline</td>
 </tr>
 <tr>
 <td>POST</td>
@@ -3571,7 +3651,7 @@
 </tr>
 </tbody>
 </table>
-<p><code>413</code> (string <code>detail</code>) means the request body is over 30 MB. It is refused before it is parsed, whether the size is declared or streamed (chunked). Each image's base64 must be at most 5 MB (<code>image_too_large</code>). The browser shrinks screenshots before uploading them: long edge ≤ 1568 px, WebP or JPEG at quality 0.85.</p>
+<p><code>413</code> (string <code>detail</code>) means the request body is over 30 MB (see <a href="#request-size-limits">Request size limits</a>). It is refused before it is parsed, whether the size is declared or streamed (chunked). Each image's base64 must be at most 5 MB (<code>image_too_large</code>). The browser shrinks screenshots before uploading them: long edge ≤ 1568 px, WebP or JPEG at quality 0.85.</p>
 <p><code>502</code> with <code>code: extract_failed</code> means the extraction agent failed; <code>503</code> with <code>code: ai_limit</code> means the monthly AI spend cap has tripped (<code>ai_billing</code>: billing is disabled for the AI service). Plain FastAPI <code>422</code> validation errors mean the body did not carry exactly one source. Successful previews are cached for 30 minutes, keyed by a hash of the request.</p>
 <h3 id="post-apiimportresolve-place">POST /api/import/resolve-place</h3>
 <p>Places one of the preview's "Couldn't place" spots in a town the traveller types. <strong>Auth:</strong> user. <strong>Bucket:</strong> import.</p>
@@ -4029,7 +4109,7 @@
 <h3 id="get-health">GET /health</h3>
 <p><code>{"status": "ok", "service": "travel-planner-backend", "serpapi_configured": true|false, "fare_watch_available": true|false, "email_alerts_available": true|false, "push_configured": true|false}</code>. No auth. The frontend reads it once per page load: <code>serpapi_configured</code> offers the fare calendar, <code>fare_watch_available</code> (SerpAPI set and <code>FARE_WATCH_ENABLED</code>) offers "Watch fare", <code>email_alerts_available</code> (<code>SMTP_HOST</code> set) offers "Also email me". <code>push_configured</code> (<code>FCM_SERVICE_ACCOUNT_FILE</code> names an existing file) tells the Android app that alerts are pushed, so it can poll less. <code>tripadvisor</code> is <code>{configured, enabled, used, cap, paused}</code> (billable Tripadvisor entities against <code>TRIPADVISOR_BUDGET_CAP</code>) and <code>tripadvisor_budget_ok</code> is false from 80 % of the cap on, for an uptime-check content match (<a href="../Tripadvisor/#budget">Tripadvisor Ratings</a>). <code>travel_impact_model</code> is <code>{configured, enabled, used_today, cap, paused}</code> (flights sent to Google's Travel Impact Model today against <code>TIM_DAILY_CAP</code>; <a href="../Travel-Impact-Model/">Flight Emissions</a>). <code>crawler</code> is <code>{configured, ok}</code>: the crawler read API is configured and answered a cached <code>/v1/stats</code> call (<a href="../Crawler-Data/">Crawler Data</a>). Docker Compose uses this endpoint as the backend healthcheck.</p>
 <h3 id="get-healthagents">GET /health/agents</h3>
-<p>A deep check: one tiny call (15 s timeout, no retries) to the configured provider, cached for 5 minutes. Reports <code>llm</code> (<code>ok</code>, <code>empty-response</code>, <code>spend-cap</code>, <code>billing-disabled</code> or <code>error: &lt;ExceptionType&gt;</code>), <code>llm_provider</code> (<code>gemini</code> or <code>anthropic</code>), <code>llm_provider_reason</code> (how <code>LLM_PROVIDER</code> resolved, e.g. <code>auto: GCP_PROJECT set</code>), <code>serpapi_configured</code> and <code>backup_configured</code>.</p>
+<p>A deep check: one tiny call (15 s timeout, no retries) to the configured provider, cached for 5 minutes and shared by simultaneous requests (<code>health</code> bucket). Reports <code>llm</code> (<code>ok</code>, <code>empty-response</code>, <code>spend-cap</code>, <code>billing-disabled</code> or <code>error: &lt;ExceptionType&gt;</code>), <code>llm_provider</code> (<code>gemini</code> or <code>anthropic</code>), <code>llm_provider_reason</code> (how <code>LLM_PROVIDER</code> resolved, e.g. <code>auto: GCP_PROJECT set</code>; only for a signed-in admin, who also sees the <code>&lt;ExceptionType&gt;</code>; others get <code>error</code>), <code>serpapi_configured</code> and <code>backup_configured</code>.</p>
 
 
 
