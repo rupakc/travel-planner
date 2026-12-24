@@ -42,6 +42,29 @@
         "titleMaybe": "El viaje puede costar más que tu presupuesto",
         "detail": "Incluso las opciones más baratas suman unos {{total}} para todo el grupo; tu presupuesto es {{limit}}."
       }
+    },
+    "review": {
+      "progress": {
+        "start": "Revisando los riesgos de tu itinerario…",
+        "revising_one": "Ronda de revisión {{round}} de un máximo de {{max}}: corrigiendo {{count}} riesgo alto",
+        "revising_many": "Ronda de revisión {{round}} de un máximo de {{max}}: corrigiendo {{count}} riesgos altos",
+        "revising_other": "Ronda de revisión {{round}} de un máximo de {{max}}: corrigiendo {{count}} riesgos altos",
+        "checking": "Ronda de revisión {{round}} de un máximo de {{max}}: comprobando el plan revisado",
+        "fallback": "Último paso de la revisión: aplicando una corrección directa y comprobando el plan una vez más"
+      },
+      "open_one": "{{count}} problema sigue abierto: nuestra revisión no pudo corregirlo en el plan. Aparece primero más abajo.",
+      "open_many": "{{count}} problemas siguen abiertos: nuestra revisión no pudo corregirlos en el plan. Aparecen primero más abajo.",
+      "open_other": "{{count}} problemas siguen abiertos: nuestra revisión no pudo corregirlos en el plan. Aparecen primero más abajo.",
+      "openNote": "Nuestra revisión no pudo corregir este punto. Selecciónalo y replanifica, o cambia tú esta parte del plan y vuelve a comprobarlo.",
+      "advisoryTitle": "Solo tú puedes resolver esto",
+      "advisoryBlurb": "Ningún cambio en el plan diario lo resuelve, así que nuestra revisión dejó el plan como está. Ocúpate de ello antes de reservar.",
+      "advisoryDo": "Qué hacer:",
+      "planClear": "No queda nada por corregir en el plan en sí.",
+      "fix": {
+        "moved": "Se movió «{{activity}}» del día {{from}} al día {{to}}.",
+        "swapped": "Se intercambió «{{activity}}» (día {{from}}) con «{{other}}» (día {{to}}).",
+        "removed": "Se quitó «{{activity}}» del día {{from}}."
+      }
     }
   },
   "clientItinerary": {

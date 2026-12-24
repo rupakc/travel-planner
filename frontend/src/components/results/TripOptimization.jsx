@@ -15,6 +15,15 @@ import { useClientConfig } from '../../hooks/useClientConfig'
 //    already fixed by the itinerary agent and live in `mitigated`; `findings` are
 //    medium/low (plus any high the loop could not fix, `unresolved: true`). The
 //    user can pick findings and re-plan the trip with them (`onReplan`).
+//  - review loop (`resolved` is a boolean; feature-detected, an older backend
+//    sends none of this): the loop revises the plan until no high finding the
+//    plan can fix is left. A high finding in `findings` is then one of two
+//    things, and neither is drawn as a "high risk" card:
+//      · `advisory: true`: nothing in the day plan fixes it (a visa deadline,
+//        a storm season); a calm sentence with what to do, never selectable;
+//      · otherwise an open issue the review could not fix: a plain sentence,
+//        listed first, selectable for a re-plan.
+//    `mitigated[].fix` is a rule-based change, said in the reader's language.
 
 /** Most suggestions one re-plan can carry (request `optimizations` max 12). */
 export const MAX_OPTIMIZATIONS = 12
@@ -46,6 +55,62 @@ const findingDetail = (f) => {
   return detail && detail !== findingTitle(f) ? detail : ''
 }
 
+/** A high finding that no change to the itinerary fixes: only the traveller can act. */
+export const isAdvisory = (f) => f?.severity === 'high' && f?.advisory === true
+
+/** The advisories of a verdict, in the server's order (never dropped, never selectable). */
+export function advisoryFindings(data) {
+  const list = Array.isArray(data?.findings) ? data.findings : []
+  return list
+    .map((f, i) => ({ f: localizeEngineFinding(f), key: str(f?.id) || `advisory-${i}` }))
+    .filter(({ f }) => f && typeof f === 'object' && isAdvisory(f) && findingTitle(f))
+}
+
+/**
+ * What a rule-based fix changed (`mitigated[].fix`), in the reader's language;
+ * the server's own sentence for an unknown code or an older backend.
+ */
+export function mitigatedResolution(m, t) {
+  const fix = m?.fix
+  const known = { moved: 1, swapped: 1, removed: 1 }
+  if (!fix || typeof fix !== 'object' || !known[fix.code] || !str(fix.activity)) return str(m?.resolution)
+  if (fix.from_day == null || (fix.code !== 'removed' && fix.to_day == null)) return str(m?.resolution)
+  if (fix.code === 'swapped' && !str(fix.with_activity)) return str(m?.resolution)
+  return t(`tripOptimization.review.fix.${fix.code}`, {
+    activity: fix.activity, other: fix.with_activity, from: fix.from_day, to: fix.to_day,
+  })
+}
+
+/**
+ * The review loop's progress as one sentence. `progress` is the stream's
+ * `agent_status` event for `stress_test` ({ phase, round, max_rounds, high });
+ * without one (an older backend, or before the first round) a general line.
+ */
+export function reviewProgressText(progress, t) {
+  const round = Number(progress?.round)
+  const max = Number(progress?.max_rounds)
+  const numbered = Number.isFinite(round) && round > 0 && Number.isFinite(max) && max > 0
+  if (progress?.phase === 'fallback') return t('tripOptimization.review.progress.fallback')
+  if (progress?.phase === 'checking' && numbered) return t('tripOptimization.review.progress.checking', { round, max })
+  const high = Number(progress?.high)
+  if (progress?.phase === 'revising' && numbered && Number.isFinite(high) && high > 0) {
+    return t('tripOptimization.review.progress.revising', { round, max, count: high })
+  }
+  return t('tripOptimization.review.progress.start')
+}
+
+/** Shown while the review runs: what it is doing, in plain words (a live region). */
+export function ReviewProgress({ progress = null, className = '' }) {
+  const { t } = useTranslation('sections')
+  return (
+    <p role="status" aria-live="polite" data-tid="optimization.progress"
+      className={`flex items-start gap-2 text-sm text-slate-600 break-words ${className}`}>
+      <Loader2 size={15} className="animate-spin text-gray-400 shrink-0 mt-0.5" aria-hidden="true" />
+      <span className="min-w-0">{reviewProgressText(progress, t)}</span>
+    </p>
+  )
+}
+
 /**
  * Findings the new backend wants the user to see: medium and low, plus any
  * high it could not mitigate (`unresolved: true`). Each gets a stable `key`
@@ -56,6 +121,7 @@ export function optimizableFindings(data) {
   return list
     .map((f, i) => ({ f: localizeEngineFinding(f), key: str(f?.id) || `finding-${i}` }))
     .filter(({ f }) => f && typeof f === 'object' && findingTitle(f))
+    .filter(({ f }) => !isAdvisory(f))
     .filter(({ f }) => f.severity !== 'high' || f.unresolved === true)
     .sort((a, b) => (SEVERITY_RANK[severityOf(a.f)] - SEVERITY_RANK[severityOf(b.f)]))
 }
@@ -167,7 +233,7 @@ function ResolvedPanel({ mitigated, iterations }) {
               <CheckCircle2 size={16} className="text-emerald-600 shrink-0 mt-0.5" aria-hidden="true" />
               <div className="min-w-0">
                 {str(m.title) && <p className="text-sm text-slate-800 break-words"><span className="line-through decoration-emerald-400/70 decoration-1">{m.title}</span></p>}
-                {str(m.resolution) && <p className="text-xs text-emerald-800 mt-0.5 break-words"><span className="font-semibold">{t('tripOptimization.fixedLabel')}</span> {m.resolution}</p>}
+                {mitigatedResolution(m, t) && <p className="text-xs text-emerald-800 mt-0.5 break-words"><span className="font-semibold">{t('tripOptimization.fixedLabel')}</span> {mitigatedResolution(m, t)}</p>}
               </div>
             </li>
           ))}
@@ -180,7 +246,34 @@ function ResolvedPanel({ mitigated, iterations }) {
   )
 }
 
-function SelectableFindings({ entries, selectable, onReplan, onPendingChange }) {
+/**
+ * What only the traveller can act on: sentences, with what to do. No severity
+ * pill, no card per item and nothing to select: a re-plan cannot change these.
+ */
+function AdvisoryNotes({ entries }) {
+  const { t } = useTranslation('sections')
+  if (entries.length === 0) return null
+  return (
+    <section data-tid="optimization.advisories" aria-label={t('tripOptimization.review.advisoryTitle')}
+      className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+      <h4 className="text-sm font-semibold text-slate-800">{t('tripOptimization.review.advisoryTitle')}</h4>
+      <p className="text-xs text-slate-600 mt-0.5">{t('tripOptimization.review.advisoryBlurb')}</p>
+      <ul className="mt-2 space-y-2.5">
+        {entries.map(({ f, key }) => (
+          <li key={key} className="min-w-0">
+            <p className="text-sm text-slate-800 break-words">{findingTitle(f)}</p>
+            {findingDetail(f) && <p className="text-xs text-slate-600 mt-0.5 break-words">{findingDetail(f)}</p>}
+            {str(f.suggestion) && (
+              <p className="text-sm text-slate-800 mt-0.5 break-words"><span className="font-semibold">{t('tripOptimization.review.advisoryDo')}</span> {f.suggestion}</p>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function SelectableFindings({ entries, selectable, onReplan, onPendingChange, reviewed = false }) {
   const { t } = useTranslation('sections')
   const legendId = useId()
   const [picked, setPicked] = useState(() => new Set())
@@ -240,11 +333,19 @@ function SelectableFindings({ entries, selectable, onReplan, onPendingChange }) 
         {items.map(({ f, key }) => {
           const on = picked.has(key)
           const unresolved = f.severity === 'high'
+          // With the review loop an open issue is a plain sentence on a calm
+          // card: no "High" pill and no red. An older backend's keeps its look.
+          const open = unresolved && reviewed
           const tone = on
             ? 'ring-2 ring-teal-400 border-teal-200 bg-teal-50/40'
-            : unresolved ? 'border-red-200 bg-red-50/40' : 'border-gray-100 bg-white'
+            : open ? 'border-amber-200 bg-amber-50/40' : unresolved ? 'border-red-200 bg-red-50/40' : 'border-gray-100 bg-white'
           const card = `block rounded-xl border p-3 shadow-sm transition-colors ${tone}`
-          const head = (
+          const head = open ? (
+            <div className="min-w-0">
+              <p className="text-xs text-slate-700 break-words">{t('tripOptimization.review.openNote')}</p>
+              <div className="flex items-center gap-2 flex-wrap mt-1"><FindingMeta f={f} /></div>
+            </div>
+          ) : (
             <div className="flex items-center gap-2 flex-wrap">
               <SeverityChip f={f} />
               {unresolved && (
@@ -333,6 +434,7 @@ export function StressTestSection({
   const flagOn = typeof replanEnabled === 'boolean' ? replanEnabled : config?.features?.optimization_replan === true
   const optimized = !!data && !data.error && Array.isArray(data.mitigated)
   const entries = useMemo(() => (optimized ? optimizableFindings(data) : []), [optimized, data])
+  const advisoryEntries = useMemo(() => (optimized ? advisoryFindings(data) : []), [optimized, data])
 
   // A rendered section with no data means the stream finished without a
   // stress-test result — say so instead of showing an empty card.
@@ -353,6 +455,10 @@ export function StressTestSection({
   // The rule-based budget check (arithmetic on the server, never the agent's)
   const budgetSentence = budgetCheckSentence(data.budget_check)
   const selectable = optimized && flagOn && typeof onReplan === 'function'
+  // The review loop's own account of how it ended (absent on an older backend)
+  const reviewed = optimized && typeof data.resolved === 'boolean'
+  const openCount = reviewed && data.resolved === false
+    ? entries.filter(({ f }) => f.severity === 'high').length : 0
 
   return (
     <div className="p-4 space-y-4">
@@ -368,6 +474,7 @@ export function StressTestSection({
             )}
           </div>
           {data.summary && <p className="text-sm text-slate-700 mt-1.5">{data.summary}</p>}
+          {openCount > 0 && <p className="text-xs text-slate-700 mt-1.5" data-testid="review-open">{t('tripOptimization.review.open', { count: openCount })}</p>}
           {budgetSentence && <p className="text-xs text-slate-700 mt-1.5" data-testid="budget-check">{budgetSentence}</p>}
           <p className="text-[11px] text-gray-400 mt-1">{t('stress.blurb')}</p>
           {layoutMoved && (rechecked ? (
@@ -393,13 +500,18 @@ export function StressTestSection({
 
       {optimized && <ResolvedPanel mitigated={mitigated} iterations={iterations} />}
 
+      {optimized && <AdvisoryNotes entries={advisoryEntries} />}
+
       {optimized && (entries.length === 0 ? (
         <p className="text-sm text-gray-500 flex items-center gap-1.5">
           <CheckCircle2 size={15} className="text-emerald-600 shrink-0" aria-hidden="true" />
-          {mitigated.length > 0 ? t('tripOptimization.allClear') : t('stress.none')}
+          {/* With an advisory on screen "every high-risk issue is fixed" would not be true */}
+          {advisoryEntries.length > 0
+            ? t('tripOptimization.review.planClear')
+            : mitigated.length > 0 ? t('tripOptimization.allClear') : t('stress.none')}
         </p>
       ) : (
-        <SelectableFindings entries={entries} selectable={selectable} onReplan={onReplan} onPendingChange={onPendingChange} />
+        <SelectableFindings entries={entries} selectable={selectable} onReplan={onReplan} onPendingChange={onPendingChange} reviewed={reviewed} />
       ))}
     </div>
   )

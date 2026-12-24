@@ -75,7 +75,7 @@ import PublishIdeaButton from '../components/social/PublishIdeaButton'
 import { sharingEnabled } from '../utils/share'
 import { useClientConfig, featureOn } from '../hooks/useClientConfig'
 import ItinerarySection from '../components/ItinerarySection'
-import { StressTestSection } from '../components/results/TripOptimization'
+import { StressTestSection, ReviewProgress } from '../components/results/TripOptimization'
 import FromLinkChip, { InspiredBy } from '../components/FromLinkChip'
 import LinkPlanBanner from '../components/LinkPlanBanner'
 import { ensureMustInclude, cityForDay } from '../utils/mustInclude'
@@ -3843,6 +3843,10 @@ export default function ResultsPage() {
   // from the backend only replaces an untouched auto-generated one.
   const planNameAutoRef = useRef(true)
   const [statuses,   setStatuses]   = useState(() => Object.fromEntries(AGENT_ORDER.map(a => [a, 'waiting'])))
+  // What the itinerary review is doing right now (the stream's agent_status
+  // for stress_test: phase, round, max_rounds, high); null before its first
+  // round, after it ends and on an older backend.
+  const [reviewProgress, setReviewProgress] = useState(null)
   const [results,    setResults]    = useState({})
   // Place facts status: null until the (optional) section arrives
   const [factsStatus, setFactsStatus] = useState(null)
@@ -4161,6 +4165,7 @@ export default function ResultsPage() {
 
   const runSearch = (sd, preloadSelections = null) => {
     setStatuses(Object.fromEntries(AGENT_ORDER.map(a => [a, 'waiting'])))
+    setReviewProgress(null)
     setResults({})
     setFactsStatus(null)
     setIsDone(false)
@@ -4280,6 +4285,15 @@ export default function ResultsPage() {
           setPricingData(data)
           return
         }
+        if (type === 'agent_status') {
+          // Only the itinerary review reports its rounds; every other status
+          // event is a plain "searching", which the section states cover.
+          if (data?.agent === 'stress_test' && typeof data.phase === 'string') {
+            setReviewProgress({ phase: data.phase, round: data.round, max_rounds: data.max_rounds, high: data.high })
+          }
+          return
+        }
+        if (type === 'stress_test') setReviewProgress(null)
         // AI paused (monthly spend cap, billing off): one plain banner, not N failures
         if (data?.error_code === 'ai_limit' || data?.error_code === 'ai_billing') setError(data.error)
         if (type === 'facts') {
@@ -4324,6 +4338,7 @@ export default function ResultsPage() {
       }
     const finalize = () => {
         setIsDone(true)
+        setReviewProgress(null)
         setFactsStatus(prev => (prev ? 'done' : prev))
         // If itinerary never arrived, generate client-side fallback so section always renders
         setResults(prev => {
@@ -4358,6 +4373,7 @@ export default function ResultsPage() {
           // simply overwritten as fresh events arrive.
           interrupts += 1
           if (interrupts <= 1) {
+            setReviewProgress(null)
             startStream()
           } else {
             setStreamWarning(t('page.interrupted'))
@@ -4673,6 +4689,7 @@ export default function ResultsPage() {
             {filterErrors[agent] && (
               <p role="alert" className="mx-4 mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">{filterErrors[agent]}</p>
             )}
+            {status === 'loading' && agent === 'stress_test' && <ReviewProgress progress={reviewProgress} className="px-4 pt-4" />}
             {status === 'loading' ? <Skeleton agent={agent} /> : data ? renderers[agent]() : <div className="p-4 text-sm text-gray-500">{t('page.noResults')}</div>}
             <div className="px-4 pb-4">
               <SectionFooter onCollapse={() => toggleSection(agent)} onScrollTop={() => scrollSectionToTop(agent)} tidPrefix={`section.${agent}`} />
@@ -4741,7 +4758,12 @@ export default function ResultsPage() {
           itineraryEdits={selections.itinerary_edits}
           onAddItinerarySlot={(slot) => handleSlotPlan(slot.key, slot)}
           {...itineraryPlanProps}
-          stressTest={results.stress_test ? renderSectionCard('stress_test') : null} />,
+          stressTest={results.stress_test
+            ? renderSectionCard('stress_test')
+            // The review can take several rounds: say what it is doing, where its card will appear
+            : (statuses.stress_test === 'loading' && !isDone
+              ? <ReviewProgress key="review-progress" progress={reviewProgress} className="rounded-xl border border-gray-100 bg-white px-4 py-3 shadow-sm" />
+              : null)} />,
         ...extras,
       ]
     }
