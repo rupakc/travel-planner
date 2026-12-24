@@ -231,7 +231,7 @@ A provider is on only when **all** its credentials are non-empty; otherwise its 
 | `FACEBOOK_EMAIL_TRUSTED` | `false` | Treat Facebook's email as verified. Off by default, so a Facebook email never auto-links to an existing account. |
 | `APPLE_SERVICES_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` | `""` | Sign in with Apple: Services ID, team, key ID and the `.p8` key contents. |
 | `APPLE_NATIVE_CLIENT_IDS` | `[]` | JSON list of iOS bundle IDs accepted by `POST /api/auth/oauth/apple/id-token`. |
-| `OAUTH_MOBILE_REDIRECTS` | `["voyager://auth/callback"]` | Exact-match allow-list of mobile `redirect_uri` values (`<base>/auth/callback` is always allowed). |
+| `OAUTH_MOBILE_REDIRECTS` | `[]` | Development builds only: extra mobile `redirect_uri` values that get the sign-in code directly. Leave it empty in production, because any app can claim an address like `x://`. `<base>/auth/app` and `<base>/auth/callback` are always allowed. |
 
 ### Daily AI quota and game
 

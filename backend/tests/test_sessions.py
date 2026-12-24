@@ -627,3 +627,44 @@ def test_signed_out_sessions_are_kept_until_they_would_expire(client):
     accounts_schema.purge_expired(now)
     assert not sessions_db.access_revoked("a.old.sig")
     assert sessions_db.access_revoked("a.new.other-signature")
+
+
+# ── new phone email ──────────────────────────────────────────────────────────
+
+
+@pytest.fixture
+def mails(monkeypatch):
+    from app.services import account_email
+
+    sent = []
+
+    async def fake(kind, to, **kw):
+        sent.append((kind, to, kw["link"]))
+        return True
+
+    monkeypatch.setattr(account_email, "send_account_email", fake)
+    monkeypatch.setattr(account_email, "email_delivery_available", lambda: True)
+    return sent
+
+
+def test_a_sign_in_on_a_new_phone_is_emailed_once(client, mails):
+    email = f"{_name()}@example.com"
+    u = _user(email=email, email_verified=True)
+    pixel = {"client": "android", "device_name": "Pixel 9"}
+    _login(client, u["username"], **pixel)  # the account's first sign-in
+    _login(client, u["username"], **pixel)
+    _login(client, u["username"])  # a browser
+    assert mails == []
+    _login(client, u["username"], client="android", device_name="Galaxy S26")
+    _login(client, u["username"], client="android", device_name="Galaxy S26")
+    assert [m[:2] for m in mails] == [("new_device", email)]
+    assert mails[0][2].endswith("/forgot-password")
+    _login(client, u["username"], client="android")  # a phone without a name
+    assert len(mails) == 2
+
+
+def test_no_new_phone_email_to_an_unconfirmed_address(client, mails):
+    u = _user(email=f"{_name()}@example.com", email_verified=False)
+    _login(client, u["username"])
+    r = _login(client, u["username"], client="ios", device_name="iPhone")
+    assert r.status_code == 200 and mails == []

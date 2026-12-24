@@ -6,9 +6,18 @@ Layers (design §2.2 + §13 item 9):
   always    per destination IP: ≈ 4 Mbit/s (hashlimit) and ≈ 3 GiB/day
             (ipset byte counter, 24 h element timeout), plus a tc shaper at
             50 Mbit/s on the NIC;
+  each day  a share of what is left of the free 200 GiB (day_allowance): when
+            it is used up, 80/443 close until 00:00 America/Los_Angeles. The
+            shares never add up to more than 200 GiB, so heavy traffic costs
+            the rest of one day, not the rest of the month, and no money;
+  5 GiB     in one day: email, long before that day's share is used;
   150 GiB   email warning, shaper down to 20 Mbit/s;
-  200 GiB   close 80/443 until the billing month resets (00:00
-            America/Los_Angeles) or an operator reopens (``reopen``).
+  200 GiB   close 80/443 until the billing month resets or an operator
+            reopens (``reopen``). Only traffic that closing doesn't stop
+            (image pulls, backups) or ``seed`` gets there.
+
+VOYAGER-GUARD also keeps the containers away from private addresses (other
+machines on the VPC), except the crawler API that app.env names.
 
 Rules live in Docker's DOCKER-USER chain (which the governor owns) and are
 replaced in one iptables-restore transaction, validated first, so a bad rule
@@ -43,6 +52,9 @@ unit-tested in deploy/gcp/tests/test_governor.py.
 from __future__ import annotations
 
 import argparse
+import calendar
+import hashlib
+import ipaddress
 import json
 import logging
 import os
@@ -53,10 +65,12 @@ import sys
 import tempfile
 import time
 import urllib.request
+from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import datetime
 from email.message import EmailMessage
 from pathlib import Path
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 GiB = 1024**3
@@ -65,7 +79,16 @@ CHAIN_EGRESS = "VOYAGER-EGRESS"
 CHAIN_CLOSE = "VOYAGER-CLOSE"
 CHAIN_GUARD = "VOYAGER-GUARD"
 METADATA_IP = "169.254.169.254"
+# Other machines on the VPC, and whatever else is not the public internet
+PRIVATE_NETS = (
+    "10.0.0.0/8",
+    "100.64.0.0/10",
+    "169.254.0.0/16",
+    "172.16.0.0/12",
+    "192.168.0.0/16",
+)
 CONFIG_FILE = Path("/etc/voyager/governor.env")
+APP_ENV = Path("/opt/voyager/app.env")
 IP_FORWARD = Path("/proc/sys/net/ipv4/ip_forward")
 IP_FORWARD_ALERT_EVERY = 24 * 3600  # seconds between ip_forward emails
 METADATA = "http://metadata.google.internal/computeMetadata/v1"
@@ -77,10 +100,35 @@ class StateError(RuntimeError):
     pass
 
 
+def read_env(path: Path) -> dict[str, str]:
+    env = {}
+    if path.is_file():
+        for line in path.read_text().splitlines():
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                k, v = line.split("=", 1)
+                env[k.strip()] = v.strip().strip("\"'")
+    return env
+
+
+def crawler_address(app_env: dict[str, str]) -> tuple[str, int] | None:
+    """The crawler API the app is set up to read (a private IPv4 address)."""
+    if app_env.get("CRAWLER_ENABLED", "").lower() not in ("1", "true", "yes", "on"):
+        return None
+    with suppress(ValueError):
+        url = urlsplit(app_env.get("CRAWLER_API_URL", ""))
+        ip = ipaddress.IPv4Address(url.hostname or "")
+        if any(ip in ipaddress.ip_network(net) for net in PRIVATE_NETS):
+            return str(ip), url.port or (80 if url.scheme == "http" else 443)
+    return None
+
+
 @dataclass
 class Config:
     warn_bytes: int = 150 * GiB
     close_bytes: int = 200 * GiB
+    day_divisor: int = 10  # a day may use a tenth of what is left
+    day_alert_bytes: int = 5 * GiB
     per_ip_daily_bytes: int = 3 * GiB
     per_ip_rate: str = "500kb/s"  # bytes: ≈ 4 Mbit/s
     per_ip_burst: str = "2mb"
@@ -92,23 +140,20 @@ class Config:
     ipset: str = "voyager_perip"
     subnet: str = "172.30.0.0/24"  # compose network
     app_ip: str = "172.30.0.10"  # the only container allowed to reach metadata
+    crawler: tuple[str, int] | None = None  # the one private address allowed
     state_path: Path = Path("/var/lib/voyager/governor/state.json")
     smtp: dict = field(default_factory=dict)
 
     @classmethod
-    def load(cls, path: Path = CONFIG_FILE) -> Config:
-        env = {}
-        if path.is_file():
-            for line in path.read_text().splitlines():
-                line = line.strip()
-                if line and not line.startswith("#") and "=" in line:
-                    k, v = line.split("=", 1)
-                    env[k.strip()] = v.strip().strip('"')
-        cfg = cls()
+    def load(cls, path: Path = CONFIG_FILE, app_env: Path = APP_ENV) -> Config:
+        env = read_env(path)
+        cfg = cls(crawler=crawler_address(read_env(app_env)))
         if "GOVERNOR_WARN_GIB" in env:
             cfg.warn_bytes = int(float(env["GOVERNOR_WARN_GIB"]) * GiB)
         if "GOVERNOR_CLOSE_GIB" in env:
             cfg.close_bytes = int(float(env["GOVERNOR_CLOSE_GIB"]) * GiB)
+        if "GOVERNOR_DAY_ALERT_GIB" in env:
+            cfg.day_alert_bytes = int(float(env["GOVERNOR_DAY_ALERT_GIB"]) * GiB)
         if "GOVERNOR_IFACE" in env:
             cfg.iface = env["GOVERNOR_IFACE"]
         else:
@@ -127,6 +172,16 @@ def month_key(now: float) -> str:
     return datetime.fromtimestamp(now, BILLING_TZ).strftime("%Y-%m")
 
 
+def day_key(now: float) -> str:
+    return datetime.fromtimestamp(now, BILLING_TZ).strftime("%Y-%m-%d")
+
+
+def days_left(day: str) -> int:
+    """Days left in the billing month, the given one included."""
+    year, month, date = map(int, day.split("-"))
+    return calendar.monthrange(year, month)[1] - date + 1
+
+
 def new_state(month: str, raw: int, boot_id: str) -> dict:
     return {
         "month": month,
@@ -136,6 +191,10 @@ def new_state(month: str, raw: int, boot_id: str) -> dict:
         "warned": False,
         "closed": False,
         "close_at": None,
+        "day": None,
+        "day_total": 0,
+        "day_limit": None,  # set by ``reopen``; otherwise day_allowance
+        "day_alerted": False,
         "applied_rate": None,
         "applied_tier": None,
         "updated": None,
@@ -151,43 +210,74 @@ def apply_tick(state: dict, raw: int, boot_id: str, now: float) -> dict:
     month = month_key(now)
     if month != s["month"]:
         s.update(month=month, total=0, warned=False, closed=False, close_at=None)
+    day = day_key(now)
+    if day != s.get("day"):  # also a state file from before the daily limit
+        s.update(day=day, day_total=0, day_limit=None, day_alerted=False, closed=False)
     s["total"] += delta
+    s["day_total"] += delta
     s["last_raw"] = raw
     s["boot_id"] = boot_id
     s["updated"] = now
     return s
 
 
+def day_allowance(state: dict, cfg: Config) -> int | None:
+    """What the web server may send today: a tenth of what was left of the
+    month this morning, or an even share once ten days or fewer are left.
+    However much is used, every day of the month keeps a share."""
+    if not state.get("day"):
+        return None
+    if state.get("day_limit") is not None:
+        return state["day_limit"]
+    close_at = state.get("close_at") or cfg.close_bytes
+    left = max(0, close_at - (state["total"] - state["day_total"]))
+    return left // min(cfg.day_divisor, days_left(state["day"]))
+
+
 @dataclass
 class Decision:
     tier: str  # open | warn | closed
     rate_mbit: int
-    notify: str | None  # None | "warn" | "close"
+    notify: str | None  # None | "unusual" | "warn" | "close_day" | "close"
 
 
 def decide(state: dict, cfg: Config) -> Decision:
     total = state["total"]
-    close_at = state.get("close_at") or cfg.close_bytes
-    if total >= close_at:
-        return Decision("closed", cfg.warn_mbit, None if state["closed"] else "close")
+    if total >= (state.get("close_at") or cfg.close_bytes):
+        kind = "close"
+    elif (limit := day_allowance(state, cfg)) is not None and (
+        state["day_total"] >= limit
+    ):
+        kind = "close_day"
+    else:
+        kind = None
+    if kind:
+        return Decision("closed", cfg.warn_mbit, None if state["closed"] else kind)
+    unusual = None
+    if state.get("day_total", 0) >= cfg.day_alert_bytes and not state["day_alerted"]:
+        unusual = "unusual"
     if total >= cfg.warn_bytes:
-        return Decision("warn", cfg.warn_mbit, None if state["warned"] else "warn")
-    return Decision("open", cfg.base_mbit, None)
+        notify = unusual if state["warned"] else "warn"
+        return Decision("warn", cfg.warn_mbit, notify)
+    return Decision("open", cfg.base_mbit, unusual)
 
 
 def record(state: dict, d: Decision) -> dict:
     s = dict(state)
-    if d.tier in ("warn", "closed"):
+    if d.notify in ("warn", "close"):
         s["warned"] = True
+    if d.notify == "unusual" or d.tier == "closed":
+        s["day_alerted"] = True
     s["closed"] = d.tier == "closed"
     return s
 
 
-def reopen(state: dict, extra_bytes: int) -> dict:
-    """Operator accepts overage (≈ $0.085/GiB): close again after
-    ``extra_bytes`` more this month."""
+def reopen(state: dict, extra_bytes: int, close_bytes: int = 200 * GiB) -> dict:
+    """The operator lets ``extra_bytes`` more through today. Past the free
+    200 GiB that costs ≈ $0.085/GiB."""
     s = dict(state)
-    s["close_at"] = s["total"] + extra_bytes
+    s["close_at"] = max(close_bytes, s["total"] + extra_bytes)
+    s["day_limit"] = s.get("day_total", 0) + extra_bytes
     s["closed"] = False
     return s
 
@@ -217,6 +307,7 @@ def rule_lines(cfg: Config, tier: str) -> list[str]:
         # (iptables allows one -s per rule: RETURN the app, then DROP the rest.)
         f"-A {CHAIN_GUARD} -s {cfg.app_ip}/32 -d {METADATA_IP}/32 -j RETURN",
         f"-A {CHAIN_GUARD} -i {cfg.bridge} -s {cfg.subnet} -d {METADATA_IP}/32 -j DROP",
+        *private_rules(cfg),
         # Per destination IP (the client our web server is sending to):
         # remember it for 24 h (first packet starts the day), count its bytes
         # exactly once (the counting rule), drop above the daily quota (the
@@ -248,6 +339,28 @@ def rule_lines(cfg: Config, tier: str) -> list[str]:
         "-A DOCKER-USER -j RETURN",
     ]
     return lines
+
+
+def private_rules(cfg: Config) -> list[str]:
+    """The containers open connections to the internet, not to other machines
+    on the VPC. Replies are untouched, and so is the containers' own network
+    (it doesn't leave through ``iface``)."""
+    out = f"-A {CHAIN_GUARD} -i {cfg.bridge} -o {cfg.iface}"
+    allow = []
+    if cfg.crawler:
+        ip, port = cfg.crawler
+        allow = [
+            f"-A {CHAIN_GUARD} -s {cfg.app_ip}/32 -d {ip}/32 -p tcp"
+            f" --dport {port} -j RETURN"
+        ]
+    return allow + [
+        f"{out} -d {net} -m conntrack ! --ctstate ESTABLISHED,RELATED -j DROP"
+        for net in PRIVATE_NETS
+    ]
+
+
+def rules_id(cfg: Config, tier: str) -> str:
+    return hashlib.sha256(render_restore(cfg, tier).encode()).hexdigest()[:16]
 
 
 def render_restore(cfg: Config, tier: str) -> str:
@@ -311,6 +424,7 @@ def top_talkers(ipset_save: str, n: int = 10) -> list[tuple[str, int]]:
 
 def status_json(state: dict, cfg: Config) -> str:
     d = decide(state, cfg)
+    today = day_allowance(state, cfg)
     return json.dumps(
         {
             "month": state["month"],
@@ -318,6 +432,8 @@ def status_json(state: dict, cfg: Config) -> str:
             "total_gib": round(state["total"] / GiB, 3),
             "warn_gib": cfg.warn_bytes / GiB,
             "close_gib": (state.get("close_at") or cfg.close_bytes) / GiB,
+            "today_gib": round(state.get("day_total", 0) / GiB, 3),
+            "today_limit_gib": None if today is None else round(today / GiB, 3),
             "rate_mbit": d.rate_mbit,
         }
     )
@@ -508,21 +624,37 @@ def _talkers_text(cfg: Config) -> str:
 def notify(cfg: Config, state: dict, kind: str) -> None:
     talkers = _talkers_text(cfg)
     gib = state["total"] / GiB
-    if kind == "warn":
+    today = state.get("day_total", 0) / GiB
+    limit = (day_allowance(state, cfg) or 0) / GiB
+    used = f"Used today: {today:.1f} of {limit:.1f} GiB; this month: {gib:.1f} GiB. "
+    let_more = (
+        "To open now and let more through today: "
+        "sudo /opt/voyager/governor.py reopen --extra-gib 20 "
+        f"(above {cfg.close_bytes / GiB:.0f} GiB a month it costs $0.085/GiB).\n"
+    )
+    if kind == "unusual":
+        subject = f"[voyager] unusual traffic: {today:.1f} GiB today"
+        body = used + (
+            "The site stays open. If today's share runs out, ports 80/443 close "
+            "until 00:00 America/Los_Angeles.\n"
+        )
+    elif kind == "warn":
         subject = f"[voyager] egress warning: {gib:.1f} GiB this month"
-        body = (
-            f"Month-to-date egress is {gib:.1f} GiB (warning at "
-            f"{cfg.warn_bytes / GiB:.0f}, ports close at "
-            f"{(state.get('close_at') or cfg.close_bytes) / GiB:.0f}). "
-            "The shaper is now at 20 Mbit/s.\n"
+        body = used + (
+            f"The month's warning level is {cfg.warn_bytes / GiB:.0f} GiB. The "
+            f"shaper is now at {cfg.warn_mbit} Mbit/s.\n"
+        )
+    elif kind == "close_day":
+        subject = f"[voyager] ports 80/443 CLOSED until midnight: {today:.1f} GiB today"
+        body = used + (
+            "Today's share is used up, so the site is closed until 00:00 "
+            "America/Los_Angeles and then opens by itself. " + let_more
         )
     else:
         subject = f"[voyager] ports 80/443 CLOSED at {gib:.1f} GiB"
-        body = (
-            f"Month-to-date egress reached {gib:.1f} GiB, so the site is closed "
-            "until 00:00 America/Los_Angeles on the 1st. To reopen and accept "
-            "overage ($0.085/GiB): sudo /opt/voyager/governor.py reopen "
-            "--extra-gib 20\n"
+        body = used + (
+            "The month's free traffic is used up, so the site is closed until "
+            "00:00 America/Los_Angeles on the 1st. " + let_more
         )
     body += f"\nTop destination IPs:\n{talkers}\n"
     log.warning("%s\n%s", subject, body)
@@ -639,12 +771,14 @@ def cmd_tick(cfg: Config) -> None:
     save_state(cfg.state_path, state)  # counted bytes survive any failure below
     d = decide(state, cfg)
     failure = None
-    # Rebuild only on a tier change or when Docker dropped our jumps: a flush
+    # Rebuild only when the rules differ (tier, crawler address, a new version
+    # of this file) or Docker dropped our jumps: a flush
     # would reset every client's rate bucket (hashlimit) each minute
-    if state.get("applied_tier") != d.tier or not rules_in_place(cfg):
+    rules = rules_id(cfg, d.tier)
+    if state.get("applied_rules") != rules or not rules_in_place(cfg):
         try:
             apply_rules(cfg, d.tier)
-            state = dict(state, applied_tier=d.tier)
+            state = dict(state, applied_tier=d.tier, applied_rules=rules)
         except RulesError as exc:
             # Old rules stay in force (atomic restore); shaping and the
             # threshold emails below still run, then the unit fails loudly
@@ -685,9 +819,9 @@ def cmd_apply(cfg: Config) -> None:
     except RulesError as exc:
         save_state(cfg.state_path, rules_alert(cfg, state, str(exc)))
         raise
-    state = apply_rate(
-        cfg, dict(state, applied_rate=None, applied_tier=d.tier), d.rate_mbit
-    )
+    rules = rules_id(cfg, d.tier)
+    state = dict(state, applied_rate=None, applied_tier=d.tier, applied_rules=rules)
+    state = apply_rate(cfg, state, d.rate_mbit)
     save_state(cfg.state_path, state)
     print(status_json(state, cfg))
 
@@ -720,7 +854,7 @@ def main(argv: list[str] | None = None) -> int:
     elif args.cmd in ("reopen", "seed", "close"):
         state = _state_for_now(cfg)
         if args.cmd == "reopen":
-            state = reopen(state, int(args.extra_gib * GiB))
+            state = reopen(state, int(args.extra_gib * GiB), cfg.close_bytes)
         elif args.cmd == "seed":
             state = seed(state, int(args.gib * GiB))
         else:

@@ -101,7 +101,7 @@ Any authenticated route answers `401 {"error_code": "session_revoked"}` when the
 | `POST /auth/oauth/<p>/id-token` (apple, google) | — | `{"id_token", "nonce"?, "authorization_code"? (apple), "display_name"?, "client": "ios"\|"android", "device_name"?}` | the same results as exchange | `404` when native is not configured for `<p>`, `400 id_token_invalid` |
 | `DELETE /account/identities/<p>` | yes | — | `204` | `404 identity_not_found`, `409 last_sign_in_method` |
 
-`<final>` is `<base>/auth/callback` for web, or the client's `redirect_uri` for mobile. `redirect_uri` must exactly match one entry of `OAUTH_MOBILE_REDIRECTS` (default `["voyager://auth/callback", "<base>/auth/callback"]`). Callback error codes: `cancelled`, `state_invalid`, `provider_error`, `provider_unavailable`, `email_in_use_unverified`, `identity_in_use`, `account_inactive`, `bad_request`. The handoff code lasts 120 s and is single use. Web exchange needs the `tp_oauth` cookie whose hash was stored at start. Mobile exchange needs `verifier`, with `b64url(sha256(verifier)) == challenge`.
+`<final>` is `<base>/auth/callback` for web and `<base>/auth/app` for the apps, which send `redirect_uri=<base>/auth/app` or `voyager://auth/callback`: both end at `<base>/auth/app`, because any app on a phone can claim a `voyager://` address. Any other `redirect_uri` is refused (`OAUTH_MOBILE_REDIRECTS` adds some for development builds). Callback error codes: `cancelled`, `state_invalid`, `provider_error`, `provider_unavailable`, `email_in_use_unverified`, `identity_in_use`, `account_inactive`, `bad_request`. The handoff code lasts 120 s and is single use. Web exchange needs the `tp_oauth` cookie whose hash was stored at start. Mobile exchange needs `verifier`, with `b64url(sha256(verifier)) == challenge`.
 
 Exchange / id-token results:
 ```json
@@ -195,8 +195,8 @@ Use `ASWebAuthenticationSession` on iOS and Custom Tabs on Android.
 1. Generate a random `verifier` (43 to 128 URL-safe characters, per RFC 7636) and keep it in memory. Compute `challenge = base64url(sha256(verifier))` without padding.
 2. Open the system browser at:
    `<base>/api/auth/oauth/github/start?client=ios&challenge=<challenge>&redirect_uri=voyager%3A%2F%2Fauth%2Fcallback`
-   `redirect_uri` must exactly match an allow-listed entry (default `voyager://auth/callback` or `<base>/auth/callback`).
-3. The provider flow ends with a redirect to `voyager://auth/callback?code=<handoff>` (or `?error=<code>`, for example `cancelled`). The handoff code lasts 120 s and is single use.
+   `redirect_uri` must be this one or `<base>/auth/app`.
+3. The provider flow ends at `<base>/auth/app?code=<handoff>` (or `?error=<code>`, for example `cancelled`). Android opens that address in the app directly, because `<base>/.well-known/assetlinks.json` names the app's package and signing certificate. Where that doesn't happen, the page shows **Open the Voyager app**, which opens `voyager://auth/callback?code=…` in that package only. The app accepts both forms, and only while a sign-in it started is pending. The handoff code lasts 120 s and is single use.
 4. Exchange it:
 
 ```http
@@ -260,6 +260,7 @@ Clarifications of behaviour the frozen contract left implicit. None changes a re
 - **Unverified or untrusted provider email.** A provider email that is unverified, or verified but not trusted (Facebook, unless `FACEBOOK_EMAIL_TRUSTED=true`), never deletes and never links to an existing account. If it matches an existing account that has no verified email (for example an admin-created one), the callback answers `email_in_use_unverified`. Only a pending native account is replaced, and only by a trusted, verified provider email.
 - **Password reset goes only to a proven address.** `POST /auth/password-reset/request` sends a link only when the address is the account's verified email, or the account is pending (a reset then activates and verifies it, as above). For an active account's unverified email it sends nothing and answers the same `202`, so `POST /auth/password-reset/confirm` never marks an active account's unverified email verified.
 - **Sign-up needs the operator's opt-in.** `signup_available` is true only when email delivery is available *and* the server sets `SIGNUP_ENABLED=true`; otherwise `POST /auth/signup` answers `503 email_unavailable`. OAuth sign-up is not gated by it.
+- **A sign-in on a new phone is reported by email.** A sign-in with `client` `ios` or `android` under a `device_name` the account has no session for sends an email to the confirmed address (not for the account's first sign-in, and only when email sending is set up).
 - **An untrusted provider email is not the account's email until confirmed.** After an OAuth sign-up whose provider email is unverified or untrusted, the address is a pending one: `User.email` shows it with `email_verified` false, and using its link confirms it unless another account has confirmed it by then (`409 email_changed`). `POST /account/email/verify` re-sends the link (`email` in the `202` is that address); it answers `422 no_email` only when there is no pending address.
 
 

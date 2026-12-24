@@ -12,5 +12,14 @@
     "submit": "Créer le compte",
     "submitting": "Création…",
     "signedAs": "Connecté en tant que {{email}}"
+  },
+  "app": {
+    "title": "Continuez dans l'application Voyager",
+    "body": "Vous êtes presque connecté. Touchez le bouton pour revenir à l'application.",
+    "open": "Ouvrir l'application Voyager",
+    "warning": "Continuez uniquement si vous avez commencé la connexion depuis l'application Voyager sur ce téléphone. Sinon, fermez cette page.",
+    "failedTitle": "La connexion n'a pas abouti",
+    "failedBody": "Revenez à l'application Voyager et recommencez.",
+    "otherDevice": "Ce lien fonctionne sur le téléphone où vous avez commencé la connexion."
   }
 }
