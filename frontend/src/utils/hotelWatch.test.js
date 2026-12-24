@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import { hotelGuests, hotelStay, hotelWatchSpec, hotelPreview, matchedElsewhere } from './hotelWatch'
+import { computeTripCost } from './tripCost'
 
 const TODAY = new Date('2026-11-05T12:00:00Z')
 const SEARCH = { destination: 'Lisbon, Portugal', departure_date: '2026-12-10', return_date: '2026-12-14', num_travelers: 2, adults: 2 }
@@ -15,6 +16,33 @@ describe('hotelGuests', () => {
     expect(hotelGuests({ adults: 9 })).toEqual({ adults: 9, rooms: 5 })
     expect(hotelGuests({})).toEqual({ adults: 1, rooms: 1 })
     expect(hotelGuests({ adults: 30 })).toEqual({ adults: 16, rooms: 8 })
+  })
+  it('takes the party the money ledger takes, infants included, so the rooms are My Plan’s', () => {
+    // 2 adults and an infant: num_travelers is 3, and My Plan prices 2 rooms
+    const family = { num_travelers: 3, adults: 2, infants: 1 }
+    expect(hotelGuests(family)).toEqual({ adults: 3, rooms: 2 })
+    for (const sd of [family, { num_travelers: 1, adults: 1 }, { num_travelers: 4, adults: 2, children: 1, infants: 1 }, { num_travelers: 7, adults: 4, seniors: 2, infants: 1 }]) {
+      const ledger = computeTripCost({ search: sd, selections: {} })
+      expect(hotelGuests(sd)).toEqual({ adults: ledger.party.travellers, rooms: ledger.party.rooms })
+    }
+  })
+  it('stops at 16 guests in 8 rooms, and then says so rather than claim My Plan’s figure', () => {
+    // 18 travellers: My Plan prices 9 rooms (100 × 4 × 9 = 3,600); the watch is for 16 guests in 8 rooms
+    const sd = { ...SEARCH, num_travelers: 18, adults: 18 }
+    const hotel = { name: 'Lumen Hotel', price_per_night_usd: 100 }
+    const spec = hotelWatchSpec(hotel, sd, TODAY)
+    expect([spec.adults, spec.rooms, spec.estimate_total]).toEqual([16, 8, 3200])
+    expect(computeTripCost({ search: sd, selections: { hotel } }).total.lo).toBe(3600)
+    const p = hotelPreview(hotel, spec)
+    expect(p.subtitle).toBe('10–14 Dec · 4 nights · 16 guests · 8 rooms')
+    expect(p.estimateLabel).toBe('AI estimate: 8 rooms × $400, whole stay')
+  })
+  it('scales the estimate to those rooms, as My Plan’s hotel line', () => {
+    const sd = { ...SEARCH, num_travelers: 3, adults: 2, infants: 1 }
+    const hotel = { name: 'Lumen Hotel', price_per_night_usd: 110 }
+    const spec = hotelWatchSpec(hotel, sd, TODAY)
+    expect([spec.adults, spec.rooms, spec.estimate_total]).toEqual([3, 2, 880]) // 110 × 4 nights × 2 rooms
+    expect(spec.estimate_total).toBe(computeTripCost({ search: sd, selections: { hotel } }).total.lo)
   })
 })
 
@@ -52,15 +80,17 @@ describe('hotelWatchSpec', () => {
   it('builds the spec the hotel source matches, with the AI total as an estimate', () => {
     expect(hotelWatchSpec(HOTEL, SEARCH, TODAY)).toEqual({
       name: 'Lumen Hotel', city: 'Lisbon, Portugal', check_in: '2026-12-10', check_out: '2026-12-14',
-      adults: 2, rooms: 1, estimate_total: 410,
+      adults: 2, rooms: 1, estimate_total: 400, // 100 a night × 4 nights, as My Plan (not the stated 410)
     })
   })
   it('estimates the total from the nightly price when there is none', () => {
     expect(hotelWatchSpec({ name: 'X', price_per_night_usd: 90 }, SEARCH, TODAY).estimate_total).toBe(360)
     expect('estimate_total' in hotelWatchSpec({ name: 'X' }, SEARCH, TODAY)).toBe(false)
+    // only a stated total: it is for one room, as the ledger reads it
+    expect(hotelWatchSpec({ name: 'X', total_price_usd: 410 }, { ...SEARCH, num_travelers: 3 }, TODAY).estimate_total).toBe(820)
   })
   it('scales the one-room AI estimate to the rooms watched', () => {
-    expect(hotelWatchSpec(HOTEL, { ...SEARCH, adults: 6 }, TODAY)).toMatchObject({ adults: 6, rooms: 3, estimate_total: 1230 })
+    expect(hotelWatchSpec(HOTEL, { ...SEARCH, adults: 6, num_travelers: 6 }, TODAY)).toMatchObject({ adults: 6, rooms: 3, estimate_total: 1200 })
   })
   it('is null without a name or dates', () => {
     expect(hotelWatchSpec({ ...HOTEL, name: ' ' }, SEARCH, TODAY)).toBeNull()
@@ -73,17 +103,17 @@ describe('hotelPreview', () => {
     const spec = hotelWatchSpec(HOTEL, SEARCH, TODAY)
     expect(hotelPreview(HOTEL, spec)).toEqual({
       title: 'Lumen Hotel', subtitle: '10–14 Dec · 4 nights · 2 guests · 1 room', price: null,
-      estimate: 410, estimateLabel: 'AI estimate for 1 room, whole stay', currency: 'USD',
+      estimate: 400, estimateLabel: 'AI estimate for 1 room, whole stay', currency: 'USD',
     })
     expect(hotelPreview(HOTEL, { ...spec, check_out: '2026-12-11', adults: 1 }).subtitle).toBe('10–11 Dec · 1 night · 1 guest · 1 room')
     expect(hotelPreview(HOTEL, { ...spec, check_in: '2026-12-30', check_out: '2027-01-02' }).subtitle).toBe('30 Dec – 2 Jan · 3 nights · 2 guests · 1 room')
   })
   it('names the per-room basis when more than one room is watched', () => {
-    const spec = hotelWatchSpec(HOTEL, { ...SEARCH, adults: 6 }, TODAY)
+    const spec = hotelWatchSpec(HOTEL, { ...SEARCH, adults: 6, num_travelers: 6 }, TODAY)
     const p = hotelPreview(HOTEL, spec)
     expect(p.subtitle).toBe('10–14 Dec · 4 nights · 6 guests · 3 rooms')
-    expect(p.estimate).toBe(1230)
-    expect(p.estimateLabel).toBe('AI estimate: 3 rooms × $410, whole stay')
+    expect(p.estimate).toBe(1200)
+    expect(p.estimateLabel).toBe('AI estimate: 3 rooms × $400, whole stay')
   })
 })
 

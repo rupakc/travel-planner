@@ -1,7 +1,7 @@
 import { Info } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { fmtNumber } from '../i18n/format'
-import { planCostDetail, unknownNames } from '../utils/planHelpers'
+import { costHow, planCostDetail, unknownNames } from '../utils/planHelpers'
 
 // Literal class names so Tailwind keeps them; hues match the plan drawer cards
 const COLORS = {
@@ -27,17 +27,7 @@ export default function CostBreakdown({ selections, searchData }) {
   const { parts, total, party, unknown, assumptions } = detail
   if (!parts.length && !unknown.length) return null
   const label = (p) => t(`cost.cat.${p.key}`, { defaultValue: p.label })
-  const how = (p) => {
-    if (p.key === 'flights') {
-      const live = p.lines.filter((l) => l.params?.party_total !== undefined).length
-      if (live === p.lines.length) return t('cost.how.flightParty')
-      if (live === 0) return party.travellers > 1 ? t('cost.how.perPerson', { n: party.travellers }) : null
-      return t('cost.how.flightMixed')
-    }
-    if (p.key === 'hotel' && party.nights && p.lines.every((l) => l.params?.nightly !== undefined)) return t('cost.how.hotel', { nights: party.nights, rooms: party.rooms })
-    if (p.key === 'activities' && party.travellers > 1) return t('cost.how.perPerson', { n: party.travellers })
-    return null
-  }
+  const how = (p) => costHow(p, party, t)
   const names = unknownNames(unknown, t)
 
   return (

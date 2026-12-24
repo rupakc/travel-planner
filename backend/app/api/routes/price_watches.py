@@ -276,7 +276,7 @@ def match_price_watch(body: _Spec, user: dict = Depends(get_current_user)):
         key = source.match_key(_spec(body))
     except (InvalidSpec, HTTPException):  # unusable or oversized: not watched
         return {"watch": None}
-    watch = price_watch_db.find_watch(user["id"], body.kind, key) if key else None
+    watch = price_watch.find_existing(user["id"], source, _spec(body), key)
     return {"watch": serialize(watch) if watch else None}
 
 
@@ -310,10 +310,9 @@ async def create_price_watch(
         key = source.match_key(spec)
     except InvalidSpec as exc:
         raise _invalid(exc) from exc
-    if key:
-        existing = price_watch_db.find_watch(user["id"], body.kind, key)
-        if existing and existing["status"] != "expired":
-            return serialize(existing, already_watching=True)
+    existing = price_watch.find_existing(user["id"], source, spec, key)
+    if existing and existing["status"] != "expired":
+        return serialize(existing, already_watching=True)
     if body.email_enabled:
         _check_email_allowed(user)
     if price_watch.limit_reached(user["id"]):
