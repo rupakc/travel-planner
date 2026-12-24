@@ -1889,9 +1889,14 @@ npm run test:coverage       # with v8 coverage, as CI runs it
 </tbody>
 </table>
 <h3 id="docsyml">docs.yml</h3>
-<p>Runs on push to <code>main</code> and by hand. Installs <code>mkdocs</code>, <code>mkdocstrings[python]</code>, <code>mkdocs-material</code> and <code>ghp-import</code>, runs <code>mkdocs build</code> from <code>mkdocs.yml</code>, <strong>copies <code>docs_homepage/index.html</code> over <code>site/index.html</code></strong>, and publishes <code>site/</code> to the <code>gh-pages</code> branch, served at https://rupakc.github.io/travel-planner/. The custom homepage therefore replaces <code>docs/index.md</code> at the site root; the docs pages live under it (for example <code>/Home/</code>, <code>/Architecture/</code>).</p>
+<p>Runs on push to <code>main</code> and by hand; a pull request that touches the docs runs the build only. Two jobs:</p>
+<ul>
+<li><strong><code>build</code></strong> (read-only) installs the packages locked in <code>requirements-docs.txt</code> (exact versions and hashes), runs <code>mkdocs build</code> from <code>mkdocs.yml</code> and <strong>copies <code>docs_homepage/index.html</code> over <code>site/index.html</code></strong>. The custom homepage therefore replaces <code>docs/index.md</code> at the site root; the docs pages live under it (for example <code>/Home/</code>, <code>/Architecture/</code>).</li>
+<li><strong><code>publish</code></strong> (may write, installs nothing) puts the built site on the <code>gh-pages</code> branch with <code>deploy/ci/publish-site.sh</code>, served at https://rupakc.github.io/travel-planner/.</li>
+</ul>
+<p>To add or update a package, edit <code>requirements-docs.in</code> and run the command in it.</p>
 <p>To check the docs locally:</p>
-<pre><code class="language-bash">pip install mkdocs mkdocs-material &quot;mkdocstrings[python]&quot;
+<pre><code class="language-bash">pip install -r requirements-docs.txt
 mkdocs build --strict      # or: mkdocs serve
 </code></pre>
 <h3 id="deployyml">deploy.yml</h3>
