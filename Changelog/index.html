@@ -1657,6 +1657,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#2026-12-24-production-limits-and-backups" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2026-12-24: production limits and backups
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#2026-12-24-self-hosting-needs-its-own-secrets" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2074,6 +2085,15 @@
 
 <h1 id="changelog">Changelog</h1>
 <p>Changes since the project started on 2026-05-17. From 2026-08-30 on, every change went through a pull request; dates are merge dates (UTC). A "(#N)" inside a PR title refers to a backlog item, not a PR.</p>
+<hr />
+<h2 id="2026-12-24-production-limits-and-backups">2026-12-24: production limits and backups</h2>
+<ul>
+<li><strong>Traffic.</strong> Each day may use a share of the free 200 GiB a month. Heavy traffic closes the site until midnight Pacific time at most, not for the rest of the month, and costs nothing. Unusual traffic sends an email long before that.</li>
+<li><strong>Containers.</strong> Both run with a read-only file system and a process limit, and can't reach other machines on the private network except the crawler API. CI starts the real images this way.</li>
+<li><strong>Backups.</strong> Deleted backups can be restored for 7 days. Reads and writes of the secrets and the bucket are logged.</li>
+<li><strong>Runbook.</strong> How to replace every secret, step by step.</li>
+<li>The owner applies these on the VM and in the project (<a href="../Deployment-GCP/#rollout-of-the-daily-share-the-container-limits-and-the-audit-logs-once">rollout</a>).</li>
+</ul>
 <hr />
 <h2 id="2026-12-24-self-hosting-needs-its-own-secrets">2026-12-24: self-hosting needs its own secrets</h2>
 <ul>
