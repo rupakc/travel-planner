@@ -4,6 +4,17 @@ Changes since the project started on 2026-05-17. From 2026-08-30 on, every chang
 
 ---
 
+## 2026-12-24: signing out on the web is complete
+
+- Signing out ends the session on the server too, not only in the browser.
+- All open tabs follow: signing out, or switching account, in one tab does the same in the others.
+- Signing out deletes everything the browser kept about the person (chat, packing ticks, quiz answers, queued expenses, offline trips). Language, theme and consent stay. After a session expires the data waits for the same person and is deleted when somebody else signs in.
+- A confirmation link for another account asks before it switches.
+
+Reference: [Accounts API](Accounts-API.md).
+
+---
+
 ## 2026-12-24: daily limits by use, and room for saved plans
 
 - AI use is also limited by its size per person and day, not only by the number of requests. When the whole site is busy, everybody's allowance shrinks, so the heaviest users stop first.

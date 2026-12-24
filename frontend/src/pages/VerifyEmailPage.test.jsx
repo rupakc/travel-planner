@@ -7,12 +7,12 @@ import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 
 const auth = { applySession: vi.fn(async () => {}) }
 vi.mock('../context/AuthContext', () => ({ useAuth: () => auth }))
-vi.mock('../services/authApi', () => ({ verifyEmail: vi.fn(), resendVerification: vi.fn() }))
+vi.mock('../services/authApi', () => ({ verifyEmail: vi.fn(), resendVerification: vi.fn(), endSession: vi.fn() }))
 vi.mock('../game/announce', () => ({ announceGame: vi.fn() }))
 vi.mock('../telemetry/client', () => ({ emit: vi.fn() }))
 
 import VerifyEmailPage from './VerifyEmailPage'
-import { verifyEmail, resendVerification } from '../services/authApi'
+import { endSession, verifyEmail, resendVerification } from '../services/authApi'
 import { announceGame } from '../game/announce'
 import { emit } from '../telemetry/client'
 
@@ -77,6 +77,39 @@ describe('VerifyEmailPage', () => {
     expect(verifyEmail).toHaveBeenLastCalledWith('abc123', { password: 'right', session: undefined })
     expect(auth.applySession).toHaveBeenCalledWith(session)
     expect(where.pathname).toBe('/')
+  })
+
+  describe('signed in as somebody else', () => {
+    const session = { access_token: 'theirs', user: { id: 'b', username: 'bea' } }
+    beforeEach(() => {
+      Object.assign(auth, { user: { id: 'a', username: 'ana' }, token: 'mine' })
+      verifyEmail.mockResolvedValue({ status: 'verified', session, game: null })
+    })
+    afterEach(() => { delete auth.user; delete auth.token; delete auth.loading })
+
+    it('asks before it switches the account', async () => {
+      await render()
+      expect(container.textContent).toContain('This link confirmed the account bea, but you are signed in as ana.')
+      expect(auth.applySession).not.toHaveBeenCalled()
+      await act(async () => tid('verify-switch.confirm').click())
+      expect(endSession).toHaveBeenCalledWith('mine')
+      expect(auth.applySession).toHaveBeenCalledWith(session)
+      expect(where.pathname).toBe('/')
+    })
+
+    it('stays signed in and drops the new session', async () => {
+      await render()
+      await act(async () => tid('verify-switch.stay').click())
+      expect(endSession.mock.calls).toEqual([['theirs']])
+      expect(auth.applySession).not.toHaveBeenCalled()
+      expect(where.pathname).toBe('/')
+    })
+
+    it('waits until it knows who is signed in', async () => {
+      auth.loading = true
+      await render()
+      expect(verifyEmail).not.toHaveBeenCalled()
+    })
   })
 
   it('says to sign in when the account has no password', async () => {

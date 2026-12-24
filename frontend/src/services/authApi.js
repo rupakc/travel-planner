@@ -26,6 +26,13 @@ export const completeOAuthSignup = (body) =>
   unwrap(http.post('/auth/oauth/complete', { ...body, ...base() }))
 export const getLinkStartUrl = (token, provider, password) =>
   unwrap(http.post('/auth/oauth/link-ticket', { provider, ...(password ? { password } : {}), ...base() }, bearer(token)))
+/** Ends this browser's session on the server. Best effort: signing out here never waits for it. */
+export function endSession(token) {
+  try {
+    fetch('/api/auth/logout', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, keepalive: true })
+      ?.catch?.(() => {})
+  } catch { /* offline */ }
+}
 export const logoutAll = (token) => unwrap(http.post('/auth/logout-all', {}, bearer(token)))
 export const changePasswordV2 = (token, current, next) =>
   unwrap(http.post('/auth/change-password',

@@ -9,9 +9,9 @@ Legend: ✅ shipped · ⏳ Phase N planned · — not offered · ? not stated in
 | Feature | Web | Android | iOS |
 |---|---|---|---|
 | Sign in with username and password, change password | ✅ | ✅ | ⏳ Phase 7 |
-| Create an account, verify email, reset password | ✅ | ✅ password strength meter (same rules as web); a verify link opened while signed in asks to sign out first (web swaps accounts); the app has no sign-up cookie, so confirming a sign-up always asks for the password (web only in another browser than the one that signed up); both ask for it before a confirmed email is changed or a sign-in method is connected | ⏳ Phase 7 |
+| Create an account, verify email, reset password | ✅ | ✅ password strength meter (same rules as web); a verify link for another account asks before switching, as on the web; the app has no sign-up cookie, so confirming a sign-up always asks for the password (web only in another browser than the one that signed up); both ask for it before a confirmed email is changed or a sign-in method is connected | ⏳ Phase 7 |
 | Sessions list and revoke one (`GET/DELETE /auth/sessions`) | ✅ (Account → Security; hidden on an older backend) | ✅ | ⏳ Phase 7 |
-| Sessions: sign out everywhere, refresh tokens on mobile | ✅ | ✅ | ⏳ Phase 7 |
+| Sessions: signing out ends the session on the server and deletes the person's data on the device; sign out everywhere; refresh tokens on mobile | ✅ all open tabs follow | ✅ | ⏳ Phase 7 |
 | Account area: profile, avatar, settings, linked sign-in methods | ✅ | ✅ including linking Google, GitHub and Facebook | ⏳ Phase 7 |
 | Export my data and delete my account | ✅ | ✅ | ⏳ Phase 7 |
 | Daily AI allowance and verified-email requirement | ✅ | ✅ an `email_unverified` refusal raises a banner with a send-link action | ⏳ Phase 7 |
@@ -84,7 +84,7 @@ Legend: ✅ shipped · ⏳ Phase N planned · — not offered · ? not stated in
 |---|---|---|---|
 | Select items into My Plan, save and load plans | ✅ | ✅ | ⏳ Phase 7 |
 | Share link | ✅ | ✅ | ⏳ Phase 7 |
-| Group collaboration: invite users to co-edit a saved plan (`/api/plans/{id}/collaborators`, editor or viewer role, ≤10, last-write-wins); the invited person accepts or declines (`/api/plan-invites`) | ✅ invite/list/leave in the plan modal; invitations on Trips and in the My Plan drawer | ✅ invite/list/leave on the plan; invitations on Trips; ⏳ choosing the role (a viewer already can't save changes) | ⏳ Phase 7 |
+| Group collaboration: invite users to co-edit a saved plan (`/api/plans/{id}/collaborators`, editor or viewer role, ≤10, last-write-wins); the invited person accepts or declines (`/api/plan-invites`) | ✅ invite/list/leave in the plan modal; invitations on Trips and in the My Plan drawer | ✅ invite/list/leave on the plan, the owner chooses the role; invitations on Trips | ⏳ Phase 7 |
 | Public share viewer | ✅ | ✅ deep link, plus paste-a-link; recap, savings, quiz and status kinds | ✅ universal link plus paste-a-link; plan, recap, savings and unknown-kind views |
 | Share links 2.0: choose what is revealed (dates, origin, name), share card (link and story sizes), list and revoke links | ✅ | ✅ share sheet with the card PNG, My shares with revoke ([Sharing API](Sharing-API.md)) | ✅ share sheet with reveal options and the card PNG, My shares with revoke |
 | Share a trip recap or savings card as a link | ✅ | ✅ | ✅ savings and plan entries; ⏳ recap entry not yet (no Recap screen on iOS) |

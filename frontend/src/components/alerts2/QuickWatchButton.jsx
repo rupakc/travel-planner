@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { useOptionalAuth } from '../../context/AuthContext'
 import { useAlerts } from '../../context/AlertsContext'
 import { useAlertsV2 } from '../../hooks/useAlertsV2'
+import { onUserDataCleared } from '../../utils/userData'
 import { quickWatch } from '../../services/alertsApi'
 import { deleteFareWatch, deletePriceWatch } from '../../services/api'
 import { priceWatchLink } from '../../utils/priceWatch'
@@ -48,6 +49,8 @@ function showUndoToast(entry) {
     toastRoot.render(<UndoToasts />)
   }
 }
+
+onUserDataCleared(() => { timers.forEach((id) => clearTimeout(id)); timers.clear(); setToasts([]) })
 
 async function undoToast(key) {
   const cur = toasts.find((x) => x.key === key)

@@ -142,6 +142,12 @@ function JourneyCoach({ visible }) {
   return <JourneyTour username={user?.username} visible={visible} onboardingDone={done} />
 }
 
+// A new Layout, with empty search, results and chat state, for each account.
+function UserLayout() {
+  const { user } = useAuth()
+  return <Layout key={user?.id ?? user?.username} />
+}
+
 function Layout() {
   const location = useLocation()
   const navigate = useNavigate()
@@ -252,7 +258,7 @@ export default function App() {
       <Route path="/change-password" element={<RequireAuth><ChangePasswordPage /></RequireAuth>} />
       {/* Journey onboarding: full screen, outside the Layout (no nav) */}
       <Route path="/onboarding"      element={<RequireAuth><JourneyOnly><OnboardingPage /></JourneyOnly></RequireAuth>} />
-      <Route path="/*"               element={<RequireAuth><Layout /></RequireAuth>} />
+      <Route path="/*"               element={<RequireAuth><UserLayout /></RequireAuth>} />
     </Routes>
     <ConsentPrompt />
     </>

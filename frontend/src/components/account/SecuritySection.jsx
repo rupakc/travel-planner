@@ -165,7 +165,7 @@ export default function SecuritySection({ account, reload }) {
     setBusy('all')
     try {
       await logoutAll(token)
-      logout()
+      logout({ ended: true })
       navigate('/login')
     } catch (err) {
       setAllErr(errorText(t, err))

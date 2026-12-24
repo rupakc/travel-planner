@@ -77,7 +77,7 @@ Username rule: lower-cased, then `^[a-z0-9_]{3,20}$`, not in `RESERVED_USERNAMES
 |---|---|---|---|---|
 | `POST /auth/login` (additive) | — | `{"username", "password", "client"?, "device_name"?}`. `username` may also be the account's email | `200 Session`, with the legacy keys kept: `user.username`, `user.is_admin`, `user.requires_password_change`, `user.email` | `401` (unchanged text) for bad credentials, `403 {"error_code": "account_pending", "email_hint": "j•••@example.com"}` only when the password was right, `429` |
 | `POST /auth/refresh` | — | `{"refresh_token"}` | `200 {"access_token", "token_type": "bearer", "expires_in": 3600, "refresh_token": "rt_…"}`, rotated | `401 refresh_stale` (an already-rotated token reused ≤ 30 s after rotation; the family is kept), `401 refresh_invalid` (unknown, expired, revoked, user inactive, or reused after the grace window, which revokes the family), `429` |
-| `POST /auth/logout` | optional | `{"refresh_token"?}` | `204`, and revokes that refresh token's family | — |
+| `POST /auth/logout` | optional | `{"refresh_token"?}` | `204`. Ends the session of the access token in `Authorization` (it answers `401 session_revoked` from then on) and revokes that refresh token's family | — |
 | `POST /auth/logout-all` | yes | — | `204`; bumps `token_version` and revokes every refresh token | — |
 | `GET /auth/sessions` (additive, 2026-11-12) | yes | optional header `X-Refresh-Token: rt_…` (never logged) | `200 {"sessions": [{"id", "client", "device_name", "created_at", "last_used_at", "current"}]}`: the caller's live refresh-token families (one per mobile sign-in; web logins have none), most recently used first. `id` is the family id and stays the same across refreshes. `current` is true for the family the `X-Refresh-Token` belongs to. Revoked and expired families are not listed. Bucket `account` | `401`, `429` |
 | `DELETE /auth/sessions/{id}` (additive, 2026-11-12) | yes | — | `204`, revokes that whole family (its next refresh answers `401 refresh_invalid`) | `404 session_not_found` (unknown, already revoked, or another user's), `429` |
@@ -249,7 +249,7 @@ POST /api/auth/logout
 204
 ```
 
-This revokes that refresh token's family. Clear local tokens regardless of the response. `POST /auth/logout-all` (authenticated) revokes every device.
+This ends the access token's session and revokes that refresh token's family. Clear local tokens regardless of the response. `POST /auth/logout-all` (authenticated) revokes every device.
 
 ## Contract notes
 

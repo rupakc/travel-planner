@@ -112,6 +112,25 @@ describe('emit + flush', () => {
     expect(telemetryCalls()[2][1].headers.Authorization).toBeUndefined()
   })
 
+  it('sends what is queued without an account when the person signs out', async () => {
+    await load()
+    const { clearUserData } = await import('../utils/userData')
+    const beacon = vi.fn(() => true)
+    navigator.sendBeacon = beacon
+    localStorage.setItem('tp_token', 'abc')
+    c.initTelemetry({ appVersion: '1' })
+    await vi.advanceTimersByTimeAsync(0)
+    c.emit('app_background')
+    clearUserData()
+    expect(beacon).toHaveBeenCalledTimes(1)
+    expect(telemetryCalls()).toHaveLength(0)
+    localStorage.setItem('tp_token', 'next') // the next person signs in
+    c.setUserPresent(true)
+    c.emit('screen_view', { route: '/' })
+    await c.flush()
+    expect(lastBody().events.map((e) => e.event)).toEqual(['session_start', 'screen_view'])
+  })
+
   it('buffers events emitted before init and sends them once enabled', async () => {
     await load()
     c.emit('screen_view', { route: '/' })
