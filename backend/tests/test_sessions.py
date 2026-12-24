@@ -594,3 +594,36 @@ def test_failure_lock_is_per_account_across_username_and_email(client, monkeypat
     # locked at the limit, whichever identifier is used (even the right password)
     assert _login(client, u["username"]).status_code == 429
     assert _login(client, email).status_code == 429
+
+
+# ── signing out one session ──────────────────────────────────────────────────
+
+
+def test_logout_ends_this_session_only(client):
+    u = _user()
+    here, there = (
+        _login(client, u["username"]).json()["access_token"] for _ in range(2)
+    )
+    assert here != there
+    assert client.post("/api/auth/logout", headers=_auth(here)).status_code == 204
+    r = client.get("/api/auth/me", headers=_auth(here))
+    assert (r.status_code, r.json()["error_code"]) == (401, "session_revoked")
+    # the last character of a signature carries unused bits
+    letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+    twin = here[:-1] + letters[letters.index(here[-1]) ^ 1]
+    assert client.get("/api/auth/me", headers=_auth(twin)).status_code == 401
+    assert client.get("/api/auth/me", headers=_auth(there)).status_code == 200
+    # signing out again, or with nothing to sign out, is fine
+    assert client.post("/api/auth/logout", headers=_auth(here)).status_code == 204
+    assert client.post("/api/auth/logout", headers=_auth("nope")).status_code == 204
+
+
+def test_signed_out_sessions_are_kept_until_they_would_expire(client):
+    from app.db import accounts_schema, sessions_db
+
+    now = datetime.now(UTC)
+    sessions_db.revoke_access("a.old.sig", now - timedelta(minutes=1))
+    sessions_db.revoke_access("a.new.sig", now + timedelta(hours=1))
+    accounts_schema.purge_expired(now)
+    assert not sessions_db.access_revoked("a.old.sig")
+    assert sessions_db.access_revoked("a.new.other-signature")

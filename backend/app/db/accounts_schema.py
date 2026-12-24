@@ -78,6 +78,12 @@ CREATE TABLE IF NOT EXISTS refresh_tokens (
 CREATE INDEX IF NOT EXISTS idx_refresh_tokens_user ON refresh_tokens(user_id);
 CREATE INDEX IF NOT EXISTS idx_refresh_tokens_family ON refresh_tokens(family_id);
 
+-- access tokens signed out before they expired (hashes only)
+CREATE TABLE IF NOT EXISTS revoked_sessions (
+    token_hash TEXT PRIMARY KEY,
+    expires_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS user_identities (
     id             INTEGER PRIMARY KEY,
     user_id        TEXT NOT NULL,
@@ -230,6 +236,9 @@ def purge_expired(now: datetime) -> dict[str, int]:
         out["refresh_tokens"] = conn.execute(
             "DELETE FROM refresh_tokens WHERE expires_at < ? OR revoked_at < ?",
             (cut, cut),
+        ).rowcount
+        out["revoked_sessions"] = conn.execute(
+            "DELETE FROM revoked_sessions WHERE expires_at < ?", (iso(now),)
         ).rowcount
         out["ai_usage_daily"] = conn.execute(
             "DELETE FROM ai_usage_daily WHERE day < ?"

@@ -24,6 +24,10 @@
     "resend": "Enviar un enlace nuevo",
     "resent": "Si esa dirección necesita confirmación, un enlace nuevo va en camino.",
     "invalid": "Ese enlace no es válido.",
-    "toSignup": "Crear una cuenta"
+    "toSignup": "Crear una cuenta",
+    "switchTitle": "¿Cambiar de cuenta?",
+    "switchBody": "Este enlace confirmó la cuenta {{other}}, pero has iniciado sesión como {{current}}. ¿Cambiar a {{other}}?",
+    "switchConfirm": "Cerrar sesión y cambiar",
+    "switchCancel": "Seguir con mi sesión"
   }
 }

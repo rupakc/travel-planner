@@ -24,6 +24,10 @@
     "resend": "Envoyer un nouveau lien",
     "resent": "Si cette adresse doit être confirmée, un nouveau lien est en route.",
     "invalid": "Ce lien n'est pas valide.",
-    "toSignup": "Créer un compte"
+    "toSignup": "Créer un compte",
+    "switchTitle": "Changer de compte ?",
+    "switchBody": "Ce lien a confirmé le compte {{other}}, mais vous êtes connecté en tant que {{current}}. Passer à {{other}} ?",
+    "switchConfirm": "Se déconnecter et changer",
+    "switchCancel": "Rester connecté"
   }
 }

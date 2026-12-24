@@ -85,6 +85,33 @@ def create_refresh(
         )
 
 
+def _access_key(token: str) -> str:
+    """Hash of the signed part of an access token (the signature can be
+    written in more than one way, the signed part can't)."""
+    return _hash(token.rsplit(".", 1)[0])
+
+
+def revoke_access(token: str, expires_at: datetime) -> None:
+    """Refuse this one access token until it would have expired anyway."""
+    with get_connection() as conn:
+        conn.execute(
+            "INSERT OR IGNORE INTO revoked_sessions (token_hash, expires_at)"
+            " VALUES (?, ?)",
+            (_access_key(token), _iso(expires_at)),
+        )
+
+
+def access_revoked(token: str) -> bool:
+    with get_connection() as conn:
+        return (
+            conn.execute(
+                "SELECT 1 FROM revoked_sessions WHERE token_hash = ?",
+                (_access_key(token),),
+            ).fetchone()
+            is not None
+        )
+
+
 def _revoke_family(conn, family_id: str, now: datetime) -> None:
     conn.execute(
         "UPDATE refresh_tokens SET revoked_at = ? WHERE family_id = ? AND revoked_at IS NULL",

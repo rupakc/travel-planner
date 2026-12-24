@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { MailCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../context/AuthContext'
-import { verifyEmail, resendVerification } from '../services/authApi'
+import { endSession, verifyEmail, resendVerification } from '../services/authApi'
 import { errorText } from '../services/apiError'
 import { announceGame } from '../game/announce'
 import { emit } from '../telemetry/client'
@@ -21,7 +21,7 @@ const RESULT_BY_CODE = {
 // signed up, a session, or (asked for here) the password.
 export default function VerifyEmailPage() {
   const { t } = useTranslation(['verify', 'errors'])
-  const { applySession, refreshUser, token: session } = useAuth()
+  const { applySession, loading, refreshUser, token: session, user } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   // Captured on first render: the URL is scrubbed before the POST, and
@@ -36,6 +36,11 @@ export default function VerifyEmailPage() {
     // The token is spent. Anything failing below must not look like an error.
     emit('email_verify', { result: 'ok' })
     let signedIn = false
+    // The link belongs to another account than the one signed in here: ask.
+    if (res?.session && user && String(res.session.user?.id) !== String(user.id)) {
+      setState({ status: 'switch', session: res.session, game: res.game })
+      return
+    }
     try {
       if (res?.session) {
         await applySession(res.session)
@@ -47,7 +52,7 @@ export default function VerifyEmailPage() {
     } catch { /* the email is confirmed regardless */ }
     if (signedIn) navigate('/', { replace: true })
     else setState({ status: 'confirmed', signIn: Boolean(res?.session) })
-  }, [applySession, navigate, refreshUser, session])
+  }, [applySession, navigate, refreshUser, session, user])
 
   // A link that can't work any more ends here; a wrong password can be retried.
   const failed = useCallback((err) => {
@@ -60,7 +65,7 @@ export default function VerifyEmailPage() {
   }, [])
 
   useEffect(() => {
-    if (startedRef.current || !tokenRef.current) return
+    if (loading || startedRef.current || !tokenRef.current) return // first: who is signed in here?
     startedRef.current = true
     try {
       const url = new URL(window.location.href)
@@ -68,7 +73,7 @@ export default function VerifyEmailPage() {
       window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
     } catch { /* non-browser environment */ }
     confirm().catch(failed)
-  }, [confirm, failed])
+  }, [confirm, failed, loading])
 
   const shell = (children) => (
     <div className="min-h-screen bg-gradient-to-br from-teal-50 via-slate-50 to-sky-50 flex items-center justify-center px-4">
@@ -93,6 +98,33 @@ export default function VerifyEmailPage() {
       }
     }
     return shell(<PasswordPrompt message={t('errors:confirm_password_required')} onConfirm={retry} />)
+  }
+  if (state.status === 'switch') {
+    const names = { current: user?.username ?? '', other: state.session.user?.username ?? '' }
+    const switchAccount = async () => {
+      if (session) endSession(session)
+      await applySession(state.session)
+      announceGame(state.game)
+      navigate('/', { replace: true })
+    }
+    const stay = () => {
+      endSession(state.session.access_token)
+      navigate('/', { replace: true })
+    }
+    return shell(<>
+      <h1 className="text-xl font-bold text-slate-800 mb-2" data-tid="verify-switch">{t('verify:verify.switchTitle')}</h1>
+      <p className="text-slate-600 mb-6">{t('verify:verify.switchBody', names)}</p>
+      <div className="flex flex-col gap-2">
+        <button type="button" data-tid="verify-switch.confirm" onClick={switchAccount}
+          className="min-h-[44px] rounded-xl bg-teal-700 px-4 font-semibold text-white hover:bg-teal-800">
+          {t('verify:verify.switchConfirm')}
+        </button>
+        <button type="button" data-tid="verify-switch.stay" onClick={stay}
+          className="min-h-[44px] rounded-xl border border-slate-300 px-4 font-semibold text-slate-700 hover:bg-slate-50">
+          {t('verify:verify.switchCancel')}
+        </button>
+      </div>
+    </>)
   }
   if (state.status === 'confirmed') {
     return shell(<>
