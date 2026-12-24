@@ -21,7 +21,7 @@
       
       
       <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -53,7 +53,7 @@
     
       <link rel="stylesheet" href="../assets/_mkdocstrings.css">
     
-    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -2320,7 +2320,7 @@ ls /etc/sysctl.d/                      # 99-voyager-docker.conf must be there
 <li><strong>Caddy won't start, <code>/edge/current/Caddyfile: no such file</code>.</strong> The edge directory is missing or broken. Run <code>sudo /opt/voyager/deploy.sh</code>: before anything else it rebuilds <code>current</code> from the image pinned in <code>images.env</code>, with no registry needed. It refuses to touch Caddy if it can't, and emails you.</li>
 <li><strong><code>GHCR back-off until …</code>.</strong> GHCR answered <code>429</code>. The deployer only converges until the back-off ends. To clear it at once: <code>sudo rm /run/voyager-deploy/backoff</code>.</li>
 <li><strong>A merge didn't reach the VM.</strong> Look at the Deploy run. <code>promote-app</code> / <code>promote-caddy</code> skipped: <code>ci</code> or that image's build job failed (a failed Trivy scan fails the build job; bump the base or the dependency, or, for an accepted finding, add it to <code>.trivyignore</code> with a reason). The other image is promoted regardless. <code>main moved on to …</code>: a newer merge will publish instead. <code>app unchanged (inputs …)</code> / <code>caddy unchanged</code>: that image's inputs equal the <code>prod</code> image's, so nothing was built and <code>prod</code> stayed, by design. <code>prod moved to … while this run kept …</code>: <code>prod</code> changed under the run (only possible by hand); re-run the workflow. <code>could not read main's HEAD</code>: GitHub didn't answer <code>git ls-remote</code>; re-run.</li>
-<li><strong>Prod scan failed</strong> (<code>prod-scan.yml</code>). A fixed CRITICAL vulnerability is live. Merge the fix (e.g. a base image bump), or if it's in the base image or a pip dependency, run Deploy by hand: the forced rebuild picks up the newest base and dependencies.</li>
+<li><strong>Prod scan failed</strong> (<code>prod-scan.yml</code>). A fixed CRITICAL vulnerability is live. If it's in the base image, run Deploy by hand: the forced rebuild picks up the newest one. If it's in a Python package (also reported by the <code>python-packages</code> job), update the lock with <code>deploy/ci/lock-python.sh --upgrade</code> and merge that.</li>
 <li><strong>A deploy recreated Caddy unexpectedly.</strong> Look for <code>Caddy runtime changed (… → …)</code> (a new base image digest or <code>caddy.Dockerfile</code> runtime change) or <code>compose config of Caddy changed</code> (a new <code>compose.yaml</code>). Both drain open streams first, for up to 90 s.</li>
 </ul>
 <h3 id="rollout-of-auto-deploy-on-the-existing-vm-once">Rollout of auto-deploy on the existing VM (once)</h3>

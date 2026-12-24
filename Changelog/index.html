@@ -19,7 +19,7 @@
       
       
       <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -51,7 +51,7 @@
     
       <link rel="stylesheet" href="../assets/_mkdocstrings.css">
     
-    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1657,6 +1657,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#2026-12-24-locked-python-packages" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2026-12-24: locked Python packages
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#2026-12-24-docs-site-built-in-a-read-only-job" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1986,6 +1997,13 @@
 
 <h1 id="changelog">Changelog</h1>
 <p>Changes since the project started on 2026-05-17. From 2026-08-30 on, every change went through a pull request; dates are merge dates (UTC). A "(#N)" inside a PR title refers to a backlog item, not a PR.</p>
+<hr />
+<h2 id="2026-12-24-locked-python-packages">2026-12-24: locked Python packages</h2>
+<ul>
+<li>The backend and its tests install exact package versions, each checked against its hash. Updates come through a pull request, with releases at least a week old, instead of arriving with the weekly rebuild.</li>
+<li>A daily job reports known vulnerabilities in the locked packages.</li>
+</ul>
+<p>Reference: <a href="../Testing-and-CI/#python-packages">Testing and CI</a>.</p>
 <hr />
 <h2 id="2026-12-24-docs-site-built-in-a-read-only-job">2026-12-24: docs site built in a read-only job</h2>
 <ul>

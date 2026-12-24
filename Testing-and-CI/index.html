@@ -21,7 +21,7 @@
       
       
       <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -53,7 +53,7 @@
     
       <link rel="stylesheet" href="../assets/_mkdocstrings.css">
     
-    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1614,6 +1614,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#python-packages" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Python packages
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#deployyml" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1840,7 +1851,7 @@ npm run test:coverage       # with v8 coverage, as CI runs it
 </table>
 <p>Ruff 0.15.13 is pinned and selects E, W, F, I and UP (ignoring E501 and UP007). The ESLint config (<code>frontend/eslint.config.js</code>) has one substantive rule: lucide icons whose names shadow globals (Map, Image, History, Text, Option, Infinity, Navigation) must be imported under an alias, because a shadowed <code>Map</code> once crashed every multi-city search. There is no <code>lint</code> npm script.</p>
 <p><strong>Pre-commit</strong> (<code>.pre-commit-config.yaml</code>, install with <code>make install-hooks</code>): ruff lint (<code>--fix</code>) and format on <code>backend/</code>, trailing whitespace, end-of-file, merge-conflict markers, YAML/JSON checks and mixed line endings.</p>
-<p><strong>Makefile</strong> targets (run from the repo root): <code>install</code> (backend requirements plus <code>npm ci</code>), <code>install-hooks</code>, <code>format</code>, <code>lint</code> (ruff and ESLint), <code>security</code> (bandit, pip-audit, npm audit), <code>test</code> (both suites with coverage), and <code>ci</code> (lint + security + test). Note that <code>make security</code> still ignores PYSEC-2025-185 and PYSEC-2025-183, which CI no longer ignores.</p>
+<p><strong>Makefile</strong> targets (run from the repo root): <code>install</code> (backend requirements plus <code>npm ci</code>), <code>install-hooks</code>, <code>format</code>, <code>lint</code> (ruff and ESLint), <code>security</code> (bandit, pip-audit, npm audit), <code>test</code> (both suites with coverage), and <code>ci</code> (lint + security + test). <code>make lock</code> updates the <a href="#python-packages">Python locks</a>.</p>
 <hr />
 <h2 id="workflows">Workflows</h2>
 <p>All in <code>.github/workflows/</code>.</p>
@@ -1864,7 +1875,7 @@ npm run test:coverage       # with v8 coverage, as CI runs it
 </tr>
 <tr>
 <td><code>security</code></td>
-<td>bandit <code>-ll --skip B105,B106,B608</code>; pip-audit (ignoring PYSEC-2023-62); <code>npm audit --audit-level=high</code></td>
+<td>bandit <code>-ll --skip B105,B106,B608</code>; pip-audit of the locks (<code>deploy/ci/python-audit.sh</code>); <code>npm audit --audit-level=high</code></td>
 </tr>
 <tr>
 <td><code>test-backend</code></td>
@@ -1894,11 +1905,17 @@ npm run test:coverage       # with v8 coverage, as CI runs it
 <li><strong><code>build</code></strong> (read-only) installs the packages locked in <code>requirements-docs.txt</code> (exact versions and hashes), runs <code>mkdocs build</code> from <code>mkdocs.yml</code> and <strong>copies <code>docs_homepage/index.html</code> over <code>site/index.html</code></strong>. The custom homepage therefore replaces <code>docs/index.md</code> at the site root; the docs pages live under it (for example <code>/Home/</code>, <code>/Architecture/</code>).</li>
 <li><strong><code>publish</code></strong> (may write, installs nothing) puts the built site on the <code>gh-pages</code> branch with <code>deploy/ci/publish-site.sh</code>, served at https://rupakc.github.io/travel-planner/.</li>
 </ul>
-<p>To add or update a package, edit <code>requirements-docs.in</code> and run the command in it.</p>
+<p>To add or update a package, see <a href="#python-packages">Python packages</a>.</p>
 <p>To check the docs locally:</p>
 <pre><code class="language-bash">pip install -r requirements-docs.txt
 mkdocs build --strict      # or: mkdocs serve
 </code></pre>
+<h3 id="python-packages">Python packages</h3>
+<p>The packages wanted are listed in <code>backend/requirements.in</code>, <code>backend/requirements-dev.in</code> and <code>requirements-docs.in</code>; what is installed, everywhere, is the lock next to each (<code>.txt</code>: exact versions with hashes, for every platform). pip refuses anything else, so a new release never ships without a pull request.</p>
+<pre><code class="language-bash">deploy/ci/lock-python.sh             # after editing a .in file (needs uv)
+deploy/ci/lock-python.sh --upgrade   # update everything (make lock)
+</code></pre>
+<p>It only takes releases at least a week old; for an urgent security fix, set <code>LOCK_BEFORE</code> to a later time. CI and a daily job report known vulnerabilities in what is locked.</p>
 <h3 id="deployyml">deploy.yml</h3>
 <p>Runs on every push to <code>main</code>, <strong>weekly</strong> (Mondays 04:17 UTC, a no-cache refresh of both images) and by hand (<code>workflow_dispatch</code>, input <code>force</code>, default on). One run at a time (runs queue, a tag is never half-moved). The two images are independent, so a Caddy failure never blocks an app fix and vice versa:</p>
 <pre><code>ci ─────────────┬──► promote-app    (needs ci + build-app)
@@ -1920,10 +1937,10 @@ build-caddy ────┘
 </ul>
 <p>So every image signed as <code>deploy.yml@refs/heads/main</code> has passed CI and was <code>main</code>'s HEAD when signed. Scheduled and dispatched runs on <code>main</code> sign with the same identity: the certificate carries the workflow file and ref (<code>job_workflow_ref</code>), not the event. Every job is skipped unless <code>github.ref</code> is <code>refs/heads/main</code>.</p>
 <p>Building before CI has passed is safe: the image stays unsigned under its <code>sha-</code> tag, the VM refuses unsigned images, and it only ever deploys the digest the <code>prod</code> tag points at. <code>deploy.sh</code> compares each image's <code>io.voyager.build</code> only with its own predecessor (the running app; the live SPA release), so promoting one image while the other keeps an older run number is not a downgrade.</p>
-<p><strong>Not in the inputs id:</strong> what a <code>RUN</code> step resolves at build time, i.e. pip resolving the version ranges in <code>backend/requirements.txt</code> (npm follows <code>package-lock.json</code>). The weekly <strong>refresh</strong> picks up those and any new base image: forced builds run with <code>no-cache</code>, and their new digests also end a hold on the VM. It restarts the app once a week (after draining open streams). Each image carries <code>io.voyager.fresh-at</code> (the time of its last refresh, carried forward by cached builds), and <code>build-decision.sh</code> refreshes an image on <em>any</em> run when <code>prod</code>'s value is missing or over 8 days old, so a dropped scheduled run (replaced by a queued push) or a schedule GitHub disabled after 60 days of repository inactivity (<code>gh workflow enable deploy.yml</code> / <code>prod-scan.yml</code> re-enables them) doesn't stop refreshes.</p>
+<p><strong>Not in the inputs id:</strong> what a <code>RUN</code> step fetches at build time, i.e. apt packages (pip and npm install exactly their locks). The weekly <strong>refresh</strong> picks up those and any new base image: forced builds run with <code>no-cache</code>, and their new digests also end a hold on the VM. It restarts the app once a week (after draining open streams). Each image carries <code>io.voyager.fresh-at</code> (the time of its last refresh, carried forward by cached builds), and <code>build-decision.sh</code> refreshes an image on <em>any</em> run when <code>prod</code>'s value is missing or over 8 days old, so a dropped scheduled run (replaced by a queued push) or a schedule GitHub disabled after 60 days of repository inactivity (<code>gh workflow enable deploy.yml</code> / <code>prod-scan.yml</code> re-enables them) doesn't stop refreshes.</p>
 <p>Every action in every workflow is pinned to a full commit SHA, with a version comment, because the promote jobs can sign as the identity the VM trusts. Images carry the label <code>io.voyager.build</code> (the workflow run number), and the VM refuses an image from an older run than the one it is running.</p>
 <h3 id="prod-scanyml">prod-scan.yml</h3>
-<p>Daily (05:41 UTC) and by hand: <code>deploy/ci/trivy-scan.sh</code> on <code>ghcr.io/rupakc/travel-planner-app:prod</code> and <code>…-caddy:prod</code>, with the same policy. A finding makes the run fail (a GitHub notification); it never signs or moves anything. Ship the fix by merging it or by running Deploy by hand.</p>
+<p>Daily (05:41 UTC) and by hand: <code>deploy/ci/trivy-scan.sh</code> on <code>ghcr.io/rupakc/travel-planner-app:prod</code> and <code>…-caddy:prod</code>, with the same policy. A second job audits the locked Python packages for known vulnerabilities. A finding makes the run fail (a GitHub notification); it never signs or moves anything. Ship the fix by merging it or by running Deploy by hand.</p>
 <p>It has no GCP or VM credentials: the VM pulls and verifies by itself (see <a href="../Deployment-GCP/#6-day-to-day-deploys-and-rollback">Deployment on GCP</a>).</p>
 <p>The <code>host-checks</code> job runs <code>deploy/gcp/tests/host_checks.sh</code> in <code>debian:trixie</code> (pinned by digest, <code>NET_ADMIN</code>). It checks four things:</p>
 <ol>
