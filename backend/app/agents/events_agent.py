@@ -30,9 +30,10 @@ def clean_about(about: object, description: object = None) -> str | None:
     """The event's longer "About" text, or None when unusable.
 
     URLs (and markdown links) are removed — links come only from ``url``;
-    whitespace is normalised; text over ``ABOUT_MAX_CHARS`` is cut at the last
-    full sentence that fits. Dropped when it merely repeats the card's
-    ``description`` or says no more than it.
+    whitespace is normalised; text over ``ABOUT_MAX_CHARS`` ends at the last
+    full sentence that fits (None when no sentence does; "…" is never added).
+    Dropped when it merely repeats the card's ``description`` or says no more
+    than it.
     """
     if not isinstance(about, str):
         return None
@@ -46,10 +47,10 @@ def clean_about(about: object, description: object = None) -> str | None:
     if len(text) > ABOUT_MAX_CHARS:
         head = text[:ABOUT_MAX_CHARS]
         ends = [m.end() for m in _SENTENCE_END_RE.finditer(head)]
-        if ends and ends[-1] >= ABOUT_MAX_CHARS // 2:
-            text = head[: ends[-1]].rstrip()
-        else:
-            text = head.rsplit(" ", 1)[0].rstrip(" ,;:") + "…"
+        # Never a text cut mid-sentence and never an ellipsis of our own:
+        # without a complete sentence inside the cap there is no About, and
+        # the event's full `description` is shown instead.
+        text = head[: ends[-1]].rstrip() if ends else ""
     if not text:
         return None
     if isinstance(description, str) and description.strip():

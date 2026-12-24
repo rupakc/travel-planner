@@ -1,22 +1,30 @@
 import asyncio
+import logging
 import math
 import re
 
 from ..schemas.request import TravelSearchRequest
 from ..services.walking_tours import (
     city_slug,
+    complete_sentences,
     enrich_tour_details,
     fetch_city_tours,
+    finalize_about,
     split_city_country,
 )
 from .base_agent import BaseAgent, locale_kw
 from .loader import load_agent_definition
+from .walking_tour_about_agent import add_about_ai
+
+logger = logging.getLogger(__name__)
 
 _MAX_PER_CITY = 8
 _MAX_TOP_PICKS = 2
 _MIN_PER_CITY = 4
 _MAX_REASON_CHARS = 200
 _URL_RE = re.compile(r"https?://|www\.", re.I)
+# The spend cap or billing is off: a second model call cannot succeed either.
+_AI_DOWN_CODES = frozenset({"ai_limit", "ai_billing"})
 
 
 def _one_line(text: object) -> str:
@@ -30,7 +38,17 @@ def _clean_reason(reason: object) -> str | None:
     text = reason.strip()
     if not text or _URL_RE.search(text):
         return None
-    return text[:_MAX_REASON_CHARS].rstrip()
+    if len(text) <= _MAX_REASON_CHARS:
+        return text
+    # Over the cap: end at a complete sentence, else at a whole word. Never
+    # mid-word, and no "…" is added.
+    head = text[:_MAX_REASON_CHARS]
+    whole = complete_sentences(head)
+    if whole:
+        return whole
+    if not text[_MAX_REASON_CHARS].isspace():
+        head = head.rsplit(None, 1)[0] if " " in head.strip() else head
+    return head.rstrip(" ,;:-–—") or None
 
 
 def build_prompt(
@@ -194,6 +212,41 @@ class WalkingToursAgent(BaseAgent):
         picked = merge_recommendations(tours, llm)
         results = top_up(tours, picked) if picked else rank_fallback(tours)
         # Complete "About" text from each shown tour's own page when the
-        # listing only had a teaser (crawled provider text, never generated).
-        results = await enrich_tour_details(results)
+        # listing only had a teaser (crawled provider text, never generated),
+        # then flag any text the provider itself cut off.
+        results = finalize_about(await enrich_tour_details(results))
+        # The last-resort AI `about_ai` runs in `enrich()` so it never blocks
+        # the section's first paint (the streaming orchestrator streams the
+        # provider text, then re-streams once `enrich` fills `about_ai`). It is
+        # remembered here so a spend-capped picks call skips the second call.
+        self._about_locale = locale_kw(request).get("locale")
+        self._about_ai_down = isinstance(llm, dict) and llm.get("error_code") in (
+            _AI_DOWN_CODES
+        )
         return {"results": results, "sources": sources}
+
+    async def enrich(self, data: dict) -> dict | None:
+        """Fill ``about_ai`` for cut-off tours (the last resort, after the
+        tour's own page). Returns the updated section to re-stream, or ``None``
+        when nothing changed. Never raises; honours the kill switch, the spend
+        cap, the locale and the batched one-call budget via ``add_about_ai``.
+        """
+        if not isinstance(data, dict) or data.get("error"):
+            return None
+        tours = data.get("results")
+        if not isinstance(tours, list) or getattr(self, "_about_ai_down", False):
+            return None
+        updated = await add_about_ai(tours, locale=getattr(self, "_about_locale", None))
+        if updated is tours or updated == tours:
+            return None
+        out = {**data, "results": updated}
+        cut_off = [
+            t for t in updated if isinstance(t, dict) and t.get("about_truncated")
+        ]
+        logger.info(
+            "walking-tour about: %d tour(s), %d cut-off, %d with an AI text",
+            len(updated),
+            len(cut_off),
+            sum(1 for t in cut_off if isinstance(t, dict) and t.get("about_ai")),
+        )
+        return out

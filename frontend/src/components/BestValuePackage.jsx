@@ -7,6 +7,7 @@ import { safeUrl } from '../utils/planPrint'
 import { computePlanCost, planCostDetail, sameFlight, unknownNames } from '../utils/planHelpers'
 import { partySize } from '../utils/tripCost'
 import { isPackageApplied, packageConflicts } from '../utils/bestValuePackage'
+import { tourAboutRows } from '../utils/tourAbout'
 import ItemDetailModal from './ItemDetailModal'
 
 const usd = (n) => fmtNumber(Number(n), { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
@@ -132,8 +133,13 @@ function entryModalContent(entry, t, tr) {
   if (facts.length) rows.push({ type: 'facts', items: facts })
   if (it.amenities?.length) rows.push({ type: 'chips', title: tr('detail.amenities'), items: it.amenities })
   if (it.highlights?.length) rows.push({ type: 'bullets', title: tr('detail.highlights'), items: it.highlights })
-  const desc = it.description || it.why_pick || it.why_visit
-  if (desc) rows.push({ type: 'paragraph', title: tr('detail.about'), text: desc })
+  if (entry.type === 'walking_tours') {
+    // Same complete About as the Walking tours section (full page text, labelled AI text).
+    rows.push(...tourAboutRows(it, tr, { summary: false }))
+  } else {
+    const desc = it.description || it.why_pick || it.why_visit
+    if (desc) rows.push({ type: 'paragraph', title: tr('detail.about'), text: desc })
+  }
   if (entry.reason) rows.push({ type: 'paragraph', title: tr('detail.whyPick'), text: entry.reason })
   const informational = entry.type === 'places_to_see' || entry.type === 'sim'
   return {

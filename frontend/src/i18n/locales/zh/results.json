@@ -1,6 +1,8 @@
 {
   "detailAbout": {
-    "summary": "我们为何推荐"
+    "summary": "我们为何推荐",
+    "aiNote": "由 AI 根据以上信息撰写；请以提供方页面为准。",
+    "partialNote": "这只是提供方介绍的开头，其余内容请见其页面。"
   },
   "weatherForecast": {
     "tempUnit": "温度单位为 °C",
