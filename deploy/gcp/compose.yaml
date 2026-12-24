@@ -41,6 +41,9 @@ services:
       - /tmp:size=64m,mode=1777
     expose:
       - "8001" # never published on the host: only Caddy reaches it
+    # Nothing in the image can be changed at run time: only /data and /tmp
+    read_only: true
+    pids_limit: 256
     mem_limit: 550m
     memswap_limit: 800m
     # uvicorn graceful 5 s + push drain 5 s + backup flush (10 s timeout),
@@ -77,6 +80,8 @@ services:
     environment:
       SITE_HOST: ${SITE_HOST:?SITE_HOST must be set (site.env), e.g. 34-23-1-2.sslip.io}
       ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL must be set (site.env)}
+      # The name before a move to another domain (site.env), if any
+      OLD_SITE_HOST: ${OLD_SITE_HOST:-http://old-site.invalid}
     ports:
       # IPv4 only (IPv6 egress would be Premium tier, outside the free 200 GiB).
       # No 443/udp: HTTP/3 is off (Caddyfile), so the governor sees all TCP.
@@ -91,6 +96,10 @@ services:
       # file: deploy.sh switches releases by renaming symlinks, which a
       # single-file bind mount (pinned to one inode) would never see.
       - /var/lib/voyager/edge:/edge:ro
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    read_only: true
+    pids_limit: 256
     mem_limit: 96m
     stop_grace_period: 10s
     # Non-root (uid 10002, image USER) binding 80/443 without capabilities.

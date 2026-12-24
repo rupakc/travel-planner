@@ -19,5 +19,10 @@
   "email_changed.body": "Hi {{username}}, this address is no longer the email of your Voyager account. If you didn't do this, use the button below within {{days}} days: it puts this address back, signs out every device and lets you choose a new password.",
   "email_changed.button": "Undo and set a new password",
   "email_changed.ignore": "If you made this change, there's nothing to do.",
+  "new_device.subject": "New sign-in to your Voyager account",
+  "new_device.heading": "New sign-in on a phone",
+  "new_device.body": "Hi {{username}}, someone just signed in to your account in the Voyager app on a phone you haven't used before. If this wasn't you, reset your password now: that signs out every device.",
+  "new_device.button": "Reset password",
+  "new_device.ignore": "If this was you, there's nothing to do.",
   "footer": "Sent by Voyager. Please don't reply to this message."
 }

@@ -1,5 +1,5 @@
 """Localised account emails: verify, password reset, already registered,
-email changed.
+email changed, signed in on a new phone.
 
 Multipart text + inline-styled HTML, no remote images. Wording comes from
 ``app/i18n/emails/<lang>.json`` (unknown locales fall back to English). With
@@ -26,7 +26,7 @@ from .alert_email import _POLICY, _mail_domain, _sender, send_message
 
 logger = logging.getLogger(__name__)
 
-Kind = Literal["verify", "reset", "already_registered", "email_changed"]
+Kind = Literal["verify", "reset", "already_registered", "email_changed", "new_device"]
 _DIR = Path(__file__).resolve().parent.parent / "i18n" / "emails"
 _FALLBACK = "en"
 _LOCALES = frozenset({"bn", "de", "en", "es", "fr", "hi", "zh"})

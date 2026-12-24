@@ -17,12 +17,18 @@ from ...core.rate_limit import (
     record_login_failure,
     too_many,
 )
-from ...core.session import Client, email_hint, issue_session, session_tokens
+from ...core.session import (
+    Client,
+    email_hint,
+    is_mobile,
+    issue_session,
+    session_tokens,
+)
 from ...core.session_payload import user_payload
 from ...core.urls import public_url
 from ...db import email_undo_db
 from ...db.account_tokens_db import issue_token
-from ...db.sessions_db import revoke_all
+from ...db.sessions_db import device_seen, revoke_all
 from ...db.users_db import (
     _verify,
     authenticate_user,
@@ -72,7 +78,7 @@ _DUMMY_HASH = "$2b$12$kRZsB.iPBmEFn5Bh.S/lAOYgfSJCh1jANaXySDq1FqSmN/zlVon9."
 
 
 @router.post("/auth/login", dependencies=[Depends(rate_limit("login"))])
-def login(req: LoginRequest, request: Request):
+def login(req: LoginRequest, request: Request, background: BackgroundTasks):
     # Per-IP attempts are the "login" bucket. Failures lock this account for
     # this IP (and, far higher, from everywhere), checked before bcrypt so a
     # guesser learns nothing; other IPs can't lock the real user out.
@@ -100,6 +106,7 @@ def login(req: LoginRequest, request: Request):
             "Confirm your email to finish creating your account.",
             email_hint=email_hint(user.get("pending_email")),
         )
+    notify_new_device(user, req.client, req.device_name, background)
     return issue_session(user, req.client, req.device_name)
 
 
@@ -213,6 +220,32 @@ def notify_old_email(user: dict, old_email: str, background: BackgroundTasks) ->
         "email_changed",
         old_email,
         link=public_url(f"/reset-password?token={token}"),
+        locale=user.get("locale"),
+        username=user["username"],
+    )
+
+
+def notify_new_device(
+    user: dict, client: str, device_name: str | None, background: BackgroundTasks
+) -> None:
+    """Tell a confirmed address that the app signed in on a phone it wasn't
+    used on before. Call it before the session is issued. The email never
+    quotes the device's name, which the caller chose."""
+    from ...services.account_email import email_delivery_available, send_account_email
+
+    if (
+        not is_mobile(client)
+        or not (user.get("email") and user.get("email_verified"))
+        or not user.get("last_login_at")  # the account's first sign-in
+        or not email_delivery_available()
+        or device_seen(user["id"], client, device_name)
+    ):
+        return
+    background.add_task(
+        send_account_email,
+        "new_device",
+        user["email"],
+        link=public_url("/forgot-password"),
         locale=user.get("locale"),
         username=user["username"],
     )
