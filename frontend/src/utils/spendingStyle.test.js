@@ -17,6 +17,8 @@ describe('saved spending style', () => {
     expect(spendingStylePayload({ budget_category: 'medium' })).toEqual({ budget_category: 'medium' })
     // unknown (preferences not loaded): send nothing, the backend keeps its own
     expect(spendingStylePayload(null)).toEqual({})
+    // a backend that keeps the stored style gets nothing: this copy may be stale
+    expect(spendingStylePayload({ budget_category: 'low' }, { backendKeeps: true })).toEqual({})
     expect(spendingStylePayload({ budget_category: 'x' })).toEqual({})
   })
 
@@ -42,7 +44,7 @@ describe('the Search form never turns the style into an amount', () => {
     expect(page).not.toMatch(/BUDGET_TO_USD|USD_TO_BUDGET/)
     expect(page).not.toMatch(/budget_usd:\s*preferences/)
     expect(page).not.toMatch(/budget_category:/)
-    expect(page).toMatch(/\.\.\.spendingStylePayload\(preferences\)/)
+    expect(page).toMatch(/\.\.\.spendingStylePayload\(preferences, \{ backendKeeps: spendingStyleOn \}\)/)
   })
   it('says what the budget covers under each budget field', () => {
     expect(page.match(/t\('form\.budgetHelp'\)/g)).toHaveLength(3)

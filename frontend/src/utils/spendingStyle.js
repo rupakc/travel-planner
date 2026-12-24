@@ -18,7 +18,10 @@ export function savedSpendingStyle(preferences) {
  * unchanged, or nothing when it is not known (the backend then keeps what it
  * has). A budget typed for one trip never rewrites it.
  */
-export function spendingStylePayload(preferences) {
+export function spendingStylePayload(preferences, { backendKeeps = false } = {}) {
+  // A backend that keeps the stored style when it is left out gets nothing:
+  // this tab's copy may be older than a choice made on another device.
+  if (backendKeeps) return {}
   const style = savedSpendingStyle(preferences)
   return style ? { budget_category: style } : {}
 }

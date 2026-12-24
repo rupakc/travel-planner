@@ -325,7 +325,7 @@ export default function SearchPage() {
       num_travelers: totalTravelers,
       // The spending style is chosen in Preferences only: a budget typed for
       // one trip says nothing about it, so the search never rewrites it
-      ...spendingStylePayload(preferences),
+      ...spendingStylePayload(preferences, { backendKeeps: spendingStyleOn }),
       adults: form.adults,
       children: form.children,
       seniors: form.seniors,

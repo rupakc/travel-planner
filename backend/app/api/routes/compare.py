@@ -14,8 +14,10 @@ from ...core.cache import get_cache, request_digest
 from ...core.config import settings
 from ...schemas.request import TravelSearchRequest
 from ...services.compare import summarize_destination
+from ...services.party import clear_client_style
 
 logger = logging.getLogger(__name__)
+# The spending style is set by the server on /search and chat only
 router = APIRouter()
 
 _FLIGHTS_TIMEOUT = 45
@@ -84,6 +86,7 @@ async def _piece(
 async def compare_destination(
     request: TravelSearchRequest, _user: dict = Depends(get_current_user)
 ):
+    clear_client_style(request)
     if request.is_multi_city:
         raise HTTPException(
             status_code=422, detail="Compare works with single destinations"

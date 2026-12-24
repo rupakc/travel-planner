@@ -362,8 +362,8 @@ def _optimizations(agent: str, request: Any) -> str | None:
 # pricing advisor are left out on purpose: a hint is never audited.
 _STYLE_ASKS: dict[str, str] = {
     "hotels": (
-        "Still cover every budget tier as usual; list the tier that matches "
-        "this style first."
+        "Still cover every budget tier and keep the usual order; make sure the "
+        "tier that matches this style is well represented."
     ),
     "activities": "Lean the selection towards this style; keep a mix.",
     "events": "Lean the selection towards this style; keep a mix.",

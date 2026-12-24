@@ -113,8 +113,18 @@ describe('Search form — budget and the saved spending style', () => {
     setRange(q('search.budget'), 900) // used to rewrite the style to "low"
     await submit()
     expect(lastSearch().budget_usd).toBe(900)
-    expect(syncedPrefs().budget_category).toBe('high')
+    // the backend keeps the stored style, so this tab's (maybe older) copy is not sent
+    expect(syncedPrefs()).not.toHaveProperty('budget_category')
     expect(syncedPrefs()).toMatchObject({ nationality: 'Indian', current_residence: 'Pune', num_travelers: 4 })
+  })
+
+  it('an older backend is sent the stored style back, so its default cannot reset it', async () => {
+    clientConfig = { features: { trip_type: true, carbon_appetite: true } }
+    auth.preferences = prefs({ budget_category: 'high' })
+    await mount()
+    setRange(q('search.budget'), 900)
+    await submit()
+    expect(syncedPrefs().budget_category).toBe('high')
   })
 
   it('sends no style when the saved one is unknown (the backend keeps its own)', async () => {

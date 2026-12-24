@@ -77,10 +77,17 @@ def spending_style_hint(style) -> str | None:
         return None
     return (
         f"SPENDING STYLE (a hint from the traveller's saved preferences, NOT a "
-        f"budget): {label}. No amount of money comes with it: never turn it "
+        f"budget): the traveller usually travels in this style: {label}. No amount of money comes with it: never turn it "
         "into a budget figure, never say the trip is over or under budget "
         "because of it, and never call it a limit."
     )
+
+
+def clear_client_style(request) -> None:
+    """Routes that do not read the caller's Preferences call this: the style
+    is only ever set by the server, so a value a client sent is dropped."""
+    if hasattr(request, "spending_style"):
+        request.spending_style = None
 
 
 def apply_spending_style(request, preferences) -> None:

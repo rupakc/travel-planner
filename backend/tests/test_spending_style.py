@@ -56,7 +56,8 @@ def test_the_hint_names_no_amount():
         assert "$" not in hint and not re.search(r"\d", hint)
     assert party.spending_style_hint("high").startswith(
         "SPENDING STYLE (a hint from the traveller's saved preferences, NOT a "
-        "budget): Luxury (premium hotels, fine dining, private tours)."
+        "budget): the traveller usually travels in this style: Luxury (premium "
+        "hotels, fine dining, private tours)."
     )
     assert party.spending_style_hint("medium").count("Mid-range") == 1
     assert party.spending_style_hint(None) is None
@@ -104,6 +105,11 @@ def test_default_request_keeps_its_cache_key_and_prompts():
     assert request_digest(styled) != request_digest(plain)
     styled.spending_style = None
     assert request_digest(styled) == request_digest(plain)
+    # the same pinned key as before this field existed
+    from tests.test_locale_prompt import PRE_LOCALE_DIGEST
+    from tests.test_locale_prompt import _req as pinned
+
+    assert request_digest(pinned()) == PRE_LOCALE_DIGEST
 
 
 # --- what each agent is told -------------------------------------------------
@@ -384,3 +390,47 @@ def test_the_refinement_prompt_never_makes_up_a_budget():
     src = inspect.getsource(chat_agent.ChatAgent._apply_modification_hint)
     assert "1500" not in src and "8000" not in src
     assert "never make up a budget" in src
+
+
+def test_single_agent_routes_drop_a_client_sent_style():
+    """From the review: only /search and chat set the style (from the saved
+    Preferences); every other route that hands the request to an agent that
+    hears the hint must drop what a client sent."""
+    import inspect
+
+    from app.api.routes import (
+        activities,
+        compare,
+        events,
+        getting_around,
+        hotels,
+        itinerary,
+    )
+    from app.services.party import clear_client_style
+
+    for module in (hotels, activities, events, getting_around, itinerary, compare):
+        src = inspect.getsource(module)
+        handlers = src.count("request: ") - src.count("request: Request")
+        assert src.count("clear_client_style(request)") >= 1, module.__name__
+        assert handlers >= 1
+    req = _req(spending_style="high")
+    clear_client_style(req)
+    assert req.spending_style is None
+
+
+def test_cheaper_without_a_budget_asks_instead_of_replanning():
+    from app.agents import chat_agent
+
+    assert chat_agent._SPEND_WISH.search("make it cheaper")
+    assert chat_agent._SPEND_WISH.search("something more luxury please")
+    assert not chat_agent._SPEND_WISH.search("extend the trip by 2 days")
+    text = chat_agent._NO_BUDGET_TO_CHANGE
+    assert "$2,500" in text and "whole trip and everyone travelling" in text
+    src = inspect_source(chat_agent)
+    assert "_refusal_events(_NO_BUDGET_TO_CHANGE)" in src
+
+
+def inspect_source(module) -> str:
+    import inspect
+
+    return inspect.getsource(module)

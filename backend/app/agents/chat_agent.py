@@ -185,6 +185,18 @@ _OFF_TOPIC_PATTERNS = re.compile(
     re.IGNORECASE,
 )
 
+# A wish to spend less or more, with no amount in it
+_SPEND_WISH = re.compile(
+    r"\b(cheaper|budget|lower\s+(price|cost|budget|fare)|luxury|upgrade|premium|"
+    r"nicer|higher\s+end)\b",
+    re.IGNORECASE,
+)
+_NO_BUDGET_TO_CHANGE = (
+    "This trip has no budget yet, so I have nothing to raise or lower. Tell me "
+    "a total for the whole trip and everyone travelling (for example "
+    '"keep it under $2,500"), and I will re-plan to it.'
+)
+
 _MODIFICATION_PATTERNS = re.compile(
     r"|".join(
         [
@@ -462,6 +474,18 @@ class ChatAgent:
                 affected = self._diff_affected(base, modified) | set(
                     self._classify_intent(last_msg)
                 )
+                # "Make it cheaper" with no budget to lower changes nothing: a
+                # re-plan would rebuild the same trip and use up a search. Ask
+                # for the one fact that is missing instead of making it up.
+                if (
+                    not affected
+                    and not self._refinement_needs_itinerary
+                    and base.budget_usd is None
+                    and _SPEND_WISH.search(last_msg)
+                ):
+                    for chunk in self._refusal_events(_NO_BUDGET_TO_CHANGE):
+                        yield chunk
+                    return
                 self._update_session_context(modified)
                 async for chunk in self._run_refinement(
                     modified, affected, preferences, selections
@@ -655,6 +679,8 @@ class ChatAgent:
     ):
         """Re-run only the sections a refinement invalidated."""
         request.taste_context = self._taste_context
+        # The re-run sections hear the saved spending style like a first plan
+        apply_spending_style(request, preferences)
         affected = {a for a in affected if a}
         logger.info(f"_run_refinement: affected={sorted(affected)}")
         if not affected and not self._refinement_needs_itinerary:
