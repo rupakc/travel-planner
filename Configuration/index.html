@@ -2255,6 +2255,11 @@
 </thead>
 <tbody>
 <tr>
+<td><code>TRIP_LEDGERS_ENABLED</code></td>
+<td><code>true</code></td>
+<td>The money and carbon ledgers (<code>features.trip_ledgers</code> in <code>/api/config</code>). On: the Trip Health Check (<code>/api/search</code>, <code>POST /api/stress-test</code>) carries <code>budget_check</code> and, when even the cheapest options exceed the budget, an <code>over_budget</code> finding; <code>POST /api/carbon/trip</code> answers <code>target_check</code> when the request carries targets. Pure arithmetic, no model and no network. Off: neither is sent. The derived Trip Health score and the party-total arithmetic of My Plan are not behind this switch.</td>
+</tr>
+<tr>
 <td><code>PLACE_FACTS_ENABLED</code></td>
 <td><code>true</code></td>
 <td>Feature flag (<code>features.place_facts</code> in <code>/api/config</code>). Off: <code>/api/search</code> sends no <code>facts</code> events, no model call is made, and <code>POST /api/place-facts</code> answers <code>404 place_facts_disabled</code>.</td>

@@ -1657,6 +1657,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#2026-12-24-one-meaning-for-the-budget-and-honest-totals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2026-12-24: one meaning for the budget, and honest totals
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#2026-12-24-confirming-an-email-address-and-the-password-before-sensitive-changes" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2008,6 +2019,21 @@
 
 <h1 id="changelog">Changelog</h1>
 <p>Changes since the project started on 2026-05-17. From 2026-08-30 on, every change went through a pull request; dates are merge dates (UTC). A "(#N)" inside a PR title refers to a backlog item, not a PR.</p>
+<hr />
+<h2 id="2026-12-24-one-meaning-for-the-budget-and-honest-totals">2026-12-24: one meaning for the budget, and honest totals</h2>
+<p>Six faults found while writing the <a href="../Verification-Architecture/">verification design</a> are fixed. No badge was added: everything new is a plain sentence.</p>
+<ul>
+<li><strong>The budget is for the whole party, everywhere.</strong> The Budget planner and the chat planner read it as "per person" while the search and its agents read it as a total. Now every screen and every agent prompt says the same, with a per-person figure shown beside it. Travel Ease and Compare divide by the travellers too.</li>
+<li><strong>A flight price says what it covers.</strong> A live fare is the total for all travellers; an AI-written fare is per person. Cards used to call both "per person", and My Plan added them as if they were the same. Cards now say "total for 2 travellers" or "per person", and every total counts each fare in its own unit.</li>
+<li><strong>A missing price is never $0.</strong> My Plan's cost lists the items that have no price ("1 item has no price and is not counted: …"), and the budget line says "cannot tell yet" instead of "under budget". Totals that rest on AI-written prices say "by estimates".</li>
+<li><strong>One room rule.</strong> My Plan, the carbon footprint, Compare and the hotel and trip price watches all assume one room per two travellers, and the cost breakdown says so. (Three different rules were in use. Watches made earlier keep the rooms they were created with.) A hotel is nightly rate × nights × rooms; seven nights are no longer assumed when the dates are unknown.</li>
+<li><strong>Re-plans are checked.</strong> After a Carbon planner re-plan the footprint card says whether the target was met, by how much it was missed, and the smallest change that would reach it (<code>target_check</code> from <code>POST /api/carbon/trip</code>). The Trip Health Check carries a rule-based budget check (<code>budget_check</code>, and an <code>over_budget</code> finding when even the cheapest options exceed the budget), worked out by arithmetic on the server and never by an agent.</li>
+<li><strong>The Trip Health score is derived.</strong> It is always 100 minus 20, 8 and 3 for each high, medium and low finding. The reviewing agent's own number is ignored, so the same findings always give the same score, and a revision is kept or dropped for reasons that can be repeated. The agent no longer does budget arithmetic: it is given the app's own cost check, with every amount for the whole party.</li>
+<li>A shared plan shows "~$X planned" only when every item could be priced (a share that hides its dates cannot price the hotel), and its flight total is for the whole party. Compare marks the best flight per person.</li>
+<li>The live-fare price filter is per person, as its label says (Google prices the whole party, so the limit is multiplied by the travellers).</li>
+<li>When the itinerary could not be written and the app falls back to its template, the template's fixed slot costs are not counted as the trip's cost (the itinerary carries <code>price_basis: "placeholder"</code>), and a footprint from a search whose flight search failed never reads "target met".</li>
+</ul>
+<p>Switch: <code>TRIP_LEDGERS_ENABLED</code> (on by default) turns off the budget check and the carbon target check. Reference: <a href="../Verification-Architecture/#195-step-1b-the-money-and-carbon-ledgers">Verification Architecture</a>, <a href="../Carbon-Footprint/">Carbon Footprint</a>, <a href="../API-Reference/">API Reference</a>, <a href="../Configuration/">Configuration</a>.</p>
 <hr />
 <h2 id="2026-12-24-confirming-an-email-address-and-the-password-before-sensitive-changes">2026-12-24: confirming an email address, and the password before sensitive changes</h2>
 <ul>

@@ -2845,7 +2845,8 @@
 
 <h1 id="verification-architecture-the-trip-knowledge-graph">Verification Architecture — the Trip Knowledge Graph</h1>
 <blockquote>
-<p><strong>Status: step 0a (honest labels) is built and live; everything after it is a design.</strong> What ships today is the
+<p><strong>Status: step 0a (honest labels) and most of step 1b (the money and carbon ledgers) are built; the rest is a
+design.</strong> Section 19.5 has a record of what was built on 2026-12-24 and where it differs from the plan. What ships today is the
 section labeller (<code>backend/app/services/verification.py</code>), the background item checks
 (<code>backend/app/services/item_verification.py</code>) and the <a href="../Verification-Badges/">badges</a> on web and Android.
 Sections 4.1, 4.3 and the "Signal" and "Gap" columns of 4.4 describe the app as it is; 4.2 describes faults
@@ -4405,7 +4406,7 @@ both).</p>
 <td>days that cannot work are caught; anything resting on estimates says "may clash"</td>
 </tr>
 <tr>
-<td><strong>1b</strong></td>
+<td><strong>1b</strong> (mostly built, see 19.5)</td>
 <td><strong>Money and carbon ledgers:</strong> guarded sums, budget and carbon-target checks, smallest sufficient levers, a contract check after every re-plan, a record of which reviewer findings a check confirmed</td>
 <td>No outside data. Only its last two packages need the join built in step 1 (package 1-4)</td>
 <td>totals that say what they rest on; a re-plan that reports whether it worked</td>
@@ -4579,7 +4580,8 @@ shown.</p>
 <li>Which source provides opening hours and positions? <em>Blocks step 0b.</em></li>
 <li>~~For AI-written SIM, tips and getting-around text: "Not confirmed" or no chip at all?~~ <strong>Settled on
    2026-12-23: no chip, and no new badge of any kind.</strong></li>
-<li>Should the traveller be asked for the number of rooms? And which default applies until then? Three rules
+<li><strong>Settled on 2026-12-24 (the owner delegated the decision):</strong> one room per two travellers everywhere, shown
+   as an assumption; asking the traveller for the rooms remains open. ~~Should the traveller be asked for the number of rooms? And which default applies until then?~~ Three rules
    exist today: one room per two travellers (carbon), one per four guests (price watches), one per two adults
    and seniors (Compare). They must become one. <em>Suggested: ask; until then one per two, shown as an
    assumption.</em></li>
@@ -4587,11 +4589,11 @@ shown.</p>
 <li>Should a measured error rate for "Verified" be shown at all in step 6b, and where? Any change to a chip
    needs the owner's yes; the default is a sentence in the details, not on the chip. If yes, which rate is
    promised?</li>
-<li><strong>What does the budget cover: the whole party or one person?</strong> The request field, the flight, hotel and
+<li><strong>Settled on 2026-12-24 (delegated): the whole party</strong>, with a per-person figure shown beside it. ~~What does the budget cover: the whole party or one person?~~ The request field, the flight, hotel and
    stress-test prompts and Compare say the whole party. The Budget planner and the chat itinerary prompt
    say per person. <em>Suggested: the whole party, with a per-person figure shown beside it.</em> Money verdicts are
    not shown until this is settled.</li>
-<li>Should the Trip Health score always be derived from the findings, instead of chosen by the agent?
+<li><strong>Settled on 2026-12-24 (delegated): yes, always derived.</strong> ~~Should the Trip Health score always be derived from the findings, instead of chosen by the agent?~~
    <em>Suggested: yes. The same findings then always give the same score, and a revision is kept or dropped for
    reasons that can be repeated.</em></li>
 <li>Should the Budget planner's shares travel with a re-plan, as the carbon targets do? Today only the total
@@ -6159,7 +6161,43 @@ fewer than 1 in 10 is wrong by the bound in section 15 (at least 29 findings, so
 until there are enough); added time per search is measured on the production machine and under 20 ms; then the
 switch is turned on.</p>
 <h3 id="195-step-1b-the-money-and-carbon-ledgers">19.5 Step 1b: the money and carbon ledgers</h3>
-<p>One switch for the whole step: <code>trip_ledgers_enabled: bool = False</code> (<code>TRIP_LEDGERS_ENABLED</code>), reported as
+<p><strong>As built on 2026-12-24.</strong> Packages 1b-1, 1b-2 and 1b-3 are built as written below, with these differences.
+The owner asked for the faults of section 4.4 to be fixed at once and delegated open decisions 3, 6 and 7.</p>
+<ul>
+<li>The switch <code>TRIP_LEDGERS_ENABLED</code> is <strong>on</strong> by default. It gates <code>target_check</code> and the budget check. The
+  derived score and the party-total arithmetic on the screens are corrections of faults and have no switch.</li>
+<li>A plain decimal written as text ("45") counts as a price, because Android reads such values as numbers and
+  all three platforms must agree. Other text does not.</li>
+<li>In search mode a flight or hotel section that is missing, failed or empty is an unknown part
+  (<code>no_results</code>), so that a trip is never called "within" on flights alone.</li>
+<li>Package 1b-4 is built without the time engine, which does not exist yet: <code>normalize_verdict</code> derives the
+  score and marks every agent finding <code>origin: "agent"</code>; <code>merge_engine</code> adds the ledger's <code>over_budget</code> finding
+  and <code>budget_check</code>; <code>optimize(check=…)</code> runs it for every plan version; <code>/stress-test</code> does the same
+  (<code>services/trip_checks.py</code>). <strong>Not built:</strong> <code>engine_check</code> (the record of leads) and <code>requested</code> (the state
+  of each requested fix). Both need the time engine.</li>
+<li>The reviewing agent is no longer asked whether the trip is over budget. Its prompt carries the ledger as a
+  "Cost check" with every amount for the whole party, and the wrong "per person" line for live fares is gone.</li>
+<li>Package 1b-5: the carbon verdict, the budget sentence in Trip Optimization, the party-total plan cost, the
+  Budget planner and the fare labels are on web and Android. <code>previous_total_kg</code> is accepted by the server
+  but not sent by the apps yet. The trip price watch keeps its own calculator; its rooms now follow the same
+  rule.</li>
+<li>Also fixed, beyond the packages: every agent prompt states the budget the same way
+  (<code>services/party.budget_line</code>); Travel Ease and Compare divide by the travellers; the live-fare price
+  filter is per person.</li>
+<li>After an independent review of the first build: an itinerary with no priced stop (or the template
+  fallback, whose slot costs are placeholders) is an unknown part, so a trip is never "within" on flights and
+  a hotel alone; a re-check treats its fares as of unknown age (<code>fares_fresh</code> false), so only a fresh search
+  can say <code>over</code>; the carbon total is <code>cannot_tell</code>, and <code>not_higher</code> null, when the flights or the stay are
+  left out; a verdict without a findings list is an error, not a score of 100; <code>budget_check</code> carries
+  <code>sure_lo</code>; the agent's prompt says whether the app reports an overrun itself or whether the agent may (the
+  checks are off, or a part has no price); the apps stopped passing the carbon answer's <code>suggested_appetite</code>
+  to a re-plan, because it now describes the previous target.</li>
+<li>Still open from section 4.4: the trip price watch keeps its own arithmetic (AI fares are not multiplied
+  by the travellers there) and can differ from My Plan's total; a multi-city plan's single hotel has no price in the ledger (<code>multi_city</code>);
+  the Preferences budget is still treated as typed; the pricing chart, "rough cost range" and "fits your
+  budget" wording (open decision 12).</li>
+</ul>
+<p>One switch for the whole step: <code>trip_ledgers_enabled</code> (<code>TRIP_LEDGERS_ENABLED</code>), reported as
 <code>features.trip_ledgers</code> (update the exact dictionary in <code>test_client_config.py</code>). With it off, every output is
 identical to step 1's. With it on and <code>TRIP_CHECKER_ENABLED</code> off, packages 1b-1 to 1b-3 work and package 1b-4
 does nothing.</p>
