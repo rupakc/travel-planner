@@ -211,7 +211,7 @@ Returns `{ "username", "is_admin", "requires_password_change", "email" }`.
 
 ### PUT /api/auth/email
 
-`{"email": "me@example.com"}` sets the account email (trimmed, lower-cased; not verified, so the route is rate-limited in the light_ai bucket); `""` clears it and turns email off on all the user's fare watches. Returns `{"email": ...}`. `422` for an address that isn't `local@domain.tld`; `409` when another account uses it. Set from the Preferences page.
+`{"email": "me@example.com", "password"?}` asks for a new account email (trimmed, lower-cased; rate-limited in the light_ai bucket); `""` removes it and turns email off on all the user's fare watches. The new address becomes the account's when its link is used; a confirmed one stays in use until then. Returns `{"email", "email_verified", "pending_email", "verification_sent"}`. Replacing or removing a confirmed address needs the password: `403 reauth_required` or `password_incorrect` (an account without a password needs a sign-in from the last 15 minutes: `403 fresh_login_required`). `422` for an address that isn't `local@domain.tld`; `409` when another account has confirmed it. Set from the Preferences page.
 
 Self-registration is `POST /api/auth/signup` (see [Accounts API](Accounts-API.md)). Admins can also create users:
 

@@ -142,5 +142,8 @@ def admin_reset_password_endpoint(
 
 
 def _safe(user: dict) -> dict:
-    """Strip password_hash before returning to client."""
-    return {k: v for k, v in user.items() if k != "password_hash"}
+    """The row without its secrets; an unconfirmed address shows as the email."""
+    hidden = ("password_hash", "signup_binding_hash")
+    out = {k: v for k, v in user.items() if k not in hidden}
+    out["email"] = user.get("email") or user.get("pending_email")
+    return out

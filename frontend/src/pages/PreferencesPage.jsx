@@ -225,7 +225,7 @@ export default function PreferencesPage() {
           </div>
 
           <AlertEmailField email={user?.email} emailAlertsAvailable={caps.email}
-            onSave={(email) => updateAccountEmail(email, token)} onSaved={setUserEmail} />
+            onSave={(email, password) => updateAccountEmail(email, token, password)} onSaved={setUserEmail} />
         </div>
 
         {/* Documents */}

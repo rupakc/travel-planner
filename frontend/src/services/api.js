@@ -388,8 +388,9 @@ export async function markNotificationsRead(ids, token) {
   return (await api.post('/notifications/read', body, authHeaders(token))).data
 }
 
-export async function updateAccountEmail(email, token) {
-  return (await api.put('/auth/email', { email }, authHeaders(token))).data
+/** `password` is needed to replace or remove a confirmed address (403 reauth_required). */
+export async function updateAccountEmail(email, token, password) {
+  return (await api.put('/auth/email', { email, ...(password ? { password } : {}) }, authHeaders(token))).data
 }
 
 /** Admin analytics: daily users/sessions/events, top events and screens (days 1-90). */

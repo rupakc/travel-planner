@@ -14,6 +14,7 @@ from app.core.config import settings
 from app.core.urls import public_url
 from app.db import invites_db, oauth_db, users_db
 from app.db.database import get_connection
+from app.db.users_db import _hash as real_hash
 from app.services.oauth import flow, registry
 from app.services.oauth.base import OAuthError, ProviderProfile, pkce_challenge
 from app.services.oauth.secrets_box import open_
@@ -193,9 +194,15 @@ def _identity_rows(user_id):
         ]
 
 
+LINK_PW = "pw-1234567890"
+LINK_PW_HASH = real_hash(LINK_PW)  # the fixtures stub hashing
+
+
 def _verified_user(email):
-    u = users_db.create_user(f"u{uuid.uuid4().hex[:8]}", "pw-1234567890", email=email)
-    users_db.mark_email_verified(u["id"], email)
+    u = users_db.create_user(
+        f"u{uuid.uuid4().hex[:8]}", email=email, password_hash=LINK_PW_HASH
+    )
+    users_db.confirm_email(u["id"], email)
     return users_db.get_user_by_id(u["id"])
 
 
@@ -525,7 +532,8 @@ def test_untrusted_email_never_links(c, providers, sent):
     ).json()
     user = out["session"]["user"]
     # the untrusted claim is not the account's email until its link is redeemed
-    assert user["email"] is None
+    assert user["email"] == email2  # shown as unconfirmed
+    assert users_db.get_user_by_id(user["id"])["email"] is None
     assert user["email_verified"] is False and user["account_verified"] is False
     assert [s["kind"] for s in sent] == ["verify"]
     assert sent[0]["to"] == email2
@@ -534,6 +542,9 @@ def test_untrusted_email_never_links(c, providers, sent):
     # then sets the address on the account
     token = parse_qs(urlparse(sent[0]["link"]).query)["token"][0]
     r = c.post("/api/auth/verify-email", json={"token": token})
+    assert r.status_code == 403  # the link alone doesn't say whose account it is
+    assert r.json()["error_code"] == "confirm_sign_in_required"
+    r = c.post("/api/auth/verify-email", json={"token": token}, headers=_auth(user))
     assert r.status_code == 200, r.text
     after = users_db.get_user_by_id(user["id"])
     assert after["email"] == email2 and after["email_verified"] is True
@@ -599,7 +610,7 @@ def test_untrusted_email_leaves_native_signup_open(c, providers, sent):
     )
     assert r.status_code == 202
     assert [s["kind"] for s in sent] == ["verify", "verify"]  # not "already registered"
-    assert users_db.get_user_by_email(victim)["account_status"] == "pending"
+    assert len(users_db.pending_signups(victim)) == 1
 
 
 def test_untrusted_verify_mail_needs_email_delivery(c, providers, sent, monkeypatch):
@@ -648,7 +659,7 @@ def test_link_ticket_attaches_identity(c, providers):
     gh = providers["github"]
     gh.profile = _profile("other@example.org", name="Octo")
     r = c.post(
-        "/api/auth/oauth/link-ticket", json={"provider": "github", "client": "web"},
+        "/api/auth/oauth/link-ticket", json={"provider": "github", "password": LINK_PW, "client": "web"},
         headers=_auth(user),
     )  # fmt: skip
     assert r.status_code == 200
@@ -685,15 +696,24 @@ def test_link_ticket_errors(c, providers):
     r = c.post("/api/auth/oauth/link-ticket", json={"provider": "myspace"}, headers=h)
     assert (r.status_code, r.json()["error_code"]) == (404, "provider_unknown")
     providers["github"]._configured = False
-    r = c.post("/api/auth/oauth/link-ticket", json={"provider": "github"}, headers=h)
+    r = c.post(
+        "/api/auth/oauth/link-ticket",
+        json={"provider": "github", "password": LINK_PW},
+        headers=h,
+    )
     assert (r.status_code, r.json()["error_code"]) == (409, "provider_unavailable")
     assert (
-        c.post("/api/auth/oauth/link-ticket", json={"provider": "google"}).status_code
+        c.post(
+            "/api/auth/oauth/link-ticket",
+            json={"provider": "google", "password": LINK_PW},
+        ).status_code
         == 401
     )
     # a ticket for one provider can't start another
     tick = c.post(
-        "/api/auth/oauth/link-ticket", json={"provider": "google"}, headers=h
+        "/api/auth/oauth/link-ticket",
+        json={"provider": "google", "password": LINK_PW},
+        headers=h,
     ).json()["start_url"]
     ticket = parse_qs(urlparse(tick).query)["link"][0]
     r = _start(c, "facebook", link=ticket)
@@ -708,7 +728,9 @@ def test_identity_in_use(c, providers):
     b = _verified_user(_email())
     providers["github"].profile = _profile(None, sub=sub)
     url = c.post(
-        "/api/auth/oauth/link-ticket", json={"provider": "github"}, headers=_auth(b)
+        "/api/auth/oauth/link-ticket",
+        json={"provider": "github", "password": LINK_PW},
+        headers=_auth(b),
     ).json()["start_url"]
     state = _q(c.get(url, follow_redirects=False).headers["location"])["state"]
     r = c.get(
@@ -971,7 +993,7 @@ def test_forwarded_web_link_start_url_attaches_nothing(c, client, providers):
     providers["github"].profile = _profile(_email(), name="Victim")
     start_url = c.post(
         "/api/auth/oauth/link-ticket",
-        json={"provider": "github"},
+        json={"provider": "github", "password": LINK_PW},
         headers=_auth(attacker),
     ).json()["start_url"]
     victim = TestClient(app)  # another browser: no tp_oauth_link cookie
@@ -987,7 +1009,7 @@ def test_link_callback_in_another_browser_attaches_nothing(c, client, providers)
     providers["github"].profile = _profile(_email(), name="Victim")
     start_url = c.post(
         "/api/auth/oauth/link-ticket",
-        json={"provider": "github"},
+        json={"provider": "github", "password": LINK_PW},
         headers=_auth(attacker),
     ).json()["start_url"]
     # the attacker's browser starts; the provider round trip ends in the victim's
@@ -1014,7 +1036,7 @@ def test_mobile_link_needs_the_verifier(c, providers):
     def link_code():
         url = c.post(
             "/api/auth/oauth/link-ticket",
-            json={"provider": "github", "client": "ios"},
+            json={"provider": "github", "password": LINK_PW, "client": "ios"},
             headers=_auth(user),
         ).json()["start_url"]
         assert url.endswith("&client=ios")
@@ -1039,20 +1061,21 @@ def test_mobile_link_needs_the_verifier(c, providers):
     # a mobile link ticket can't be started as web (and vice versa)
     url = c.post(
         "/api/auth/oauth/link-ticket",
-        json={"provider": "github", "client": "ios"},
+        json={"provider": "github", "password": LINK_PW, "client": "ios"},
         headers=_auth(user),
     ).json()["start_url"]
     r = c.get(url.replace("client=ios", "client=web"), follow_redirects=False)
     assert r.headers["location"] == BASE_FINAL + "?error=bad_request"
 
 
-def test_untrusted_email_keeps_pending_account(c, providers):
+def test_untrusted_email_leaves_a_pending_account_alone(c, providers):
     email = _email()
     pending = users_db.create_pending_user(
         f"p{uuid.uuid4().hex[:8]}", email, "pw-1234567890", None, None, None
     )
     providers["facebook"].profile = _profile(email, trusted=False)
-    assert _round_trip(c, "facebook") == BASE_FINAL + "?error=email_in_use_unverified"
+    # neither has shown the address is theirs: both can go on
+    assert _round_trip(c, "facebook").startswith(BASE_FINAL + "?code=")
     assert users_db.get_user_by_id(pending["id"]) is not None
 
 
@@ -1127,7 +1150,9 @@ def test_https_cookie_attributes(c, providers, monkeypatch):
     monkeypatch.setattr(settings, "public_base_url", "https://voyager.example")
     user = _verified_user(_email())
     r = c.post(
-        "/api/auth/oauth/link-ticket", json={"provider": "github"}, headers=_auth(user)
+        "/api/auth/oauth/link-ticket",
+        json={"provider": "github", "password": LINK_PW},
+        headers=_auth(user),
     )
     link_cookie = r.headers["set-cookie"]
     assert link_cookie.startswith("tp_oauth_link=")
@@ -1194,9 +1219,8 @@ def test_account_email_verify_reissues_to_the_pending_untrusted_address(
     c, providers, sent
 ):
     """An OAuth account with no email yet (untrusted provider address) can ask
-    for a new link: it goes to the pending address; 422 no_email only when
-    there is none. The pending address survives the token purge (it is also
-    on the identity row)."""
+    for a new link: it goes to the pending address, also after the token purge;
+    422 no_email only when there is none."""
     claimed = _email()
     providers["facebook"].profile = _profile(claimed, trusted=False)
     user = _untrusted_signup(c, claimed)
@@ -1207,17 +1231,14 @@ def test_account_email_verify_reissues_to_the_pending_untrusted_address(
     assert r.json() == {"status": "verification_sent", "email": claimed,
                         "expires_in": 1800}  # fmt: skip
     assert sent[-1]["to"] == claimed and sent[-1]["link"] != first
-    # the old link is replaced; the new one claims the address
-    old = parse_qs(urlparse(first).query)["token"][0]
-    assert c.post("/api/auth/verify-email", json={"token": old}).status_code == 400
-
-    # tokens purged: the identity's address is still the pending one
+    # tokens purged: the address is still the pending one
     with get_connection() as conn:
         conn.execute("DELETE FROM account_tokens WHERE user_id = ?", (user["id"],))
     r = c.post("/api/account/email/verify", json={}, headers=h)
     assert r.status_code == 202 and r.json()["email"] == claimed
     token = parse_qs(urlparse(sent[-1]["link"]).query)["token"][0]
-    assert c.post("/api/auth/verify-email", json={"token": token}).status_code == 200
+    r = c.post("/api/auth/verify-email", json={"token": token}, headers=h)
+    assert r.status_code == 200
     assert users_db.get_user_by_id(user["id"])["email"] == claimed
 
 

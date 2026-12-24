@@ -21,7 +21,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
-from ...core.auth import get_current_user
+from ...core.auth import fresh_login, get_current_user
 from ...core.config import settings
 from ...core.errors import ApiError
 from ...core.rate_limit import rate_limit
@@ -33,6 +33,7 @@ from ...services.oauth import flow, registry
 from ...services.oauth.base import OAuthError, pkce_challenge, pkce_verifier
 from ...services.oauth.secrets_box import seal
 from .account import _display_name
+from .auth import MAX_PASSWORD_INPUT, reauthenticate
 
 logger = logging.getLogger(__name__)
 
@@ -565,8 +566,8 @@ def complete(req: CompleteRequest, background: BackgroundTasks):
     if user.get("email") and user.get("email_verified"):
         delta = hooks.on_email_verified(user["id"])
     elif claimed:
-        # the unconfirmed provider address is not on the account: its verify
-        # link carries it (account_tokens.email) and sets it when redeemed
+        # the unconfirmed provider address waits in pending_email until its
+        # verify link is used
         from ...services import account_email
         from .signup import address_allowed
 
@@ -600,10 +601,18 @@ def complete(req: CompleteRequest, background: BackgroundTasks):
 class LinkTicketRequest(BaseModel):
     provider: str = Field(..., max_length=32)
     client: Literal["web", "ios", "android"] = "web"
+    password: str | None = Field(None, max_length=MAX_PASSWORD_INPUT)
 
 
 @router.post("/auth/oauth/link-ticket", dependencies=_oauth_limit)
-def link_ticket(req: LinkTicketRequest, user: dict = Depends(get_current_user)):
+def link_ticket(
+    req: LinkTicketRequest,
+    request: Request,
+    user: dict = Depends(get_current_user),
+    fresh: bool = Depends(fresh_login),
+):
+    """Start adding a sign-in method. It can open the account from then on, so
+    this needs the password (or, without one, a fresh sign-in)."""
     p = req.provider
     if p not in registry.PROVIDER_ORDER:
         raise ApiError(404, "provider_unknown", "Unknown sign-in provider.")
@@ -611,6 +620,7 @@ def link_ticket(req: LinkTicketRequest, user: dict = Depends(get_current_user)):
         raise ApiError(
             409, "provider_unavailable", "That sign-in method isn't available yet."
         )
+    reauthenticate(user, req.password, request, fresh)
     binding = secrets.token_urlsafe(32) if req.client == "web" else None
     ticket = oauth_db.put_ticket(
         "link",

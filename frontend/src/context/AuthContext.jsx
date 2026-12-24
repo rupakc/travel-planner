@@ -264,7 +264,10 @@ export function AuthProvider({ children }) {
     writeUserCache(next)
   }
 
-  const setUserEmail = (email) => setUser(u => (u ? { ...u, email } : u))
+  // `res`: the PUT /auth/email answer (an older backend sends only the email).
+  const setUserEmail = (email, res) => setUser(u => (u
+    ? { ...u, email, email_verified: res?.email_verified ?? u.email_verified, pending_email: res?.pending_email ?? null }
+    : u))
 
   // Signs out and deletes this user's offline packs and queued writes
   // (resolves when they are gone).

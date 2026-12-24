@@ -62,5 +62,10 @@
     "added": "Added — remove",
     "book": "Book",
     "close": "Close"
+  },
+  "passwordPrompt": {
+    "label": "Your Voyager password",
+    "confirm": "Confirm",
+    "cancel": "Cancel"
   }
 }

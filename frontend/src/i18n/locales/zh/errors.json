@@ -72,5 +72,9 @@
   "checkin_day_invalid": "签到仅限今天。请检查设备日期。",
   "recap_not_ready": "行程结束后才能查看回顾。",
   "network": "你已离线。请检查网络连接后重试。",
-  "generic": "出了点问题，请重试。"
+  "generic": "出了点问题，请重试。",
+  "reauth_required": "请输入密码以进行此更改。",
+  "fresh_login_required": "为了你的安全，请退出后重新登录，再进行此更改。",
+  "confirm_password_required": "请输入你的 Voyager 密码以确认此邮箱地址。",
+  "confirm_sign_in_required": "请先登录你的帐号，然后重新打开此链接。"
 }

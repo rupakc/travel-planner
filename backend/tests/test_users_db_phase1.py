@@ -51,13 +51,18 @@ def test_expired_pending_releases_username():
     assert users_db.get_user_by_id(u["id"]) is None
 
 
-def test_pending_with_same_email_is_replaced():
+def test_an_unconfirmed_signup_does_not_hold_its_email():
     n = _name()
     a = _pending(n, f"{n}@x.io")
     b = _pending(n + "b", f"{n.upper()}@x.io")
+    assert users_db.get_user_by_id(a["id"])  # both wait for their own link
+    assert b["account_status"] == "pending"
+    assert b["email"] is None and b["pending_email"] == f"{n}@x.io"
+    c = _pending(n, f"{n}@x.io", replaces=a["id"])  # one's own is replaced
     assert users_db.get_user_by_id(a["id"]) is None
-    assert b["account_status"] == "pending" and b["email"] == f"{n}@x.io"
-    users_db.create_user(n + "c", "pw", email=f"{n}c@x.io")
+    assert users_db.confirm_email(c["id"], f"{n}@x.io")
+    assert not users_db.confirm_email(b["id"], f"{n}@x.io")
+    users_db.create_user(n + "c", "pw", email=f"{n}c@x.io", email_verified=True)
     with pytest.raises(users_db.EmailInUseError):
         _pending(n + "d", f"{n}c@x.io")
 
@@ -70,8 +75,8 @@ def test_set_email_resets_verified():
     assert users_db.get_user_by_id(u["id"])["email_verified"] is True
     users_db.set_email(n, f"{n}2@x.io")
     assert users_db.get_user_by_id(u["id"])["email_verified"] is False
-    assert users_db.mark_email_verified(u["id"], f"{n}2@x.io")
-    assert not users_db.mark_email_verified(u["id"], "other@x.io")
+    assert users_db.confirm_email(u["id"], f"{n}2@x.io")
+    assert not users_db.confirm_email(u["id"], "other@x.io")
 
 
 def test_deactivate_bumps_token_version():
@@ -97,7 +102,7 @@ def test_login_by_email_and_username():
 def test_activate_avatar_misc():
     n = _name()
     u = _pending(n, f"{n}@x.io")
-    users_db.activate_user(u["id"], u["email"])
+    users_db.confirm_email(u["id"], u["pending_email"])
     got = users_db.get_user_by_id(u["id"])
     assert got["account_status"] == "active" and got["verified_at"]
     assert users_db.set_avatar(u["id"], "upload") == 1

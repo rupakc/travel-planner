@@ -80,7 +80,8 @@
     "invalid": "Enter a full email address, like name@example.com.",
     "saveFailed": "Couldn’t save your email. Try again.",
     "helpOn": "Only used for fare watches you choose to get by email. Leave empty to remove it.",
-    "helpOff": "This server isn’t sending email yet — you’ll still get alerts in the app."
+    "helpOff": "This server isn’t sending email yet — you’ll still get alerts in the app.",
+    "pending": "We sent a link to {{email}}. The address is used once you open it."
   },
   "kinds": {
     "seeFare": "See fare",

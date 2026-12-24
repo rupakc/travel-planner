@@ -81,7 +81,8 @@ def test_signup_verify_happy_path(client, sent):
         "email": email,
         "expires_in": 1800,
     }
-    user = users_db.get_user_by_email(email)
+    assert users_db.get_user_by_email(email) is None  # not theirs yet
+    user = users_db.pending_signups(email)[0]
     assert user["username"] == name
     assert user["account_status"] == "pending"
     assert user["signup_method"] == "password"
@@ -134,7 +135,7 @@ def test_verify_expired_token(client, sent, clock):
     assert r.status_code == 410 and r.json()["error_code"] == "token_expired"
 
 
-def test_resend_invalidates_first_token(client, sent):
+def test_resend_keeps_the_first_link_until_one_is_used(client, sent):
     email = _email()
     assert _signup(client, email=email).status_code == 202
     r = client.post("/api/auth/verify-email/resend", json={"email": email})
@@ -142,9 +143,9 @@ def test_resend_invalidates_first_token(client, sent):
     assert len(sent) == 2
     first, second = _token(sent[0]["link"]), _token(sent[1]["link"])
     r = client.post("/api/auth/verify-email", json={"token": first})
-    assert r.status_code == 400 and r.json()["error_code"] == "token_invalid"
-    r = client.post("/api/auth/verify-email", json={"token": second})
     assert r.status_code == 200
+    r = client.post("/api/auth/verify-email", json={"token": second})
+    assert r.status_code == 409 and r.json()["error_code"] == "token_used"
 
 
 def test_resend_unknown_email_is_silent(client, sent):
@@ -155,7 +156,9 @@ def test_resend_unknown_email_is_silent(client, sent):
 
 def test_signup_existing_email_is_enumeration_safe(client, sent):
     email = _email()
-    owner = users_db.create_user(_name(), PW, email=email, is_first_login=False)
+    owner = users_db.create_user(
+        _name(), PW, email=email, is_first_login=False, email_verified=True
+    )
     before = len(users_db.get_all_users())
     r = _signup(client, email=email)
     assert r.status_code == 202
@@ -228,7 +231,7 @@ def test_invite_mode(client, sent, monkeypatch):
     email = _email()
     r = _signup(client, email=email, invite_code=invite["code"].lower())
     assert r.status_code == 202
-    assert users_db.get_user_by_email(email)["invite_id"] == invite["id"]
+    assert users_db.pending_signups(email)[0]["invite_id"] == invite["id"]
     r = _signup(client, invite_code=invite["code"])  # used up
     assert r.status_code == 403 and r.json()["error_code"] == "invite_invalid"
 
@@ -307,7 +310,7 @@ def test_email_address_limit_is_silent(client, sent, monkeypatch):
 def test_reset_revokes_other_sessions(client, sent):
     email = _email()
     u = users_db.create_user(_name(), PW, email=email, is_first_login=False)
-    users_db.mark_email_verified(u["id"], email)  # resets go to proven addresses
+    users_db.confirm_email(u["id"], email)  # resets go to proven addresses
     old = client.post(
         "/api/auth/login", json={"username": u["username"], "password": PW}
     )
@@ -365,7 +368,6 @@ def test_reset_request_skips_an_unverified_email_on_an_active_account(client, se
     202), so no reset can prove that address into the attacker's account."""
     victim = _email()
     attacker, tok = _active_with_token(client, _email())
-    users_db.mark_email_verified(attacker["id"], attacker["email"])
     r = client.put("/api/auth/email", json={"email": victim}, headers=_auth(tok))
     assert r.status_code == 200 and r.json()["email_verified"] is False
     sent.clear()
@@ -418,7 +420,14 @@ def test_account_email_verify(client, sent):
         "email": email,
         "expires_in": 1800,
     }
-    r = client.post("/api/auth/verify-email", json={"token": _token(sent[-1]["link"])})
+    body = {"token": _token(sent[-1]["link"])}
+    # a session isn't enough on its own: the address wasn't asked for with it
+    r = client.post("/api/auth/verify-email", json=body, headers=_auth(tok))
+    assert r.status_code == 403
+    assert r.json()["error_code"] == "confirm_password_required"
+    r = client.post("/api/auth/verify-email", json={**body, "password": "wrong"})
+    assert r.status_code == 403 and r.json()["error_code"] == "password_incorrect"
+    r = client.post("/api/auth/verify-email", json={**body, "password": PW})
     assert r.status_code == 200
     assert r.json()["session"] is None
     assert r.json()["game"]["awards"][0]["rule"] == "email_verified"
@@ -449,10 +458,10 @@ def test_verify_after_email_change(client, sent):
 def test_resubmit_pending_signup_replaces_it(client, sent):
     name, email = _name(), _email()
     assert _signup(client, name, email).status_code == 202
-    first = users_db.get_user_by_email(email)
+    first = users_db.pending_signups(email)[0]
     r = _signup(client, name, email)
     assert r.status_code == 202, r.text
-    second = users_db.get_user_by_email(email)
+    [second] = users_db.pending_signups(email)
     assert second["id"] != first["id"] and second["username"] == name
     assert [s["kind"] for s in sent] == ["verify", "verify"]
     r = client.post("/api/auth/verify-email", json={"token": _token(sent[0]["link"])})
@@ -508,7 +517,7 @@ def test_account_email_verify_unavailable(client, sent, monkeypatch):
 def test_reset_token_expired(client, sent, clock):
     email = _email()
     u = users_db.create_user(_name(), PW, email=email, is_first_login=False)
-    users_db.mark_email_verified(u["id"], email)
+    users_db.confirm_email(u["id"], email)
     client.post("/api/auth/password-reset/request", json={"email": email})
     clock.advance(31 * 60)
     r = client.post(

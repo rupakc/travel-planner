@@ -11,7 +11,7 @@ from app.core import rate_limit
 from app.core.auth import create_access_token
 from app.core.cache import get_cache
 from app.core.config import settings
-from app.db import fare_watch_db, notifications_db
+from app.db import fare_watch_db, notifications_db, users_db
 from app.db.database import get_connection
 from app.db.users_db import _hash as real_hash
 from app.db.users_db import create_user
@@ -616,6 +616,12 @@ def test_email_is_validated(client, alice, bad):
 def test_email_already_used_is_409(client, alice, bob):
     addr = f"{uuid.uuid4().hex[:6]}@example.com"
     client.put("/api/auth/email", json={"email": addr}, headers=alice[1])
+    # only asking for an address doesn't keep others from it; confirming does
+    r = client.put("/api/auth/email", json={"email": addr}, headers=bob[1])
+    assert r.status_code == 200
+    me = client.get("/api/auth/me", headers=alice[1]).json()
+    assert users_db.confirm_email(me["id"], addr)
+    client.put("/api/auth/email", json={"email": ""}, headers=bob[1])
     r = client.put("/api/auth/email", json={"email": addr}, headers=bob[1])
     assert r.status_code == 409
 

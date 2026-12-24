@@ -62,5 +62,10 @@
     "added": "जोड़ा गया — हटाएँ",
     "book": "बुक करें",
     "close": "बंद करें"
+  },
+  "passwordPrompt": {
+    "label": "आपका Voyager पासवर्ड",
+    "confirm": "पुष्टि करें",
+    "cancel": "रद्द करें"
   }
 }
