@@ -9,6 +9,7 @@ import urllib.parse
 from ..core.cache import get_cache
 from ..core.config import settings
 from ..schemas.request import TravelSearchRequest
+from ..services import budget_fit
 from ..services.item_images import strip_model_images
 from ..services.places_url_resolver import SerperPlacesResolver, resolve_top_places
 from ..services.serper_places import SerperPlacesClient
@@ -94,6 +95,7 @@ class PlacesAgent(ToolAgent):
             )
         if request.serendipity_context:
             prompt += f"\n{request.serendipity_context}"
+        prompt += budget_fit.places_rule(request)
 
         # The model synthesises Serper + internal knowledge → structured JSON
         result = strip_link_verified(
@@ -128,7 +130,7 @@ class PlacesAgent(ToolAgent):
                 place["source"] = "tripadvisor"
 
         result["_destination"] = destination
-        return result
+        return budget_fit.mark_section("places_to_see", result, request)
 
     async def enrich(self, data: dict) -> dict:
         destination = data.pop("_destination", "")

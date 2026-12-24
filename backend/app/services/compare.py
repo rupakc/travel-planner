@@ -11,6 +11,7 @@ import statistics
 
 from ..agents.static_results import get_destination_daily_cost
 from ..schemas.request import TravelSearchRequest
+from . import budget_fit
 from .trip_cost import default_rooms
 
 DEFAULT_NIGHTS = 7
@@ -86,7 +87,9 @@ def _summarize_flight(flights: dict | None) -> dict | None:
 
 def _summarize_hotel(hotels: dict | None) -> dict | None:
     priced = []
-    for h in _dicts(_obj(hotels).get("results")):
+    # A hotel that alone costs more than the whole budget is not a typical
+    # choice for this trip (no-op without a budget, or when every one is over)
+    for h in budget_fit.affordable(_dicts(_obj(hotels).get("results"))):
         price = _positive(h.get("price_per_night_usd"))
         if price is not None:
             priced.append((price, h))

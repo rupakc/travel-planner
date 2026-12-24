@@ -1,13 +1,23 @@
+import asyncio
 import logging
+import time
 from urllib.parse import urlparse
 
 from ..schemas.request import TravelSearchRequest
+from ..services import budget_fit
 from ..services.item_images import strip_model_images
 from ..services.party import budget_line
 from .base_agent import ToolAgent, _URLSearchMixin, locale_kw, strip_link_verified
 from .loader import load_agent_definition
 
 logger = logging.getLogger(__name__)
+
+# The repeat request (see ``_ask_within_budget``) must finish inside the
+# orchestrator's 240 s ceiling for an agent: it starts only while at least
+# ``_RETRY_MIN_S`` of ``_RETRY_DEADLINE_S`` are left, and is cut off at it.
+_RETRY_DEADLINE_S = 200.0
+_RETRY_MIN_S = 60.0
+_now = time.monotonic
 
 _SOURCE_DOMAINS = {
     "booking": "booking.com",
@@ -59,6 +69,13 @@ class HotelsAgent(ToolAgent, _URLSearchMixin):
             if request.return_date
             else 7
         )
+        # With a budget the agent is asked only for the tiers that fit it;
+        # without one the prompt is what it always was.
+        has_budget = budget_fit.limits(request) is not None
+        tiers_line = budget_fit.hotel_tiers_line(request) or (
+            "Return 12 hotels across all four budget tiers (luxury, premium, "
+            "mid-range, budget). Include source and source_snippet for each."
+        )
         prompt = (
             f"Find hotels in {request.destination} (identify the country and use the full location, e.g. 'Tokyo, Japan').\n"
             f"Check-in: {request.departure_date}\n"
@@ -66,7 +83,7 @@ class HotelsAgent(ToolAgent, _URLSearchMixin):
             f"Number of nights: {nights}\n"
             f"Number of travelers: {request.num_travelers}\n"
             f"Budget: {budget_line(request)}\n"
-            f"Return 12 hotels across all four budget tiers (luxury, premium, mid-range, budget). Include source and source_snippet for each.\n"
+            f"{tiers_line}\n"
             f"Traveler profile: {request.traveler_context}"
         )
         if request.multi_city_context:
@@ -74,15 +91,24 @@ class HotelsAgent(ToolAgent, _URLSearchMixin):
                 f"\n{request.multi_city_context}\n"
                 f"MANDATORY COVERAGE: at least 3 hotels for EACH city "
                 f"({', '.join(request.destinations)}) — never skip a city — "
-                "still covering multiple budget tiers per city. Order the "
-                "results city by city in trip order."
+                + (
+                    "every one within the BUDGET RULE below. "
+                    if has_budget
+                    else "still covering multiple budget tiers per city. "
+                )
+                + "Order the results city by city in trip order."
             )
         if request.taste_context:
             prompt += (
                 f"\n{request.taste_context}\n"
                 "Weight the result mix toward this profile's preferred tier while "
-                "still covering all four tiers."
+                + (
+                    "keeping to the BUDGET RULE below."
+                    if has_budget
+                    else "still covering all four tiers."
+                )
             )
+        prompt += budget_fit.hotel_rule(request)
 
         if filters:
             lines = ["\n\n--- MANDATORY HOTEL FILTERS (strictly enforce these) ---"]
@@ -117,9 +143,47 @@ class HotelsAgent(ToolAgent, _URLSearchMixin):
 
         self._destination = request.destination
         self._destinations = tuple(request.destinations or ())
-        return strip_link_verified(
+        started = _now()
+        result = await self._ask(prompt, request)
+        if budget_fit.needs_hotel_retry(result, request):
+            result = await self._ask_within_budget(prompt, request, result, started)
+        return result
+
+    async def _ask(self, prompt: str, request: TravelSearchRequest) -> dict:
+        """One request to the model, cleaned and marked against the budget
+        (``budget_fit`` on every hotel; nothing without a budget)."""
+        data = strip_link_verified(
             strip_model_images(await self.execute(prompt, **locale_kw(request)))
         )
+        return budget_fit.mark_section("hotels", data, request)
+
+    async def _ask_within_budget(
+        self,
+        prompt: str,
+        request: TravelSearchRequest,
+        first: dict,
+        started: float,
+    ) -> dict:
+        """The one repeat request, made when not a single hotel came back
+        within the budget: the same prompt plus the ceiling as a hard limit.
+        One attempt, inside the time the first one left; whatever comes
+        back, the search goes on with honestly marked hotels."""
+        left = _RETRY_DEADLINE_S - (_now() - started)
+        if left < _RETRY_MIN_S:
+            logger.info("hotels: none within budget; no time left to ask again")
+            return first
+        logger.info("hotels: none within budget; asking once more with a hard limit")
+        try:
+            second = await asyncio.wait_for(
+                self._ask(prompt + budget_fit.hotel_retry_rule(request), request),
+                timeout=left,
+            )
+        except Exception as exc:  # a failed repeat never loses the first answer
+            logger.warning("hotels: repeat request failed (%s)", type(exc).__name__)
+            return first
+        merged = budget_fit.merge_retry(first, second)
+        merged["budget_retry"] = True
+        return merged
 
     _MAX_ENRICH = 12
 

@@ -77,7 +77,7 @@ In display order (`AGENT_ORDER`):
 |---|---|
 | **Flights** | Outbound and return legs, airline, stops, price and booking link; one group per leg on multi-city trips. Pricing-advisor banner with sparkline, Google Flights price-insights chip, opt-in fare calendar. Filters: max stops, max price, departure and arrival windows (`/api/flights/filtered`). A Layover button per connection opens a layover mini-plan (`POST /api/layover`). |
 | **Weather Forecast** | Day cards; Open-Meteo data within 16 days, else an LLM estimate; grouped per stay on multi-city trips. |
-| **Hotels** | Options across budget tiers. Filters: beds, max price per night, wifi, distance from centre, private washroom (`/api/hotels/filtered`). |
+| **Hotels** | Options across budget tiers (with a budget: the tiers that fit it). Filters: beds, max price per night, wifi, distance from centre, private washroom (`/api/hotels/filtered`). |
 | **Activities** | Interest-matched activities with price and rating, and weather hints. Filters: interests, max price, availability dates, min rating (`/api/activities/filtered`). |
 | **Places to See** | Landmarks and sights; Google Places data when `SERPER_KEY` is set. |
 | **Free Walking Tours** | Crawled tours (GuruWalk, FreeTour.com, FreeWalkingTour.com, SANDEMANs NewEurope), top picks first per city, each linking to the provider's tour page (`components/WalkingToursSection.jsx`). |
@@ -111,6 +111,15 @@ Shown once the search has finished (`utils/bestValuePackage.js`, `components/Bes
 ### Budget planner
 
 Shown after the best-value package when the search has a budget (`utils/budgetPlanner.js`, `components/BudgetPlanner.jsx`). It runs entirely in the browser. The budget is split per person into Flights, Stay and Activities sliders ($10 steps) plus a read-only "Everything else". Defaults: the cheapest fare (summed per leg on multi-city), median nightly rate × nights, and 15% for activities; if those overshoot, activities shrink first, then stay. Under each slider it counts what fits ("6 of 12 hotels fit"). Once the user touches it, over-budget hotel and flight cards are dimmed and tagged, and "Show only what fits" can hide them (selected cards always stay visible). When fewer than 3 hotels fit, **Find cheaper hotels** runs the hotel filter with the stay share per night; this is the only action that calls the API. Reset restores the defaults; a new search or remix resets everything.
+
+### Results within the budget
+
+With a budget on the search, nothing that **alone costs the party more than the whole trip budget** is shown by default in Flights, Hotels, Activities, Places to See and What's On.
+
+- **What is judged.** The cost of one item for the whole party, by the money ledger: a live fare as read; an AI-written fare, an activity price, a place's admission and an event's cheapest ticket × travellers; a hotel's nightly rate × nights × rooms (one room per two travellers). The server writes the verdict on every item (`budget_fit`, [API Reference](API-Reference.md#post-apisearch)); with an older server the apps work it out themselves with the same arithmetic (`utils/budgetFit.js`, Android `WithinBudget.kt`; shared hand-worked cases in `backend/tests/fixtures/budget_fit/cases.json`).
+- **What the traveller sees** (`components/WithinBudget.jsx`). One plain sentence above the list, for example "3 hotels cost more for the whole stay than your whole trip budget of $1,500 and are hidden.", with a text button "Show them" (then "Hide them"). No badge. When not one item fits, the sentence says so and the three cheapest stay on screen. An item without a price is never hidden; neither is an item already in My Plan or a place imported from a link.
+- **What follows the same rule.** The best-value package never picks such an item. The Budget planner's default split and its "N of M fit" counts, the carbon estimate and the Health Check re-check read the lists as shown. The itinerary agent is never given such an activity, and names the first hotel that does not cost more than the budget (the cheapest one when every hotel does). Compare's "typical nightly rate" leaves such hotels out.
+- **Not a share of the budget.** "Over" here is certain whatever else is picked. Whether an item fits its *share* of the budget stays the Budget planner's question ("Over your stay budget").
 
 ### Fare calendar and price insights
 

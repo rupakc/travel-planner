@@ -73,7 +73,7 @@ Every specialist subclass overrides `run(request)` to build its user prompt and 
 
 **Weather.** Open-Meteo forecast when the trip starts within 16 days and the city has coordinates (`utils/geo.py`), otherwise an LLM seasonal estimate. Multi-city trips get a forecast per stay.
 
-**Hotels.** Options across budget tiers (luxury, premium, mid-range, budget); links are searched and checked during enrichment.
+**Hotels.** Options across budget tiers (luxury, premium, mid-range, budget); links are searched and checked during enrichment. With a budget the agent is asked only for the tiers that fit it (see "Results within the budget" below).
 
 **Activities.** Activities matched to the traveller's interests. The model itself assigns each activity a relevance `similarity_score`; there is no embedding model in the code base.
 
@@ -102,6 +102,17 @@ Every specialist subclass overrides `run(request)` to build its user prompt and 
 **Chat and Chat-Itinerary.** See [Chat Assistant](Chat-Assistant.md).
 
 ---
+
+## Results within the budget
+
+`budget_usd` is for the whole party and the whole trip, and every agent is told so in the same words (`services/party.budget_line`). Two things follow from it, both in `services/budget_fit.py`, both pure:
+
+1. **Each listing agent is told the ceiling for its own kind of item, in the item's own unit, worked out by the server** (`limits`): for hotels the highest nightly rate per room such that rate × nights × rooms stays within the budget (rooms: one per two travellers); for activities, places, events and AI-written fares the highest price per person. The hotels prompt then asks for "the budget tiers that fit" instead of all four, and gives an aim below the ceiling: the Budget planner keeps 15 % of the budget for activities (`ACTIVITY_SHARE`, the planner's one fixed share), and flights and food come out of the rest. Every rule ends with "never lower or invent a price to fit". A request without a budget gets none of this: its prompts are byte-identical to before (`test_budget_fit.py`).
+2. **The server checks what came back** (`mark_section`, called at the end of each agent's `run`): every item gets `budget_fit` (`within` / `over` / `unknown`) and `budget_fit_cost` from the one money arithmetic (`trip_cost.item_party_cost`). `over` means the item alone costs more than the whole budget. A live fare is never filtered away: "no flight fits your budget" is true information, and an AI-written fare in its place would not be.
+
+When the hotels agent returns priced hotels and not one is within the budget, it is asked **once more** with the ceiling as a hard limit (`HotelsAgent._ask_within_budget`: one attempt, only while at least 60 s of 200 s are left, inside the orchestrator's 240 s ceiling; no repeat when the ceiling is under $10 a night, where no real hotel exists). The answer is merged with the first one and marked the same way; a failed repeat keeps the first answer.
+
+What builds on the lists reads the verdict (`affordable`): the itinerary agent and the template itinerary, chat's "pick the best plan", Compare's typical nightly rate. The search cache key includes the budget, so results judged against one budget are never served for another.
 
 ## Static data and fallbacks
 

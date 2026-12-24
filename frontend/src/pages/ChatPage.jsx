@@ -19,6 +19,7 @@ import L from 'leaflet'
 import markerIconUrl from 'leaflet/dist/images/marker-icon.png'
 import markerIcon2xUrl from 'leaflet/dist/images/marker-icon-2x.png'
 import markerShadowUrl from 'leaflet/dist/images/marker-shadow.png'
+import WithinBudget from '../components/WithinBudget'
 import PlanViewModal from '../components/PlanViewModal'
 import PlanInvites from '../components/PlanInvites'
 import { MarkdownContent } from '../components/MarkdownContent'
@@ -539,9 +540,9 @@ function ChatSection({ section, data, status, selections, onSelect, searchContex
   const toggleExpand = () => setIsExpanded(v => !v)
 
   const renderers = {
-    flights:        () => <ChatFlightsSection data={data} selections={selections} onSelect={onSelect} isExpanded={isExpanded} onToggleExpand={toggleExpand} />,
-    hotels:         () => <ChatHotelsSection data={data} selections={selections} onSelect={onSelect} isExpanded={isExpanded} onToggleExpand={toggleExpand} searchContext={searchContext} />,
-    activities:     () => <ChatActivitiesSection data={data} selections={selections} onSelect={onSelect} isExpanded={isExpanded} onToggleExpand={toggleExpand} />,
+    flights:        (d = data) => <ChatFlightsSection data={d} selections={selections} onSelect={onSelect} isExpanded={isExpanded} onToggleExpand={toggleExpand} />,
+    hotels:         (d = data) => <ChatHotelsSection data={d} selections={selections} onSelect={onSelect} isExpanded={isExpanded} onToggleExpand={toggleExpand} searchContext={searchContext} />,
+    activities:     (d = data) => <ChatActivitiesSection data={d} selections={selections} onSelect={onSelect} isExpanded={isExpanded} onToggleExpand={toggleExpand} />,
     visa:           () => <ChatVisaSection data={data} />,
     sim:            () => <ChatSimSection data={data} selections={selections} onSelect={onSelect} isExpanded={isExpanded} onToggleExpand={toggleExpand} />,
     tips:           () => <ChatTipsSection data={data} selections={selections} onSelect={onSelect} isExpanded={isExpanded} onToggleExpand={toggleExpand} />,
@@ -563,7 +564,7 @@ function ChatSection({ section, data, status, selections, onSelect, searchContex
       </button>
       {open && (
         <div className="p-3">
-          {data ? (renderers[section] ? renderers[section]() : <pre className="text-xs">{JSON.stringify(data, null, 2)}</pre>) : (
+          {data ? (renderers[section] ? <WithinBudget section={section} data={data} searchData={searchContext} selections={selections} className="pb-2">{(d) => renderers[section](d)}</WithinBudget> : <pre className="text-xs">{JSON.stringify(data, null, 2)}</pre>) : (
             <div className="flex items-center gap-2 text-xs text-gray-400 py-2">
               <Loader2 size={13} className="animate-spin shrink-0" />
               <span>{t('section.building')}</span>

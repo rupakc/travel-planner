@@ -37,6 +37,6 @@ The Taste Graph (`backend/app/db/taste_db.py`) learns a user's style from what t
 2. `derive_taste_context()` condenses the signals into a short sentence, for example "Prefers non-stop flights, mid-range boutique hotels, food and history activities."
 3. On `/api/search` (with a valid token), `/api/chat` and their specialist runs, the server sets `TravelSearchRequest.taste_context` from the user's profile; a value sent by the client is ignored.
 
-Agents use it to **rank matching options higher**, never to filter options out, so all budget tiers still appear. Because `taste_context` is part of the search cache key, cached results are per profile and never leak between users.
+Agents use it to **rank matching options higher**, never to filter options out, so all budget tiers still appear (with a typed budget: all the tiers that fit it). Because `taste_context` is part of the search cache key, cached results are per profile and never leak between users.
 
 The Preferences page shows what has been learned (`GET /api/taste-profile`) and has a Reset button (`DELETE /api/taste-profile`).

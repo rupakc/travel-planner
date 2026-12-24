@@ -26,6 +26,8 @@ import { track } from '../utils/analytics'
 import { buildBestValuePackage, applyPackage } from '../utils/bestValuePackage'
 import BestValuePackage from '../components/BestValuePackage'
 import BudgetPlanner from '../components/BudgetPlanner'
+import WithinBudget from '../components/WithinBudget'
+import { resultsWithinBudget } from '../utils/budgetFit'
 import { defaultAllocation, reallocate, withTotal, fitResults, capsFromFit, flightKey } from '../utils/budgetPlanner'
 import { cleanReplanPatch, mergeReplanPatch } from '../utils/replan'
 import { buildEmergencyCardHtml } from '../utils/emergencyCardPrint'
@@ -4034,7 +4036,7 @@ export default function ResultsPage() {
     if (recheckRun.running || !results.itinerary) return
     const seq = ++recheckSeq.current
     const forLayoutFingerprint = recheckFingerprint(results.itinerary, selections)
-    const payload = { ...buildStressTestPayload(searchData, results, selections), ...(loadedPlanId ? { plan_id: loadedPlanId } : {}) }
+    const payload = { ...buildStressTestPayload(searchData, affordable, selections), ...(loadedPlanId ? { plan_id: loadedPlanId } : {}) }
     setRecheckRun({ running: true, error: null })
     track('health_recheck_run', 'results', {})
     try {
@@ -4051,15 +4053,22 @@ export default function ResultsPage() {
       setRecheckRun({ running: false, error: recheckErrorMessage(err), forFingerprint: forLayoutFingerprint })
     }
   }
+  // With a budget, whatever alone costs more than the whole trip budget is
+  // left out of the default view (utils/budgetFit.js, <WithinBudget>). The
+  // helpers that count or pick for the traveller read the same lists: the
+  // Budget planner, carbon and the health check keep a list in which nothing
+  // fits as it is; the best-value package never picks from one.
+  const affordable = useMemo(() => resultsWithinBudget(results, searchData, { keepWhenAllOver: true }), [results, searchData])
+  const pickable = useMemo(() => resultsWithinBudget(results, searchData), [results, searchData])
   const defaultBudget = useMemo(
-    () => defaultAllocation(searchData, { flights: results.flights, hotels: results.hotels }),
-    [searchData, results.flights, results.hotels],
+    () => defaultAllocation(searchData, { flights: affordable.flights, hotels: affordable.hotels }),
+    [searchData, affordable.flights, affordable.hotels],
   )
   const budgetTouched = !!budgetEdit
   const budgetAllocation = budgetEdit || defaultBudget
   const budgetFit = useMemo(
-    () => (budgetAllocation ? fitResults(results, budgetAllocation, searchData) : null),
-    [budgetAllocation, results, searchData],
+    () => (budgetAllocation ? fitResults(affordable, budgetAllocation, searchData) : null),
+    [budgetAllocation, affordable, searchData],
   )
   const trackBudgetChange = (key) => {
     clearTimeout(budgetTrackTimer.current)
@@ -4137,9 +4146,9 @@ export default function ResultsPage() {
   const uiLanguage = i18n.language
   const bestValue = useMemo(
     () => (isDone
-      ? buildBestValuePackage(results, searchData, budgetTouched && budgetFit ? { caps: capsFromFit(budgetFit) } : undefined)
+      ? buildBestValuePackage(pickable, searchData, budgetTouched && budgetFit ? { caps: capsFromFit(budgetFit) } : undefined)
       : null),
-    [isDone, results, searchData, budgetTouched, budgetFit, uiLanguage],
+    [isDone, pickable, searchData, budgetTouched, budgetFit, uiLanguage],
   )
   const handleApplyPackage = () => {
     if (!bestValue) return
@@ -4565,14 +4574,14 @@ export default function ResultsPage() {
     if (status === 'waiting') return null
     const data = results[agent]
     const renderers = {
-      flights:        () => <FlightsSection    data={data} {...sectionProps} pricingData={pricingData} departureDate={searchData.departure_date} onLayover={handleLayover} budget={flightBudget} travellers={travellersOf(searchData)}
+      flights:        (d = data) => <FlightsSection    data={d} {...sectionProps} pricingData={pricingData} departureDate={searchData.departure_date} onLayover={handleLayover} budget={flightBudget} travellers={travellersOf(searchData)}
         fareCalendar={canShowFareCalendar && isFareCalendarOpen ? <FareCalendarStrip searchData={searchData} token={token} onReplan={handleFareReplan} /> : null} />,
       weather:        () => <WeatherSection    data={data} />,
-      hotels:         () => <HotelsSection     data={data} {...sectionProps} budget={hotelBudget} searchData={searchData} />,
-      activities:     () => <ActivitiesSection   data={data} {...sectionProps} weatherData={results.weather} budget={activityBudget} destination={searchData?.destination} />,
-      places_to_see:  () => <PlacesToSeeSection  data={data} {...sectionProps} weatherData={results.weather} destination={searchData?.destination} />,
+      hotels:         (d = data) => <HotelsSection     data={d} {...sectionProps} budget={hotelBudget} searchData={searchData} />,
+      activities:     (d = data) => <ActivitiesSection   data={d} {...sectionProps} weatherData={results.weather} budget={activityBudget} destination={searchData?.destination} />,
+      places_to_see:  (d = data) => <PlacesToSeeSection  data={d} {...sectionProps} weatherData={results.weather} destination={searchData?.destination} />,
       walking_tours:  () => <WalkingToursSection data={data} {...sectionProps} />,
-      events:         () => <EventsSection data={data} {...sectionProps} destination={searchData?.destination} />,
+      events:         (d = data) => <EventsSection data={d} {...sectionProps} destination={searchData?.destination} />,
       visa:           () => <VisaSection         data={data} />,
       sim:            () => <SimSection        data={data} {...sectionProps} />,
       tips:           () => <TipsSection       data={data} {...sectionProps} />,
@@ -4673,7 +4682,7 @@ export default function ResultsPage() {
             {filterErrors[agent] && (
               <p role="alert" className="mx-4 mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">{filterErrors[agent]}</p>
             )}
-            {status === 'loading' ? <Skeleton agent={agent} /> : data ? renderers[agent]() : <div className="p-4 text-sm text-gray-500">{t('page.noResults')}</div>}
+            {status === 'loading' ? <Skeleton agent={agent} /> : data ? <WithinBudget section={agent} data={data} searchData={searchData} selections={selections}>{(d) => renderers[agent](d)}</WithinBudget> : <div className="p-4 text-sm text-gray-500">{t('page.noResults')}</div>}
             <div className="px-4 pb-4">
               <SectionFooter onCollapse={() => toggleSection(agent)} onScrollTop={() => scrollSectionToTop(agent)} tidPrefix={`section.${agent}`} />
             </div>
@@ -4733,7 +4742,7 @@ export default function ResultsPage() {
       if (isDone) extras.push(
         <CollapsibleCard key="carbon" id="carbon" title={t('results:carbon.title')} Icon={Leaf} color="emerald"
           tid="results.carbon.toggle" isOpen={collapsedSections.carbon === false} onToggle={() => toggleSection('carbon')}>
-          <CarbonFootprint embedded mode="results" searchData={searchData} results={results} onReplan={handleReplanWith} onPendingChange={recordReplan} />
+          <CarbonFootprint embedded mode="results" searchData={searchData} results={affordable} onReplan={handleReplanWith} onPendingChange={recordReplan} />
         </CollapsibleCard>)
       return [
         <ItineraryStudio key="itinerary-studio" itineraryData={arrangedItinerary}
