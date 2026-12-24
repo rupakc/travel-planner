@@ -1,0 +1,11 @@
+# Test and lint packages, edited by hand; locked in requirements-dev.txt by
+# deploy/ci/lock-python.sh, with the runtime packages at the versions in requirements.txt.
+pytest>=8.0
+pytest-asyncio>=0.24
+pytest-cov>=5.0
+httpx>=0.28.0
+ruff==0.15.13
+bandit>=1.8
+pip-audit>=2.8
+cryptography>=42.0  # tests sign a fake FCM service-account key
+fonttools>=4.50  # share-card font tests read the bundled subsets' cmaps

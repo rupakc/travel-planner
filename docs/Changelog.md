@@ -4,6 +4,15 @@ Changes since the project started on 2026-05-17. From 2026-08-30 on, every chang
 
 ---
 
+## 2026-12-24: locked Python packages
+
+- The backend and its tests install exact package versions, each checked against its hash. Updates come through a pull request, with releases at least a week old, instead of arriving with the weekly rebuild.
+- A daily job reports known vulnerabilities in the locked packages.
+
+Reference: [Testing and CI](Testing-and-CI.md#python-packages).
+
+---
+
 ## 2026-12-24: docs site built in a read-only job
 
 - The docs site is built with locked packages in a read-only job and published by a separate one. Pull requests that touch the docs build them.
