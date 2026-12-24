@@ -41,7 +41,7 @@ export default function AppReturnPage() {
             <a
               href={appIntent(code)}
               data-tid="app-return.open"
-              className="mt-6 inline-flex w-full min-h-[44px] items-center justify-center rounded-lg bg-teal-600 px-4 py-2.5 font-semibold text-white hover:bg-teal-700"
+              className="mt-6 inline-flex w-full min-h-[44px] items-center justify-center rounded-xl bg-teal-700 px-4 py-2.5 font-semibold text-white hover:bg-teal-800"
             >
               {t('oauth:app.open')}
             </a>
