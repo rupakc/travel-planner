@@ -256,8 +256,9 @@ class Settings(BaseSettings):
     apple_key_id: str = ""
     apple_private_key: str = ""
     apple_native_client_ids: list[str] = []
-    # "<base>/auth/callback" is always allowed in addition
-    oauth_mobile_redirects: list[str] = ["voyager://auth/callback"]
+    # Development builds only: any app can claim an address like "x://", so the
+    # default return goes through this site ("<base>/auth/app", always allowed)
+    oauth_mobile_redirects: list[str] = []
     # Daily AI quota per signed-in user (0 = unlimited)
     ai_daily_quota_enabled: bool = True
     ai_daily_quota_search: int = 20

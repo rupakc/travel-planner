@@ -161,8 +161,10 @@ jobs:
   # script, does all of them. Reads the deploy workflow's BuildKit cache,
   # writes none. Skipped when deploy.yml calls CI: its build jobs build and
   # scan the images that ship.
-  #   app    backend/Dockerfile: backend/, .agents/ (+ .dockerignore); build + scan
-  #   caddy  deploy/gcp/caddy.Dockerfile: frontend/, deploy/gcp/Caddyfile; build + scan
+  #   app    backend/Dockerfile: backend/, .agents/, compose.yaml (+ .dockerignore);
+  #          build, scan, start
+  #   caddy  deploy/gcp/caddy.Dockerfile: frontend/, deploy/gcp/Caddyfile,
+  #          compose.yaml; build, scan, start
   #   nginx  frontend/Dockerfile, used only by local `docker compose up`:
   #          its own files and frontend/package*.json; build only (not shipped)
   image-builds:
@@ -196,8 +198,8 @@ jobs:
           fi
           has() { if grep -qE "$1" <<<"$files"; then echo true; else echo false; fi; }
           {
-            echo "app=$(has '^(backend/|\.agents/|\.dockerignore$)')"
-            echo "caddy=$(has '^(frontend/|deploy/gcp/(Caddyfile|caddy\.Dockerfile)$|\.dockerignore$)')"
+            echo "app=$(has '^(backend/|\.agents/|deploy/gcp/compose\.yaml$|\.dockerignore$)')"
+            echo "caddy=$(has '^(frontend/|deploy/gcp/(compose\.yaml|Caddyfile|caddy\.Dockerfile)$|\.dockerignore$)')"
             echo "nginx=$(has '^frontend/(Dockerfile|nginx\.conf\.template|package(-lock)?\.json|\.dockerignore)$')"
           } >>"$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
@@ -237,6 +239,13 @@ jobs:
           if [ "$APP" = true ]; then refs+=(voyager-app:ci); fi
           if [ "$CADDY" = true ]; then refs+=(voyager-caddy:ci); fi
           bash deploy/ci/trivy-scan.sh "${refs[@]}"
+      # With the VM's own compose.yaml: read-only file system, limits, no capabilities
+      - name: Start the images as the VM does
+        if: steps.changed.outputs.app == 'true' || steps.changed.outputs.caddy == 'true'
+        env:
+          APP_IMAGE: ${{ steps.changed.outputs.app == 'true' && 'voyager-app:ci' || '' }}
+          CADDY_IMAGE: ${{ steps.changed.outputs.caddy == 'true' && 'voyager-caddy:ci' || '' }}
+        run: bash deploy/ci/compose-smoke.sh
       - name: Build the local nginx frontend image
         if: steps.changed.outputs.nginx == 'true'
         run: docker build frontend/ -t frontend:ci

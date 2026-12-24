@@ -162,7 +162,7 @@ def test_phase1_setting_defaults():
         "facebook_email_trusted": False, "apple_services_id": "",
         "apple_team_id": "", "apple_key_id": "", "apple_private_key": "",
         "apple_native_client_ids": [],
-        "oauth_mobile_redirects": ["voyager://auth/callback"],
+        "oauth_mobile_redirects": [],
         "ai_daily_quota_enabled": True, "ai_daily_quota_search": 20,
         "ai_daily_quota_chat": 100, "ai_daily_quota_compare": 40,
         "ai_daily_quota_discover": 20, "ai_daily_quota_light_ai": 200,

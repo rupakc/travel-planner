@@ -53,7 +53,8 @@ It enables the APIs and creates:
 - the static IP and the firewall: 80/443 open, 22 only from IAP; the default network's SSH/RDP-from-anywhere rules are deleted;
 - the bucket and the empty secrets;
 - the snapshot schedule, attached to the VM's boot disk;
-- the VM, and the uptime check with its alert.
+- the VM, the uptime check with its alert, and an alert for unusual traffic;
+- audit logs for every read and write of the secrets and the bucket. Deleted backups can be restored for 7 days.
 
 CI has no identity in GCP: it pushes to GHCR and signs with Sigstore.
 
@@ -81,9 +82,32 @@ read -rs V; printf '%s' "$V" | gcloud secrets versions add smtp-password  --data
 There is no Anthropic key in production: Gemini on Vertex AI uses the VM's service account (`LLM_PROVIDER=gemini`, `GCP_PROJECT`, `GCP_LOCATION=global` in `app.env`).
 
 - `jwt-secret-key` is required: the app refuses to start without it.
-- The app runs as uid 10001 and Caddy as uid 10002. Both drop all capabilities, and only the app container can reach the metadata server: the governor's `VOYAGER-GUARD` chain blocks Caddy.
+- The app runs as uid 10001 and Caddy as uid 10002. Both drop all capabilities, have a read-only file system (only `/data` and `/tmp` are writable; for Caddy also `/config`) and may run at most 256 processes. Only the app container can reach the metadata server, and neither can open connections to private addresses except the crawler API named in `app.env`: the governor's `VOYAGER-GUARD` chain blocks the rest.
 - A secret with no version is simply skipped.
 - After changing a secret, restart the app: `sudo docker compose -f /opt/voyager/compose.yaml --project-directory /opt/voyager restart app` (or wait for the next deploy).
+
+### Replacing the secrets
+
+Replace them all when somebody may have seen them: a break-in on the VM, a lost laptop with access to the project, a value pasted in the wrong place. Do it in this order; it takes about half an hour.
+
+1. **Stop the leak.** `sudo systemctl stop voyager-deploy.timer voyager`. After a break-in don't repair the VM. Note the settings in `/opt/voyager/app.env` (no secrets in there), take a snapshot of the disk to look at later, delete the VM and run `bootstrap.sh`: it creates a new one with the same address, which restores the data from the bucket. Do that after steps 2–4.
+2. **See what was used.** Logs Explorer, last 30 days: `protoPayload.serviceName=("secretmanager.googleapis.com" OR "storage.googleapis.com")`. Expect only `vm-runtime`, a few reads at each app start and small uploads to the bucket. Anything else shows what to look at.
+3. **Check the backups** before you rely on them: `gcloud storage ls -a gs://voyager-prod-ohzkl-voyager-backup/sqlite-backups/`. Deleted objects stay for 7 days: list them with `gcloud storage ls --soft-deleted --recursive gs://…` and bring one back with `gcloud storage restore gs://…#<generation>`.
+4. **Make new values at each provider and add them as new versions** (commands above):
+
+   | Secret | New value from | Effect |
+   |---|---|---|
+   | `jwt-secret-key` | `openssl rand -base64 48` | everyone signs in again; links in emails already sent stop working; people who linked Apple may have to link it again |
+   | `admin-password` | you | only creates the first admin: also change the admin's password in the app |
+   | `serpapi-key`, `serper-key`, `crawler-src-tripadvisor-content-key`, `crawler-src-google-tim-key` | the provider's dashboard; delete the old key there | none |
+   | `smtp-password` | the mail provider; revoke the old one | none |
+   | `google-client-secret`, `github-client-secret`, `facebook-app-secret`, `apple-private-key` | the provider's console; delete the old one | none |
+   | `crawler-api-token-voyager`, `crawler-api-tls-cert` | the crawler repo's runbook | crawler sections are empty until both sides match |
+
+5. **Start** (`sudo systemctl start voyager voyager-deploy.timer`), sign in and run one search.
+6. **Turn the old values off:** `gcloud secrets versions list <secret>`, then `gcloud secrets versions disable <old version> --secret=<secret>`. Destroy them after a week without trouble.
+7. The VM's own Google access has no key to replace: its tokens expire within an hour, and a new VM gets new ones. If you think your own Google account was used, sign out its sessions, change the password and check `gcloud projects get-iam-policy voyager-prod-ohzkl` for members you don't know.
+8. The Android signing key is in GitHub, not on the VM ([Release](https://github.com/rupakc/travel-planner-android/blob/main/docs/Release.md)).
 
 **Email (optional).** For the governor, deploy and alert emails, set the non-secret SMTP settings as instance metadata (`voyager-smtp-host`, `voyager-smtp-port`, `voyager-smtp-username`, `voyager-smtp-from`). Also set `SMTP_HOST` etc. in `/opt/voyager/app.env` for the app's alert emails. Port 25 is blocked on GCE; use 587.
 
@@ -233,7 +257,7 @@ Off by default (`TIM_ENABLED=false`). The key is an API key in `voyager-prod-ohz
 Off by default (`CRAWLER_ENABLED=false`). The app reads official facts from the crawler VM's private read API ([Crawler Data](Crawler-Data.md)). Both VMs are in `voyager-prod-ohzkl`, on the default VPC. The crawler's `infrastructure/bootstrap.sh` creates everything the app needs:
 
 - the secrets `crawler-api-token-voyager` (`voyager.<secret>`, registered with `vcadm client add --name voyager`) and `crawler-api-tls-cert` (a self-signed certificate for the crawler's static internal IP), with `secretAccessor` for `vm-runtime@voyager-prod-ohzkl.iam.gserviceaccount.com` on both;
-- the firewall rule `allow-crawler-api`: TCP 8443 from source service account `vm-runtime` to target service account `crawler-runtime`, priority 900, ahead of `deny-crawler-ingress` (1000). The app's container egress is NATed to the VM, so it matches. The app VM's egress governor only shapes replies from ports 80/443, so outbound 8443 is not affected.
+- the firewall rule `allow-crawler-api`: TCP 8443 from source service account `vm-runtime` to target service account `crawler-runtime`, priority 900, ahead of `deny-crawler-ingress` (1000). The app's container egress is NATed to the VM, so it matches. The app VM's egress governor lets the app reach exactly the address in `CRAWLER_API_URL`, which must be an IP address.
 
 To turn it on:
 
@@ -263,7 +287,7 @@ The disk is authoritative (`BACKUP_MODE=vm`):
 **Which copy to restore from.** GCS holds the user tables at most about 5 minutes old; a disk snapshot can be up to 24 hours old.
 
 - When the **disk is lost**, prefer GCS: start from a fresh disk with the marker and no DB, and the app restores from GCS.
-- When you do restore a **snapshot** (the OS or Docker state is broken), the snapshot's DB is older than GCS, and the next changed export would overwrite the newer GCS copy. GCS keeps up to 100 noncurrent versions for 30 days, so nothing is lost, but restore in this order:
+- When you do restore a **snapshot** (the OS or Docker state is broken), the snapshot's DB is older than GCS, and the next changed export would overwrite the newer GCS copy. GCS keeps up to 100 noncurrent versions for 30 days, and anything deleted for another 7 days, so nothing is lost, but restore in this order:
   1. Stop the app on the restored VM: `sudo systemctl stop voyager`.
   2. Download the current object: `gcloud storage cp gs://voyager-prod-ohzkl-voyager-backup/sqlite-backups/airports.db /tmp/gcs.db`.
   3. Replace the snapshot's DB with it as uid 10001: `sudo rm -f /var/lib/voyager/data/airports.db*`, `sudo install -o 10001 -g 10001 -m 0644 /tmp/gcs.db /var/lib/voyager/data/airports.db`. Or simply delete the snapshot's DB and let restore-if-missing fetch it.
@@ -296,6 +320,7 @@ Egress on the Standard tier is free up to 200 GiB a month per billing account, t
 
 How the rules are applied:
 
+- The containers can't open connections to private addresses (10/8, 172.16/12, 192.168/16, 100.64/10, 169.254/16). The one exception is read from `app.env`: `CRAWLER_API_URL`, while `CRAWLER_ENABLED=true`. A change there applies within a minute.
 - The governor owns `DOCKER-USER`; don't add rules of your own there.
 - Its rules are replaced in **one `iptables-restore` transaction**, validated first. A rejected ruleset leaves the previous rules in force and sends one email ("egress governor rules FAILED to apply", and another when they apply again). The `voyager-governor` unit then fails, so it shows in `systemctl --failed`.
 - CI runs the real rules against iptables-nft on Debian 13 for every tier (job `host-checks`).
@@ -309,15 +334,21 @@ How the rules are applied:
 | Month-to-date egress (billing month, 00:00 America/Los_Angeles) | Action |
 |---|---|
 | always | each client IP: ≈ 4 Mbit/s and ≈ 3 GiB per 24 h; whole NIC shaped to 50 Mbit/s |
+| 5 GiB in one day | email "unusual traffic"; the site stays open |
+| the day's share is used up | ports 80/443 **closed** until 00:00 America/Los_Angeles; email |
 | 150 GiB | email warning; NIC shaped to 20 Mbit/s |
 | 200 GiB | ports 80/443 **closed** until the month resets; email |
+
+**The day's share** is a tenth of what was left of the 200 GiB that morning (20 GiB on a fresh month), or an even part of it in the last ten days of the month. The shares can't add up to more than 200 GiB, so heavy traffic closes the site for the rest of that day, never for the rest of the month, and costs nothing: even after three weeks of attacks every day still has more than 2 GiB. The monthly close is left for traffic that closing doesn't stop (image pulls, backups) and for `seed`.
+
+The governor's emails need SMTP. Cloud Monitoring sends its own without it: when the site is down for 10 minutes, and when the VM sends more than 2 GiB in an hour (`voyager-unusual-traffic`, from `bootstrap.sh`).
 
 One IP needs over 60 days to use the whole allowance, so a single abuser can't close the site. The counter counts every byte the VM sends, including free Google traffic, so it errs towards closing early. It survives reboots.
 
 ```bash
-sudo /opt/voyager/governor.py status            # month, tier, GiB used
+sudo /opt/voyager/governor.py status            # month, today and its limit, tier
 sudo ipset save voyager_perip | sort -k8 -n | tail   # top talkers (bytes in the last 24 h)
-sudo /opt/voyager/governor.py reopen --extra-gib 20   # reopen; closes again 20 GiB later (≈ $1.70 overage)
+sudo /opt/voyager/governor.py reopen --extra-gib 20   # reopen: 20 GiB more today (above 200 GiB a month ≈ $1.70)
 sudo /opt/voyager/governor.py close             # close now (by hand)
 ```
 
@@ -330,22 +361,39 @@ sudo /opt/voyager/governor.py close             # close now (by hand)
 
 ## 9. Domain
 
-The site starts on `<a-b-c-d>.sslip.io`. The certificates live in the persistent `caddy_data` volume, so restarts don't hit Let's Encrypt's duplicate limit. To move to your own domain:
+The site starts on `<a-b-c-d>.sslip.io`, a free name that somebody else runs. Move to your own domain before you turn on social sign-in, open sign-up or publish the app in a store. The certificates live in the persistent `caddy_data` volume, so restarts don't hit Let's Encrypt's duplicate limit.
 
-1. Add an A record pointing at the static IP. Add **no AAAA record**: IPv6 egress would be Premium tier, outside the free 200 GiB.
-2. `gcloud compute instances add-metadata voyager-vm --zone=us-east1-b --metadata=voyager-site-host=your.domain`
-3. On the VM: `sudo google_metadata_script_runner startup`. This rewrites `site.env` and `app.env`'s URLs; restart Caddy in a quiet moment.
-4. Update the Android `PROD_BASE_URL` and the uptime check's host.
+**Never release the static IP `voyager-ip`** while anyone uses either name: whoever gets the address next also gets the `sslip.io` name.
 
 ### Moving to a custom domain
 
-Everything absolute comes from `PUBLIC_BASE_URL` (else `APP_BASE_URL`), so the move is configuration only:
+Everything absolute comes from `PUBLIC_BASE_URL` (else `APP_BASE_URL`), so the move is configuration only.
 
-1. DNS: an A record to the static IP, no AAAA (as above).
-2. Set `voyager-site-host` (step 2 above) and run the startup script on the VM: it rewrites `SITE_HOST` for Caddy and `APP_BASE_URL`/`CORS_ORIGINS` in `app.env`. If you set `PUBLIC_BASE_URL` in `app.env`, change it too. Restart the app.
-3. Provider consoles: add the new redirect URI `https://<domain>/api/auth/oauth/<p>/callback` for every provider (keep the old one until the old host is retired), and update Apple's domain and return URL. Email links follow the new base automatically.
-4. Mobile deep links (Phases 7 and 8): the iOS `apple-app-site-association` and Android `assetlinks.json` files are served from the new domain's `/.well-known/`. Universal and app links only work on a domain you own.
-5. Keep the old `<ip>.sslip.io` host answering with a redirect to the new domain for a while so old emails, shares and bookmarks still work. Pending verify and reset links issued before the move point at the old host; they expire in 30 minutes.
+1. **Buy the domain** at a registrar with two-step sign-in. Turn on the registrar lock (transfer lock), auto-renewal and DNSSEC.
+2. **DNS records:**
+   - `A` → the static IP. Add **no `AAAA` record**: IPv6 egress would be Premium tier, outside the free 200 GiB.
+   - `CAA 0 issue "letsencrypt.org"` and `CAA 0 issue "sectigo.com"` (ZeroSSL, Caddy's fallback): no other authority may issue a certificate for the domain.
+   - `CAA 0 issuewild ";"`: nobody may issue a wildcard certificate.
+3. **Tell the VM**, once `dig +short your.domain` prints the IP. The second value keeps the old name working:
+
+   ```bash
+   gcloud compute instances add-metadata voyager-vm --zone=us-east1-b --metadata=voyager-site-host=your.domain,voyager-old-site-host=<a-b-c-d>.sslip.io
+   ```
+
+   Then on the VM, in a quiet moment (about 30 s of downtime):
+
+   ```bash
+   sudo google_metadata_script_runner startup
+   ```
+
+   This writes `SITE_HOST` and `OLD_SITE_HOST` to `site.env` and the new URLs to `app.env`. If you set `PUBLIC_BASE_URL` in `app.env`, change it too.
+4. **Check:** `https://your.domain/health` answers; `https://<a-b-c-d>.sslip.io/` sends a browser to the new domain; `https://<a-b-c-d>.sslip.io/health` still answers, because installed apps have the old name built in.
+5. **Uptime check:** point `voyager-health` at the new host.
+6. **Provider consoles:** add the redirect URI `https://<domain>/api/auth/oauth/<p>/callback` for every provider, and update Apple's domain and return URL. Remove the old ones when the old name is retired.
+7. **Android app:** `https://<domain>/.well-known/assetlinks.json` is served already. Change `PROD_BASE_URL` and `WEB_BASE_URL` in the Android repo's `gradle.properties` and set its repository variable `REQUIRE_OWN_DOMAIN` to `true`: a release with an `sslip.io` address then fails.
+8. **Retire the old name** when nobody uses the old app versions any more: remove the `voyager-old-site-host` metadata and run the startup script again. Keep the IP.
+
+Verify and reset links sent before the move work through the redirect; they expire in 30 minutes.
 
 **Known limitation: Google does not accept `sslip.io`.** Google OAuth rejects redirect URIs on public-suffix domains such as `sslip.io`, so Google sign-in becomes available only after the move to a custom domain. GitHub, Facebook, Apple (needs a verified domain) and email sign-in are unaffected. Until then the Google button shows "coming soon".
 
@@ -363,7 +411,7 @@ Providers are config-gated: add the credentials, restart the app, and the provid
 ## 10. Cost watch
 
 - **Budgets** (pre-tax, in INR): "Voyager total (alerts)" at ₹2,300 sends email at 50/90/100 % and on forecast; "Voyager Gemini spend cap" at ₹1,800 pauses Gemini when reached. Billing data can lag a day; the on-box governor doesn't.
-- **Monthly check:** in Billing → Reports, filter on the project. Expect about $3.65 for the IP, cents for snapshots, $0 for egress and Gemini as used. Also check `governor.py status`, and in GCS that the bucket holds a few MB with no soft-deleted bytes.
+- **Monthly check:** in Billing → Reports, filter on the project. Expect about $3.65 for the IP, cents for snapshots, $0 for egress and Gemini as used. Also check `governor.py status`, and in GCS that the bucket holds at most a few GB (old and deleted versions included).
 - **Never add:** a load balancer, Cloud NAT, Cloud Run, Artifact Registry (image scanning), a logging agent, external IPv6, or a second VM.
 - **SerpAPI** (free plan, 250 searches/month): `FARE_WATCH_DAILY_CALL_BUDGET=6`, `SERPAPI_DAILY_CALL_BUDGET=12` and `SERPAPI_USER_DAILY_CALLS=8` in `app.env`.
 
@@ -412,6 +460,15 @@ Caddy rewrites `/share/<token>` to the app's `/api/share/<token>/page` for link-
 - **A merge didn't reach the VM.** Look at the Deploy run. `promote-app` / `promote-caddy` skipped: `ci` or that image's build job failed (a failed Trivy scan fails the build job; bump the base or the dependency, or, for an accepted finding, add it to `.trivyignore` with a reason). The other image is promoted regardless. `main moved on to …`: a newer merge will publish instead. `app unchanged (inputs …)` / `caddy unchanged`: that image's inputs equal the `prod` image's, so nothing was built and `prod` stayed, by design. `prod moved to … while this run kept …`: `prod` changed under the run (only possible by hand); re-run the workflow. `could not read main's HEAD`: GitHub didn't answer `git ls-remote`; re-run.
 - **Prod scan failed** (`prod-scan.yml`). A fixed CRITICAL vulnerability is live. If it's in the base image, run Deploy by hand: the forced rebuild picks up the newest one. If it's in a Python package (also reported by the `python-packages` job), update the lock with `deploy/ci/lock-python.sh --upgrade` and merge that.
 - **A deploy recreated Caddy unexpectedly.** Look for `Caddy runtime changed (… → …)` (a new base image digest or `caddy.Dockerfile` runtime change) or `compose config of Caddy changed` (a new `compose.yaml`). Both drain open streams first, for up to 90 s.
+
+### Rollout of the daily share, the container limits and the audit logs (once)
+
+Merging changes nothing on the VM or in the project. When it suits you (Caddy and the app are recreated, about 30 s of downtime):
+
+1. `infrastructure/gcp/bootstrap.sh voyager-prod-ohzkl 010A0B-F39593-14A899 <alert email>`: keeps deleted backups for 7 days, turns on the audit logs, adds the traffic alert. Everything that exists is left alone.
+2. `infrastructure/gcp/bootstrap.sh --update-host voyager-prod-ohzkl 010A0B-F39593-14A899 <alert email>`
+3. On the VM: `sudo google_metadata_script_runner startup`
+4. Check: `sudo /opt/voyager/governor.py status` shows `today_limit_gib`; `docker inspect -f '{{.HostConfig.ReadonlyRootfs}}' $(docker ps -q)` prints `true` twice; `curl -m 10 https://<host>/health` answers, with `"crawler":{"configured":true,"ok":true}` if you use the crawler.
 
 ### Rollout of auto-deploy on the existing VM (once)
 
