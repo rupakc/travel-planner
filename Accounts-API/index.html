@@ -1530,6 +1530,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#whose-address-it-is" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Whose address it is
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#changelog" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2011,10 +2022,10 @@
 </tr>
 <tr>
 <td><code>POST /auth/verify-email</code></td>
-<td>—</td>
-<td><code>{"token", "client"?, "device_name"?}</code></td>
+<td>optional</td>
+<td><code>{"token", "password"?, "client"?, "device_name"?}</code></td>
 <td><code>200 {"status": "verified", "session": Session \| null, "game": GameDelta}</code>. <code>session</code> is set when the token activated a pending account and <code>null</code> when it confirmed an email on an already active account</td>
-<td><code>400 token_invalid</code>, <code>410 token_expired</code>, <code>409 token_used</code>, <code>409 email_changed</code> (the account's email is no longer the one the token was issued for)</td>
+<td><code>400 token_invalid</code>, <code>410 token_expired</code>, <code>409 token_used</code>, <code>409 email_changed</code> (the account isn't waiting for this address any more, or another account has confirmed it), <code>403 confirm_password_required</code> / <code>403 password_incorrect</code> / <code>403 confirm_sign_in_required</code> (the link is still good, see <a href="#whose-address-it-is">Whose address it is</a>)</td>
 </tr>
 <tr>
 <td><code>POST /auth/password-reset/request</code></td>
@@ -2111,9 +2122,9 @@
 <tr>
 <td><code>PUT /auth/email</code> (additive)</td>
 <td>yes</td>
-<td>unchanged</td>
-<td><code>{"email", "email_verified": false, "verification_sent": bool}</code>. A changed email starts unverified, and a link is sent when email is available</td>
-<td>unchanged</td>
+<td><code>{"email", "password"?}</code></td>
+<td><code>{"email", "email_verified", "pending_email", "verification_sent": bool}</code>. The new address waits for its link; a confirmed one stays in use until then</td>
+<td><code>403 reauth_required</code>, <code>403 password_incorrect</code>, <code>403 fresh_login_required</code>, <code>409</code> when another account has confirmed the address</td>
 </tr>
 </tbody>
 </table>
@@ -2162,9 +2173,9 @@
 <tr>
 <td><code>POST /auth/oauth/link-ticket</code></td>
 <td>yes</td>
-<td><code>{"provider", "client"?}</code></td>
+<td><code>{"provider", "client"?, "password"?}</code></td>
 <td><code>200 {"start_url": "/api/auth/oauth/&lt;p&gt;/start?link=&lt;ticket&gt;&amp;client=web"}</code> (the ticket lasts 5 min and is single use)</td>
-<td><code>404 provider_unknown</code>, <code>409 provider_unavailable</code></td>
+<td><code>404 provider_unknown</code>, <code>409 provider_unavailable</code>, <code>403 reauth_required</code>, <code>403 password_incorrect</code>, <code>403 fresh_login_required</code></td>
 </tr>
 <tr>
 <td><code>POST /auth/oauth/&lt;p&gt;/id-token</code> (apple, google)</td>
@@ -2270,7 +2281,7 @@
 <td>yes</td>
 <td><code>{"password"}</code> when <code>has_password</code>, else <code>{"confirm_username"}</code></td>
 <td><code>204</code>. Deletes everything the export lists, the avatar file and the user's telemetry rows, and revokes Apple tokens</td>
-<td><code>403 password_incorrect</code>, <code>400 confirmation_mismatch</code>, <code>409 last_admin</code></td>
+<td><code>403 password_incorrect</code>, <code>400 confirmation_mismatch</code>, <code>403 fresh_login_required</code> (no password), <code>409 last_admin</code></td>
 </tr>
 <tr>
 <td><code>GET /account/quota</code></td>
@@ -2421,8 +2432,20 @@
 <li><strong>Unverified or untrusted provider email.</strong> A provider email that is unverified, or verified but not trusted (Facebook, unless <code>FACEBOOK_EMAIL_TRUSTED=true</code>), never deletes and never links to an existing account. If it matches an existing account that has no verified email (for example an admin-created one), the callback answers <code>email_in_use_unverified</code>. Only a pending native account is replaced, and only by a trusted, verified provider email.</li>
 <li><strong>Password reset goes only to a proven address.</strong> <code>POST /auth/password-reset/request</code> sends a link only when the address is the account's verified email, or the account is pending (a reset then activates and verifies it, as above). For an active account's unverified email it sends nothing and answers the same <code>202</code>, so <code>POST /auth/password-reset/confirm</code> never marks an active account's unverified email verified.</li>
 <li><strong>Sign-up needs the operator's opt-in.</strong> <code>signup_available</code> is true only when email delivery is available <em>and</em> the server sets <code>SIGNUP_ENABLED=true</code>; otherwise <code>POST /auth/signup</code> answers <code>503 email_unavailable</code>. OAuth sign-up is not gated by it.</li>
-<li><strong>An untrusted provider email is not the account's email until confirmed.</strong> After an OAuth sign-up whose provider email is unverified or untrusted, <code>User.email</code> is <code>null</code> and <code>email_verified</code> false; the verify link goes to the provider address, and redeeming it sets <code>email</code> (and <code>email_verified: true</code>) unless another account holds that address by then (<code>409 email_changed</code>). <code>needs_username.email</code> still shows the provider address. While <code>email</code> is <code>null</code>, <code>POST /account/email/verify</code> re-sends the link to that pending address (<code>email</code> in the <code>202</code> is that address); it answers <code>422 no_email</code> only when there is no pending address.</li>
+<li><strong>An untrusted provider email is not the account's email until confirmed.</strong> After an OAuth sign-up whose provider email is unverified or untrusted, the address is a pending one: <code>User.email</code> shows it with <code>email_verified</code> false, and using its link confirms it unless another account has confirmed it by then (<code>409 email_changed</code>). <code>POST /account/email/verify</code> re-sends the link (<code>email</code> in the <code>202</code> is that address); it answers <code>422 no_email</code> only when there is no pending address.</li>
 </ul>
+<h2 id="whose-address-it-is">Whose address it is</h2>
+<p>An address belongs to one account once it is <strong>confirmed</strong>. Before that it is only asked for (<code>pending_email</code>), any number of sign-ups or accounts can ask for the same one, and the first to confirm it gets it.</p>
+<p>Confirming takes the link <em>and</em> proof that the account belongs to whoever opened it. One of these is enough:</p>
+<ul>
+<li>the browser that signed up (an <code>HttpOnly</code> cookie, <code>tp_signup</code>);</li>
+<li><code>Authorization</code> with a session of that account, when the password (or a fresh sign-in) was given while asking for the address;</li>
+<li><code>password</code> in the body.</li>
+</ul>
+<p>Without it <code>POST /auth/verify-email</code> answers <code>403 confirm_password_required</code> (ask for the password and send it with the same token) or, for an account without a password, <code>403 confirm_sign_in_required</code>. The link is not used up by a refusal. Wrong passwords count as failed logins.</p>
+<p><strong>Sensitive changes</strong> (replacing or removing a confirmed address, adding a sign-in method, deleting the account) need the password. An account without one needs a session that began with a sign-in in the last 15 minutes; a refreshed session doesn't count. Setting a first password needs that too.</p>
+<p><strong>Undo.</strong> When a confirmed address is replaced or removed, it gets an email with a link to <code>/reset-password?token=…</code> that works for 7 days. <code>POST /auth/password-reset/confirm</code> with that token puts the address back, sets the new password, removes sign-in methods under other addresses and signs out every device.</p>
+<p><strong>Links.</strong> The last 3 links sent to an address keep working until one is used. Changing the password cancels every reset link.</p>
 <h2 id="changelog">Changelog</h2>
 <ul>
 <li>2026-11-11 — v1 published</li>
