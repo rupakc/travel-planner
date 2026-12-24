@@ -3670,6 +3670,30 @@
 </table>
 <p>The three end states a client shows: <strong>clean</strong> (<code>resolved: true</code>, no finding with <code>advisory</code>), <strong>advisory only</strong> (<code>resolved: true</code>, at least one <code>advisory</code>), <strong>open issue</strong> (<code>resolved: false</code>: the high findings without <code>advisory</code> are the open ones). An older client reads all three correctly as "findings that could not be fixed automatically", because both kinds of high finding carry <code>unresolved: true</code>; it misses only the calmer wording.</p>
 <p>Every non-error section carries <code>data.verification</code> (see <a href="../Agent-System/#source-verification">Agent System</a>). An agent that fails sends <code>{"error": "..."}</code> as its data (except the static-backed ones), so the UI can show "not available" instead of waiting. When the monthly AI spend cap has tripped, the data is <code>{"error": "AI limit reached for this month — try again on the 1st.", "error_code": "ai_limit"}</code>; single-agent routes return the same object.</p>
+<p><strong>Results within the budget.</strong> When the request carries <code>budget_usd</code>, every item of <code>flights</code> (each leg of a multi-city search too), <code>hotels</code>, <code>activities</code>, <code>places_to_see</code> and <code>events</code> carries <code>budget_fit</code>, written by the server after the agent answered (<code>services/budget_fit.py</code>; a value a model wrote is discarded):</p>
+<table>
+<thead>
+<tr>
+<th><code>budget_fit</code></th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>over</code></td>
+<td>This item ALONE costs the party more than the whole trip budget. <code>budget_fit_cost</code> is the amount in USD it was judged on</td>
+</tr>
+<tr>
+<td><code>within</code></td>
+<td>It does not. <code>budget_fit_cost</code> as above (<code>0</code> for a free item)</td>
+</tr>
+<tr>
+<td><code>unknown</code></td>
+<td>The item has no usable price. It is never <code>over</code>; there is no <code>budget_fit_cost</code></td>
+</tr>
+</tbody>
+</table>
+<p>The cost is the money ledger's (<a href="../Trip-Planning-Features/#results-within-the-budget">Trip Planning Features</a>): a live fare as read, an AI-written fare, an activity price, a place's <code>admission_fee_usd</code> and an event's cheapest ticket × travellers, a hotel's nightly rate × nights × rooms (one room per two travellers). An event's <code>price</code> is text: only "Free…" and a figure in US dollars at its start ("$30", "$30-80", "from $30") are read, anything else is <code>unknown</code>. On a multi-city trip a hotel is <code>unknown</code> (its own nights are not known). Without a budget neither field is sent. The apps hide <code>over</code> items by default behind one sentence; a client that receives no <code>budget_fit</code> (an older server) works the same verdict out itself. <code>hotels</code> may also carry <code>budget_retry: true</code>: no hotel of the first answer was within the budget, so the hotels agent was asked once more with the ceiling as a hard limit. The same fields are on the single-agent routes (<code>/flights</code>, <code>/hotels</code>, <code>/activities</code>, their <code>/filtered</code> forms, <code>/events</code>) and in chat's <code>section_result</code> events.</p>
 <h3 id="post-apisearchsync">POST /api/search/sync</h3>
 <p>Same request and agents, run sequentially; returns a single JSON object. For testing only.</p>
 <h3 id="post-apidiscover">POST /api/discover</h3>
@@ -3906,7 +3930,7 @@
 </tr>
 <tr>
 <td><code>POST /api/hotels</code></td>
-<td>Hotels across budget tiers</td>
+<td>Hotels across budget tiers (with a <code>budget_usd</code>: only the tiers that fit it)</td>
 </tr>
 <tr>
 <td><code>POST /api/hotels/filtered</code></td>

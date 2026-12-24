@@ -1146,6 +1146,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#results-within-the-budget" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Results within the budget
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#static-data-and-fallbacks" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1939,7 +1950,7 @@ You are a flight search specialist...
 <h2 id="the-specialists">The specialists</h2>
 <p><strong>Flights.</strong> With <code>SERPAPI_KEY</code>, live Google Flights results via SerpAPI (<code>services/serp_flights.py</code>), marked <code>live_fare</code>; single-city results may carry Google's <code>price_insights</code>. Multi-city trips search one leg at a time (see <a href="../Multi-City-Trips/">Multi-City Trips</a>). Without a key, or for legs SerpAPI cannot serve, the LLM produces estimates.</p>
 <p><strong>Weather.</strong> Open-Meteo forecast when the trip starts within 16 days and the city has coordinates (<code>utils/geo.py</code>), otherwise an LLM seasonal estimate. Multi-city trips get a forecast per stay.</p>
-<p><strong>Hotels.</strong> Options across budget tiers (luxury, premium, mid-range, budget); links are searched and checked during enrichment.</p>
+<p><strong>Hotels.</strong> Options across budget tiers (luxury, premium, mid-range, budget); links are searched and checked during enrichment. With a budget the agent is asked only for the tiers that fit it (see "Results within the budget" below).</p>
 <p><strong>Activities.</strong> Activities matched to the traveller's interests. The model itself assigns each activity a relevance <code>similarity_score</code>; there is no embedding model in the code base.</p>
 <p><strong>Places to See.</strong> Landmarks and sights. With <code>SERPER_KEY</code>, Google Places data from Serper is passed to the model; otherwise the model works alone.</p>
 <p><strong>Free Walking Tours.</strong> <code>services/walking_tours.py</code> crawls the public city pages of GuruWalk, FreeTour.com, FreeWalkingTour.com and SANDEMANs NewEurope (free and pay-what-you-wish tours only; cached per provider and city). The LLM only picks and explains tours by candidate id, so every URL comes from the crawl. Each city is topped up to at least <code>min(4, available)</code> tours; if the LLM fails, a rating-and-reviews ranking is used.</p>
@@ -1975,6 +1986,14 @@ You are a flight search specialist...
 <p><strong>Layover.</strong> A mini-plan for a long connection (<code>POST /api/layover</code>, up to 48 h).</p>
 <p><strong>Chat and Chat-Itinerary.</strong> See <a href="../Chat-Assistant/">Chat Assistant</a>.</p>
 <hr />
+<h2 id="results-within-the-budget">Results within the budget</h2>
+<p><code>budget_usd</code> is for the whole party and the whole trip, and every agent is told so in the same words (<code>services/party.budget_line</code>). Two things follow from it, both in <code>services/budget_fit.py</code>, both pure:</p>
+<ol>
+<li><strong>Each listing agent is told the ceiling for its own kind of item, in the item's own unit, worked out by the server</strong> (<code>limits</code>): for hotels the highest nightly rate per room such that rate × nights × rooms stays within the budget (rooms: one per two travellers); for activities, places, events and AI-written fares the highest price per person. The hotels prompt then asks for "the budget tiers that fit" instead of all four, and gives an aim below the ceiling: the Budget planner keeps 15 % of the budget for activities (<code>ACTIVITY_SHARE</code>, the planner's one fixed share), and flights and food come out of the rest. Every rule ends with "never lower or invent a price to fit". A request without a budget gets none of this: its prompts are byte-identical to before (<code>test_budget_fit.py</code>).</li>
+<li><strong>The server checks what came back</strong> (<code>mark_section</code>, called at the end of each agent's <code>run</code>): every item gets <code>budget_fit</code> (<code>within</code> / <code>over</code> / <code>unknown</code>) and <code>budget_fit_cost</code> from the one money arithmetic (<code>trip_cost.item_party_cost</code>). <code>over</code> means the item alone costs more than the whole budget. A live fare is never filtered away: "no flight fits your budget" is true information, and an AI-written fare in its place would not be.</li>
+</ol>
+<p>When the hotels agent returns priced hotels and not one is within the budget, it is asked <strong>once more</strong> with the ceiling as a hard limit (<code>HotelsAgent._ask_within_budget</code>: one attempt, only while at least 60 s of 200 s are left, inside the orchestrator's 240 s ceiling; no repeat when the ceiling is under $10 a night, where no real hotel exists). The answer is merged with the first one and marked the same way; a failed repeat keeps the first answer.</p>
+<p>What builds on the lists reads the verdict (<code>affordable</code>): the itinerary agent and the template itinerary, chat's "pick the best plan", Compare's typical nightly rate. The search cache key includes the budget, so results judged against one budget are never served for another.</p>
 <h2 id="static-data-and-fallbacks">Static data and fallbacks</h2>
 <p><code>backend/app/agents/static_results.py</code> holds curated tables:</p>
 <table>

@@ -1768,7 +1768,7 @@
 <li><code>derive_taste_context()</code> condenses the signals into a short sentence, for example "Prefers non-stop flights, mid-range boutique hotels, food and history activities."</li>
 <li>On <code>/api/search</code> (with a valid token), <code>/api/chat</code> and their specialist runs, the server sets <code>TravelSearchRequest.taste_context</code> from the user's profile; a value sent by the client is ignored.</li>
 </ol>
-<p>Agents use it to <strong>rank matching options higher</strong>, never to filter options out, so all budget tiers still appear. Because <code>taste_context</code> is part of the search cache key, cached results are per profile and never leak between users.</p>
+<p>Agents use it to <strong>rank matching options higher</strong>, never to filter options out, so all budget tiers still appear (with a typed budget: all the tiers that fit it). Because <code>taste_context</code> is part of the search cache key, cached results are per profile and never leak between users.</p>
 <p>The Preferences page shows what has been learned (<code>GET /api/taste-profile</code>) and has a Reset button (<code>DELETE /api/taste-profile</code>).</p>
 
 
