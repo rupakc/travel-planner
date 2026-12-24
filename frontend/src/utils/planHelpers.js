@@ -101,6 +101,27 @@ export function planCostDetail(selections, searchData = null) {
   }
 }
 
+/**
+ * How one cost category was counted, as a short phrase ("price per person
+ * × 3"), or null when there is nothing to add. One wording for every screen
+ * that lists a plan's parts (the cost breakdown, the trip watch preview).
+ * `part` is one of planCostDetail's `parts`, `party` its `party`, `t` the
+ * plan namespace's.
+ */
+export function costHow(part, party, t) {
+  if (part.key === 'flights') {
+    const live = part.lines.filter((l) => l.params?.party_total !== undefined).length
+    if (live === part.lines.length) return t('cost.how.flightParty')
+    if (live === 0) return party.travellers > 1 ? t('cost.how.perPerson', { n: party.travellers }) : null
+    return t('cost.how.flightMixed')
+  }
+  if (part.key === 'hotel' && party.nights && part.lines.every((l) => l.params?.nightly !== undefined)) {
+    return t('cost.how.hotel', { nights: party.nights, rooms: party.rooms })
+  }
+  if (part.key === 'activities' && party.travellers > 1) return t('cost.how.perPerson', { n: party.travellers })
+  return null
+}
+
 const UNKNOWN_CAT = { flight: 'flights', hotel: 'hotel', activity: 'activities', sim: 'sim' }
 const FALLBACK_LABELS = new Set(['Hotel', 'Activity', 'SIM', 'Flight'])
 

@@ -403,7 +403,8 @@
       "flight": "航班按你所选日期的最低实时票价计算，而不是你选的那个航班",
       "hotel": "酒店按 Google Hotels 的实时价格计算",
       "activityPer": "活动按每人 × {{n}} 计算",
-      "activityLive": "活动按其实时“起”价计算"
+      "activityLive": "活动按其实时“起”价计算",
+      "older": "此关注创建时，估价尚未按全体出行人计算"
     }
   },
   "time": {

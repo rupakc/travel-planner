@@ -419,7 +419,8 @@
       "flight": "flights are the cheapest live fare on your dates, not the flight you picked",
       "hotel": "the hotel is its live Google Hotels price",
       "activityPer": "activities are counted per person × {{n}}",
-      "activityLive": "activities use their live “from” prices"
+      "activityLive": "activities use their live “from” prices",
+      "older": "this watch was started before estimates were counted for the whole party"
     }
   },
   "time": {

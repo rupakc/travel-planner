@@ -211,7 +211,7 @@ def _quick_price(body: QuickWatchBody, user: dict, serialize) -> tuple[dict, boo
                 raise ApiError(404, "trip_not_found", "Plan not found")
     except InvalidSpec as exc:
         raise _spec_invalid(str(exc)) from exc
-    existing = price_watch_db.find_watch(user["id"], body.kind, key) if key else None
+    existing = price_watch.find_existing(user["id"], source, spec, key)
     if existing and existing["status"] != "expired":
         return serialize(existing), True
     _require_room(user)

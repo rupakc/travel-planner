@@ -401,6 +401,23 @@ def record_created(
     return watch
 
 
+def find_existing(
+    user_id: str, source: PriceSource, spec: dict, key: str | None = None
+) -> dict | None:
+    """The user's watch for ``spec``: by its match key, else whatever the
+    source itself calls the same subject (``same_subject(user_id, spec)``,
+    optional: a hotel is the same property and stay whatever the guests and
+    rooms, including watches stored under an older key). A live watch is
+    preferred to an expired one. Makes no live lookup; ``InvalidSpec`` from
+    ``match_key`` is the caller's to handle."""
+    key = key if key is not None else source.match_key(spec)
+    watch = price_watch_db.find_watch(user_id, source.kind, key) if key else None
+    if watch and watch["status"] != "expired":
+        return watch
+    same = getattr(source, "same_subject", None)
+    return (same(user_id, spec) if same else None) or watch
+
+
 # ── One-tap (pending) watches ─────────────────────────────────────────────────
 
 PENDING_KEY = "_pending_spec"  # in `subject` until the first look matches it

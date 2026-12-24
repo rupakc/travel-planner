@@ -434,7 +434,8 @@
       "flight": "les vols sont le tarif en direct le moins cher à vos dates, et non le vol que vous avez choisi",
       "hotel": "l’hôtel est à son prix en direct sur Google Hotels",
       "activityPer": "les activités sont comptées par personne × {{n}}",
-      "activityLive": "les activités utilisent leurs prix « à partir de » en direct"
+      "activityLive": "les activités utilisent leurs prix « à partir de » en direct",
+      "older": "ce suivi a commencé avant que les estimations soient comptées pour tout le groupe"
     }
   },
   "time": {

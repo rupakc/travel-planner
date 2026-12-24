@@ -186,7 +186,8 @@ def test_match_finds_the_watch_from_the_cards_spec(client):
             headers=h,
         )
     assert r.json()["watch"]["id"] == w["id"]
-    assert other.json()["watch"] is None
+    # the same hotel and stay for another party is the same watch
+    assert other.json()["watch"]["id"] == w["id"]
     assert call.await_count == 0
 
 
@@ -372,7 +373,7 @@ def test_failed_price_look_after_a_find_charges_both_calls(client):
 
 def test_same_property_under_another_name_is_already_watched(client):
     """Two cards (or a "Not this one?" pick) that land on the same Google
-    property, stay, guests and rooms share one watch (M2)."""
+    property and stay share one watch (M2)."""
     u, h = _user()
     first = _create_lumen(client, h)
     with serp(
@@ -389,17 +390,99 @@ def test_same_property_under_another_name_is_already_watched(client):
     assert len(price_watch_db.list_watches(u["id"], "hotel")) == 1
 
 
-def test_same_property_for_other_guests_or_dates_is_a_new_watch(client):
+def _match(client, h, hotel):
+    r = client.post(
+        "/api/price-watches/match", json={"kind": "hotel", "hotel": hotel}, headers=h
+    )
+    assert r.status_code == 200, r.text
+    return r.json()["watch"]
+
+
+def _stored_the_older_way(watch_id):
+    """As rows made before guests left the key: it ended in guests and rooms."""
+    old_key = SOURCE.match_key(_hotel()) + "|2|1"
+    assert old_key == "lumen hotel|lisbon|2026-12-10|2026-12-14|2|1"
+    price_watch_db.update_watch(watch_id, match_key=old_key)
+
+
+def test_same_hotel_and_stay_for_other_guests_is_the_same_watch(client):
+    """One property and stay is one watch whatever the guests and rooms: a
+    card that now counts the infant (3 guests, 2 rooms) finds the watch
+    stored for 2 guests in 1 room, makes no second watch and no live call,
+    so a drop is alerted once."""
     u, h = _user()
-    _create_lumen(client, h)
+    first = _create_lumen(client, h)
+    _stored_the_older_way(first["id"])
+    family = _hotel(adults=3, rooms=2)
+    assert _match(client, h, family)["id"] == first["id"]
+    assert (
+        _match(client, h, _hotel(name="  lumen HOTEL ", adults=4))["id"] == first["id"]
+    )
+    used = fare_watch_db.calls_used(NOW.date().isoformat())
+    with serp() as call:
+        r = _create(client, h, family)
+    assert r.status_code == 200, r.text
+    assert r.json()["already_watching"] is True and r.json()["id"] == first["id"]
+    assert (r.json()["subject"]["adults"], r.json()["subject"]["rooms"]) == (2, 1)
+    assert call.await_count == 0
+    assert fare_watch_db.calls_used(NOW.date().isoformat()) == used
+    assert len(price_watch_db.list_watches(u["id"], "hotel")) == 1
+
+
+def test_same_property_found_another_way_for_other_guests_is_the_same_watch(client):
+    """Another card's name that lands on the same Google property, or the
+    property picked by token, for another party: still the one watch."""
+    u, h = _user()
+    first = _create_lumen(client, h)
+    _stored_the_older_way(first["id"])
     with serp(
         load("named_search_lumen_single_property.json"),
         load("property_details_lumen_generic_q.json"),
     ):
         r = _create(client, h, _hotel(name="Lumen Hotel Lisboa", adults=3))
     assert r.status_code == 200, r.text
-    assert r.json()["already_watching"] is False
-    assert len(price_watch_db.list_watches(u["id"], "hotel")) == 2
+    assert r.json()["already_watching"] is True and r.json()["id"] == first["id"]
+    picked = _hotel(name="Anything", property_token=LUMEN_TOKEN, adults=5, rooms=3)
+    assert _match(client, h, picked)["id"] == first["id"]
+    assert len(price_watch_db.list_watches(u["id"], "hotel")) == 1
+
+
+def test_other_dates_another_hotel_or_another_user_is_not_that_watch(client):
+    u, h = _user()
+    first = _create_lumen(client, h)
+    assert _match(client, h, _hotel(check_out="2026-12-15")) is None
+    assert _match(client, h, _hotel(check_in="2026-12-11")) is None
+    assert _match(client, h, _hotel(name="Browns Avenue Hotel")) is None
+    assert _match(client, h, _hotel(city="Porto")) is None
+    browns = _hotel(name="Browns Avenue Hotel", property_token=BROWNS_TOKEN)
+    assert _match(client, h, browns) is None
+    _, other = _user()
+    assert _match(client, other, _hotel()) is None
+    assert _match(client, h, _hotel())["id"] == first["id"]
+
+
+def test_an_expired_watch_does_not_block_a_new_one_for_other_guests(client):
+    u, h = _user()
+    first = _create_lumen(client, h)
+    _stored_the_older_way(first["id"])
+    price_watch_db.update_watch(first["id"], status="expired")
+    assert SOURCE.same_subject(u["id"], _hotel(adults=3)) is None
+    second = _create_lumen(client, h, hotel=_hotel(adults=3))
+    assert second["already_watching"] is False and second["id"] != first["id"]
+    # the new row is found by its own key, for any party
+    assert _match(client, h, _hotel(adults=2))["id"] == second["id"]
+
+
+def test_a_one_tap_watch_before_its_first_look_is_matched_for_other_guests(client):
+    u, h = _user()
+    pending = price_watch.record_pending(
+        SOURCE, _hotel(), u, "Lumen Hotel", None, None, now=NOW
+    )
+    price_watch_db.update_watch(
+        pending["id"], match_key=SOURCE.match_key(_hotel()) + "|2|1"
+    )
+    assert _match(client, h, _hotel(adults=3, rooms=2))["id"] == pending["id"]
+    assert _match(client, h, _hotel(check_out="2026-12-15")) is None
 
 
 def test_hotel_watch_keeps_only_the_callers_own_plan_id(client):
@@ -415,8 +498,8 @@ def test_hotel_watch_keeps_only_the_callers_own_plan_id(client):
     w2 = _create_lumen(client, hb, plan_id=own["id"])  # alice's plan
     assert w2["plan_id"] is None
     w3 = _create_lumen(
-        client, ha, hotel=_hotel(adults=3, plan_id=other["id"])
-    )  # bob's plan, inside the spec
+        client, ha, hotel=_hotel(check_out="2026-12-15", plan_id=other["id"])
+    )  # bob's plan, inside the spec (another stay, so a new watch)
     assert w3["plan_id"] is None
 
 
