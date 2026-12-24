@@ -361,22 +361,39 @@ sudo /opt/voyager/governor.py close             # close now (by hand)
 
 ## 9. Domain
 
-The site starts on `<a-b-c-d>.sslip.io`. The certificates live in the persistent `caddy_data` volume, so restarts don't hit Let's Encrypt's duplicate limit. To move to your own domain:
+The site starts on `<a-b-c-d>.sslip.io`, a free name that somebody else runs. Move to your own domain before you turn on social sign-in, open sign-up or publish the app in a store. The certificates live in the persistent `caddy_data` volume, so restarts don't hit Let's Encrypt's duplicate limit.
 
-1. Add an A record pointing at the static IP. Add **no AAAA record**: IPv6 egress would be Premium tier, outside the free 200 GiB.
-2. `gcloud compute instances add-metadata voyager-vm --zone=us-east1-b --metadata=voyager-site-host=your.domain`
-3. On the VM: `sudo google_metadata_script_runner startup`. This rewrites `site.env` and `app.env`'s URLs; restart Caddy in a quiet moment.
-4. Update the Android `PROD_BASE_URL` and the uptime check's host.
+**Never release the static IP `voyager-ip`** while anyone uses either name: whoever gets the address next also gets the `sslip.io` name.
 
 ### Moving to a custom domain
 
-Everything absolute comes from `PUBLIC_BASE_URL` (else `APP_BASE_URL`), so the move is configuration only:
+Everything absolute comes from `PUBLIC_BASE_URL` (else `APP_BASE_URL`), so the move is configuration only.
 
-1. DNS: an A record to the static IP, no AAAA (as above).
-2. Set `voyager-site-host` (step 2 above) and run the startup script on the VM: it rewrites `SITE_HOST` for Caddy and `APP_BASE_URL`/`CORS_ORIGINS` in `app.env`. If you set `PUBLIC_BASE_URL` in `app.env`, change it too. Restart the app.
-3. Provider consoles: add the new redirect URI `https://<domain>/api/auth/oauth/<p>/callback` for every provider (keep the old one until the old host is retired), and update Apple's domain and return URL. Email links follow the new base automatically.
-4. Mobile deep links (Phases 7 and 8): the iOS `apple-app-site-association` and Android `assetlinks.json` files are served from the new domain's `/.well-known/`. Universal and app links only work on a domain you own.
-5. Keep the old `<ip>.sslip.io` host answering with a redirect to the new domain for a while so old emails, shares and bookmarks still work. Pending verify and reset links issued before the move point at the old host; they expire in 30 minutes.
+1. **Buy the domain** at a registrar with two-step sign-in. Turn on the registrar lock (transfer lock), auto-renewal and DNSSEC.
+2. **DNS records:**
+   - `A` → the static IP. Add **no `AAAA` record**: IPv6 egress would be Premium tier, outside the free 200 GiB.
+   - `CAA 0 issue "letsencrypt.org"` and `CAA 0 issue "sectigo.com"` (ZeroSSL, Caddy's fallback): no other authority may issue a certificate for the domain.
+   - `CAA 0 issuewild ";"`: nobody may issue a wildcard certificate.
+3. **Tell the VM**, once `dig +short your.domain` prints the IP. The second value keeps the old name working:
+
+   ```bash
+   gcloud compute instances add-metadata voyager-vm --zone=us-east1-b --metadata=voyager-site-host=your.domain,voyager-old-site-host=<a-b-c-d>.sslip.io
+   ```
+
+   Then on the VM, in a quiet moment (about 30 s of downtime):
+
+   ```bash
+   sudo google_metadata_script_runner startup
+   ```
+
+   This writes `SITE_HOST` and `OLD_SITE_HOST` to `site.env` and the new URLs to `app.env`. If you set `PUBLIC_BASE_URL` in `app.env`, change it too.
+4. **Check:** `https://your.domain/health` answers; `https://<a-b-c-d>.sslip.io/` sends a browser to the new domain; `https://<a-b-c-d>.sslip.io/health` still answers, because installed apps have the old name built in.
+5. **Uptime check:** point `voyager-health` at the new host.
+6. **Provider consoles:** add the redirect URI `https://<domain>/api/auth/oauth/<p>/callback` for every provider, and update Apple's domain and return URL. Remove the old ones when the old name is retired.
+7. **Android app:** `https://<domain>/.well-known/assetlinks.json` is served already. Change `PROD_BASE_URL` and `WEB_BASE_URL` in the Android repo's `gradle.properties` and set its repository variable `REQUIRE_OWN_DOMAIN` to `true`: a release with an `sslip.io` address then fails.
+8. **Retire the old name** when nobody uses the old app versions any more: remove the `voyager-old-site-host` metadata and run the startup script again. Keep the IP.
+
+Verify and reset links sent before the move work through the redirect; they expire in 30 minutes.
 
 **Known limitation: Google does not accept `sslip.io`.** Google OAuth rejects redirect URIs on public-suffix domains such as `sslip.io`, so Google sign-in becomes available only after the move to a custom domain. GitHub, Facebook, Apple (needs a verified domain) and email sign-in are unaffected. Until then the Google button shows "coming soon".
 
