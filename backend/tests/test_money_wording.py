@@ -459,3 +459,143 @@ def test_a_shared_itinerary_keeps_the_marker_of_placeholder_costs():
         {"itinerary": {"source": {"a": 1}, "days": []}}
     )
     assert "source" not in odd.get("itinerary", {})
+
+
+# ── Second review round ──────────────────────────────────────────────────────
+
+
+def test_an_unknown_recommendation_is_no_recommendation():
+    """Any value but "book_now" used to be drawn as "consider waiting"."""
+    flights = {"results": [{"price_usd": 800}]}
+    odd = _advise(
+        {"price_status": "average", "recommendation": "hold"}, flights=flights
+    )
+    assert odd["recommendation"] is None
+    assert (
+        _advise({"price_status": "average"}, flights=flights)["recommendation"] is None
+    )
+    for known in ("book_now", "wait"):
+        kept = _advise(
+            {"price_status": "average", "recommendation": known}, flights=flights
+        )
+        assert kept["recommendation"] == known
+
+
+def test_a_search_sends_the_advisor_only_with_both_verdicts():
+    from app.agents.pricing_advisor_agent import is_showable
+
+    good = {"price_status": "average", "recommendation": "wait"}
+    assert is_showable(good)
+    # the web app from before this change would draw an empty status pill, or
+    # "Consider waiting" for a recommendation nobody gave
+    assert not is_showable({**good, "price_status": None})
+    assert not is_showable({**good, "recommendation": None})
+    assert not is_showable({**good, "error": "x"})
+    assert not is_showable(None)
+
+
+async def test_search_stream_omits_an_advisor_answer_without_a_verdict(monkeypatch):
+    from tests.test_itinerary_optimization import (
+        MED,
+        _events,
+        _itin,
+        _orchestrator,
+        _verdict,
+    )
+    from tests.test_itinerary_optimization import _req as search_req
+
+    monkeypatch.setattr(settings, "place_facts_enabled", False)
+
+    async def sections(answer):
+        orch = _orchestrator(_itin("v1"), _verdict(MED, score=88, overall="green"))
+        orch.flights.result = {"results": [{"airline": "A", "price_usd": 500}] * 3}
+        orch.pricing_advisor.result = answer
+        events = await _events(orch, search_req())
+        assert len(orch.pricing_advisor.calls) == 1
+        return [e for e in events if e["type"] == "pricing_advisor"]
+
+    trend = [{"days_before": 9, "relative_price": 1.0}]
+    full = {"price_status": "average", "recommendation": "wait", "trend_data": trend}
+    assert len(await sections(full)) == 1
+    assert await sections({**full, "price_status": None}) == []
+    assert await sections({**full, "recommendation": None}) == []
+
+
+def test_a_watch_figure_is_called_what_it_is():
+    """The middle of Google's typical range was called "the price the watch
+    observed"."""
+    agent = PricingAdvisorAgent(settings.agents_dir)
+    agent.execute = AsyncMock(return_value={})
+    with patch("app.services.crawler_client.configured", return_value=False):
+        said = {}
+        for kind in ("typical_mid", "latest", "lowest"):
+            asyncio.run(agent.run(_req(), avg_price=480.0, price_kind=kind))
+            said[kind] = agent.execute.call_args.args[0]
+    assert "Middle of the typical price range Google reports" in said["typical_mid"]
+    assert "observed" not in said["typical_mid"].split("USD")[0]
+    assert "Latest price the app's fare watch observed" in said["latest"]
+    assert "Lowest price the app's fare watch has observed" in said["lowest"]
+    for text in said.values():
+        assert "$480 USD in total for all 2 traveller(s) ($240 per person)" in text
+
+
+def test_alert_advice_passes_the_kind_of_its_figure():
+    import inspect
+
+    from app.services import alert_story
+
+    source = inspect.getsource(alert_story.advice)
+    assert '"typical_mid"' in source and '"latest"' in source and '"lowest"' in source
+    assert "price_kind=price_kind" in source
+
+
+@pytest.mark.parametrize(
+    "text, limit, expected",
+    [
+        # an abbreviation is not a sentence end
+        (
+            "Popular with U.S. visitors. Prices run high in summer, so book early",
+            40,
+            "Popular with U.S. visitors.",
+        ),
+        (
+            "Cheap eats, e.g. street stalls, are everywhere. Dinner costs more here",
+            60,
+            "Cheap eats, e.g. street stalls, are everywhere.",
+        ),
+        (
+            "Ask for Mr. J. Tan at the desk. He speaks English and Malay well",
+            40,
+            "Ask for Mr. J. Tan at the desk.",
+        ),
+        # Hindi and Bengali: the danda ends the sentence
+        (
+            "यहाँ एक दिन का खर्च लगभग $55 है। उड़ानें इसमें शामिल नहीं हैं और बजट",
+            45,
+            "यहाँ एक दिन का खर्च लगभग $55 है।",
+        ),
+        (
+            "এখানে দিনে প্রায় $55 খরচ হয়। ফ্লাইট এতে ধরা হয়নি এবং বাজেট",
+            42,
+            "এখানে দিনে প্রায় $55 খরচ হয়।",
+        ),
+        # Chinese: no space follows the full stop
+        (
+            "这里每人每天约55美元。不含机票，预算还要支付机票费用和其他开销",
+            20,
+            "这里每人每天约55美元。",
+        ),
+        # a decimal point is not a sentence end
+        (
+            "A day costs about 3.5 times the budget and more words follow here",
+            20,
+            "A day costs about…",
+        ),
+    ],
+)
+def test_note_cutter_knows_abbreviations_and_other_scripts(text, limit, expected):
+    from app.agents.travel_ease_agent import _clean_text
+
+    out = _clean_text(text, limit)
+    assert out == expected
+    assert len(out) <= limit

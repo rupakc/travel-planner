@@ -65,8 +65,10 @@ const ROWS = [
               is per person: show the amount it was compared with (newer backends) */}
           {(e.budget_status === 'under' || e.budget_status === 'over') && (
             <div className="text-xs text-slate-500 mt-0.5" data-testid="compare-verdict-basis">
-              {t('compare.byEstimate')}
-              {num(e.party_total_usd) && Number.isInteger(e.travelers) && e.travelers > 1 && <> {t('compare.partyTotal', { count: e.travelers, amount: fmtUsd(e.party_total_usd) })}.</>}
+              {/* One translated sentence each: its punctuation belongs to the language */}
+              {num(e.party_total_usd) && Number.isInteger(e.travelers) && e.travelers > 1
+                ? t('compare.byEstimateParty', { count: e.travelers, amount: fmtUsd(e.party_total_usd) })
+                : t('compare.byEstimate')}
             </div>
           )}
         </>

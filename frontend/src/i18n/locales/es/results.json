@@ -230,7 +230,7 @@
     "hiddenShowAll": "{{count}} ocultos: mostrar todo",
     "overActivity": "Supera tu presupuesto de actividades",
     "noteEst": "Según estimaciones: este precio lo escribió la IA y no es un precio en directo.",
-    "noteActivityOver": "Según estimaciones: quedó fuera porque otras actividades más afines agotaron la parte de actividades de tu presupuesto. Los precios los escribió la IA.",
+    "noteActivityOver": "Según estimaciones: no está entre las actividades elegidas que caben en la parte de actividades de tu presupuesto. Los precios los escribió la IA.",
     "noteActivityFits": "Según estimaciones: dentro de la parte de actividades de tu presupuesto. Los precios los escribió la IA."
   },
   "weather": {

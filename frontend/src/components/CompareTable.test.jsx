@@ -83,15 +83,25 @@ describe('CompareTable', () => {
     expect(basis().textContent).toBe('Budget compared by this estimate, not a fact.')
   })
 
+  it('ends the party sentence with the language\'s own punctuation, not an appended "."', async () => {
+    const i18n = (await import('../i18n')).default
+    const text = (lng) => i18n.t('misc:compare.byEstimateParty', { lng, count: 2, amount: '$4,400' })
+    await Promise.all(['hi', 'zh', 'bn'].map((lng) => i18n.loadLanguages(lng)))
+    expect(text('hi').endsWith('।')).toBe(true)
+    expect(text('bn').endsWith('।')).toBe(true)
+    expect(text('zh').endsWith('。')).toBe(true)
+    expect(text('en').endsWith('travellers.')).toBe(true)
+  })
+
   it('says per column what the cost adds up, and never "daily spend" where there is none', () => {
     const made = () => container.querySelector('table [data-testid="compare-made-of"]')
     const est = (o) => summary({ estimate: { total_usd: 1000, partial: false, budget_status: null, ...o } })
     // inside our daily-spend table: flight + daily (stay included)
     render([{ destination: 'A', status: 'done', summary: est({ flight_usd: 600, daily_usd: 700, stay_usd: 385, included_in_daily: true }) }])
-    expect(made().textContent).toBe('Adds the cheapest flight found and our reference daily spend (stay included) for each day.')
+    expect(made().textContent).toBe('Adds the flight price shown below and our reference daily spend (stay included) for each day.')
     // outside it: flight + the hotel agent's rate, with no food or transport. The old note still said "daily spend (stay included)"
     render([{ destination: 'A', status: 'done', summary: est({ flight_usd: 600, daily_usd: null, stay_usd: 385, included_in_daily: false, partial: true }) }])
-    expect(made().textContent).toBe('Adds the cheapest flight found and a typical hotel rate for the stay. Food, local transport and activities are not in it.')
+    expect(made().textContent).toBe('Adds the flight price shown below and a typical hotel rate for the stay. Food, local transport and activities are not in it.')
     expect(made().textContent).not.toContain('daily spend')
     // no flight price
     render([{ destination: 'A', status: 'done', summary: est({ flight_usd: null, daily_usd: 700, included_in_daily: true, partial: true }) }])
@@ -99,10 +109,13 @@ describe('CompareTable', () => {
     render([{ destination: 'A', status: 'done', summary: est({ flight_usd: null, daily_usd: null, stay_usd: 385, included_in_daily: false, partial: true }) }])
     expect(made().textContent).toContain('A typical hotel rate for the stay only.')
     render([{ destination: 'A', status: 'done', summary: est({ flight_usd: 600, daily_usd: null, stay_usd: null, included_in_daily: false, partial: true }) }])
-    expect(made().textContent).toBe('The cheapest flight found only. No stay or daily costs are in it.')
+    expect(made().textContent).toBe('The flight price shown below only. No stay or daily costs are in it.')
     // a summary that does not say (not from this API): nothing is claimed
     render([{ destination: 'A', status: 'done', summary: est({}) }])
     expect(made()).toBeNull()
+    // the server prefers a live fare to an AI-written one, so "the cheapest flight found" was not literal
+    render([{ destination: 'A', status: 'done', summary: est({ flight_usd: 600, daily_usd: 700, included_in_daily: true }) }])
+    expect(made().textContent).not.toContain('cheapest')
   })
 
   it('madeOf picks the sentence from what the server summed', () => {

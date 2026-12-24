@@ -39,6 +39,13 @@ def fares_per_person(flights: dict | None, travellers: int) -> dict | None:
 
 
 PRICE_STATUSES = ("above_average", "below_average", "average")
+RECOMMENDATIONS = ("book_now", "wait")
+# What the figure passed by a fare watch is (alert_story.advice)
+WATCH_PRICE_KINDS = {
+    "typical_mid": "Middle of the typical price range Google reports for this route",
+    "latest": "Latest price the app's fare watch observed for this route",
+    "lowest": "Lowest price the app's fare watch has observed for this route",
+}
 
 
 def _usable(price) -> bool:
@@ -66,6 +73,27 @@ def _own_the_facts(result: dict, per_person: float | None) -> None:
     if per_person is None or result.get("price_status") not in PRICE_STATUSES:
         result["price_status"] = None
         result["price_status_label"] = None
+    # "book now" or "wait": anything else is no recommendation, never a
+    # default one (a client used to read every other value as "wait")
+    if result.get("recommendation") not in RECOMMENDATIONS:
+        result["recommendation"] = None
+
+
+def is_showable(result) -> bool:
+    """True when a search may stream the advisor's answer as a section.
+
+    The web app before this change draws the status label and one of the two
+    tips whatever it is sent (an empty pill for a null label, "Consider
+    waiting" for anything but "book_now"). The backend and the app deploy
+    independently, so a section without both verdicts is not sent at all:
+    no client, old or new, can then show a verdict nobody made.
+    """
+    return (
+        isinstance(result, dict)
+        and not result.get("error")
+        and result.get("price_status") in PRICE_STATUSES
+        and result.get("recommendation") in RECOMMENDATIONS
+    )
 
 
 class PricingAdvisorAgent(BaseAgent):
@@ -77,12 +105,14 @@ class PricingAdvisorAgent(BaseAgent):
         request: TravelSearchRequest,
         flights: dict | None = None,
         avg_price: float | None = None,
+        price_kind: str = "latest",
     ) -> dict:
         """Booking-timing advice.
 
         From a search, pass ``flights``: the fares found are averaged per
-        person whatever their source. From a fare watch, pass ``avg_price``:
-        an observed price that is the total for all the watch's travellers.
+        person whatever their source. From a fare watch, pass ``avg_price``,
+        a figure that is the total for all the watch's travellers, and
+        ``price_kind`` saying which one it is (``WATCH_PRICE_KINDS``).
         With neither there is no fare to judge, so the result carries no
         price status at all (``price_status`` null): never a guessed "average".
         """
@@ -102,7 +132,7 @@ class PricingAdvisorAgent(BaseAgent):
         elif _usable(avg_price):
             per_person = avg_price / n
             price_context = (
-                f"Price the app's fare watch observed for this route: "
+                f"{WATCH_PRICE_KINDS.get(price_kind, WATCH_PRICE_KINDS['latest'])}: "
                 f"${avg_price:.0f} USD in total for all {n} traveller(s) "
                 f"(${per_person:.0f} per person)\n"
             )

@@ -263,12 +263,18 @@ describe('placeholder costs and edited costs', () => {
     }
   })
 
-  it('a cost the traveller typed in a template plan is kept: it is theirs, not a filler', () => {
+  it('a template plan shows no day or trip total, with or without a typed cost and a moved slot', () => {
     const it0 = { ...itinerary(), source: 'template' }
     const l = moveSlot(it0, null, '1-evening', 1, 'morning')
-    const a = arrangeItinerary(it0, l, { '1-evening': { cost: 100 } })
-    expect(a.days[0].daily_estimated_cost_usd).toBe(100)
-    expect(a.total_estimated_cost_usd).toBe(100)
+    const edits = { '1-evening': { cost: 100 } }
+    const a = arrangeItinerary(it0, l, edits)
+    // the day header showed the typed $100 while the section total was hidden: now one rule for both
+    expect(a.days.every((d) => d.daily_estimated_cost_usd === null)).toBe(true)
+    expect(a.total_estimated_cost_usd).toBeNull()
+    expect(a.cost_includes_edits).toBe(false)
+    expect(a.changed).toBe(true)
+    // the typed cost itself is untouched: it lives in the edits and is shown on its slot
+    expect(edits['1-evening'].cost).toBe(100)
   })
 
   it('an itinerary with real estimates is returned as it is', () => {

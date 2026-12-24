@@ -39,7 +39,7 @@ Rules:
 - price_status_label: one short phrase in plain words. NEVER a percentage, a dollar amount, or the words "historical average", "90-day average" or "data shows": you have no such measurement
 - recommendation_detail: general tendencies in words ("often", "usually", "tends to"). No invented statistics, no promise of a saving, and no statement about what the traveller's budget allows
 - trend_data is your sketch of the usual SHAPE of fares before departure, relative to a typical fare (1.0). It is not this route's price history
-- recommendation: "book_now" | "wait" — if days_until_departure < 14, always "book_now"
+- recommendation: exactly "book_now" or "wait", nothing else — if days_until_departure < 14, always "book_now"
 - optimal_booking_window: always a RANGE string (e.g. "45–60 days"), never a single number
 - trend_data: 7–10 data points showing relative_price (1.0 = average) at different days_before values, sorted by days_before descending (90 first, 0 last)
 - confidence: "high" | "medium" | "low" — use "low" for unusual routes with limited data

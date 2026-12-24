@@ -66,6 +66,17 @@ describe('pricing advisor: an AI sketch, never price history', () => {
     expect(status()).not.toBeNull()
   })
 
+  it('gives a tip only for the two recommendations it knows', () => {
+    // any value but "book_now" used to read "Consider waiting"
+    for (const recommendation of [null, undefined, 'hold', '']) {
+      render(<PricingAdvisorBanner data={advisor({ recommendation })} departureDate="2099-01-01" />)
+      expect(text()).not.toContain('AI tip')
+      expect(text()).toContain('AI estimate: above the usual level')
+    }
+    render(<PricingAdvisorBanner data={advisor({ recommendation: 'wait' })} departureDate="2099-01-01" />)
+    expect(text()).toContain('AI tip: consider waiting')
+  })
+
   it('shows the app\'s own footer only, never the model\'s free-text disclaimer', () => {
     // a result made before the deploy still carries the old disclaimer
     const old = 'Based on historical pricing patterns from training data. Actual prices vary by airline, season, events, and real-time demand.'

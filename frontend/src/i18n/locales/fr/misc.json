@@ -164,18 +164,18 @@
     "duration": "{{h}} h {{m}} min",
     "errorCheck": "Vérifiez les détails du voyage",
     "errorUnavailable": "Service indisponible : réessayez",
-    "partyTotal_one": "Environ {{amount}} pour {{count}} voyageur",
-    "partyTotal_many": "Environ {{amount}} pour les {{count}} voyageurs",
     "estimateNote": "Le coût estimé du voyage est une estimation, pas un devis ; chaque colonne indique ce qu’elle additionne. Un tarif marqué « estimation » a été écrit par l’IA. Votre budget est comparé au coût pour tous les voyageurs.",
-    "partyTotal_other": "Environ {{amount}} pour les {{count}} voyageurs",
     "byEstimate": "Budget comparé d’après cette estimation, pas un fait établi.",
     "made": {
-      "flightDaily": "Additionne le vol le moins cher trouvé et notre dépense quotidienne de référence (hébergement compris) pour chaque jour.",
+      "flightDaily": "Additionne le prix du vol indiqué ci-dessous et notre dépense quotidienne de référence (hébergement compris) pour chaque jour.",
       "daily": "Uniquement notre dépense quotidienne de référence (hébergement compris) pour chaque jour. Aucun prix de vol n’a été trouvé : le vol n’y figure pas.",
-      "flightStay": "Additionne le vol le moins cher trouvé et un tarif d’hôtel type pour le séjour. Repas, transports locaux et activités n’y figurent pas.",
-      "flight": "Uniquement le vol le moins cher trouvé. Ni l’hébergement ni les dépenses quotidiennes n’y figurent.",
+      "flightStay": "Additionne le prix du vol indiqué ci-dessous et un tarif d’hôtel type pour le séjour. Repas, transports locaux et activités n’y figurent pas.",
+      "flight": "Uniquement le prix du vol indiqué ci-dessous. Ni l’hébergement ni les dépenses quotidiennes n’y figurent.",
       "stay": "Uniquement un tarif d’hôtel type pour le séjour. Aucun prix de vol n’a été trouvé ; repas, transports locaux et activités n’y figurent pas non plus."
-    }
+    },
+    "byEstimateParty_one": "Budget comparé d’après cette estimation, pas un fait établi. Environ {{amount}} pour {{count}} voyageur.",
+    "byEstimateParty_many": "Budget comparé d’après cette estimation, pas un fait établi. Environ {{amount}} pour les {{count}} voyageurs.",
+    "byEstimateParty_other": "Budget comparé d’après cette estimation, pas un fait établi. Environ {{amount}} pour les {{count}} voyageurs."
   },
   "nearby": {
     "title": "Près de moi",

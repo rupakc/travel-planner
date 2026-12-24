@@ -277,6 +277,19 @@ export function arrangeItinerary(source, layout, edits = {}) {
 
   // The total of a re-arranged plan re-adds the changed days from their slots,
   // where a cost the traveller typed replaces the estimate: say so when one did.
+  // A template plan shows no day or trip total at all, not even of typed
+  // costs alone (a typed cost is still shown on its own slot): one rule for
+  // the header and every day, on every screen.
+  if (hasPlaceholderCosts(itinerary)) {
+    return {
+      ...itinerary,
+      days: days.map((day) => ({ ...day, daily_estimated_cost_usd: null })),
+      total_estimated_cost_usd: null,
+      removed,
+      changed: true,
+      cost_includes_edits: false,
+    }
+  }
   const costIncludesEdits = days.some((day) => changedDays.has(day.day_number) && day.slots.some((s) => isCost(edits?.[s.key]?.cost)))
   return { ...itinerary, days, total_estimated_cost_usd: total, removed, changed: true, cost_includes_edits: costIncludesEdits }
 }

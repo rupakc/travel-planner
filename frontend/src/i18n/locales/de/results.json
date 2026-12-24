@@ -230,7 +230,7 @@
     "hiddenShowAll": "{{count}} ausgeblendet – alle zeigen",
     "overActivity": "Über deinem Aktivitätenbudget",
     "noteEst": "Laut Schätzungen: Diesen Preis hat die KI geschrieben, er ist kein Live-Preis.",
-    "noteActivityOver": "Laut Schätzungen: nicht berücksichtigt, weil besser passende Aktivitäten den Aktivitätenanteil deines Budgets aufgebraucht haben. Die Preise hat die KI geschrieben.",
+    "noteActivityOver": "Laut Schätzungen: nicht unter den ausgewählten Aktivitäten, die in den Aktivitätenanteil deines Budgets passen. Die Preise hat die KI geschrieben.",
     "noteActivityFits": "Laut Schätzungen: innerhalb des Aktivitätenanteils deines Budgets. Die Preise hat die KI geschrieben."
   },
   "weather": {

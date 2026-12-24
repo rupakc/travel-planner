@@ -90,6 +90,47 @@ def _normalize_visa_type(visa_type: str | None) -> str | None:
     return synonyms.get(t, t)
 
 
+# Marks that end a sentence wherever they stand (no space follows them in
+# Chinese; the danda ends a Hindi or Bengali sentence).
+_HARD_ENDS = "。！？।॥"
+# A "." after one of these is an abbreviation, not the end of a sentence.
+_ABBREVIATIONS = {
+    "e.g",
+    "i.e",
+    "vs",
+    "approx",
+    "mr",
+    "mrs",
+    "ms",
+    "dr",
+    "st",
+    "no",
+    "ca",
+}
+_INITIALS = re.compile(r"(?:[^\W\d_]\.)*[^\W\d_]$")
+
+
+def _sentence_ends(text: str) -> list[int]:
+    """Index just past each sentence end in ``text``.
+
+    "." "!" "?" end a sentence only before whitespace or the end of the text,
+    and a "." does not when it closes an abbreviation ("U.S.", "e.g.", a
+    single letter). "。！？" and the danda "।" end one wherever they stand.
+    """
+    ends = []
+    for i, ch in enumerate(text):
+        if ch in _HARD_ENDS:
+            ends.append(i + 1)
+        elif ch in ".!?" and (i + 1 == len(text) or text[i + 1].isspace()):
+            if ch == ".":
+                word = text[:i].rsplit(None, 1)[-1] if text[:i].strip() else ""
+                word = word.lstrip("(\"'“‘")
+                if word.lower() in _ABBREVIATIONS or _INITIALS.fullmatch(word):
+                    continue
+            ends.append(i + 1)
+    return ends
+
+
 def _clean_text(value, limit: int) -> str | None:
     """The model's text, at most ``limit`` characters. A longer text is cut at
     the end of its last whole sentence, never mid-sentence: half a sentence
@@ -102,13 +143,12 @@ def _clean_text(value, limit: int) -> str | None:
         return None
     if len(text) <= limit:
         return text
-    head = text[:limit]
-    ends = [m.end() for m in re.finditer(r"[.!?。！？](?=\s|$)", head + " ")]
-    ends = [e for e in ends if e <= limit]
+    ends = [e for e in _sentence_ends(text) if e <= limit]
     if ends and ends[-1] >= limit // 3:
-        return head[: ends[-1]].strip()
-    cut = head[: limit - 1].rsplit(" ", 1)[0].rstrip(" ,;:—-")
-    return (cut or head[: limit - 1]) + "…"
+        return text[: ends[-1]].strip()
+    head = text[: limit - 1]
+    cut = head.rsplit(None, 1)[0] if len(head.split()) > 1 else head
+    return cut.rstrip(" ,;:—-、，") + "…"
 
 
 def _per_day_budget(request: TravelSearchRequest, days: int) -> float | None:

@@ -230,7 +230,7 @@
     "hiddenShowAll": "已隐藏 {{count}} 项，显示全部",
     "overActivity": "超出活动预算",
     "noteEst": "按估算：此价格由 AI 撰写，并非实时价格。",
-    "noteActivityOver": "按估算：更匹配的活动已用完预算中的活动份额，因此未纳入。价格由 AI 撰写。",
+    "noteActivityOver": "按估算：不在预算活动份额内的入选活动之列。价格由 AI 撰写。",
     "noteActivityFits": "按估算：在预算的活动份额之内。价格由 AI 撰写。"
   },
   "weather": {

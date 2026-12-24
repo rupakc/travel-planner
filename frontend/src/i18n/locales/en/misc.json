@@ -157,17 +157,17 @@
     "duration": "{{h}}h {{m}}m",
     "errorCheck": "Please check the trip details",
     "errorUnavailable": "Service unavailable — try again",
-    "partyTotal_one": "About {{amount}} for {{count}} traveller",
-    "partyTotal_other": "About {{amount}} for all {{count}} travellers",
     "estimateNote": "Est. trip cost is an estimate, not a quote; each column says what it adds up. A fare marked “estimate” was written by AI. Your budget is compared with the cost for all travellers.",
     "byEstimate": "Budget compared by this estimate, not a fact.",
     "made": {
-      "flightDaily": "Adds the cheapest flight found and our reference daily spend (stay included) for each day.",
+      "flightDaily": "Adds the flight price shown below and our reference daily spend (stay included) for each day.",
       "daily": "Our reference daily spend (stay included) for each day only. No flight price was found, so the flight is not in it.",
-      "flightStay": "Adds the cheapest flight found and a typical hotel rate for the stay. Food, local transport and activities are not in it.",
-      "flight": "The cheapest flight found only. No stay or daily costs are in it.",
+      "flightStay": "Adds the flight price shown below and a typical hotel rate for the stay. Food, local transport and activities are not in it.",
+      "flight": "The flight price shown below only. No stay or daily costs are in it.",
       "stay": "A typical hotel rate for the stay only. No flight price was found; food, local transport and activities are not in it either."
-    }
+    },
+    "byEstimateParty_one": "Budget compared by this estimate, not a fact. About {{amount}} for {{count}} traveller.",
+    "byEstimateParty_other": "Budget compared by this estimate, not a fact. About {{amount}} for all {{count}} travellers."
   },
   "nearby": {
     "title": "Near me",

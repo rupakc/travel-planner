@@ -157,17 +157,17 @@
     "duration": "{{h}} Std. {{m}} Min.",
     "errorCheck": "Bitte prüfe die Reisedaten",
     "errorUnavailable": "Dienst nicht verfügbar – versuche es erneut",
-    "partyTotal_one": "Etwa {{amount}} für {{count}} Reisenden",
-    "partyTotal_other": "Etwa {{amount}} für alle {{count}} Reisenden",
     "estimateNote": "Die geschätzten Reisekosten sind eine Schätzung, kein Angebot; jede Spalte sagt, was sie addiert. Ein als „Schätzung“ markierter Flugpreis wurde von der KI geschrieben. Dein Budget wird mit den Kosten für alle Reisenden verglichen.",
     "byEstimate": "Budgetvergleich laut dieser Schätzung, keine Tatsache.",
     "made": {
-      "flightDaily": "Addiert den günstigsten gefundenen Flug und unsere Referenz-Tagesausgaben (Unterkunft inklusive) für jeden Tag.",
+      "flightDaily": "Addiert den unten gezeigten Flugpreis und unsere Referenz-Tagesausgaben (Unterkunft inklusive) für jeden Tag.",
       "daily": "Nur unsere Referenz-Tagesausgaben (Unterkunft inklusive) für jeden Tag. Es wurde kein Flugpreis gefunden, der Flug ist also nicht enthalten.",
-      "flightStay": "Addiert den günstigsten gefundenen Flug und einen typischen Hotelpreis für den Aufenthalt. Essen, Nahverkehr und Aktivitäten sind nicht enthalten.",
-      "flight": "Nur der günstigste gefundene Flug. Unterkunft und Tagesausgaben sind nicht enthalten.",
+      "flightStay": "Addiert den unten gezeigten Flugpreis und einen typischen Hotelpreis für den Aufenthalt. Essen, Nahverkehr und Aktivitäten sind nicht enthalten.",
+      "flight": "Nur der unten gezeigte Flugpreis. Unterkunft und Tagesausgaben sind nicht enthalten.",
       "stay": "Nur ein typischer Hotelpreis für den Aufenthalt. Es wurde kein Flugpreis gefunden; Essen, Nahverkehr und Aktivitäten sind ebenfalls nicht enthalten."
-    }
+    },
+    "byEstimateParty_one": "Budgetvergleich laut dieser Schätzung, keine Tatsache. Etwa {{amount}} für {{count}} Reisenden.",
+    "byEstimateParty_other": "Budgetvergleich laut dieser Schätzung, keine Tatsache. Etwa {{amount}} für alle {{count}} Reisenden."
   },
   "nearby": {
     "title": "In der Nähe",

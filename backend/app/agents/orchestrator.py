@@ -27,7 +27,7 @@ from .itinerary_agent import ItineraryAgent
 from .packing_list_agent import PackingListAgent
 from .place_facts_agent import PlaceFactsAgent, crawler_section
 from .places_agent import PlacesAgent
-from .pricing_advisor_agent import PricingAdvisorAgent, fares_per_person
+from .pricing_advisor_agent import PricingAdvisorAgent, fares_per_person, is_showable
 from .sim_agent import SimAgent
 from .stress_test_agent import StressTestAgent
 from .tips_agent import TipsAgent
@@ -854,7 +854,10 @@ class TravelOrchestrator:
                 except Exception as e:
                     logger.warning(f"Pricing advisor agent failed: {e}")
                     pricing_result = {"error": str(e)}
-                if not pricing_result.get("error"):
+                # Sent only with both verdicts known (is_showable): the web app
+                # from before this rule draws a status and a tip whatever
+                # it is sent
+                if is_showable(pricing_result):
                     yield f"data: {json.dumps({'type': 'pricing_advisor', 'data': _attach_verification('pricing_advisor', pricing_result, request), 'source': 'ai'})}\n\n"
                 pricing_done = True
                 continue

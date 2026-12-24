@@ -230,7 +230,7 @@
     "hiddenShowAll": "{{count}} hidden — show all",
     "overActivity": "Over your activities budget",
     "noteEst": "By estimates: this price was written by AI and is not a live price.",
-    "noteActivityOver": "By estimates: left out after better matches used up the activities share of your budget. Prices were written by AI.",
+    "noteActivityOver": "By estimates: not among the picks that fit the activities share of your budget. Prices were written by AI.",
     "noteActivityFits": "By estimates: within the activities share of your budget. Prices were written by AI."
   },
   "weather": {

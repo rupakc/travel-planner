@@ -2359,9 +2359,12 @@ export function PricingAdvisorBanner({ data, departureDate }) {
                 {t(`pricing.status.${data.price_status}`)}
               </span>
             )}
-            <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${recColors}`}>
-              {data.recommendation === 'book_now' ? `✓ ${t('pricing.bookNow')}` : `⏳ ${t('pricing.considerWaiting')}`}
-            </span>
+            {/* A tip only when the model gave one of the two we know: any other value is no tip */}
+            {(data.recommendation === 'book_now' || data.recommendation === 'wait') && (
+              <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${recColors}`}>
+                {data.recommendation === 'book_now' ? `✓ ${t('pricing.bookNow')}` : `⏳ ${t('pricing.considerWaiting')}`}
+              </span>
+            )}
             <span className="text-xs text-gray-400">{t('pricing.confidence', { level: enumLabel('level', data.confidence) })}</span>
           </div>
           {expanded && (

@@ -170,9 +170,10 @@ describe('budget planner on result cards', () => {
       const budget = { picked: new Set(['Tram ride']), over: new Set(['Balloon']), hideOver: false, onShowAll: () => {} }
       render(<ActivitiesSection data={data} selections={emptySel} onSelect={() => {}} budget={budget} />)
       expect(isDimmed(cardOf('Balloon'))).toBe(true)
-      // The pill as before; the sentence says what really happened: left out after better matches, by estimates
+      // The pill as before. The sentence says only what is always true: an activity dearer than the whole
+      // share is "over" with nothing spent, so "left out after better matches" would be false for it
       expect(tagOf(cardOf('Balloon')).textContent).toBe('Over your activities budget')
-      expect(noteOf(cardOf('Balloon')).textContent).toContain('By estimates: left out after better matches used up the activities share')
+      expect(noteOf(cardOf('Balloon')).textContent).toBe('By estimates: not among the picks that fit the activities share of your budget. Prices were written by AI.')
       expect(isDimmed(cardOf('Tram ride'))).toBe(false)
       // Show-only-fits hides the over-budget one behind a "show all" row
       render(<ActivitiesSection data={data} selections={emptySel} onSelect={() => {}} budget={{ ...budget, hideOver: true }} />)
