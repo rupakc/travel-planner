@@ -131,7 +131,7 @@ async def _post_process(name: str, data: dict, request) -> dict | None:
         return None
     jobs: dict[str, object] = {}
     if _images_on() and name in _IMAGE_SECTIONS:
-        jobs["images"] = item_images.attach_images(name, data, request)
+        jobs["images"] = item_images.quick_images(name, data, request)
     if _verification_on():
         if name in _ITEM_VERIFY_SECTIONS:
             jobs["verify"] = item_verification.verify_section(name, data, request)
@@ -487,6 +487,7 @@ class TravelOrchestrator:
         enrich_tasks = []
         # Sections yielded with verification.pending=True awaiting a re-yield
         awaiting_enrichment: set[str] = set()
+        images_finished: set[str] = set()  # second image pass started
         # Source label for a re-yield ("static" when the retained Phase-0 data
         # of a static-backed section is what got verified)
         enrich_source: dict[str, str] = {}
@@ -512,6 +513,12 @@ class TravelOrchestrator:
             except Exception as e:  # pragma: no cover - services never raise
                 logger.warning(f"Post-processing failed for {name}: {e}")
             await enrich_queue.put((name, out))
+
+        async def finish_images(name: str, data: dict):
+            """The slow half of the images (web search, vision check): the
+            section re-streams once more when every item has one."""
+            out = await item_images.complete_images(name, data, request)
+            await enrich_queue.put((name, out if out is not data else None))
 
         for _ in range(len(phase1_tasks)):
             name, result = await queue.get()
@@ -893,6 +900,17 @@ class TravelOrchestrator:
                     section = _attach_verification(name, results[name], request)
                     yield f"data: {json.dumps({'type': name, 'data': section, 'source': 'ai'})}\n\n"
                 awaiting_enrichment.discard(name)
+                shown = enriched if enriched is not None else results.get(name)
+                if (
+                    _images_on()
+                    and name in _IMAGE_SECTIONS
+                    and name not in images_finished
+                ):
+                    images_finished.add(name)
+                    if item_images.missing_images(name, shown):
+                        enrich_tasks.append(
+                            asyncio.create_task(finish_images(name, shown))
+                        )
             except TimeoutError:
                 yield ": keepalive\n\n"
 

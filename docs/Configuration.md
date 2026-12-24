@@ -95,7 +95,7 @@ The Place facts section on Results and `POST /api/place-facts`: sourced facts fr
 | Variable | Default | Description |
 |---|---|---|
 | `PLACE_FACTS_ENABLED` | `true` | Feature flag (`features.place_facts` in `/api/config`). Off: `/api/search` sends no `facts` events, no model call is made, and `POST /api/place-facts` answers `404 place_facts_disabled`. |
-| `ITEM_IMAGES_ENABLED` | `true` | Background hero images for hotels, activities, places to see and events (`services/item_images.py`: the item page's og:image or a licensed Wikimedia photo, 24 h cache). Off: no image lookups; clients draw their labelled illustration. |
+| `ITEM_IMAGES_ENABLED` | `true` | Photos for hotels, activities, places to see and events (`services/item_images.py`). A quick pass uses the item's own page, Wikipedia and Wikimedia Commons; a second one searches the web (DuckDuckGo, then SerpAPI with a key), checks each candidate with the agent model (watermark, right item), lets the model widen the search, and ends with a labelled photo of the area. Finds are kept in `$DATA_DIR/image_cache.sqlite` (30 days; safe to delete, not backed up). Off: no image lookups, and cards have no photo. |
 | `ITEM_VERIFICATION_ENABLED` | `true` | Background per-item verification (flights, activities, places to see, events) and visa/emergency-card checks (`services/item_verification.py`, `services/emergency_verification.py`). Off: sections stream once with section-level verification only. |
 
 ### Map tiles (optional)
@@ -271,6 +271,7 @@ AI-calling endpoints are rate-limited per signed-in user, or per client IP for a
 | `RATE_LIMIT_CHAT` | `30` | `/api/chat` |
 | `RATE_LIMIT_COMPARE` | `30` | `/api/compare/destination` |
 | `RATE_LIMIT_DISCOVER` | `10` | `/api/discover` |
+| `RATE_LIMIT_IMAGES` | `40` | `/api/item-images` (photos for cards without one; not counted in the daily AI quota) |
 | `RATE_LIMIT_IMPORT` | `20` | `/api/import/extract` (plan from a link, text or screenshots) |
 | `RATE_LIMIT_TELEMETRY` | `120` | `POST /api/telemetry` (batches per caller; a real web client sends about 40 per 10 minutes; not an AI route, so never behind `ALLOW_ANONYMOUS_AI`). The total across callers is bounded by `TELEMETRY_MAX_DB_MB` and `TELEMETRY_MAX_EVENTS_PER_DAY`. |
 | `RATE_LIMIT_TRIPADVISOR` | `10` | `POST /api/tripadvisor/attractions` per signed-in user (each lookup is billed by Tripadvisor; not an AI route). |

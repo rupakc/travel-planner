@@ -483,18 +483,18 @@ def test_negative_result_cached_but_transient_failure_not(monkeypatch):
 
     monkeypatch.setattr(item_images, "_transport", httpx.MockTransport(flaky))
     data = {"results": [{"name": "Senso-ji Temple"}]}
-    run(item_images.attach_images("places_to_see", data, REQ))
-    run(item_images.attach_images("places_to_see", data, REQ))
-    assert len(calls) == 2  # 503 is transient: asked again
+    run(item_images.quick_images("places_to_see", data, REQ))
+    run(item_images.quick_images("places_to_see", data, REQ))
+    assert len(calls) == 4  # Wikipedia and Commons; 503 is transient: asked again
 
     calls.clear()
     monkeypatch.setattr(
         item_images, "_transport", httpx.MockTransport(wiki_handler([], None, calls))
     )
     item_images.clear_cache()
-    run(item_images.attach_images("places_to_see", data, REQ))
-    run(item_images.attach_images("places_to_see", data, REQ))
-    assert len(calls) == 1  # "nothing found" is cached
+    run(item_images.quick_images("places_to_see", data, REQ))
+    run(item_images.quick_images("places_to_see", data, REQ))
+    assert len(calls) == 2  # "nothing found" is cached
 
 
 def test_section_budget_bounds_slow_lookups(monkeypatch):
@@ -625,7 +625,7 @@ def test_search_fallback_used_only_when_other_sources_empty(monkeypatch):
     assert img["attribution"] == "GetYourGuide"
     assert img["page_url"] == "https://www.getyourguide.com/tokyo-l193/robot-show"
     assert img["license"] is None
-    assert calls == ["Robot Show Tokyo"]  # name + destination, search did run
+    assert "Robot Show Tokyo" in calls  # name + destination, search did run
 
 
 def _ddg_results(monkeypatch, results, calls=None):
@@ -664,7 +664,7 @@ def test_ddg_image_search_used_without_a_serpapi_key(monkeypatch):
     assert img["source"] == "search"
     assert img["url"] == "https://photos.hotel-chain.com/lumen-lisbon-1200.jpg"
     assert img["attribution"] == "Booking.com"  # reputable host (booking.com)
-    assert calls == ["Lumen Hotel Lisbon"]
+    assert "Lumen Hotel Lisbon" in calls
 
 
 def test_ddg_tried_before_serpapi(monkeypatch):
@@ -791,6 +791,7 @@ def test_search_image_on_listing_own_domain_accepted(monkeypatch):
                 "original": "https://img.stayhere.example/rooms/suite.jpg",
                 "link": "https://www.stayhere.example/property/42",
                 "source": "stayhere.example",
+                "title": "Grand Riverside Suites, the garden suite",
             }
         ],
     )
@@ -881,7 +882,8 @@ def test_serp_google_images_called_with_key(monkeypatch):
     assert img["url"] == "https://upload.wikimedia.org/x/Tokyo_Tower.jpg"
     assert seen and seen[0]["params"]["engine"] == "google_images"
     assert seen[0]["params"]["api_key"] == "secret-key"
-    assert seen[0]["params"]["q"] == "Tokyo Tower Tokyo"
+    queries = {s["params"]["q"] for s in seen}
+    assert "Tokyo Tower" in queries  # the city once, not twice
 
 
 def test_wiki_rest_summary_image_for_places(monkeypatch):

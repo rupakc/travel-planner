@@ -597,6 +597,7 @@
   },
   "itemHero": {
     "credit": "फ़ोटो: {{credit}}",
+    "illustrative": "प्रतीकात्मक फ़ोटो: {{credit}}",
     "photoAlt": "फ़ोटो"
   },
   "detail": {

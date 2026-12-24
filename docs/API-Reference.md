@@ -22,6 +22,7 @@ Endpoints that call the AI agents are rate-limited per caller (the signed-in use
 | compare | `POST /api/compare/destination` | 30 |
 | discover | `POST /api/discover` | 10 |
 | import | `POST /api/import/extract`, `POST /api/import/booking`, `POST /api/import/resolve-place` | 20 |
+| images | `POST /api/item-images` (not counted in the daily AI quota) | 40 |
 | tripadvisor | `POST /api/tripadvisor/attractions` (signed-in only; not an AI route) | 10 |
 | carbon | `POST /api/carbon/trip` (pure computation, anonymous-friendly; not an AI route) | 120 |
 | light_ai | `POST /api/flights`, `/hotels`, `/activities` and their `/filtered` variants, `/flights/fare-calendar`, `/visa`, `/sim`, `/tips`, `/getting-around`, `/forex`, `/itinerary`, `/events`, `/place-facts`, `/plan-name`, `/walking-tours`, `/layover`, `/stress-test`, `/nearby`, `/live-check`, `/fare-watches` (create), `/fare-watches/{id}/check`, `/price-watches` (create), `/price-watches/{id}/check`, `PUT /auth/email` | 60 |
@@ -165,6 +166,7 @@ Fields have limits too (`422`): place names 200 characters, 20 stops, trips up t
 | POST | `/api/tripadvisor/attractions` | user | Live Tripadvisor ratings for the top attractions near a destination, on demand (`features.tripadvisor`; never stored; see [Tripadvisor Ratings](Tripadvisor.md)) |
 | GET | `/api/admin/tripadvisor/budget` | admin | Tripadvisor billable entities used / cap |
 | POST | `/api/carbon/trip` | none | Trip carbon footprint from a plan's `selections` or a search `results` summary: `total_kg`, `categories`, `lines` (method `measured_tim` / `factor` / `estimate`), `sources`, `assumptions`, `comparisons`, `lower_carbon`. Pure and deterministic, no LLM (`features.carbon`; 404 when off, 413 over 512 KB; see [Carbon Footprint](Carbon-Footprint.md)) |
+| POST | `/api/item-images` | same as AI routes | A photo for result cards that have none, or whose photo didn't load |
 | POST | `/api/live-check` | user | "Search the web now" for one of the caller's watches (Google Search grounding; never stored) |
 | GET | `/health` | none | Liveness and capability flags |
 | GET | `/health/agents` | none | Deep check with one tiny call to the configured LLM provider (cached 5 min) |
@@ -950,6 +952,36 @@ Same place lookup as above, then **one** Gemini call grounded with Google Maps a
 ```
 
 The four sections always come in this order and may be empty. The model answers under one heading per group (`## See`, `## Eat`, `## Shop`, `## Stay`) with one place per line (`Name - why`; split on the first dash, or on `: ` only when there is none). A heading is a `#` line, a fully bold line or a bare section word; its section comes from a keyword anywhere in it (see/sight, eat/food/restaurant/drink, shop/market, stay/hotel/sleep — so `## Where to eat`, `### 🍽️ Eat`, `## 1. See` work), and a heading naming no section, or several, stops the current one so its items are dropped rather than misfiled. Each line is matched to a Maps grounding chunk whose title matches the place's name (folded exact, or one containing the other for names of 6+ characters; chunks the line's grounding supports cite are tried first, but never taken on a support alone), and the item takes the chunk's title (without Google's " - Google Maps" suffix), `uri` (`maps_uri`) and `placeId` (`place_id`, without the `places/` prefix; may be `null`). A place without a Maps chunk with a link is dropped, so no item is invented. `sources` lists every Maps chunk with a link. Each model call has a 45 s request timeout and a 50 s ceiling including the wait for the shared AI concurrency gate, with no SDK-level retries; an answer with text but no Maps chunks is retried once, then returned with empty sections. A `Review of …` chunk (a link to a review of the place) loses that prefix, the place's own chunk is preferred over it, and a place appears at most once. **Location privacy:** v2 passes the request's `lat`/`lng` to Google Maps grounding through Vertex AI (Google's retrieval config) so results are near the user; clients round them to about 100 m first. The backend never stores or logs the coordinates (request logs hold the path only, and the `llm_usage` line holds counts). Not cached (Google's Maps grounding terms; see [Live web check and Near me](Trip-Planning-Features.md#live-web-check-and-near-me-google-grounding)). Errors: `404 no_place` and `502 agent_error` (the model call failed) as in v1; `422` for `limit` > 10 with `sections: true`; `503 {"detail": {"code": "ai_limit" | "ai_billing" | "grounding_unavailable", "message": "…"}}` — `grounding_unavailable` ("Live web and map results need the Gemini provider.") when the backend runs on the Anthropic provider (v1 is unaffected).
+
+---
+
+## Item photos
+
+### POST /api/item-images
+
+Bucket: images. For cards whose photo is missing (older results) or doesn't load. Clients call it after the search stream has ended, for up to 24 items of one section at a time.
+
+```json
+{
+  "section": "hotels",
+  "destination": "Lisbon",
+  "items": [{"name": "Memmo Alfama", "city": "Lisbon", "neighborhood": "Alfama"}],
+  "failed_urls": ["https://example.com/gone.jpg"]
+}
+```
+
+`section` is `hotels`, `activities`, `places_to_see` or `events`. An item has a `name` and optionally `city`, `location`, `neighborhood` / `neighbourhood`, `venue`, `category`; a link is not accepted. Addresses in `failed_urls` are never answered again. → `200` with one entry per item, in order (`null` only when no source could be reached):
+
+```json
+{
+  "images": [{
+    "url": "https://…", "source": "search", "alt": "Memmo Alfama", "attribution": "example.com",
+    "license": null, "page_url": "https://…", "fallback_url": "https://…"
+  }]
+}
+```
+
+The same object is an item's `image` in search results. `source` is `og`, `wikimedia`, `provider`, `serp` or `search`. Two fields are there only when they apply: `fallback_url` (the same photo elsewhere, for when `url` doesn't load) and `depicts` (the photo is not of the item itself; this is what it shows, e.g. `"Alfama, Lisbon"`, and `attribution` starts with it). Clients label such a photo "Illustrative photo". The answer can take up to about 40 seconds.
 
 ---
 

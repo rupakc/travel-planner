@@ -604,6 +604,7 @@
   },
   "itemHero": {
     "credit": "Photo : {{credit}}",
+    "illustrative": "Photo d’illustration : {{credit}}",
     "photoAlt": "Photo"
   },
   "detail": {

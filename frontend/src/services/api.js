@@ -116,6 +116,17 @@ export async function searchHotelsFiltered(searchData, filters, token = null) {
   return res.data
 }
 
+/**
+ * Photos for cards without one (or whose photo didn't load): the image, or
+ * null, per item in order. `failedUrls` are never answered again.
+ */
+export async function fetchItemImages({ section, destination, items, failedUrls = [] }, token = null) {
+  const res = await api.post('/item-images', {
+    section, destination, items, failed_urls: failedUrls,
+  }, token ? authHeaders(token) : undefined)
+  return Array.isArray(res.data?.images) ? res.data.images : []
+}
+
 export async function searchActivitiesFiltered(searchData, filters, token = null) {
   const payload = {
     origin: searchData.origin,
