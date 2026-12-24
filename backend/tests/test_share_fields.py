@@ -95,3 +95,10 @@ def test_long_text_and_lists_are_cut():
     out = share_fields.public_selections({"tips": [{"title": "x" * 9000}] * 500})
     assert len(out["tips"]) == share_fields.MAX_ITEMS
     assert len(out["tips"][0]["title"]) == share_fields.MAX_TEXT
+
+
+def test_a_shared_fare_says_what_its_price_covers():
+    """The page needs it to total a live (whole-party) and a per-person fare."""
+    fares = [{"price_usd": 900, "live_fare": True}, {"price_usd": 100}]
+    shown = share_fields.public_selections({"flight": fares[0], "flights": fares})
+    assert shown == {"flight": fares[0], "flights": fares}

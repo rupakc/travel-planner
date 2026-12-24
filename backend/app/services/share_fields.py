@@ -32,7 +32,16 @@ _LEG = dict.fromkeys(
 _FLIGHT = {
     **_LEG,
     **dict.fromkeys(
-        ("price_usd", "trip_type", "leg_index", "leg_from", "leg_to", "leg_date"),
+        (
+            "price_usd",
+            # whether price_usd is for the whole party or per person
+            "live_fare",
+            "trip_type",
+            "leg_index",
+            "leg_from",
+            "leg_to",
+            "leg_date",
+        ),
         _SCALAR,
     ),
     "outbound": _LEG,
