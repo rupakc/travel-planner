@@ -1,22 +1,26 @@
 # Verification Architecture — the Trip Knowledge Graph
 
-> **Status: step 0a (honest labels) is built; everything after it is a design.** What ships today is the section labeller
-> (`backend/app/services/verification.py`), the background item checks
-> (`backend/app/services/item_verification.py`) and the
-> [badges](Verification-Badges.md) (web and Android).
-> Section 4 describes the labels before step 0a and why they had to change. 19.3 says what was built. Everything else is a proposal,
-> built in the order given in the [roadmap](#15-roadmap).
+> **Status: step 0a (honest labels) is built and live; everything after it is a design.** What ships today is the
+> section labeller (`backend/app/services/verification.py`), the background item checks
+> (`backend/app/services/item_verification.py`) and the [badges](Verification-Badges.md) on web and Android.
+> Sections 4.1, 4.3 and the "Signal" and "Gap" columns of 4.4 describe the app as it is; 4.2 describes faults
+> already fixed; 19.3 records what step 0a built. Everything else is a proposal, built in the order given in the
+> [roadmap](#15-roadmap). Parts of steps 1 and 1b were tried in throwaway prototypes, noted where used
+> (`backend/scripts/verification_prototypes.py`); none of that code is in the product. Last full review: 2026-12-24.
 
-**In one minute.** AI agents write the trip. A separate checker, which uses rules instead of
-AI, tests it: does each place exist, is it in the right city, does the day fit, are the
-traveller's wishes met? Every fact remembers where it came from. A problem is either repaired and
-checked again, or put to the traveller as a choice. Nothing is called "Verified" without outside
-evidence.
+**In one minute.** AI agents write the trip. A separate checker, which uses rules instead of AI, tests it. Does
+each place exist? Is it in the right city? Does the day fit? Do the money and the carbon add up? Are the
+traveller's wishes met? Every fact and every number remembers where it came from. A problem is either repaired
+and checked again, or put to the traveller as a choice. Nothing is called "Verified" without outside evidence,
+and no total is called exact when part of it is an estimate.
 
-**Reading guide.** Sections 1–5 and 15 are for everyone. Sections 6–12 explain the methods in
-plain words, then name them. Section 16 holds the building decisions for steps 0 and 1. Section 18 gives
-every method in exact form, with references. Section 19 is the work plan, written so that a person or an AI agent
-can build from it. The glossary is section 20. The app's own pipeline has *phases*; this roadmap has *steps*.
+**Reading guide.** For everyone: sections 1–5, the worked example in 14, the roadmap in 15 and the open
+decisions in 17. Section 4.4 lists the signals the app already produces for budget, carbon and Trip
+Optimization. Sections 6–12 explain the methods in plain words, then name them; 13 gives expected running
+times. Section 16 holds the building decisions. Section 18 gives every method in exact form. Section 19 is the
+work plan, written so that a person or an AI agent can build from it; where it differs from 16, section 19
+decides. The glossary is section 20 and the references are section 21. The app's own pipeline has *phases*;
+this roadmap has *steps*.
 
 ## 1. Why: two weaknesses of AI agents
 
@@ -48,13 +52,16 @@ the same way every time.
 - **The Fixer** changes the plan and sends it back to the Checker. In steps 1–3 the Fixer is the
   itinerary agent, told exactly what to fix. From step 4 a route solver can also propose fixes.
 
-This pairing is called a **neuro-symbolic** design: neural networks plus symbolic logic.
+This pairing is called a **neuro-symbolic** design: neural networks plus symbolic logic. Researchers who study
+planning with language models reach the same split and call it an *LLM-Modulo* framework: the model proposes,
+and outside checkers accept or reject [58].
 
 **When a problem cannot be fixed.** The app allows two revisions per search, and this design keeps
 that limit. A conflict that survives stays visible as an open warning; it is never hidden.
 
 **When the traveller is asked.** The Fixer may reorder, retime or drop stops the agents chose; the
-traveller is told and can undo it. It must ask before dropping something the traveller asked for, going over budget or changing trip dates.
+traveller is told what changed and why. It must ask before dropping something the traveller asked for, going over the
+money budget or a carbon target, or changing trip dates.
 
 ## 3. The one picture everything uses: the Trip Knowledge Graph
 
@@ -62,15 +69,71 @@ The **Trip Knowledge Graph** is a set of things joined by their relationships.
 
 - **Things:** the traveller, cities, neighbourhoods, flights, hotels, activities, places, events,
   days and time slots.
-- **Relationships:** located in, scheduled at, comes before, reachable in, needs a visa, costs,
+- **Relationships:** located in, scheduled at, comes before, reachable in, needs a visa, costs, emits,
   confirmed by.
 - **On every fact:** its source, the date it was read and how it was obtained.
 
-Much of it already exists: the place tables (`places`, `features`, `admin1`), the itinerary and the
-trip request. Two parts are new: opening hours, and positions for venues that our tables lack.
+Much of it already exists: the place tables (`places`, `features`, `admin1`), the itinerary, the trip request,
+the prices on every result and the carbon calculator's lines. Two parts are new: opening hours, and positions
+for venues that our tables lack.
 
-Step 1 needs only times and stops, so it uses a small time-only version. The full graph arrives in
-step 2.
+Step 1 needs only times and stops, so it uses a small time-only version. Step 1b adds money and carbon, which
+need no new outside data. The full graph arrives in step 2.
+
+### 3.1 Three ledgers on one graph
+
+A trip spends three things: **time, money and carbon**. Each relationship in the graph can carry all three.
+Getting from the hotel to a museum takes minutes, costs a fare and emits some CO₂e. A museum visit takes an
+hour and costs a ticket. So the Checker keeps three ledgers over the same graph.
+
+| Ledger | Unit | Where the numbers come from today | Strongest basis | Weakest basis |
+|---|---|---|---|---|
+| Time | minutes | Flight times, slot parts of the day, travel estimates (step 1) | a live flight; sourced opening hours | a position the agent wrote |
+| Money | US dollars | `price_usd` on flights, activities and SIM plans; `price_per_night_usd` and `total_price_usd` on hotels; the itinerary's slot costs; fare and price watches | a live fare; a watched price | a price an agent wrote |
+| Carbon | kg CO₂e (all greenhouse gases, counted as CO₂) | `POST /api/carbon/trip` and the itinerary's daily footprint | a published figure for that flight (code `measured_tim`) | an assumed quantity (`estimate`) |
+
+Every number in a ledger is a **guarded quantity**: a value, or a low and a high value; a unit; and a *basis*
+that says how it was obtained. Guarded quantities add up by three rules (11.9, F19):
+
+1. **Units must match.** Dollars per person are never added to dollars per trip. Kilograms worked out on
+   different bases may share a total only when the total names each basis (F19).
+2. **A total is as strong as its weakest part.** One AI-written price makes the whole total an estimate.
+3. **A missing number is missing.** It is listed, never counted as zero.
+
+The carbon ledger already works much like this: every line of the carbon answer has a `method`, a `source` and
+its assumptions, and no agent output is ever used as an emission figure. The kilograms come only from
+`services/carbon.py`. It is the model for the money ledger, with two gaps of its own (4.4). The time check
+uses slightly different words for the same idea; a table in F19 lines them up.
+
+### 3.2 Two dates on every fact
+
+A fact has two dates. **Valid for** says when it is true: a fare for these travel dates, opening hours from May
+to September. **Read on** says when we looked. A fare read last week for next month's flight is a different fact
+from one read today. Keeping both dates is a standard database practice, called *bitemporal* [73]. It works
+as long as we save each reading when we take it and never change it afterwards. The
+venue fact store keeps both for hours, positions and closures (`read_on`, `expires_on`, and the dates inside the
+value). Prices already keep both in the watch history (F22); they are not copied into the fact store.
+
+### 3.3 Shape rules
+
+Before any check runs, the graph is tested against a short list of **shape rules**, an idea borrowed from a web
+standard for describing what a graph must contain [74]. They turn "never invent data" into a test:
+
+- every fact has a source tag;
+- every price has a currency, a unit (per person, per room and night, per trip) and a basis;
+- every emission has a method and a source;
+- every sum equals its parts. A total written by an agent is recomputed, never trusted (the web standard does not cover this
+  one, so we write it ourselves);
+- no number is negative, and no date lies outside what its kind allows.
+
+A part of the graph that breaks a shape rule is reported as badly formed (`malformed`) and left out of the checks that need
+it. It is never repaired with a guess.
+
+### 3.4 The graph also helps the agents
+
+The graph is not only for checking. Facts with a source can be handed to an agent before it writes, wrapped as
+untrusted reference data, as the crawler's facts are today. An agent that is given the museum's sourced hours
+has less to guess. The rule stays the same: the agent may use a fact, and only the Checker may vouch for it.
 
 ## 4. What happens today, and its known faults
 
@@ -90,8 +153,8 @@ plans do not, so they are outside this roadmap for now (open decision 4 in secti
 
 > **Fixed on web, Android and the backend on 2026-12-23.** The table is kept because it explains the rules in section 5.
 
-These matter more than any new algorithm. They break the constitution's "never invent data" rule or
-weaken what "Verified" means.
+These mattered more than any new algorithm. They broke the constitution's "never invent data" rule or
+weakened what "Verified" means.
 
 | Section | What earned "Verified" before | Why that was too much |
 |---|---|---|
@@ -118,8 +181,104 @@ lose their "Official" badge once the background checks finished, because the mar
 | Travel times | Estimated from straight-line distance. The server and the web app use different assumptions |
 | Closures | Public holidays when the crawler is on; permanent closures when search and the AI check agree |
 | Visa processing time | Free text, already turned into days for trip preparation |
-| Rooms needed | Not asked |
-| Real outcomes | Visits, stars and notes per place, but not "was it open and as described?" |
+| Rooms needed | Not asked. Three rules are in use: the carbon calculator assumes one room per two travellers and says so; hotel and trip price watches price one room per four guests (`hotel_prices.rooms_for`); Compare uses one per two adults and seniors. The cost helpers count one hotel price |
+| Prices | Live fares are observed (`live_fare`) and are already the total for all travellers: the live search asks for `adults = num_travelers`. An AI-written fare is per person. Hotel, activity and SIM prices and the itinerary's slot costs are written by agents. Fare and price watches store observed prices over time, for watched trips only |
+| What the budget covers | Not settled. The request field ("Total trip budget"), the flight, hotel and stress-test prompts ("$X total") and Compare (`services/compare.py`) treat `budget_usd` as the total for the party. The Budget planner (labelled "per person") and the chat itinerary prompt ("$X/person") treat it as per person (open decision 6) |
+| Emissions | Never written by agents. Each line is a published figure for that flight, a published factor times a quantity, or a labelled estimate. The quantity is sometimes agent-written: the itinerary's coordinates, or the route of an AI-written flight |
+| Real outcomes | Visits, stars and notes per place, but not "was it open and as described?". Trip expenses (`trip_expenses`) record what was really spent |
+
+### 4.4 Signals the app already produces: budget, carbon and Trip Optimization
+
+Three features already compute much of what a Checker needs. This section lists every part of each, what it
+tells us, how far it can be trusted and what is missing. "Gap" means a fault or a missing link found while
+reading the code on 2026-12-24.
+
+**Budget.** Web: `utils/budgetPlanner.js`, `utils/bestValuePackage.js`, `utils/planHelpers.js`. Android:
+`BudgetPlanner.kt`, `BestValuePackage.kt`, `PlanCost.kt`.
+
+| Part | Signal | Use in the Checker | Gap |
+|---|---|---|---|
+| Budget on the request (`budget_usd`) | The traveller's money wish | A wish in the rule-book (6.1) | Different parts of the app read it as a total or as per person (4.3) |
+| Budget planner shares (Flights, Stay, Activities, Everything else) | A wish per category, the same shape as the carbon targets. Defaults: the cheapest fare, the median nightly rate × nights, and 15 % for activities | Per-category wishes | The shares stay in the browser. A re-plan sends only the new total, so no agent ever sees the split. The 15 % is our own default |
+| "Fits" and "over" sets; over-budget cards are dimmed and tagged, and "Show only what fits" hides them | Already has three answers: fits, over, or unknown when a price is missing | The model for the money ledger | Most prices it judges are AI-written, and the screen does not say so |
+| Activity picks within the share | Best relevance first, then cheapest; an item that does not fit is skipped | Choosing the best set within a limit, a classic problem with an exact answer (F20) | Taking the best-looking item first can miss a better set |
+| "Find cheaper hotels" | A repair with a real effect: a filtered hotel search | A lever: one change with a measured effect (11.11) | None |
+| Best-value package | Rule-based picks of a flight, hotel, activities, walking tours, places and a SIM, with reasons (within 15 % of the cheapest fare, fewest stops, 90 minutes saved; hotel review 7 or more) | Picks, and the reasons shown | It does not read verification. It only avoids flights marked as estimates when others exist. Its total uses the plan-cost arithmetic of the next row |
+| Plan cost and cost breakdown | Flights + hotel + activities + SIM for My Plan | The money ledger of a plan | A missing price counts as 0 without a note. An AI-written fare is per person and is counted once, while a live fare is already the party's total, so the two are not the same unit, and the drawer says "Flight prices are per person". Rooms are not considered. Local transport has no numeric fare |
+| Itinerary costs (`estimated_cost_usd`, daily and total, per person) | AI-written estimates, with AI-written sums. The traveller can edit a slot's cost | Ledger lines with the weakest basis; a traveller's own figure is taken as given | The sums are not recomputed |
+| Live fares, fare calendar, Google's typical range | Observed prices; a published range | Observed lines; the range is a sourced low and high | Only when live prices are configured |
+| Fare and price watch history | Observed prices over time. Watches already mark every price "observed" or "estimate", freeze estimates and never alert on them | Price evidence over time (F22). Step 1b's five trust words grew out of these two | Used for alerts only, and only for watched trips |
+| Trip price watch | One total for a saved plan's flight, hotel and activities, each part marked Live or Estimate | A third cost calculator, with its own rules (the cheapest fare on the dates, one room per four) | Its total can differ from My Plan's for the same trip |
+| Price alerts (savings tally, price story, AI tip) | "Caught a drop of $X" counts observed drops only | Observed evidence | The AI tip is an opinion |
+| "Search the web now" (`/api/live-check`) | Prices with sources, for the asking traveller only | May be shown, never stored (10.1) | None |
+| Compare and "Surprise me" | A cost estimate; an AI-written "rough cost range" | None | An AI-written range is exactly what 11.10 rules out |
+| Budget from Preferences (low, medium, high as $1,000, $3,000, $8,000) | A budget the traveller never typed | A hint, not a wish | Today it reaches the agents as if typed |
+| Pricing advisor | An AI-written price curve "from training data"; the crawler's typical fares when on | The curve is an opinion, never evidence. Typical fares are reference data | The small price chart looks like real price history |
+| Stress-test `budget` findings | The reviewing agent compares the stated budget with the itinerary's own estimate | A lead for the money ledger to confirm (11.13) | The agent is given a total budget and a per-person estimate and must do the arithmetic itself. It is also told the first fare is per person, which is wrong for a live fare |
+| Trip Remix "Half the budget" and "Make it luxe" | A re-plan with a new money wish | A contract to check afterwards (11.12) | Nothing checks the new plan against it |
+
+**Carbon.** Backend: `services/carbon.py`, `carbon_daily.py`, `carbon_live.py`. Web: `CarbonFootprint.jsx`,
+`CarbonPlanner.jsx`, `utils/carbonPlanner.js`. Android: `CarbonPlanner.kt`, `CarbonFootprintCard.kt`.
+
+| Part | Signal | Use in the Checker | Gap |
+|---|---|---|---|
+| Trip footprint lines | Each line has `kg`, `method` (`measured_tim`, `factor`, `estimate`), `source`, `params`; assumptions have codes | It **is** the carbon ledger | The arithmetic is the model. Two gaps: a `factor` line can rest on an agent-written quantity (the itinerary's coordinates, the route of an AI-written flight), and parts with no factor, such as helicopter flights and airport transfers, are left out without changing the total's wording |
+| Flight figures | Google's Travel Impact Model when present, else the UK government's (DESNZ) distance factors | Two published methods | The two count different things: our carbon page notes that the first leaves out the non-CO₂ effects of flying at altitude and the second includes them [80]. One total can mix the two |
+| Newer factors and grid intensity from the crawler | `crawler_source` with a date on every line that used one | Sourced facts with two dates (3.2) | The 70 kWh per room-night is our own assumption, and is labelled |
+| Lower-carbon hint | A train instead of a short flight, with both figures | A lever with a measured saving | Timetables are not checked. The time ledger must test it before it is offered as a fix |
+| `targets_hint` | For each category: the current figure, each lever on its own, and the floor, the lowest figure the levers can reach (for food, the best single diet) | Levers with measured effects, and proof of what cannot be reached | Savings inside one category do not add up, and the screen does not say which levers reach a target. Lever names are English only |
+| Carbon planner | Sliders that become `carbon_target_kg`, `carbon_targets` and `carbon_appetite` | Wishes, per category and in total | **Nothing checks that the re-plan met them.** The targets reach agents only as prompt text. The stress-test agent is given the targets but not the plan's measured footprint, and must still judge an overshoot |
+| Carbon dial (`carbon_appetite`: low, balanced, flexible) | A preference | A hint with a strength (6.1) | None |
+| Daily footprint on the itinerary | `carbon` per day and `carbon_total_kg`, labelled estimates, meals not included | A per-day ledger that lines up with the day's stops | It differs from the trip figure by design (no meals), which must be explained, not flagged |
+| Comparisons (car km, share of a yearly budget) | Derived from the total | Carry the total's basis | None |
+| Diet, cabin and rooms | Diet is chosen by the traveller. Cabin and rooms are always assumed today: the endpoint accepts them, and no client sends them | Assumptions, shown with their codes | The search request has no diet, so only the carbon endpoint knows it |
+| From target to dial (`suggested_appetite` = 1 − cut ÷ 0.45) | How a target reaches the agents today: as a stronger or weaker preference | A hint | The mapping is our own, and says so |
+| Built-in assumptions | Local travel as 40 % metro, 40 % bus, 20 % taxi; 10 km a day without coordinates; fixed distances for boat trips, day trips and drives; children count as adults; a yearly budget of 2 t per person | Assumptions with codes | All are ours and are labelled; none has a published source |
+| The factor table (`carbon_factors.json`, `factors_version`) | Generated from published files, refreshed yearly, pinned by tests | The versioned source of every factor | None |
+| Licences | The Travel Impact Model figures are share-alike (CC BY-SA 4.0) | A term to respect when facts are stored (10.1) | The graph must not merge share-alike figures into other data |
+
+**Trip Optimization** (the Trip Health Check). Backend: `.agents/stress_test.md`, `agents/stress_test_agent.py`,
+`services/itinerary_optimization.py`. Web: `components/results/TripOptimization.jsx`. Android:
+`TripOptimization.kt`, `StressRecheck.kt`.
+
+| Part | Signal | Use in the Checker | Gap |
+|---|---|---|---|
+| Findings (id, severity, category, day, suggestion) | An AI reviewer's judgements | Leads: things to look into. Each goes to the check that can confirm it (11.13) | The agent is told to apply "well-known real-world facts", such as usual museum closing days. An unsourced fact can therefore trigger a revision |
+| Categories | `pacing`, `timing`, `visa`, `weather`, `budget`, `logistics`, and `carbon` when carbon targets or the low-carbon dial are set | Each maps to a ledger or a rule | `carbon` is sent but is missing from the agent's own list and from the web and Android icon tables |
+| Score (0–100) and overall colour | A number the agent chooses, by a rule of thumb | None as evidence | It is hand-made, like the confidence number that step 0a removed, and it decides which revision is kept. The code can already derive it from the findings (the function `_derived_score`) but does so only when the agent sends none (open decision 7) |
+| Repair loop | At most two revisions; a revision is kept only if no worse; `mitigated`, `unresolved` | The repair loop of F8 | The time engine joins it in step 1 |
+| `resolved` | The agent says which findings the revision fixed | The engine decides for its own findings | An agent's word is the only proof today |
+| Selected optimizations (`optimizations`, at most 12) | The traveller's chosen fixes, sent with a re-plan | Contracts (11.12) | The stress-test agent is asked whether they were honoured. An agent judging an agent is not a check |
+| "Re-check my edited plan" | The same audit on the traveller's edited plan | The same checks, on the edited plan | None |
+| One re-plan request for all changes | Carbon targets, budget, optimizations and trip type travel together | One contract for the whole request | None |
+| Travel estimates given to the agent | Straight-line times between stops, described as lower bounds | The engine uses the web's schedule rules (package 1-2). The agent's prompt keeps its own lower bounds, so the two can differ | Server, web and Android estimate differently today |
+| "Tight schedule" note on the itinerary | A second timing warning, worked out in the app (a day that starts over 45 minutes late or runs past 23:00) | Must agree with the engine | It can contradict an engine finding (package 1-5) |
+| "Your plan changed since this check" | A verdict is marked stale when the plan changes | The same rule for engine findings | None |
+| Swap and "Why here?" answers | An agent's reasons about the plan | None | Nothing checks them |
+| Chat plans | No Trip Optimization at all | Open decision 4 | Chat plans are not audited |
+
+**What this adds up to.** The carbon ledger is the strongest, because no agent writes its figures. The money
+ledger is the weakest, because most prices are agent-written. Trip Optimization is today a second Guesser
+reviewing the first. Step 1b (section 15) turns these signals into checks.
+
+**Who closes each gap.**
+
+| Gap | Closed by |
+|---|---|
+| What the budget covers; rooms | Open decisions 6 and 3, then package 1b-5 |
+| Missing price counted as 0; per-person and party prices mixed; sums not recomputed | Package 1b-2 on the server; 1b-5 on the screens |
+| Re-plans never checked; no figure for an overshoot | Packages 1b-3 and 1b-4 |
+| Score chosen by the agent | Open decision 7, then package 1b-4 |
+| Reviewer findings with no proof | Package 1b-4 records; open decision 10 decides what follows |
+| Budget shares never sent | Open decision 8, then step 3 (`over_share`) |
+| Better activity picks | Step 3 (F20) |
+| Best-value package ignores verification | Step 2 |
+| The price chart that looks like history; AI-written cost ranges; "fits" on AI-written prices | Not owned yet. These are honest-wording faults of the step 0a kind and need a small package of their own (open decision 12) |
+| Mixed flight bases; parts left out of the carbon total | Package 1b-3 names both beside the verdict; open decision 9 |
+| Preferences budget treated as typed | Step 3 |
+| Three cost calculators | Package 1b-5 for My Plan, which also adds one sentence beside the trip price watch's total saying how it is worked out |
+| "Tight schedule" note | Package 1-5 |
+| Not owned yet | The agent's own budget arithmetic and its per-person fare line; `carbon` missing from the agent's category list; the train lever's timetable; no diet on the search request. Each needs a line in a later plan |
 
 ## 5. What each label means
 
@@ -133,7 +292,7 @@ This table is the single definition. Every other section follows it.
 | **From a named source** | Read directly from the service or business that provides it: a live fare, the weather service, a tour's own page, a cited fact. For activities, places and events, the item's own page counts only as one website, because the AI may have supplied the link | `partial` + `basis: source` |
 | **Partly verified** | One other outside source agrees | `partial` |
 | **Reference** | The key fact comes from, or matches, our curated tables, which may be out of date | `partial` + `basis: reference` |
-| **Estimate** | Calculated from stated assumptions, such as a travel time | `unverified` + `basis: estimate` |
+| **Estimate** | Calculated from stated assumptions, such as a travel time | `unverified` (no `basis` is sent; in step 1b the word *estimate* belongs to numbers, F19) |
 | **Not confirmed** | No outside source found, not checked yet, or impossible to check. The details say which | `unverified` |
 
 If several fit, the highest row wins, with one exception: when an ordinary source or our own table contradicts an
@@ -159,7 +318,7 @@ AI-written".
 
 **What the traveller sees.** Section headers and cards show a chip only for good news: **Verified** or
 **Official** in a header; on a card also a live fare or a listing found online. This is today's rule on web and
-Android, and step 0a keeps it. The other labels are **not badges and are not shown as such**: the owner decided on
+Android, and step 0a kept it. The other labels are **not badges and are not shown as such**: the owner decided on
 2026-12-23 that no badge is added for them. They live in the data, and the reasons can be read in the item details.
 **Sources disagree** on a visa or an emergency number always keeps its visible
 warning.
@@ -175,8 +334,11 @@ A problem of fit is not a label. It is a **finding** with a reason: "clashes" wh
 prove it, "may clash" when an estimate is involved.
 
 Screens used to show a confidence number beside some labels. It was a hand-made score, not a
-probability, so step 0a removed it. A number returns in step 6b, beside "Verified"
-only, once it can be measured.
+probability, so step 0a removed it. A measured number may return in step 6b, if the owner agrees (open
+decision 5).
+
+**As built.** The apps receive `basis` only as `source` or `reference`, on `partial`. The `estimate` basis
+arrives with the ledgers in step 1b, where it describes numbers, not labels.
 
 ## 6. One rule-book with a strength dial
 
@@ -211,14 +373,19 @@ first, and only their yes/no results enter the network.
 | Class | Rules | If broken |
 |---|---|---|
 | **Laws** (infinite) | A venue is open for the whole visit · a stop starts after the previous one ends, plus travel · nothing starts before arrival, or runs into the time needed to reach the departing flight · a hotel is not used before check-in · the visa can be ready before departure | A proven or high-severity break must be fixed; a less certain one is shown as a warning (16.3). A visa that cannot be ready goes straight to the traveller, because moving stops cannot fix it |
-| **Wishes** (hard until the traveller releases them) | Total cost ≤ budget · every must-include place appears · trip dates | Ask the traveller |
-| **Hints** (finite) | Nearby stops together · a sensible pace · extra supporting evidence | Lower score |
+| **Laws** of arithmetic (infinite) | Units match · a total equals its parts · a missing number is not zero (3.1, 3.3) | The part is `malformed` and is not used |
+| **Wishes** (hard until the traveller releases them) | Total cost ≤ a budget the traveller typed · each Budget planner share · total footprint ≤ `carbon_target_kg` · each category of `carbon_targets` · every selected optimization is applied · every must-include place appears · trip dates | Ask the traveller, with priced choices (11.11). Whether a budget or carbon finding may still start a revision by itself, as today, is open decision 11 |
+| **Hints** (finite) | Nearby stops together · a sensible pace · the carbon dial · extra supporting evidence | Lower score |
 
 Details that would otherwise cause false alarms:
 
 - **Cost** is Σ(price × units needed) in one currency. A hotel is priced per room and night, a
-  ticket per person, a taxi per ride. The budget covers the whole trip, while itinerary costs are per
-  person. The number of rooms must be asked for or shown as an assumption.
+  ticket per person. Taxi fares have no numeric price today and are listed as not included. Itinerary costs are
+  per person. What the budget covers must be settled
+  first (open decision 6). The number of rooms must be asked for or shown as an assumption.
+- **A wish about money has five answers** (F19): over, may be over, cannot tell (a price is missing), within,
+  or depends on your picks. Only "over" and "within" are definite. A carbon target has three: met, missed by
+  an amount, or cannot tell.
 - **Visa time** counts working days and leaves room for an appointment. The existing
   `trip_prep.visa_lead_days` already does the first part and should be reused.
 - **Hotel check-in** covers using the room. Leaving bags early is fine.
@@ -240,9 +407,9 @@ marked as day trips are compared with their own destination. A Kyoto temple in a
 PageRank**, a way to rank things by their links, can score how relevant an item is to the trip.
 
 **b. Does the day fit?** (*Simple Temporal Network*) Write the day as rules such as "B starts at
-least 30 minutes after A ends", measured from midnight at the start of the trip. The
-**Bellman-Ford** algorithm says whether all rules can hold together. If not, it returns a loop of
-rules that clash, which becomes the explanation. Step 1 can use a simpler exact form, one walk through the day (F2). **Floyd-Warshall** then gives the earliest and
+least 30 minutes after A ends", measured from local midnight of that day. The
+**Bellman-Ford** algorithm [56] says whether all rules can hold together. If not, it returns a loop of
+rules that clash, which becomes the explanation. Step 1 can use a simpler exact form, one walk through the day (F2). **Floyd-Warshall** [57] then gives the earliest and
 latest time for every stop.
 
 This method checks *one* order of stops with *one* opening period per visit. It cannot express "A
@@ -250,7 +417,7 @@ before B, or B before A", or "open 10–13 or 15–18". A day has few stops, so 
 combinations; larger choices go to the route solver (11.5) or check e.
 
 NASA's MAPGEN tool used constraint-based planning and temporal reasoning to help build daily plans
-for the Mars rovers.
+for the Mars rovers [55].
 
 **c. Do the trip's rules hold?** (*Datalog*) If-then rules, such as "an event must fall inside the
 trip" or "this activity has a minimum age". Basic Datalog always finishes. Dates and ages are
@@ -270,6 +437,22 @@ first. It may never be needed.
 **f. Is it real?** (*outside evidence*) Only the outside world can say. The app searches with
 DuckDuckGo first and a paid search only if that fails, checks links, and compares visa and emergency
 facts with reference tables. Hotels have only the name search today.
+
+**g. Does the money add up?** (*guarded sums*, F19) Add the plan's prices line by line: an AI-written fare ×
+travellers, a live fare as read, nightly rate × nights × rooms, ticket × travellers. Each line keeps its unit and
+basis. Compare the total with the budget and give one of five verdicts: over, may be over, cannot tell, within
+(with "by estimates" when a price is AI-written), or depends on your picks.
+
+**h. Does the carbon add up?** (*the carbon ledger*) The calculator already gives every line with its method.
+The check compares each category and the total with the traveller's targets, says by how much a target is
+missed, and names the smallest set of levers that would reach it (11.11).
+
+**i. Was the re-plan honoured?** (*contracts*, F21) Every re-plan carries wishes: a budget, carbon targets,
+selected fixes. After the new plan arrives, each wish is tested against it (11.12).
+
+**j. Is the reviewer's finding real?** (*propose and confirm*, F8) A finding from the stress-test agent is a
+lead. It is passed to the check that can confirm it. A confirmed finding carries proof. For the others, the
+record says whether a check looked and found nothing, or could not look (11.13).
 
 **When things run late.** Start with spare time (11.6). A later version can allow ranges, such as
 "the transfer takes 60–120 minutes" (*a Simple Temporal Network with Uncertainty*). It then asks
@@ -304,10 +487,12 @@ rules inspired by it.
 - **What to re-check over weeks, for saved trips:** facts drift while nobody looks. The **Whittle
   index** is made for such "restless" problems.
 - **How to repair:** the exact clash becomes a "must fix" rule for the next version. This is
-  **counterexample-guided synthesis**, a cousin of the better-known CEGAR
-  (counterexample-guided abstraction refinement), which refines a model where we refine a plan. **Monte-Carlo Tree Search**, which explores promising edits by sampling, is
+  **counterexample-guided synthesis**: each new version must avoid the exact problem found in the last. A
+  better-known relative, CEGAR, does the same for models of programs. **Monte-Carlo Tree Search**, which explores promising edits by sampling, is
   kept in reserve for cases the route solver cannot handle. Among plans that pass, prefer the best
   supported items and the least change.
+- **What to offer the traveller:** every possible fix is a *lever* with its effect in minutes, dollars and
+  kilograms (11.11). Offer the smallest set that works, never a long list.
 
 **Markov chains**, which model step-by-step chance, have one optional use: estimating how likely
 delays are once we have real delay data.
@@ -334,7 +519,8 @@ delays are once we have real delay data.
 - **Web text is data, never instructions.** Pull out typed values, such as a time or a date, and
   reject anything else. A page is "official" because of its web address, not because it says so.
 - **Respect source terms.** Tripadvisor content and Google-grounded results may not be stored, so
-  they cannot be saved evidence. Every new source needs a licence check first.
+  they cannot be saved evidence. Share-alike figures, such as the Travel Impact Model's, are never merged into
+  other data. Every new source needs a licence check first.
 - **Keep little.** Saved evidence holds facts and links, not traveller details, and expires. Answers
   about visits are optional and are deleted with the account.
 - **Fail quietly and honestly.** If a check crashes or times out, the plan still appears and the item
@@ -342,12 +528,19 @@ delays are once we have real delay data.
 - **High-risk facts** (visa, emergency, medical) always link to the responsible authority, whatever
   the label says.
 
-## 11. Eight foundational algorithms
+## 11. Foundational algorithms
 
-Each closes a gap a traveller would feel. None was invented here; all come from published research.
-What we would add is combining them in one live travel product. Pairing a language model with a
-solver for travel is already established: one such system reported a 93.9 % success rate on the
-TravelPlanner benchmark (Hao et al., 2025).
+Each closes a gap a traveller would feel. 11.1–11.8 come straight from published research. 11.9–11.13 are our
+own constructions, assembled from published parts for this app and kept simple on purpose. 11.9 and 11.11 were
+tried in small prototypes, with the results given; 11.10, 11.12 and 11.13 are rules, not algorithms, and have
+not been tried. 11.14–11.17 extend published methods and need data before they can be judged.
+
+Pairing a language model with a solver for travel is already established. On the TravelPlanner benchmark
+[59], where language models alone rarely produce a plan that meets every requirement, one model-plus-solver
+system reported a 93.9 % success rate [54]. Such systems check *constraints*, against a closed database. What
+this design adds is checking *the facts underneath* (is the price observed? is the venue real?) and doing it
+in a live product, for time, money and carbon together. The tourist-trip literature has studied the scheduling
+side for many years [61].
 
 ### 11.1 Facts that remember their source
 
@@ -365,7 +558,8 @@ follows section 5.)
 owner or near-identical text counts once. The full statistical method needs many overlapping
 sources.
 
-- **Fixes a real fault:** see "Activities, places, events, flights" in 4.2.
+- **Fixed a real fault in step 0a:** the same website now counts once (see "Activities, places, events,
+  flights" in 4.2). Owners and near-identical text follow in step 2.
 
 ### 11.3 Inconsistency as a lie detector
 
@@ -389,7 +583,8 @@ the expected share of items that are *badged and wrong* stays under a chosen lim
     - A 5 % limit needs at least 19 known items even with no errors, and hundreds to be useful. Items
       from one trip are related, so count trips, not items.
     - The scoring must be fixed on separate data first.
-    - It covers all items, so the error rate *among badged items* must be published beside it.
+    - The limit is a share of all items. We must also publish how often a badged item is wrong, which is
+      the figure travellers care about.
     - The label table still applies: no outside sources, no badge, whatever the score.
 
 ### 11.5 Agents choose, a solver schedules
@@ -426,12 +621,158 @@ or an amount such as "$140 more", is a separate calculation.
 choose again. A wrong visa rule can ruin a trip and a wrong café cannot, so visa, emergency and medical
 facts come first.
 
-- **Limits:** under certain conditions this kind of rule is proven to reach, on average, at least
-  about 63 % of the best possible value. The conditions are that checks never hurt and that each helps
-  less than the one before. With a strict time limit that proof does not fully apply, so also compare
+- **Limits:** when checks never hurt and each extra check helps a little less than the one before, this rule
+  is proven to get, on average, at least about 63 % of the value of the best possible order. With a strict time limit that proof does not fully apply, so also compare
   with the single best check. We treat it as a good rule of thumb.
 
-### 11.9 Considered and set aside
+### 11.9 Guarded sums for money and carbon
+
+*Guarded quantities.* A plain number hides three things: its unit, how sure we are, and whether anything is
+missing. A guarded quantity carries all three, so mistakes that plain arithmetic allows become impossible.
+
+```
+quantity = low, high, unit, basis          missing items are listed beside the total
+add      : units must match; lows add, highs add; the weaker basis wins
+compare  : with a limit → over | may be over | cannot tell | within | depends on picks      (F19)
+```
+
+- **Traveller sees:** "At least $2,480 of your $3,000, by estimates: the flight is a live fare, the hotel and
+  activity prices are not. Two activities have no price, so we cannot yet say whether the trip fits."
+- **Fixes real faults:** a missing price counted as zero, a per-person fare added to a party total, a sum
+  written by an agent and never recomputed (4.4).
+- **Why it is sound:** if every true value lies inside its range, the true total lies inside the total's range.
+  This follows from adding inequalities; a random test of 20,000 totals guards the implementation.
+- **Limits:** it proves nothing about whether a price is true. It only stops the arithmetic from hiding doubt.
+
+### 11.10 Honest ranges
+
+A range is shown only when the world supplies one. There are three such cases today:
+
+| Kind of spread | Where it comes from | Example | Enters a sum? |
+|---|---|---|---|
+| **Choice** | The traveller has not picked yet | "Stay: $840–$2,100, depending on the hotel" | Yes |
+| **Method** | Two published methods count different things for the same item | A flight's footprint by the Travel Impact Model and by the DESNZ factors | No. Shown as two named figures, never as an average (open decision 9) |
+| **Published** | The source itself gives a typical range | Google's typical fare range for the route | No. It is shown beside a price; it does not bound this trip's fare |
+
+An agent-written price has no range. It is a single figure with the weakest basis, and no margin is invented
+around it. This keeps "never invent data" true for uncertainty as well as for facts. A fourth kind, a range
+seen in a price's own history, is a research option (11.15).
+
+### 11.11 Levers: every fix priced three ways
+
+*Smallest sufficient change.* A **lever** is one change with its measured effect on each ledger: minutes,
+dollars, kilograms. The carbon calculator already produces levers (`targets_hint`). The Budget planner's "Find
+cheaper hotels" is one. Every repair of the time engine is one too.
+
+When a wish is missed, the Checker searches the levers for the **fewest changes that are enough**, and among
+those the **gentlest**: the one that overshoots the target least.
+
+- **Traveller sees:** "To reach 420 kg, one change is enough: eating vegan for the week (−61 kg). Taking the
+  train instead of the flight would save far more (−300 kg) but is a bigger change."
+- **Real numbers.** London to Paris and back (LHR–CDG), two travellers, seven nights, one hotel, nothing else
+  picked, from the calculator on 2026-12-24: 476.4 kg in total. The levers were the train (−299.8), three diets
+  (pescatarian −26.3, vegetarian −40.1, vegan −61.1), public transport (−7.3) and walking or cycling (−9.5).
+- **Why search, not greed:** taking the biggest saving first often cuts more than needed: in 2,514 of 3,000
+  random cases in a prototype. It does find the fewest changes when a category's options replace each other,
+  as diets do, but not always when they can be combined. Trying every combination is exact and takes a fraction of a
+  millisecond for the levers the calculator gives today.
+- **Limits:** savings inside one category do not add up (economy and non-stop together save less than their
+  sum), so a category offers each lever alone or its floor, as the calculator reports them. A lever
+  says what *could* work. The train lever does not know the timetable.
+
+### 11.12 A contract for every re-plan
+
+*Contracts.* A re-plan is a promise: "the same trip, but under 420 kg", "…under $2,500", "…with these three
+fixes". Today the promise is sent to the agents as text and nobody checks the result. A **contract** writes each
+promise as a test on the new plan:
+
+| Promise | Test on the new plan | Possible answers |
+|---|---|---|
+| Carbon target, total or per category | Run the carbon calculator on the new plan, with the diet the traveller has chosen | met · missed by *x* kg · cannot tell |
+| Money budget | Add the money ledger | over · may be over · cannot tell · within · depends on picks |
+| A selected fix that the engine reported | Run the engine again and look for any finding about the same stop | honoured · not honoured · removed · cannot tell |
+| A selected fix that only the reviewing agent reported | No test | still reported under the same id: not honoured · otherwise cannot tell |
+| Any re-plan that sends the old footprint | The new figure should not be higher than the old one | not higher · higher |
+
+- **Traveller sees:** "Re-planned. Carbon: 431 kg, 11 kg over your 420 kg target, by estimates. Budget: within,
+  by estimates. 2 of 3 fixes confirmed; the late arrival on day 1 is still there."
+- **Limits:** one re-plan can carry several wishes. Halving the budget can raise the footprint, so a rise is
+  reported with the other changes named, not as a broken promise. A carbon verdict covers only the parts the
+  calculator can measure, and says which are left out.
+- **Why it matters:** without it, a re-plan that changes nothing looks the same as one that worked.
+
+### 11.13 The reviewer proposes, the Checker confirms
+
+*Propose and confirm.* The stress-test agent is good at noticing what might go wrong and poor at proving it.
+So each of its findings is treated as a **lead** and sent to the check that owns the subject:
+
+| Finding category | Looked into by |
+|---|---|
+| `timing` | The time engine (step 1) |
+| `budget` | The money ledger (step 1b) |
+| `carbon` | Not in step 1b: the carbon check runs in `/api/carbon/trip`, outside the audit |
+| `visa` | The visa time rule (step 3) |
+| `weather`, `pacing`, `logistics` | Nothing yet: they stay exactly as they are today |
+
+Each lead ends in one of three states: **confirmed** (the check found the same problem, and its finding carries
+proof), **not found** (the check looked and found nothing) or **not checked** (the check could not look).
+
+In step 1b this is only *recorded*, and measured on the test set: how often was the agent right when the check
+found nothing? Nothing changes on screen, and every finding keeps its power to start a revision. The reason is
+caution. The engine's travel times are lower bounds, so a real clash can pass it. Whether a "not found" lead
+should later lose its power, or be marked for the traveller, is open decision 10.
+
+- **In time** this can remove the case where an agent's memory of "museums close on Mondays" rewrites a
+  correct day.
+- **Limits:** until step 0b supplies opening hours, the engine cannot look at closing days at all.
+
+### 11.14 The best day, proven, and three plans instead of one
+
+*Exact search for one day; a small set of good trade-offs for the trip.* We assume a single day rarely has more
+than ten candidate stops; this must be measured on the saved searches. For that size the best order can be
+found **exactly**. The core method is a classic from 1962 [63]; we added opening hours, optional stops and a
+rule that prefers finishing early. A prototype matched a try-every-order search on 600 random days, and took
+about 16 ms for ten stops and 99 ms for twelve without any shortcuts. Which stops go on which day stays a job for the faster, inexact search of 11.5.
+
+With three ledgers there is no single best trip. A plan is **dominated** when another is at least as good in
+enjoyment, money and carbon, and better in one. The plans that no other dominates are called the *Pareto set*.
+The traveller is offered at most three plans, none dominated by another of the three, under plain headings:
+the fullest, the cheapest, the lowest-carbon. A heading is not a tag; any tag needs the owner's yes.
+
+- **Limits:** "best" means best for the scores and travel times given. It does not apply when a rule says two
+  stops must be close in time, or when a cost depends on the order (F17). The three plans come from an
+  inexact search, so they are good trade-offs, not proven members of the Pareto set. Three plans cost three
+  searches, so this waits for step 4 and a measured time budget.
+
+### 11.15 Prices that remember their history
+
+*Evidence over time.* Fare and price watches already store what a price was on each day it was checked. That
+history can say something no single reading can: "this fare is low compared with its own earlier readings".
+With enough readings, we can give a range and say how often the next price should fall inside it, for example
+nine times in ten. A method made for prices that drift keeps that promise true on average as they move [75].
+A budget can also be tested against the case where a few prices rise to the top of their observed ranges [76].
+
+- **Limits:** only watched trips have a history, and one watch has far too few readings for the drift method,
+  which needs thousands (F22). No history, no range (11.10). This is a research option.
+
+### 11.16 Checking AI text claim by claim
+
+*Claim-level checking.* Tips, SIM advice and getting-around text are paragraphs, and step 0a gives them no
+label because a paragraph cannot be confirmed as a whole. It can be split into single claims ("the airport
+train runs every 15 minutes"), each checked against outside sources [77]. A recent method then removes the
+least supported claims until, 95 times in 100, nothing false is left [78].
+
+- **Traveller gets:** fewer, firmer tips, each with its source.
+- **Limits:** it needs outside sources for each claim and known cases to set the bar, so it belongs to step 6b.
+
+### 11.17 A badge that is watched continuously
+
+*Confidence sequences.* Step 6b promises an error rate for "Verified". A promise checked once a month can be
+broken for weeks. A confidence sequence is a running range for the true error rate that stays valid however
+often it is looked at [79]. When the range rises above the promised rate, the number is withdrawn until the
+bar is set again. Whether a number is shown at all is open decision 5.
+
+### 11.18 Considered and set aside
 
 | Idea | Why |
 |---|---|
@@ -439,6 +780,10 @@ facts come first.
 | Whittle index inside one search | Unchecked claims do not change while they wait. Kept for saved trips |
 | Monte-Carlo Tree Search first | A day is small. The route solver is simpler |
 | Full Markov Logic from the start | Needs learned strengths, so it waits for outcome data |
+| A margin of error around AI-written prices | It would be an invented number (11.10) |
+| Averaging the two flight footprints | They measure different things. How the two are shown is open decision 9 |
+| One combined "trip score" across time, money and carbon | It hides the trade-off the traveller should make. Show the three ledgers, and at most three plans (11.14) |
+| A score chosen by the reviewing agent | It varies from run to run. Derive it from the findings (open decision 7) |
 
 ## 12. Data structures, for when size demands them
 
@@ -459,7 +804,8 @@ further, but whole days are small enough to redo.
 
 ## 13. Time budget
 
-**Expectations, not measurements.** Each step must record real timings on the production machine. "V" is
+**Expectations, except where a row says "measured" or "prototype".** Each step must record real timings on the
+production machine. "V" is
 the number of times in a day, "E" the number of rules between them.
 
 | Work | Method | Growth | Expected |
@@ -469,6 +815,12 @@ the number of times in a day, "E" the number of rules between them.
 | Spare time | backward pass; Floyd-Warshall for general networks | one step per stop; V³ | under 1 ms |
 | Trip rules, completeness | Datalog, automaton | moderate; one pass over the slots | a few ms |
 | Independent sources | text comparison | pairs of sources | a few ms |
+| Money ledger | guarded sums | per line | under 1 ms |
+| Carbon ledger | the existing calculator | per line | measured: under 1 ms on the development machine |
+| Smallest sufficient levers | try every combination | options per category, multiplied; at most 7,776 | prototype: about 0.2 ms for today's levers, about 6 ms at the cap |
+| Best order of one day | exact search over sets of stops | 2ⁿ·n²; stop at 12 stops | prototype, nothing pruned: about 16 ms at 10 stops, 99 ms at 12 |
+| Whole time engine, per search | step 1 | per day | under 20 ms (the limit in package 1-5) |
+| Ledgers, per search | step 1b | per line | under 5 ms (the limit in step 1b) |
 | Small sets of choices | conflict search | can explode; stop at three | capped |
 | Route solver | iterated local search | fixed number of rounds | capped |
 | Leftovers | z3 | can explode; step limit | capped |
@@ -478,14 +830,15 @@ the number of times in a day, "E" the number of rules between them.
 
 ## 14. A worked example
 
-*Venues and times are invented. The example assumes steps 0–3 are built.*
+*Venues and times are invented. The example assumes steps 0a to 3 are built, including 1b.*
 
-Tokyo, day 1. A live fare lands at 15:50 local time. The agent planned "Harbour Museum" for the afternoon
-and a temple for the evening; after an earlier stop, the app shows these as about 16:40 and 18:30. The traveller asked for
+Tokyo, day 1. A flight with a live fare lands at 15:50 local time. The agent planned "Harbour Museum" for the afternoon
+and a temple for the evening; after the arrival slot, the app shows these as about 16:40 and 18:30. The traveller asked for
 neither.
 
 1. **Facts.** The museum closes at 17:00 (its own site) and a visit takes an hour (*estimate*). The temple's
-   position comes from an outside source. The airport transfer takes 90 minutes (*estimate*).
+   position comes from an outside source. Getting out of the airport and into town takes about 90 minutes
+   (*estimate*: 30 for immigration and bags, 60 for the transfer).
 2. **Is it real?** Two independent sources name the museum, so it is **Verified**. The same is true of
    the temple.
 3. **Right place?** The temple is in Kyoto, about 360 km away: **wrong city**, high severity.
@@ -497,11 +850,32 @@ neither.
 6. **Check again.** Both changed days and the trip-wide rules are tested: the museum is open on day 2, and
    the stops around it still fit. If they did not, this repair would be rejected.
 7. **Traveller sees:** "We moved Harbour Museum to day 2. With a transfer of about 90 minutes you would
-   probably arrive after it closes at 17:00. We also removed a temple that is in Kyoto, not Tokyo." With
-   an Undo.
+   probably arrive after it closes at 17:00. We also removed a temple that is in Kyoto, not Tokyo."
 
-Had the traveller asked for the temple, step 5 would offer choices instead: add a day in Kyoto, or leave
+Had the traveller asked for the temple, point 5 above would offer choices instead: add a day in Kyoto, or leave
 it out.
+
+**The same trip in money and carbon** (step 1b; figures invented, two travellers, six nights, budget $3,000 for
+both).
+
+8. **Money.** The fare is live: $1,640 for both travellers (*observed*; a live fare is already the party's
+   total). The hotel is $140 a night for six nights in one room, $840 (*agent-written*; one room is an
+   *assumption*). Activities come to $310 for both (*agent-written*), and one has no price. Known so far:
+   $2,790, and the weakest basis is "agent-written".
+9. **Verdict.** One price is missing, so the verdict is "cannot tell": "At least $2,790 of your $3,000, by
+   estimates; one activity has no price." Without the unpriced activity it would be "within your budget, by
+   estimates". Had the live fare alone been $3,200, the verdict would be "over, by the fare read today",
+   because an observed price alone exceeds the budget.
+10. **Carbon.** The traveller had set a target of 1,900 kg. The calculator gives 2,050 kg: flights 1,700
+    (*a published figure for that flight*), stay 150 (*published factor*), food 180 and local travel 20
+    (*estimates*).
+11. **Levers.** 150 kg must go. The calculator offers three: a vegetarian week (−70), the metro instead of
+    taxis (−15) and a non-stop flight (−210). One change is enough, and only one: "Flying non-stop would bring
+    you to about 1,840 kg. Without changing the flight the target cannot be reached: the other two changes
+    together save 85 kg."
+12. **After the re-plan.** The contract is tested: the new plan has a non-stop flight and comes to 1,840 kg.
+    "Carbon target met, by estimates. Budget: at least $2,880 of $3,000, by estimates; one activity still has
+    no price. The fare is $90 higher for the two of you."
 
 ## 15. Roadmap
 
@@ -510,18 +884,20 @@ it out.
 | **0a** (built) | **Correct today's labels** (4.2) to match section 5 | nothing | honest badges |
 | **0b** | **Sourced facts:** opening hours and venue positions, each with its source | a chosen, licensed source | hours they can trust |
 | **1** | **Time engine:** arrival and departure, overlaps, estimated travel, spare time | flight dates (part of this step). Opening hours and sourced positions join when 0b is ready | days that cannot work are caught; anything resting on estimates says "may clash" |
-| **2** | Full Trip Knowledge Graph, wrong-city check, wider copy detection | 0b | no more "right name, wrong city" |
-| **3** | Trip rules (budget, visa time, hotel check-in, event dates, must-includes), completeness, small sets of choices; z3 only if needed | 1, 2 | a clear choice when wishes clash |
-| **4** | Route solver, proposing days beside the agent's | 1, 2 | better-paced days |
+| **1b** | **Money and carbon ledgers:** guarded sums, budget and carbon-target checks, smallest sufficient levers, a contract check after every re-plan, a record of which reviewer findings a check confirmed | No outside data. Only its last two packages need the join built in step 1 (package 1-4) | totals that say what they rest on; a re-plan that reports whether it worked |
+| **2** | Full Trip Knowledge Graph with the three ledgers and shape rules, wrong-city check, wider copy detection | 0b | no more "right name, wrong city" |
+| **3** | Trip rules (visa time, hotel check-in, event dates, must-includes, budget shares), completeness, small sets of priced choices, exact activity picks, a Preferences budget treated as a hint; z3 only if needed | 1, 1b, 2 | a clear choice when wishes clash |
+| **4** | Route solver, proposing days beside the agent's; exact order within a day; money and carbon limits; up to three plans; the best-value package prefers verified items | 1, 1b, 2 | better-paced days, and a real choice between fullest, cheapest and lowest-carbon |
 | **5** | Harm-first checking, repeated questions, re-checking saved trips | 2 | the riskiest facts checked first |
 | **6a** | **Collect outcomes:** one optional question after a visit, "Was it open and as described?" Can start any time | nothing | their feedback improves the app |
-| **6b** | Learned strengths, scores adjusted to match outcomes (isotonic regression), belief propagation, measured badge | 2, enough outcomes from 6a, and a randomly chosen sample checked by hand | a badge with a published error rate |
+| **6b** | Learned strengths; scores adjusted so that a higher score really is right more often; doubt passed between linked items; a measured error rate for "Verified", watched continuously; claim-by-claim checking of AI text | 2, enough outcomes from 6a, and a randomly chosen sample checked by hand | a published error rate for "Verified"; tips with sources |
 
-Delay ranges, Markov chains for delays, Personalized PageRank, Dempster-Shafer and Monte-Carlo Tree
-Search are research options. They join only if they beat the simpler method on the test set.
+Delay ranges, Markov chains for delays, Personalized PageRank, Dempster-Shafer, Monte-Carlo Tree
+Search, price ranges from watch history and rules that can be partly true (F9) are research options. They join only if they beat the simpler method on the test set.
 
-**How each step is judged.** Before step 1, build a test set: the six saved searches in
-`backend/tests/fixtures/llm_eval/`, plus trips with errors planted on purpose. For every step
+**How each step is judged.** Before step 1, build a test set: the six saved search requests in
+`backend/tests/fixtures/llm_eval/`, each run once and its full result recorded (package 1-0), plus trips with
+errors planted on purpose. For every step
 from 1 onward, report:
 
 - planted errors caught: at least 90 %;
@@ -529,47 +905,34 @@ from 1 onward, report:
 - share of items it could check at all;
 - added time and memory on the production machine.
 
-These two limits are starting targets to confirm with real data. **Small samples prove little:** a limit counts as
-met only when the one-sided 95 % exact binomial (Clopper-Pearson) bound meets it. With no errors at all, that takes
-29 cases for a 10 % limit and 59 for 5 %. Count trips, not days, when days of one trip are related. Step 0a is judged by a table test: every
-row of 4.2 must produce its section 5 label. Step 0b is judged by coverage and a hand-checked sample. Once 6a has answers, add the question
-that matters most: are fewer travellers meeting a wrong fact?
+The 90 % and 5 % limits are starting targets to confirm with real data. For step 1 there is a third: of the
+engine findings a person reads, at most 10 % are wrong. **Small samples prove little.** A limit counts as met
+only when we can be 95 % sure of it, by a standard statistical test (the Clopper-Pearson bound). With no errors
+at all, that takes 29 cases for a 10 % limit and 59 for a 5 % limit. Count trips, not days, when days of one
+trip are related. The test set is therefore a package of its own (1-0 in 19.4).
 
-**How each step ships.** On web and Android together. Step 0b and steps 1–6 each have their own switch, and with it off
+Step 0a was judged by a table test: every row of 4.2 must produce its section 5 label. Step 0b is judged by
+coverage and a hand-checked sample. Step 1b is judged on planted errors of its own. They are: a plan over its
+budget; a sum that does not match its parts; a per-person price added to a party total; a missing price; a
+re-plan that misses its carbon target; and a re-plan that changes nothing. Once 6a has answers, add the
+question that matters most: are fewer travellers meeting a wrong fact?
+
+Public benchmarks such as TravelPlanner [59] and ChinaTravel [60] test whether a plan meets typed and
+commonsense constraints, and whether its entries come from the benchmark's own closed database. They do not
+test whether a fact is true in the world, so they add to our planted-error set and do not replace it.
+
+**How each step ships.** On web and Android together. Step 0b and steps 1, 1b and 2–6 each have their own switch, and with it off
 the output is identical to today's, apart from the extra `arrival_date` on flights. Step 0a corrects a fault, so it has no switch. The existing `ITEM_VERIFICATION_ENABLED` switch covers only the
 background item, visa and emergency checks, so it must not be reused.
 
-## 16. Building steps 0 and 1
+## 16. Building steps 0a, 0b, 1 and 1b
 
-### 16.1 Step 0a: honest labels
+### 16.1 Step 0a: honest labels (built)
 
-| Where | Change |
-|---|---|
-| `verification.py`: SIM, tips, getting around, currency | SIM, tips, getting around: curated text is Reference; AI text is Not confirmed, or has no chip (open decision 2). Currency with a published rate: Official (central bank) or From a named source, and the details say the money tips are AI-written. Currency without a published rate: Not confirmed, curated or AI |
-| Hotels, single-page visa matches | Partly verified |
-| Weather, place facts, walking tours, live fares | From a named source |
-| Visa and emergency (`verification.py`; `_obj` in `emergency_verification.py`; `checks_status`) | Matching only our own table: Reference. The table plus one outside page, government or not: Partly verified. A dated record from the authority: Official. `reference` passes never count toward the two |
-| Visa or emergency text that contradicts a source or our table | Keep `conflict` and its warning, by today's rules. A page that merely mentions a different number is not a contradiction. When an official value replaces the AI's, the official value is shown |
-| Emergency evidence | `_as_checks` drops each check's id and there is no date. Keep `id` and `as_of`, and record which numbers the official source supplied, so an AI-written number can never inherit "Official" |
-| Section functions (`_item_level`, `_hotels`, `_facts`, `_weather`, `_forex`) | Label by key fact (section 5), not by whether any AI text is present |
-| Items with evidence against them | A claim nobody else supports, such as one page saying "closed", shows Sources disagree. Today `_run` deletes every item whose status is `conflict`, so change that first: delete only when `unit.conflict` is set, and keep today's protection for live fares |
-| Search results on government or tourism pages | Keep them as `web_search` checks. `_object` and `ItemVerifiedBadge.jsx` must stop deriving "Official" from the check's id |
-| `item_verification.py`, activities, places, events | Collect *all* suitable search results, not only the first. Count distinct websites by registered domain. Two are needed for Verified. The AI check never counts |
-| `item_verification.py`, flights | Live fare: From a named source. AI-written flight: two websites, as above. Google Flights and Google Search count as one source |
-| Official facts | Decide Official separately from the two-source count, and pass it through `_visa_multi` and `_emergency_multi` |
-| `utils/planTrust.js` and its wording | "Independently confirmed" counts only Verified and Official |
-| Confidence number | Hidden on both clients |
-
-**Compatibility.** The four level names stay, and `basis` is a new optional field. Clients should translate
-wording from the level and `basis`, not show the server's English `label` first, as the web does today.
-Installed Android versions keep their old words ("Partly verified", "AI-generated") until updated; those
-stay honest. New wording needs all seven languages.
-
-**Tests.** Several tests lock today's behaviour, including
-`test_reference_yields_are_verified_in_both_phases` and others in `test_verification.py`,
-`test_item_verification.py` and `test_emergency_verification.py`. Change each on purpose, with a reason.
-
-**Expect fewer "Verified" badges.** That is the point.
+Built on 2026-12-23 on the backend, web and Android. The rule that was built: "Verified" needs two different
+outside websites or the authority's own dated record; our own tables and AI agreement never count; a section is
+as strong as its weakest key fact. Section 19.3 records what was built and what it taught us.
+[Verification Badges](Verification-Badges.md) describes the result.
 
 ### 16.2 Step 0b: sourced facts
 
@@ -596,7 +959,7 @@ A new pure module, `services/consistency.py`:
 ```
 check(itinerary, flight, request, facts, places) -> { findings, unchecked, slack }
 finding    id, severity, category, day_number, title, detail, suggestion, certainty, facts_used
-certainty  "clashes" | "may clash"
+certainty  "clashes" | "may_clash"
            also: code and params, so that clients can translate the message (19.2)
 unchecked  which stops could not be checked, and why
 slack      spare minutes per stop
@@ -615,13 +978,8 @@ The finding fields are those the stress test already uses, plus `certainty` and 
   list: when the agent sent none, creating one switches off today's fallback. Ids must be short slugs (at
   most 60 characters), because `normalize_findings` rewrites others. If both report one problem, keep the engine's. Then recompute
   `score` and `overall`, so a "green" result can never sit beside a serious finding.
-- **Severity.** *Shortfall* is how much later a stop would start than the latest start that works.
-
-| Severity | When |
-|---|---|
-| High (triggers a revision) | Sourced facts prove the clash; or only a travel, transfer or visit-length estimate is involved and the shortfall is over 30 minutes |
-| Medium | Smaller shortfalls; or the finding depends on an AI-written flight, or on a position that is missing or written by the agent; or a venue simply opens after the chosen part of the day |
-| None | An estimated shortfall under 10 minutes |
+- **Severity.** *Shortfall* is how much later a stop would start than the latest start that works. Severity
+  and certainty are defined once, in the table "Trust and severity" of package 1-3 (19.4).
 
 The part of the day (morning, afternoon, evening) is the plan's own claim, not an assumption. Only exact clock
 times are assumed.
@@ -629,12 +987,13 @@ times are assumed.
 - **Arrival and departure days.** The itinerary agent is not told the flight times today and must fill three
   slots on every day. The engine would therefore raise an alarm on many ordinary trips. So this step also
   gives the agent the flight times and allows fewer slots on those days, and the engine skips slots that
-  *are* the arrival, transfer, check-in or departure. A new optional slot field, `kind`, says which they are. If a slot's kind is unknown, flight
+  *are* the arrival, transfer, check-in, check-out, departure or free time. A new optional slot field, `kind`, says which they are. If a slot's kind is unknown, flight
   limits are not applied to it, so older plans stay quiet. The first
   draft never waits for flights, so the search is not slower; a revision always has them.
 - **One set of assumptions.** `services/routing.py` (server), `utils/schedule.js` (web) and the Android
-  scheduler already estimate times. Agree one shared set of start times, speeds and buffers, and test all
-  three against the same examples, or the warning will contradict the times on screen.
+  scheduler already estimate times. Agree one shared set of start times, speeds and buffers, and test the new
+  server module, the web and Android against the same examples (package 1-2), or the warning will contradict
+  the times on screen. `routing.py` stays as it is and only feeds the agent's prompt.
 
 **Time rules:**
 
@@ -654,13 +1013,64 @@ times are assumed.
 coordinates, the fallback itinerary, several cities, late-night slots, a must-include place, each failure
 case, switch off, and the shared scheduling examples.
 
+### 16.4 Step 1b: the money and carbon ledgers
+
+Four decisions shape this step.
+
+- **Carbon is checked where carbon is computed.** `POST /api/carbon/trip` already receives the traveller's diet,
+  and both apps already call it after every re-plan. (The endpoint also accepts `cabin`, `rooms` and
+  `target_kg`, which no client sends today, so cabin is economy and rooms are one per two travellers.) So the
+  target check is an additive part of that answer (`target_check`), not a second calculator. Web and Android
+  then show the same verdict without any shared client code.
+- **Money gets a calculator shaped like the carbon one.** A new pure module, `services/trip_cost.py`, takes the
+  same input as `carbon.compute` (the search fields plus either My Plan's selections or a results summary) and
+  returns lines with a unit and a basis, a list of missing prices, and its assumptions. The Budget planner
+  keeps running in the browser, as today. The two client cost helpers are later tested against the same
+  example file, so the drawer and the Checker never show different totals.
+- **Nothing a traveller relies on changes without the owner's word.** Findings keep their severity and their
+  power to start a revision, as today. Step 1b adds a record beside them (11.13). Whether a "not found" lead
+  loses its power (open decision 10), and whether budget and carbon findings should go to the traveller
+  instead of starting a revision (open decision 11), are decided later, with the measurements of this step.
+- **No new badge.** What this step shows are sentences beside a total or under the Carbon planner's sliders.
+  It adds no chip or tag to any card, header or finding.
+
+Owner decisions are needed before money verdicts appear on screen: what the budget covers (open decision 6)
+and how many rooms (open decision 3). Until then the ledger is built and tested, and its verdicts are not
+shown.
+
 ## 17. Open decisions
 
-1. Which source provides opening hours and positions?
-2. For AI-written SIM, tips and getting-around text: "Not confirmed" or no chip at all?
-3. Should the traveller be asked for the number of rooms?
+1. Which source provides opening hours and positions? *Blocks step 0b.*
+2. ~~For AI-written SIM, tips and getting-around text: "Not confirmed" or no chip at all?~~ **Settled on
+   2026-12-23: no chip, and no new badge of any kind.**
+3. Should the traveller be asked for the number of rooms? And which default applies until then? Three rules
+   exist today: one room per two travellers (carbon), one per four guests (price watches), one per two adults
+   and seniors (Compare). They must become one. *Suggested: ask; until then one per two, shown as an
+   assumption.*
 4. Should chat plans get the time engine after step 1?
-5. Which error rate should "Verified" promise in step 6b?
+5. Should a measured error rate for "Verified" be shown at all in step 6b, and where? Any change to a chip
+   needs the owner's yes; the default is a sentence in the details, not on the chip. If yes, which rate is
+   promised?
+6. **What does the budget cover: the whole party or one person?** The request field, the flight, hotel and
+   stress-test prompts and Compare say the whole party. The Budget planner and the chat itinerary prompt
+   say per person. *Suggested: the whole party, with a per-person figure shown beside it.* Money verdicts are
+   not shown until this is settled.
+7. Should the Trip Health score always be derived from the findings, instead of chosen by the agent?
+   *Suggested: yes. The same findings then always give the same score, and a revision is kept or dropped for
+   reasons that can be repeated.*
+8. Should the Budget planner's shares travel with a re-plan, as the carbon targets do? Today only the total
+   does.
+9. Which flight footprint is shown when both exist: the published figure for that flight, or the distance
+   factor? They count different things (F19). Today the published figure wins and the other is not shown.
+10. When a rule-based check looks and does not find what the reviewing agent reported, should that finding
+    lose its power to start a revision, and should the traveller be told? *Until decided: no change. Step 1b
+    records the cases and measures how often the agent was right.*
+11. Should a budget or carbon finding still start a revision by itself, as today, or go to the traveller as a
+    choice with priced levers? *Until decided: as today.*
+12. Three screens present AI-written figures in a way that can be read as measured: the pricing advisor's
+    price chart, the "rough cost range" of Surprise me, and "fits your budget" on AI-written prices. Should a
+    small package of plain sentences correct them, as step 0a did for badges, on web and Android? No badge
+    would be added.
 
 ## 18. Formal methods in detail
 
@@ -669,28 +1079,34 @@ the two ever differ, section 16 decides what is built.
 
 **How to read an entry.** *Model*: what is written down. *Method*: how it is solved. *Guarantee*: what is
 certain, and what it costs. *Here*: its use in Voyager. *Limits*: when not to trust it. Numbers in square
-brackets point to section 21.
+brackets point to section 21. Every threshold in this section is our own starting value, to be tuned on the
+test set, unless a reference is given.
 
 | | Method | Question it answers | Step |
 |---|---|---|---|
 | F1 | Three-valued verdicts and certificates | Can someone else check this answer? | 1 |
-| F2 | Simple Temporal Network | Does the day fit? | 1 |
-| F3 | Uncertain and either-or times | Does it survive delays? | later |
+| F2 | Simple Temporal Network | Does the day fit? | 1; 4 (preferences) |
+| F3 | Uncertain and either-or times | Does it survive delays? | 1 (either-or); later (delays) |
 | F4 | Datalog with provenance | Do the trip's rules hold, and why? | 3 |
-| F5 | Finite-trace temporal logic | Is the trip complete and in order? | 3 |
+| F5 | Finite-trace temporal logic and runtime monitors | Is the trip complete and in order? | 3 |
 | F6 | SAT, SMT and optimisation | Do mixed rules have any answer? | 3, if needed |
-| F7 | Minimal conflicts and corrections | What is the smallest story to tell? | 3 |
-| F8 | Counterexample-guided repair | How do we fix it without repeating the error? | 1 |
-| F9 | Markov Logic | How do laws and hints combine? | 6b |
-| F10 | Graphical models, belief propagation | How does doubt spread? | 6b |
+| F7 | Minimal conflicts and minimal corrections | What is the smallest story to tell? | 3 |
+| F8 | Counterexample-guided repair | How do we fix it without repeating the error? | 1, 1b |
+| F9 | First-order logic and Markov Logic | How do laws and hints combine? | 6b |
+| F10 | Probabilistic graphical models and belief propagation | How does doubt spread? | 6b |
 | F11 | Dempster-Shafer theory | How do "unknown" and "conflict" stay apart? | optional |
-| F12 | Place matching | Is this the right place? | 0b, 2 |
-| F13 | Copy detection | Are these sources independent? | 2 |
+| F12 | Matching an item to a real place | Is this the right place? | 0b, 2 |
+| F13 | Copy detection | Are these sources independent? | 0a, 2 |
 | F14 | Semantic entropy | Is the model guessing? | 5 |
-| F15 | Calibration and conformal risk control | Can the badge promise an error rate? | 6b |
+| F15 | Calibration and conformal risk control | Can "Verified" promise an error rate? | 6b |
 | F16 | Decision processes and priority rules | What do we check next? | 5 |
 | F17 | Orienteering with time windows | Which stops, in which order? | 4 |
 | F18 | Checking the Checker | Can we trust our own code? | 1 onward |
+| F19 | Guarded quantities | Does the sum say what it rests on? | 1b |
+| F20 | Budgeted choice | Which picks, or which changes, fit a limit? | 1b (levers), 3 (picks), 4 (trade-offs) |
+| F21 | Re-plan contracts | Did the new plan do what was asked? | 1b |
+| F22 | Price evidence over time | Is this price low, and will the budget hold? | research |
+| F23 | Claim-level checking of AI text | Which sentences can be kept? | 6b |
 
 ### F1. Three-valued verdicts and certificates
 
@@ -751,7 +1167,7 @@ shortfall         = earliest time − its deadline      (> 0 means a clash)
 ```
 
 **Guarantee.** For this shape it gives the same verdict as Bellman-Ford, finds the worst shortfall of every
-deadline, and costs O(n). *Checked with a prototype on 2026-12-23: no disagreement on 20,000 random days, and Bellman-Ford
+deadline, and costs O(n). *Checked with a prototype on 2026-12-23 (not kept): no disagreement on 20,000 random days, and Bellman-Ford
 itself matched exhaustive search on 4,000 small networks.* Bellman-Ford becomes necessary when a rule
 limits the gap *between* two stops from above, such as "no more than two hours between lunch and the tour".
 
@@ -765,6 +1181,13 @@ time of `i` is `dist(t0, i)` and the earliest is `−dist(i, t0)`.
 
 **Incremental version.** After one rule changes, only affected times need updating [4]. Not needed for
 days this small.
+
+**Preferences on times** [67]. A rule can carry a preference curve as well as a limit: "lunch any time from
+12:00 to 14:30, best at 13:00". Finding the timetable whose *least satisfied* preference is as high as possible
+stays efficient when every curve is *semi-convex*: it never dips and rises again, though flat stretches are
+fine. With other aims, such as the highest total, the problem is hard in general. The least-satisfied aim
+ignores every preference but the worst, so ties need a second rule. This is the right home for pace and meal
+times, which are hints, not laws. It belongs to step 4.
 
 **Limits.** One order and one window per stop. Unknown facts must be left out and reported, not guessed.
 
@@ -931,6 +1354,20 @@ is never worse than the draft.
 
 **Here.** `itinerary_optimization.optimize`; the engine is a second verifier beside the stress-test agent.
 
+**Propose and confirm.** In the terms of LLM-Modulo frameworks [58], the stress-test agent is at most a soft
+critic and the engine is a hard critic. Treating the soft critic's findings as leads for the hard one is our
+own rule. For each finding in a category that a rule-based check owns:
+
+| Engine result for that day or ledger | Recorded on the agent's finding |
+|---|---|
+| The engine reports a problem on the same day, or in the same ledger | `confirmed`: the engine's finding carries the proof. For timing, an agent's duplicate of no higher severity is dropped (package 1-4); otherwise both are kept |
+| The engine checked and found nothing | `not_found` |
+| The engine could not check (see `unchecked`), or did not run | `not_checked` |
+
+In step 1b the record changes nothing else: every finding keeps its severity. "Not found" is not "refuted":
+the engine's travel times are lower bounds, so a real clash can pass it. What should follow from `not_found`
+is open decision 10.
+
 ### F9. First-order logic and Markov Logic
 
 **Model** [26]. First-order rules, each with a strength `w`. Fill in the variables with the trip's own things
@@ -956,6 +1393,14 @@ gives 99.97 %. In a network, rules interact, so a strength cannot be read as tha
 
 **Guarantee.** Exact marginals are #P-hard: no efficient exact method is expected in general. Sampling is
 approximate, so fix the seed and the number of samples.
+
+**Soft logic with degrees** [68]. Basic Markov Logic knows only true and false. *Probabilistic Soft Logic* lets
+a statement be partly true, a value from 0 to 1, and measures how far a rule is from being satisfied. "Over
+budget by $40" and "over by $900" then differ, as they should. Its great advantage is that finding the most
+likely picture becomes a convex problem over those degrees, solved to optimality by standard methods, where
+Markov Logic's is hard. The degrees are not probabilities, and a dollar amount must first be scaled to 0–1 by a
+rule that has to be chosen and stated. It is the natural form for the wishes about numbers in 6.1, and a
+research option for step 6b.
 
 **Here.** One trip, few items: filled-in statements stay in the hundreds. Up to 20 connected unknowns can be
 summed exactly. **Limits.** Learned strengths need outcomes (step 6a). Independent evidence must be
@@ -1046,7 +1491,7 @@ estimates truth and copying together, over many shared items.
 **Method for a few sources.**
 
 ```
-site(host) = the registered domain                    16.1
+site_of(host) = the registered domain                 19.3
 same witness if   same site
               or  same owner, from a small hand-kept list
               or  overlap of 5-word pieces of the two texts ≥ 0.6
@@ -1098,6 +1543,14 @@ that were badged and wrong, which still lies between 0 and 1 and still never ris
 **Limits.** Section 11.4 lists them. The promise breaks if travellers, sources or models change, so redo it
 after any model change and at least monthly.
 
+**Watching the promise** [79]. A *confidence sequence* is a running range for the true error rate that stays
+valid at every moment, however often it is inspected; an ordinary confidence interval is valid for one look
+only. Rule: withdraw the published number when the lower end of the range passes the promised rate. A simple,
+conservative substitute until a library is chosen: inspect only at checkpoints fixed in advance (for example,
+twelve a year), and divide the allowed chance of a false alarm equally among them. Both methods need a
+randomly chosen, hand-checked sample, and both follow the average since the bar was set, so a recent change
+shows slowly.
+
 ### F16. Decision processes and priority rules
 
 **Model** [40]. A *Markov Decision Process* has states, actions, chances of moving between states, and
@@ -1118,7 +1571,9 @@ best possible policy. Two checks useful only together break this condition.
 **Saved trips over weeks: Whittle index** [43]. Each fact drifts whether or not it is checked. Its index is the
 smallest payment for *not* checking that makes both choices equal. Check the facts with the highest index. The
 index must exist (*indexability*), and the rule is near-best only under further conditions and at scale. For a
-start use `harm × (1 − e^(−rate × days since read))`, an approximation, not the Whittle index.
+start use `harm × (1 − e^(−rate × days since read))`, an approximation, not the Whittle index. Until outcomes
+exist, `harm` is a class, not a number (visa, emergency and medical first; then flights; then the rest), and
+`rate` is one divided by the fact's expiry in days (19.6).
 
 **Monte-Carlo Tree Search** [44] grows a tree of edits, choosing the branch with the highest
 `average + c·√(ln N / n)`: `N` visits to the parent, `n` to the branch. It approaches the best choice with
@@ -1152,6 +1607,47 @@ Must-include places are placed first and never removed. Fixed seed, 200 rounds.
 
 **Guarantee.** Every plan it returns respects windows and travel times *as given*. No promise of being best.
 
+**Exact order for one day** [63]. For up to 12 candidate stops, search over *sets* of stops:
+
+```
+best[(S, j)] = the earliest time stop j can be finished, having visited exactly the set S, ending at j
+start:   best[({j}, j)]      = max(day_start + travel(hotel, j), open[j]) + visit[j]        if ≤ close[j]
+extend:  best[(S ∪ {k}, k)]  = min over j in S of  max(best[(S, j)] + travel(j, k), open[k]) + visit[k]
+                                                                                           if ≤ close[k]
+answer:  the reachable S with the highest total score whose return to the hotel is in time
+```
+
+The answer line in full: some `j` in `S` has `best[(S, j)] + travel(j, hotel) ≤ day_end`.
+
+*Guarantee.* It finds the best set and order when (a) travel times, visit times and scores do not depend on
+the hour; (b) waiting is unlimited, so no rule limits a gap from above; (c) no limit depends on the order of the
+stops; and (d) each stop has one window, or the earliest window that still works is used in place of `open`
+and `close`. Then finishing a stop earlier is never a disadvantage, and keeping only the earliest finish loses
+nothing. If a rule such as "no more than two hours between lunch and the tour" is present, or a money or
+carbon limit depends on the legs travelled, the day goes to the iterated local search. Cost O(2ⁿ·n²).
+*Prototype: the same score as trying every order on 600 random days of up to six stops; about 16 ms for ten
+stops and 99 ms for twelve with nothing pruned (`backend/scripts/verification_prototypes.py`).* Above 12 stops,
+use the iterated local search. The search over sets is Held and Karp's [63]; the windows, the optional stops
+and the "earliest finish" value are our adaptation.
+
+**More than one limit** [62]. Money and carbon join as extra limits on each route or on the whole trip. The
+insertion test gains two lines, which count the legs as the time test does:
+
+```
+spent   + price[j] + fare(i,j) + fare(j,k) − fare(i,k)  ≤  money limit
+emitted + kg[j]    + kg(i,j)   + kg(j,k)   − kg(i,k)    ≤  carbon limit
+```
+
+Where a leg has no figure, its term is unknown and the insertion is marked "cannot tell"; it is not treated as
+free. The figures are guarded quantities (F19): an insertion that fits only "by estimates" is allowed and is
+marked. In [62] the extra limits belong to the stops; adding the legs is ours.
+
+**Three plans, not one** [71]. To offer trade-offs, solve three times: for the highest score, for the lowest
+cost with the score held above a floor, and for the lowest footprint with the same floor. Remove any plan that
+another dominates (F20); of plans equal on all three counts keep one. What remains is a set of plans none of
+which beats another. Because the searches are inexact, they are good trade-offs, not proven members of the
+Pareto set.
+
 ### F18. Checking the Checker
 
 A checker with a bug is worse than none, because people trust it.
@@ -1166,6 +1662,222 @@ A checker with a bug is worse than none, because people trust it.
 
 **Theorem provers** (Lean, Isabelle, Rocq) could prove the time engine correct for every input. For about 200
 lines, two implementations plus random tests give most of the value at a small part of the cost.
+
+### F19. Guarded quantities
+
+**Model.** A quantity is `q = (lo, hi, unit, basis)` with `0 ≤ lo ≤ hi`. Amounts are whole numbers: cents for
+money, tenths of a kilogram for carbon. Decimal fractions would make "exactly at the limit" unreliable.
+
+```
+unit    one of a closed list:  USD/trip  USD/person  USD/room-night  USD/room-stay  kg/trip
+basis   weakest first:  agent < estimate < factor < published < observed
+          agent      written by an AI agent
+          estimate   worked out from an assumed quantity          (carbon method "estimate")
+          factor     a published factor × a known quantity        (carbon method "factor")
+          published  the publisher's own figure for this very item (carbon method "measured_tim");
+                     also a figure the traveller typed, and a live fare read more than a day ago
+          observed   a live price read for these dates, in this search or within the last 24 hours,
+                     for a party of adults
+```
+
+**How the trust words map.** The app has grown several sets of words. They stay as they are on the wire. This
+table is the one order behind them.
+
+| Guarded quantity (F19) | Carbon `method` | Price watches | Time engine trust (19.4) | Fact source (F4, 19.6) |
+|---|---|---|---|---|
+| `observed` | — | observed | `sourced` (a live flight) | `official` |
+| `published` | `measured_tim` | — | `sourced` | `provider` |
+| `factor` | `factor` | — | — | — |
+| `estimate` | `estimate` | estimate | `estimate` | `web`, `reference`, `estimate` |
+| `agent` | — | — | `agent` | `agent` |
+| (the plan's own part of the day) | — | — | `plan` | — |
+
+The `basis` of a label (section 5: `source`, `reference`) is a different field with a different job: it says
+what a *label* rests on. The itinerary's daily carbon also has a free-text field called `basis`. Neither is
+this scale.
+
+**Method.**
+
+```
+a + b        requires a.unit = b.unit, else an error;  = (a.lo + b.lo, a.hi + b.hi, unit, the weaker basis)
+count × a    the unit changes by a closed table:
+             USD/person × travellers → USD/trip      USD/room-night × nights × rooms → USD/trip
+             USD/room-stay × rooms → USD/trip
+             a count the traveller gave (travellers) is exact; a count we assumed (rooms by default)
+             lowers the basis to `estimate` at most, and the assumption is listed
+total(xs)    the sum of the known lines, and the number of unknown ones, never added as 0
+compare(total, unknown, limit, sure_lo)      first match wins
+    sure_lo > limit      over            sure_lo = the sum of the lows of the observed lines alone
+    total.lo > limit     may be over
+    unknown > 0          cannot tell
+    total.hi ≤ limit     within          add "by estimates" when total.basis is weaker than published
+    otherwise            depends on picks
+```
+
+Only *choice* ranges enter a sum (11.10), so when `lo ≤ limit < hi` the answer does depend on a pick.
+
+**Guarantees.**
+
+1. *Sound.* If each true value lies in its range, the true total lies in the total's range. Every other line
+   is at least 0, so when the observed lines alone exceed the limit, the trip does. This follows from adding
+   inequalities.
+2. *Unit-safe.* Two different units can never be added. This is the idea of units-of-measure type systems [65],
+   enforced here at run time by the closed table.
+3. *No hidden zero.* With an unknown line the verdict is never "within" or "depends on picks". It is "cannot
+   tell", unless the known lines alone already put the plan over ("over") or possibly over ("may be over").
+   One stated exception: itinerary slots without a cost are counted, not listed as unknown lines (19.5), and
+   the wording then says "N stops have no cost".
+4. *Trust only falls.* Neither adding a line nor multiplying by a count can strengthen a basis.
+
+"Over" is certain only for the moment the fare was read. The wording says so: "over, by the fare read today".
+
+**Why the ranges do not blow up.** Interval arithmetic [64] is known to give ranges that are far too wide when
+one uncertain value appears twice in a formula. Here each line enters one sum once, so every range is as tight
+as its inputs when the lines vary independently. Where picks are linked (a pass that makes tickets free), the
+range is still sound but wider than necessary.
+
+**Relation to the rest.** Taking the weaker basis is the min–max provenance of F4 [10]. Costs with "take the
+smaller" and "+" form the weighted semiring ⟨ℝ⁺ ∪ {∞}, min, +, ∞, 0⟩ of soft-constraint theory [66], in which a
+law is a cost of ∞. The price watches' two words, "observed" and "estimate", are this scale's ancestor.
+*Prototype: 0 wrong verdicts in 20,000 random totals (`backend/scripts/verification_prototypes.py`); this
+guards the code, since guarantee 1 is a theorem.*
+
+**Carbon bases.** The two flight figures count different things. Our carbon page records that the Travel Impact
+Model figure leaves out the non-CO₂ effects of flying at altitude, and that the DESNZ factors we use include an
+uplift for them [80]; the two also differ in the data they start from (one flight against a fleet average), and
+may differ in what they count of fuel production. So a line records which figure it has, and a total that mixes
+them says so. Food factors per kilogram of product come from one published study [82]; the daily baskets are
+our own assumption, so food lines are estimates. ISO 14083 [81] is the international method for transport
+emissions; naming the method on every line lets them be mapped to it later.
+
+**Limits.** It proves nothing about whether an input is true. A range must come from the world (11.10). The
+time engine does not use this type; the table above shows how its words correspond.
+
+### F20. Budgeted choice
+
+**Picking within a limit** is the *knapsack problem* [69]: items with a price and a value, one limit, the
+highest total value. With whole dollars it is solved exactly by
+
+```
+best[0..B] = 0
+for each priced item (p, v):   for b from B down to p:   best[b] = max(best[b], best[b − p] + v)
+```
+
+in `n × B` steps. Prices are rounded up to the dollar, so a chosen set never exceeds the share. Free items are
+always taken; items without a price are not judged, as today. The recurrence is the standard textbook one; [69]
+is the source of the problem and of the greedy bound.
+
+**Why not greed.** The Budget planner takes the most relevant activity first and skips any that no longer fits.
+With a share of $100 and activities of relevance 0.9 at $90, 0.8 at $50 and 0.8 at $50, greed takes the first
+and nothing else fits (value 0.9). The
+best set is the other two (value 1.6). "Value = relevance" is itself a rough model, so the exact set replaces
+the greedy one only when its value is higher, and the traveller can always override it.
+
+**Choosing levers** is a covering variant of the *multiple-choice knapsack problem* [70]: one option from each
+category, a total saving that must reach the need.
+
+```
+options(category) = no change
+                  | each lever on its own                                  counts as 1 change
+                  | the floor: current − floor, only when that saves more
+                    than the category's best single lever by over 0.1 kg   counts as the levers that make it
+choose one option per category with  Σ saving ≥ need,
+    minimising (number of changes, Σ saving)                fewest changes, then least overshoot
+if none exists:  the target cannot be reached → say so, and give the floor
+```
+
+When a category's levers are alternatives (the three diets), its floor equals its best lever, so no separate
+floor option arises. At most five categories are read, and at most four levers in each (the largest savings).
+
+*Guarantee.* Every combination is tried, so the answer is exact for the options given: at most 6⁵ = 7,776
+combinations. *Prototype (`backend/scripts/verification_prototypes.py`): about 0.2 ms per case for categories
+of up to four alternative levers, and about 6 ms at the cap. On 3,000 random cases of that kind, taking the
+largest saving first used the same number of changes every time and cut more than needed in 2,514. When
+levers within a category combine, largest-first is no longer reliable, which is why the search is used: with
+category A offering 10, 9 and 9 (25 together), B offering 8 and C offering 8, a need of 27 takes four changes
+(all of A and one 8), and the largest single levers (10 + 8 + 8 = 26) fall short.*
+
+**Listing trade-offs.** A plan is *dominated* when another is at least as good on every ledger and better on at
+least one. Removing dominated plans from a list of `n` takes `n²` comparisons. To *find* such plans, the
+*ε-constraint method* [71] optimises one ledger while the others are held under a limit, then moves the limit.
+
+**Limits.** Exact answers to rough models are still rough. The value of an activity is an agent's score.
+
+### F21. Re-plan contracts
+
+**Model.** A contract is a pair: what was asked (fields of the re-plan request) and a test on the result, in
+the sense of a postcondition in software design [72]. Carbon tests return a three-valued verdict (F1); a fix
+test adds a fourth state, "removed"; the budget test returns the five verdicts of F19.
+
+```
+carbon_total      new.total_kg ≤ target_kg + 0.5               the clients send the total as a whole number
+carbon_category   new.kg[c] ≤ targets[c] + 0.05                figures are rounded to 0.1 kg
+budget            compare(total, unknown, limit, sure_lo)      F19
+not_higher        new.total_kg ≤ old.total_kg + 0.05           whenever the old figure was sent
+fix(id)           the first match, in this order:
+                  not honoured  a finding with that id is still present
+                  unknown       the fix is not the engine's, or the engine did not run
+                  not honoured  some engine finding still names that stop, under any code
+                  removed       the stop is no longer in the plan
+                  unknown       the engine could not check the stop's day (`unchecked`)
+                  honoured      otherwise: the engine checked the stop and has no finding about it
+```
+
+`not_higher` is a *metamorphic relation* [48]: we may not know the right footprint, but asking for less should
+not give more. Testing such relations while the system runs is *runtime verification* [14]. It is a check on
+one run of a planner that varies, not a law: when the same re-plan also changes the budget, the trip type or
+selected fixes, a rise is reported with those changes named.
+
+**Guarantee.** Each verdict is as certain as the ledger behind it: a carbon verdict carries the weakest method
+among the lines it used, and names what the calculator left out. `fix(id)` is as certain as the engine's check
+of the new plan. An absent finding alone proves nothing (F1), which is why "honoured" also needs the engine to
+have looked.
+
+**Limits.** A fix that only the reviewing agent reported has no test: if its id is still present it is not
+honoured, and otherwise its state is `unknown`. Meeting a contract says nothing about whether the new plan is
+a nice trip.
+
+### F22. Price evidence over time
+
+**Model.** Each reading is a fact with two dates (3.2): a price, the travel dates it is valid for, and the day
+it was read. The readings of one watch form a series.
+
+**A typical range.** With `n` earlier readings that are exchangeable with the next one, and no ties, the chance
+that the next falls between the lowest and the highest seen is `(n − 1) / (n + 1)`: 90 % needs 19 readings.
+
+**When prices drift,** readings are not exchangeable. *Adaptive conformal inference* [75] replaces the
+lowest-to-highest range by a range between two quantiles of the earlier readings, whose miss level `α_t` is
+adjusted after each reading: `α_{t+1} = α_t + γ·(α − miss_t)`, where `α` is the target share of misses and
+`miss_t` is 1 when the reading fell outside. The long-run share of misses then tends to `α` for any series,
+within `(max(α₁, 1 − α₁) + γ) / (γ·T)` after `T` readings. That bound is only useful after thousands of
+readings, far more than one watch has. So this would need readings pooled across watches, and it promises an
+average over time, not any single range.
+
+**Will the budget hold?** *Budgeted robustness* [76] asks for a plan that stays within budget even if any `Γ`
+of its prices rise to the top of their ranges. `Γ = 0` trusts every price; `Γ` = all of them is the worst case.
+For a plain sum no solver is needed: add the `Γ` largest gaps between a price's latest reading and the top of
+its range, and compare.
+
+**Limits.** Only watched trips have readings, and a new watch has one. Without readings there is no range
+(11.10). This is a research option, to be tried on the watch history before anything is shown.
+
+### F23. Claim-level checking of AI text
+
+**Model** [77]. Split a paragraph into *atomic claims*, each stating one fact. Check each against outside
+sources. The share of supported claims is the paragraph's factual precision.
+
+**Method** [78]. Give each claim a score (for example, the number of independent sources that support it,
+F13). On known cases, find the lowest bar such that, with probability at least `1 − α`, a paragraph keeps no
+false claim when every claim under the bar is removed. Then apply that bar to new paragraphs.
+
+**Guarantee.** For a new paragraph exchangeable with the known ones, what remains is free of errors, as judged
+by the same kind of reference used for the known cases, with probability at least `1 − α`. That holds on
+average over paragraphs, not for each one, and needs at least `1/α − 1` known cases. The cost is shorter
+text: with weak evidence, little remains.
+
+**Here.** The only route by which tips, SIM advice and getting-around text could be shown with sources. Each
+kept claim shows its source. It earns no badge. **Limits.** Splitting is itself done by a model and can go wrong; the known cases must
+be labelled by people; and it needs the source search of step 5. It belongs to step 6b.
 
 ### Other formal methods considered
 
@@ -1189,12 +1901,13 @@ lines, two implementations plus random tests give most of the value at a small p
 
 ## 19. Implementation specification
 
-**Goal.** Build steps 0a and 1 exactly, step 0b once its source is chosen, and give steps 2–6 firm interfaces.
+**Goal.** Build steps 1 and 1b exactly, step 0b once its source is chosen, and give steps 2–6 firm interfaces.
+Step 0a is built; 19.3 is its record.
 **Shape.** Pure Python checks inside the existing backend, additive JSON, web and Android together.
 
 **For an implementing agent.** Read [`CONSTITUTION.md`](https://github.com/rupakc/travel-planner/blob/main/CONSTITUTION.md),
 sections 5, 6.1 and 16, then only your work package. Do packages in order within a step. For each: write the
-named tests, watch them fail, implement, run the commands in 19.7, commit. Use a skill for executing plans if
+named tests, watch them fail, implement, run the commands in 19.8, commit. Use a skill for executing plans if
 you have one. If the code no longer matches a name given here, trust the code, then correct this page in the
 same pull request. Line numbers are avoided on purpose.
 
@@ -1204,8 +1917,9 @@ same pull request. Line numbers are avoided on purpose.
 |---|---|
 | 0a | Built on 2026-12-23. See "As built" in 19.3 |
 | 1 | Ready. The rules in 1-3 were built and tested in a prototype on 2026-12-23. Until 0b supplies opening hours, serious findings come mainly from live flights |
+| 1b | Packages 1b-1 to 1b-3 are ready and need neither a decision nor step 1. Package 1b-4 needs package 1-4; its budget finding waits for open decisions 3 and 6 and its score rule for open decision 7. Package 1b-5 shows the carbon check at once, and money totals only after open decisions 3 and 6 |
 | 0b | Blocked on open decision 1. Package 0b-1 produces the evidence for it |
-| 2–6 | Interfaces fixed in 19.6. Write a detailed plan before starting each |
+| 2–6 | First interfaces are in 19.7. They are incomplete for step 5 (re-checking saved trips, source search) and step 6b (belief propagation, the watched error rate, claim checking). Write a detailed plan before starting each. Open decision 5 blocks 6b, 8 blocks `over_share`, 4 decides chat |
 
 ### 19.1 Rules for every package
 
@@ -1219,21 +1933,28 @@ same pull request. Line numbers are avoided on purpose.
 - **Seven languages** for new wording: en, es, de, fr, hi, zh, bn, on web and Android.
 - **No new runtime dependency** in steps 0a–2.
 - **Web and Android together**, with `docs/Feature-Parity.md` updated.
+- **No new badge.** A badge is a chip or tag that vouches for an item, a section or a finding. None is added.
+  Sentences inside a finding, beside a total or under a control are allowed. Anything that looks like a tag
+  needs the owner's yes first.
+- **Constants are assumptions.** Every constant in this section (minutes, speeds, distances, expiry days,
+  tolerances) is our own. Each has a name in code, appears in `facts_used` or `assumptions` when it decided a
+  result, and is tuned only against the test set.
 
 ### 19.2 Fields on the wire
 
 ```jsonc
-// section: data.verification         item: item.verification (uses "status" instead of "level")
+// section: data.verification. An item's item.verification has only status, passed, total and verifiers
+// (and basis on a live flight); it has no rules, confidence, authority or as_of.
 {
   "level": "partial",          // unchanged names: verified | partial | unverified | conflict
-  "basis": "source",           // NEW, optional: source | reference | estimate
+  "basis": "source",           // built in 0a, optional, on "partial" only: source | reference
   "authority": "official",     // existing, optional
   "as_of": "2026-12-20",       // existing, optional
   "confidence": null,          // key kept, always null: both current clients then hide the number
-  "not_covered": ["prices"]    // NEW, optional: prices | tips | details
+  "rules": 2                   // built in 0a: the rule set that judged it; clients ignore verdicts without it
 }
 // one entry of item.verification.verifiers
-{ "id": "web_search", "status": "pass", "sites": ["example.org", "example.jp"] }   // sites is NEW
+{ "id": "web_search", "status": "pass", "sites": ["example.org", "example.jp"] }   // sites: built in 0a
 
 // one finding of stress_test.findings made by the engine
 {
@@ -1241,213 +1962,70 @@ same pull request. Line numbers are avoided on purpose.
   "severity": "high", "category": "timing", "day_number": 1,
   "title": "…", "detail": "…", "issue": "…", "suggestion": "…",      // English, as fallback
   "origin": "engine",                                              // NEW
-  "certainty": "may clash",                                        // NEW: clashes | may clash
+  "certainty": "may_clash",                                        // NEW: clashes | may_clash
   "code": "closes_too_early",                                      // NEW: for translation
   "params": {"stop": "Harbour Museum", "earliest": "18:20", "limit": "17:00", "minutes": 80},   // NEW
   "facts_used": ["flight:live", "hours:official", "transfer:estimate", "visit:estimate"]         // NEW
 }
 // beside findings, all NEW: "unchecked": [{"day_number", "stop", "reason", "count"?}],  "slack": [{"day_number", "stop", "minutes"}]
+
+
+// step 1b, all NEW and optional
+// stress_test:             "requested": [{"id": "timing-lands-too-late-tour", "state": "honoured"}]
+//                                        state: honoured | not_honoured | removed | unknown
+// a finding by the agent:  "origin": "agent", "engine_check": "confirmed" | "not_found" | "not_checked"   (timing and budget only)
+// a finding by a ledger:   "origin": "engine", "category": "budget", "code": "over_budget", "certainty": "may_clash",
+//                          "params": {"total": 3120, "limit": 3000, "over": 120, "basis": "agent", "unknown": 1}
+// POST /api/carbon/trip    request:  "targets": {"flights": 900, "food": 120}, "previous_total_kg": 476.4
+//                          answer:   "target_check": { … }            see package 1b-3
 ```
 
 An older client ignores the new fields and shows `level` and the English text.
 
-### 19.3 Step 0a: honest labels
+### 19.3 Step 0a: honest labels (as built, 2026-12-23)
 
-> **As built (2026-12-23).** The specification below was followed, with these differences. Where they disagree,
-> this list and the code win.
->
-> - **No new badges or labels on screen.** `labelKey`, the `verification.basis.*` wording and `not_covered` were left
->   out. `basis` is in the data only.
-> - **`rules: 2` on every section verdict.** Results saved before this change can still say `verified` on one source
->   or on AI text. Clients show a header chip only when `rules >= 2`.
-> - **Saved items are re-judged by the client.** `utils/evidence.js` (web) and `ItemVerification.isVerified` (Android)
->   need two different websites in the stored checks before showing Verified, whatever the stored status says.
-> - **Items never show Official.** A page on a government host is one website. Only sections can be Official.
-> - **My Plan** counts only Verified items as "independently confirmed". It says "visa & emergency info from official
->   sources" only when both are official.
-> - **Flights:** a Verified flight says its price is live only when the fare is live.
-> - **AI text in SIM, tips and getting around has no chip** (open decision 2).
+Web pull request #306, Android pull request #162. The code and [Verification Badges](Verification-Badges.md) are
+the reference. This record keeps what later steps need.
 
-#### 0a-1. Count websites, not checks (items)
+**What was built.**
 
-**Files.** `backend/app/services/item_verification.py`; `backend/tests/test_item_verification.py`.
-
-**Build.**
-
-1. `site_of(host: str) -> str`: the registered domain. The last two labels; the last three when the top label has
-   two letters and the one before it is in `{ac, co, com, edu, go, gob, gouv, gov, govt, gc, gv, ne, net, or, org}`.
-   Special case: every `google.*` host returns `"google"`.
-2. `_v(...)` gains `sites: list[str] | None = None` and includes the key only when given.
-3. `_link_check`: a pass carries `sites=[site_of(own host)]` and always uses id `link`.
-4. `_search_check`: look at **all** qualifying results. Collect distinct sites, leaving out the item's own site
-   when it has one. One or more sites is a pass with up to three `sites` and the detail "Results on a and b name it".
-   Always use id `web_search`. A result that says it has closed is still a `fail`, and wins.
-5. `_link_check`: a missing page (404) stays a `fail`, but it is not a contradiction: the model may have invented the
-   address. It adds no site and caps the status at `partial`.
-6. `_status(verifiers, conflict)`: let `n` be the number of distinct sites over passing non-AI checks.
-
-   | First match | Status |
-   |---|---|
-   | `conflict`, or a `web_search` `fail` | `conflict` |
-   | `n ≥ 2` | `verified` |
-   | `n = 1` | `partial` |
-   | otherwise | `unverified` |
-
-   An AI `fail` alone caps the status at `partial`.
-7. `_object`: stop deriving `authority` from a check id.
-8. `_flight_verification`: for several legs, `sites` is the list from the leg with the fewest. A live fare returns
-   `status: partial, basis: source`, whatever else passed, and stays exempt from `conflict`.
-9. `_run`: drop an item **only when `unit.conflict` is set** (flights: and the fare is not live). Items with status
-   `conflict` but no `unit.conflict` stay, sorted last by `_RANK`. Remove
-   `link_verified` from them, or today's apps would still show "Found online".
-
-**Tests.**
-
-| Test | Expect |
+| Where | Rule |
 |---|---|
-| `test_site_of` | `www.bbc.co.uk`→`bbc.co.uk`; `en.wikipedia.org`→`wikipedia.org`; `travel.gc.ca`→`travel.gc.ca`; `google.co.jp`→`google` |
-| `test_two_sites_verify` | results on two sites → `verified` |
-| `test_two_pages_of_one_site_are_partial` | `a.example.org`, `b.example.org` → `partial` |
-| `test_ai_agreement_never_counts` | one site + AI pass → `partial`; AI pass alone → `unverified` |
-| `test_own_page_plus_other_site_verifies` | link pass + one other site → `verified` |
-| `test_closed_report_is_kept_and_marked` | one "permanently closed" result, no AI backing → status `conflict`, item still in `results` |
-| `test_backed_closure_is_removed` | same with `unit.conflict` → removed, as today |
-| `test_live_fare_is_from_a_named_source` | `partial`, `basis == "source"` |
-| `test_government_page_is_not_official` | a `.gov` result → no `authority` |
-| `test_dead_link_is_not_a_conflict` | 404 plus one outside site → `partial` |
-| `test_reported_closed_loses_found_online` | status `conflict` → no `link_verified` |
+| `item_verification.py` | `site_of(host)` gives the registered domain. Passing `link` and `web_search` checks carry `sites`. An item is `verified` when those sites number two or more and nothing contradicts it. The AI cross-check never counts. A live fare is `partial` with `basis: source` |
+| `emergency_verification.py`, `crawler_facts.py` | An `official_source` pass needs a dated record from the authority. `emergency_numbers_source.fields` lists the numbers the official list supplied, so an AI-written number cannot inherit "Official" |
+| `verification.py` | A section takes the weakest of its key facts; any conflict wins. One source or our own table gives `partial` with `basis`. AI text gives `unverified`. Every verdict carries `rules: 2` and `confidence: null` |
+| Web `utils/evidence.js`; Android `ItemVerification.isVerified`, `Verification.isVerified` | Clients re-judge saved items from their stored checks, and ignore section verdicts without `rules >= 2`. Items never show "Official" |
+| Web `utils/planTrust.js`; Android `PlanTrust.kt` | "Independently confirmed" counts verified items only. The official sentence needs both visa and emergency to be official |
 
-**Change on purpose:** `test_live_fare_plus_web_search_verifies_a_flight`, tests that compare the exact keys of a
-verifier, and any test expecting id `official_source` from a link or search. A trial build broke about a dozen tests
-in this file; review each one, do not bulk-edit.
+**What was left out on purpose.** No new badge or label appears on screen (open decision 2). `not_covered`,
+`labelKey` and wording for `basis` were not built.
 
-#### 0a-2. Visa and emergency evidence
+**Tests that guard it.** `test_no_section_is_verified_on_a_single_source` (backend), `evidence.test.js` (web),
+`ItemVerificationModelTest` (Android).
 
-**Files.** `backend/app/services/emergency_verification.py`, `verification.py`, `crawler_facts.py`;
-`test_emergency_verification.py`, `test_verification.py`, `test_crawler_data.py`.
+**Lessons for the next steps.**
 
-**Build.**
-
-1. `_v` accepts `as_of` and `sites`; `_as_checks` copies `id`, `as_of` and `sites` when present.
-   `_web_number_check` and `_web_visa_check` collect all agreeing results on official hosts, with up to three
-   distinct `site_of` values. `_result` in `verification.py` gains `basis` here, because this package needs it first.
-2. A crawler record (`official_entry`, an entry of `emergency_numbers_source`, or `embassy.source` for the
-   embassy's phone) that has a reading date is the only thing that makes an `official_source` pass. Without a date
-   it counts as one outside site: record it as a `web_search` pass with that `sites` value. `crawler_facts` records which numbers it supplied, as
-   `emergency_numbers_source.fields: list[str]`; a number not in that list gets no official pass. If `fields` is
-   missing (older cached data), no number is official.
-3. One shared function, `evidence_status(checks) -> dict`, used by `_obj` and `checks_status`:
-
-   | First match | Status |
-   |---|---|
-   | an `official_source` pass | `verified`, `authority: official`, `as_of` |
-   | any `fail` | `conflict` |
-   | two distinct `sites` among `web_search` passes | `verified` |
-   | one such site | `partial` |
-   | only a `reference` pass | `partial`, `basis: reference` |
-   | otherwise | `unverified` |
-
-   Order matters: an official value beats a differing table. If the *shown* value differs from the official one,
-   the official check is itself a `fail`, so the result is `conflict`.
-4. `_visa_multi` and `_emergency_multi` pass `authority`, `as_of` and `basis` on. A section takes the weakest of
-   its key facts, and `conflict` if any is one. Official applies only when every key fact is official; `as_of` is
-   then the oldest date.
-5. Without background checks, `_visa` and `_emergency` give Reference for a table match.
-
-**Tests.** `test_table_only_is_reference`, `test_table_plus_one_page_is_partial`,
-`test_official_record_keeps_authority_after_background_checks`,
-`test_ai_number_cannot_inherit_official` (police official, ambulance not in `fields` → section not official),
-`test_number_contradicting_table_is_conflict`, `test_official_beats_table`.
-
-#### 0a-3. Section labels
-
-**Files.** `backend/app/services/verification.py`; `backend/tests/test_verification.py`; the label tests of any
-route that returns `verification`.
-
-**Build.** `_result` gains `not_covered`, and always sends `confidence: None`. Delete `_confidence`.
-`_LABELS`: `unverified` becomes "Not confirmed", `conflict` becomes "Sources disagree". Then:
-
-| Section | `level` / `basis` / extra |
-|---|---|
-| Flights, all live | `partial` / `source` |
-| Flights, some or none live | weakest over the flights shown; without item checks, `unverified`. The summary says how many are live |
-| Hotels, every one shown was found | `partial`; `not_covered: [prices]`. Hotels that were not searched count as not found |
-| Hotels, some or none found | `unverified`, summary "x of y found online" |
-| Activities, places, events | weakest status over the items **shown**, summary "x of y confirmed"; `not_covered: [prices]` where prices show |
-| The same three, without item checks | `partial` if every one shown is `link_verified`, else `unverified` |
-| Any section still being checked | the row's level, with `pending: true` |
-| Walking tours, provider page read | `partial` / `source` |
-| Weather, all Open-Meteo | `partial` / `source` |
-| Weather, mixed or AI | `unverified`, summary says which cities are estimates |
-| Place facts, at least one cited | `partial` / `source`; `not_covered: [details]` when AI facts are present |
-| Place facts, none cited | `unverified` |
-| Currency, every rate published | `verified` / `authority: official` if all are from central banks, else `partial` / `source`; `not_covered: [tips]` |
-| Currency, any rate not published | `unverified` |
-| SIM, tips, getting around, `source == "static"` | `partial` / `reference` |
-| SIM, tips, getting around, AI | `unverified` (no chip, if open decision 2 goes that way) |
-| Itinerary, packing, pricing, stress test | none, as today |
-
-Central-bank `source_id`s are a named constant. Take the ids from the crawler's `/v1` sources
-(`ecb-eurofxref` is one); an aggregator that republishes rates is a named source, not a central bank. `as_of` is the
-*oldest* date among the facts shown, everywhere (currency uses the newest today).
-
-**Weakest-first order:** `unverified < partial < verified`; `conflict` overrides all. If the parts differ in
-`basis`, leave `basis` out.
-
-**Tests.** One parametrised `test_section_label_table` with a row for every line above. Then change, on purpose:
-
-```
-test_reference_yields_are_verified_in_both_phases    test_flights_all_live_verified
-test_hotels_all_found_verified                       test_walking_tours_verified_with_source_checks
-test_weather_sources                                 test_visa_static_yield_verified
-test_visa_ai_same_type_normalised_verified           test_emergency_static_yield_verified
-test_emergency_equal_ignoring_formatting_verified    test_emergency_two_numbers_matched_is_verified
-```
-
-and every test that asserts a `confidence` number. Also review the shared helpers `_shape_ok` and `_base_shape_ok`,
-`test_filtered_verification.py`, `test_place_facts.py` and `test_crawler_data.py`. In a trial build about twenty more
-tests in `test_verification.py` and eight in `test_emergency_verification.py` changed through those helpers.
-
-#### 0a-4. Web
-
-**Files.** `frontend/src/components/VerificationBadge.jsx`, `items/ItemVerifiedBadge.jsx`,
-`utils/planTrust.js`, `components/TripTrustSummary.jsx`; `i18n/locales/*/misc.json`, `plan.json`.
-
-**Build.**
-
-1. **Keep the positive-only rule** in headers and on cards (section 5). A header chip appears only for `verified`
-   or official. `itemSignal` returns null for `conflict`.
-2. `labelKey(v)`, pure and exported, for every place that writes a label out: official → `official`; else `basis` →
-   `basis.source | basis.reference | basis.estimate`; else `level.<level>`. Translate the key. Use the server's
-   `label` only for an unknown level.
-3. New keys: `verification.basis.source` "From a named source", `.reference` "Reference", `.estimate` "Estimate".
-   Change `verification.level.unverified` to "Not confirmed" and `.conflict` to "Sources disagree".
-4. Never print `confidence`, also when an older backend sends it.
-5. `normaliseItemVerification`: `authority` only from `v.authority === 'official'`. Remove the check on the id.
-6. `computePlanTrust`: `confirmed` counts `verified` or official only. Live fares and found names keep their own
-   counts. The sentence "{{confirmed}} of {{total}} selected items independently confirmed" is then true.
-7. Where details are shown, list `not_covered` as "Not checked: prices".
-
-**Tests.** `labelKey` for all eight labels and a payload from today's backend; `planTrust`: one hotel with only
-`link_verified` → `confirmed 0, foundOnline 1`; `catalog.test.js` passes. Update `planTrust.test.js`,
-`TripTrustSummary.test.jsx` and `ItemVerifiedBadge.test.jsx`, which lock the old counting and the id rule.
-
-#### 0a-5. Android
-
-**Files.** `core/model/.../section/Verification.kt` (add `basis`, `not_covered`; `authority` and `as_of` exist),
-`ItemVerification.kt`, `core/domain/.../plan/PlanTrust.kt`, `core/ui/.../VerificationChip.kt`,
-`core/ui/.../verification/ItemVerificationBadge.kt`, `strings.xml` in seven languages. Regenerate the web-synced
-strings.
-
-**Build.** The same seven rules. `ItemVerification.isOfficial` must stop accepting a passing `official_source` id.
-**Tests.** `VerificationLabelTest`, `ItemVerificationBadgeTest` and the `PlanTrust` test; decoding a payload with and
-without the new fields.
-
-**Step 0a is done when** every row of 4.2 gives its section 5 label (`test_section_label_table`, the 0a-2 tests
-for visa and emergency, the `planTrust` tests for My Plan), both clients
-show the same words for the same payload, and a screenshot of a real search is checked by eye.
+- **Saved data outlives the rules that made it.** A stored "verified" from the old rules would have shown a
+  false badge for as long as the trip was kept. Every later step must version its verdicts, as `rules` does, and
+  let clients ignore older ones.
+- **Check the claim, not the flag.** Clients now look at the evidence behind a status. The ledgers of step 1b
+  follow the same idea: a total is shown with what it rests on.
+- **Reading the code found more than the plan listed.** Two false statements were not in section 4.2: a
+  verified flight whose estimated price was called live, and a summary that claimed official visa and
+  emergency facts when only the exchange rate was official. Each step should begin by reading every sentence
+  the screens can show.
+- **Expect fewer badges.** That was the point, and nobody should "fix" it later.
 
 ### 19.4 Step 1: the time engine
+
+#### 1-0. The test set
+
+**Files.** `backend/tests/fixtures/trip_checker/`.
+
+**Build.** At least 60 clean trips (the six saved searches plus recorded or hand-written ones) and at least 30
+trips with one planted error each, covering every code of package 1-3. Each file states what is planted. Step
+1b adds at least 30 more, covering the six kinds of error listed in section 15. **Done when** a second person
+has checked ten of each kind.
 
 #### 1-1. Flight dates and kinds of slot
 
@@ -1473,6 +2051,12 @@ show the same words for the same payload, and a screenshot of a real search is c
    before or after the flight".
 6. **Speed (this settles how flight times reach the agent).** The first draft never waits for flights: pass
    `results.get("flights")`, which may be empty. The *revision* always receives them.
+
+7. **Clients.** Days with one or two slots, and slots that are a transfer or a check-in, reach every screen
+   that shows an itinerary. Web: `ItinerarySection.jsx`, `TimelineView.jsx`, `utils/itineraryLayout.js`,
+   `utils/itineraryPlan.js`, `utils/planExport.js`. Android: `core:domain` `itinerary/` and `core:ui`
+   `ItineraryDayCard`. Tests on both: a day with one slot; a slot of kind `transfer`; an unknown `kind`;
+   `PlanIcsParityTest` golden files unchanged for plans without `kind`.
 
 **Tests.** `"23:40"` with `arrival_date` next day; `"06:10+1"`; date-line trip arriving the day *before* it left;
 live flight without a date → `None`; with the switch on, the prompt contains the landing time when given; **with it off, the
@@ -1580,7 +2164,11 @@ next day is 1440 or more.
 | `estimate` | may clash | high if the shortfall is over 30, else medium; under 10 minutes, no finding |
 | `agent` | may clash | medium; under 10 minutes, no finding |
 
-`opens_too_late` is always medium: the venue is fine and only the part of the day is off.
+`opens_too_late` is always medium: the venue is fine and only the part of the day is off. The engine never
+emits `low`. On the wire, "may clash" is `may_clash`.
+
+Opening hours count as `sourced` only when their fact source is `official` or `provider`. Hours from `web` or
+`reference` count as `estimate`: one unverified page must not produce the word "clashes".
 
 **Codes and English text.** Where two forms are given, the first is for "may clash", the second for "clashes".
 
@@ -1601,12 +2189,14 @@ next day is 1440 or more.
   day". A landing after midnight reads wrongly without it.
 - `id = slugify(f"timing-{code}-{stop}")`, using `itinerary_optimization.slugify` (60 characters at most). When the
   name has no Latin letters, use the CRC-32 of its UTF-8 bytes, as eight lowercase hex digits. The id has no day number
-  on purpose, so a stop that moves and still fails is not counted as fixed.
+  on purpose, so a stop that moves and still fails is not counted as fixed. When one stop appears twice in a
+  trip, add `-2`, `-3` in day order. A finding counts as fixed only when no engine finding of any code names
+  the same stop (`params.stop`) in the new audit.
 - `facts_used` values: `part_of_day`, `flight:live`, `flight:agent`, `transfer:estimate`, `visit:estimate`,
   `visit:<source>`, `travel:estimate`, `travel:agent`, `travel:unknown`, `hours:<source>`.
 
 **`unchecked` reasons** (codes, translated by clients): `no_flight_time`, `no_position`, `no_opening_hours`,
-`unknown_slot_kind`, `several_cities_flight`, `too_many_windows`. Report `no_opening_hours` once per trip, with
+`unknown_slot_kind`, `several_cities_flight`, `too_many_windows`, `no_time_zone`. Report `no_opening_hours` once per trip, with
 `day_number: null`, `stop: null` and `count`, the number of stops without hours. For a
 one-way trip, do not report a missing return flight. When flights come as separate legs (`leg_index` is set), step 1
 applies no flight limits and reports `several_cities_flight`.
@@ -1634,7 +2224,7 @@ applies no flight limits and reports `several_cities_flight`.
 | `test_certificates` | all of the above | `verify_certificate` true; false after changing the minutes |
 | `test_never_raises` | missing days, text for numbers, null slots | returns, no exception |
 
-*Prototype result, 2026-12-23: a reviewer built this package from the text alone. After the corrections above, all 20
+*Prototype result, 2026-12-23 (not kept): a reviewer built this package from the text alone. After the corrections above, all its
 tests passed, a day took about 0.07 ms on the development machine, and 34 everyday trips gave no serious false alarm. Known small one: an
 evening show with no duration can be 10 minutes over its default length; a sourced visit length fixes it.*
 
@@ -1650,7 +2240,8 @@ evening show with no duration can be 10 minutes over its default length; a sourc
 2. `optimize(..., check: Callable[[dict], CheckResult] | None = None)`. With `None`, output is byte-identical to today.
 3. `merge_verdict(agent: dict | None, engine: CheckResult) -> dict`:
    - no engine findings → the agent's verdict unchanged, plus `unchecked` and `slack`;
-   - otherwise engine findings first, then the agent's, leaving out an agent finding with the same id, or in category
+   - otherwise engine findings first, then the agent's. An agent finding whose severity is higher than the
+     matching engine finding's is always kept, so no revision is lost. Otherwise leave out an agent finding with the same id, or in category
      `timing` on the same day that names the same stop;
    - `score = min(agent score, _derived_score(all findings))`; `overall` = the worse of the agent's and
      `_derived_overall(all findings)`, with green < amber < red.
@@ -1669,10 +2260,11 @@ each round:
     new_audit = merge_verdict(new_agent, safe_check(new_plan))
     keep only if is_better(new_audit, audit)
     fixed = resolved_highs(agent highs, new_agent, new_plan)
-            ∪ engine highs whose id is not among the new engine findings
+            ∪ engine highs whose stop (`params.stop`) no engine finding of the new audit names, under any code
 ```
 
-   `safe_check` catches everything and returns an empty result.
+   `safe_check` catches everything and returns an empty result with `ran = False`. `CheckResult` gains
+   `ran: bool`, so that "the engine found nothing" is never confused with "the engine did not run".
 5. `finalize` keeps the new fields. An engine-only verdict has `summary: "Checked by rules only."` and
    `summary_code: "rules_only"`.
 6. `/stress-test` uses the same `safe_check` and `merge_verdict`, so Re-check agrees with search.
@@ -1681,7 +2273,8 @@ each round:
 **Tests.** Every existing test passes untouched with the switch off. New: agent times out and the engine finds one
 high → verdict with that finding, no error; engine raises → today's output; engine-fixed finding appears in
 `mitigated`; a stop that moves but still fails is *not* in `mitigated`; agent score 95 with one engine high → 80 and
-not green; duplicate is shown once; **exhaustive loop test**: every combination of {agent ok, fails} × {engine
+not green; duplicate is shown once; `closes_too_early` becomes `day_too_full` for the same stop → not in
+`mitigated`; **exhaustive loop test**: every combination of {agent ok, fails} × {engine
 finds 0, 1, 2 highs, raises} × {revision better, equal, worse, invalid} over two rounds satisfies: at most two
 revisions, the kept plan is never worse, every remaining high is `unresolved`.
 
@@ -1690,17 +2283,397 @@ revisions, the kept plan is never worse, every remaining high is `unresolved`.
 **Files.** `frontend/src/components/results/TripOptimization.jsx` and `results.json` in seven languages; the
 Android stress-test model (`Itinerary.kt`), its results card and strings.
 
-**Build.** For `origin: engine`, translate `code` with `params`; for an unknown code use the English text. Show
-`certainty` in words, never by colour alone. Below the findings, one quiet line: "Not checked: opening hours (3
+**Build.** For `origin: engine`, translate `code` with `params`; for an unknown code use the English text.
+Translate `summary_code` and the `unchecked` reason codes too, in seven languages, on web and Android. Show
+`certainty` in words inside the finding's sentence, never as a chip and never by colour alone. Below the findings, one quiet line: "Not checked: opening hours (3
 stops)". Show spare time only for the tightest stop of a day, and only under 45 minutes. Re-plan buttons work as for
-other findings. **Tests:** each code in two languages, unknown code, a payload without the new fields.
+other findings. The itinerary's own "Tight schedule" note uses the same shared time rules (package 1-2), so it
+cannot contradict a finding. A client older than this step shows engine findings by their English `title` and
+`detail`. **Tests:** each code in two languages, unknown code, a payload without the new fields.
 
 **Step 1 is done when** the tests pass; the planted-error set of section 15 meets both limits there; on the six saved searches every engine finding has been read by a person and
 fewer than 1 in 10 is wrong by the bound in section 15 (at least 29 findings, so add saved searches
 until there are enough); added time per search is measured on the production machine and under 20 ms; then the
 switch is turned on.
 
-### 19.5 Step 0b: sourced facts
+### 19.5 Step 1b: the money and carbon ledgers
+
+One switch for the whole step: `trip_ledgers_enabled: bool = False` (`TRIP_LEDGERS_ENABLED`), reported as
+`features.trip_ledgers` (update the exact dictionary in `test_client_config.py`). With it off, every output is
+identical to step 1's. With it on and `TRIP_CHECKER_ENABLED` off, packages 1b-1 to 1b-3 work and package 1b-4
+does nothing.
+
+#### 1b-1. Guarded quantities
+
+**Files.** Create `backend/app/services/quantity.py` and `backend/tests/test_quantity.py`.
+
+**Interface** (F19). Amounts are integers: cents, or tenths of a kilogram.
+
+```python
+BASES = ("agent", "estimate", "factor", "published", "observed")          # weakest first
+UNITS = ("USD/trip", "USD/person", "USD/room-night", "USD/room-stay", "kg/trip")
+
+class UnitError(ValueError): ...
+
+@dataclass(frozen=True)
+class Quantity:
+    lo: int
+    hi: int
+    unit: str
+    basis: str
+
+def exact(value: int, unit: str, basis: str) -> Quantity                 # lo == hi
+def weaker(a: str, b: str) -> str
+def add(a: Quantity, b: Quantity) -> Quantity                            # UnitError when units differ
+def per_trip(q: Quantity, *, travellers: int = 1, nights: int = 1, rooms: int = 1,
+             assumed: bool = False) -> Quantity
+def total(lines: list[Quantity | None]) -> tuple[Quantity | None, int]   # sum of the known; how many unknown
+def sure_low(lines: list[Quantity | None]) -> int                        # sum of lo over "observed" lines
+def compare(q: Quantity | None, unknown: int, limit: int, sure_lo: int = 0) -> str
+```
+
+- The constructor raises `UnitError` for a unit outside `UNITS`, and `ValueError` for a basis outside `BASES`,
+  a value that is not an `int` (a `bool` is not accepted), a negative value, or `lo > hi`.
+- `per_trip` accepts `USD/person` (× travellers), `USD/room-night` (× nights × rooms), `USD/room-stay`
+  (× rooms) and `USD/trip` (unchanged). Any other unit raises `UnitError`. Every count is checked for every
+  unit: one that is not an `int` of 1 or more (a `bool` is not accepted) raises `ValueError`. With
+  `assumed=True` the result's basis is at most `estimate`, except for `USD/trip`, where nothing is multiplied.
+- `sure_low` and `total` raise `UnitError` when the known lines differ in unit.
+- `compare` requires `limit`, `unknown` and `sure_lo` to be `int`s of 0 or more, else `ValueError`; keeping
+  `sure_lo ≤ q.lo` is the caller's duty. It returns the first match:
+  `sure_lo > limit` → `"over"`; `q` exists and `q.lo > limit` → `"may_be_over"`; `unknown > 0` or `q is None`
+  → `"cannot_tell"`; `q.hi <= limit` → `"within"`; else `"depends"`.
+
+**Tests.**
+
+| Test | Expect |
+|---|---|
+| `test_units_never_mix` | `USD/person` + `USD/trip` raises `UnitError` |
+| `test_weaker_basis_wins` | `observed` + `agent` → `agent` |
+| `test_per_trip` | $140 per room-night, 6 nights, 2 rooms → $1,680 per trip |
+| `test_assumed_count_lowers_basis` | an `observed` nightly rate × assumed rooms → `estimate` |
+| `test_unknown_is_not_zero` | `[q, None]` → `(q, 1)`; `compare` gives `cannot_tell` when `q.hi` is under the limit |
+| `test_over_needs_observed` | observed lines alone above the limit → `over`; the same amounts as `agent` → `may_be_over` |
+| `test_may_be_over_beats_unknown` | low end above the limit with one unknown line → `may_be_over`, not `cannot_tell` |
+| `test_depends` | `lo ≤ limit < hi` → `depends` |
+| `test_bad_values` | a float, a bool, a negative, `lo > hi`, an unknown unit or basis each raise |
+| `test_sound_on_random_totals` | 5,000 random sets, seed 7, with a true value drawn inside each range and a hidden true value of 0 or more for each unknown line: `over` and `may_be_over` only when the low end is above the limit; `over` and `within` never contradicted by the true total |
+
+#### 1b-2. The money ledger
+
+**Files.** Create `backend/app/services/trip_cost.py`, `backend/tests/test_trip_cost.py` and
+`backend/tests/fixtures/trip_cost/cases.json`.
+
+**Before building.** Read one live flight result for two travellers and confirm that its `price_usd` is the
+total for both. The code says so (`serp_flights.py` asks for `adults = num_travelers` and stores the price
+unchanged; `fare_watch.py`: "prices are totals for all travellers"), and the rules below depend on it.
+
+**Interface.** `compute(req: dict) -> dict`, pure. It never raises on bad data.
+
+```jsonc
+// My Plan mode                                         // search mode
+{"search": {"departure_date": "2027-04-01",             {"search": { … },
+            "return_date": "2027-04-07",                 "results": {
+            "num_travelers": 2, "budget_usd": 3000,        "flights":   {"results": [ … ]}  or  {"legs": [{"results": [ … ]}]},
+            "destinations": null},                         "hotels":    {"results": [ … ]},
+ "selections": {"flight": { … }, "flights": [ … ],         "itinerary": {"days": [{"slots": [{"estimated_cost_usd": 30}]}]}},
+                "hotel": { … }, "activities": [ … ],     "rooms": null, "budget_covers": "party"}
+                "sim": { … }},
+ "rooms": null, "budget_covers": "party"}
+```
+
+Exactly one of `selections` and `results` must be an object; with both or neither the answer has `total: null`
+and empty lists. Two more optional inputs: `fares_fresh: bool` (default false; the search sets it true, My Plan
+only when the fare was read less than 24 hours ago) and `children: int`, `infants: int` inside `search`.
+Dollars become cents by rounding half up. Dates are `YYYY-MM-DD`.
+
+**What counts as a price.** An activity price is *known* when it is a finite number from 0 to 1,000,000,000 (0
+is free). A flight, hotel or SIM price is known only when it is above 0: the live search stores 0 when it has
+no price. Text (also a number written as text), a `bool`, a negative number or anything larger is unknown, with
+reason `no_price`. An itinerary slot's cost follows the activity rule.
+
+**Travellers and nights.** `n` is `num_travelers` when it is an `int` of 1 or more, else 1 with the assumption
+`travellers_default`. Nights are the
+whole days from `departure_date` to `return_date`, at least 1; for a one-way trip `return_date` is the trip's
+end. Missing dates, or a return before the departure, mean "no dates".
+
+**Lines.**
+
+| Line | Amount | Basis |
+|---|---|---|
+| Flight: `selections.flight` and each of `selections.flights`; both are counted, as the carbon calculator does | `live_fare is True`: `price_usd` as read, `USD/trip`. Otherwise `price_usd` × `n` | A live fare is `observed` when `fares_fresh` is true and the party has no children or infants; otherwise `published` (with the assumption `live_fare_all_adults` when that is the reason: the live search prices everyone as an adult). Not live: `agent` |
+| Hotel: `selections.hotel` | The nightly rate × nights × rooms when the rate is known and there are dates. Otherwise `total_price_usd` (`USD/room-stay`) × rooms when it is known. Otherwise unknown: `no_dates` if a nightly rate exists, else `no_price` | `agent` |
+| Activity: each of `selections.activities` | `price_usd` × `n`; 0 is free | `agent` |
+| SIM: `selections.sim` (an object) | `price_usd`, once | `agent` |
+| Search mode, flights | Per leg, from the cheapest to the dearest known fare, each read as above. A leg with no fares adds nothing; a leg with fares but none known is unknown (`no_price`) | the weakest basis among all the leg's known fares; `agent` if any fare of the leg has no known price |
+| Search mode, hotels | From the cheapest to the dearest hotel that can be priced, as above. A list with hotels but none priceable is unknown | `agent` |
+| Search mode, itinerary | Σ of every slot's `estimated_cost_usd` × `n`, **recomputed from the slots** | `agent` |
+
+- **Rooms** are `req["rooms"]` when it is an `int` of 1 or more, else one per two travellers, rounded up, with
+  the assumption `rooms_default` (the carbon calculator's code and wording). Which default is right is open
+  decision 3.
+- **Multi-city** (`destinations` has two or more entries): when a hotel is selected (My Plan) or the hotel
+  list is not empty (search), the hotel line is unknown, with reason `multi_city`, until hotels can be picked
+  per city.
+- The clients' default of seven nights is not used.
+- **`sure_lo`** is `sure_low(lines)`: the sum of `lo` over the lines whose basis is `observed`. By the basis
+  rule above, a search-mode leg counts only when every one of its fares is a fresh live fare with a known
+  price; then its cheapest fare is a true lower bound. A leg with a fare that has no known price also adds one
+  `unknown` entry (`unpriced_option`).
+- An itinerary slot without a cost is skipped and counted in the line's `params.unpriced_slots`. It adds no
+  `unknown` entry, or almost every plan would be "cannot tell"; the wording then says "N stops have no cost".
+  An itinerary with no priced slot gives no line. Day sums are compared per person.
+- **Recomputed sums.** When `total_price_usd` differs from nightly × nights by more than $1, add the note
+  `sum_mismatch` with `what: "hotel_total"`; when a day's `daily_estimated_cost_usd` or the itinerary's
+  `total_estimated_cost_usd` differs from the sum of its slots by more than $1, with `what: "itinerary_day"`
+  (and `day_number`) or `"itinerary_total"`. Use the recomputed figure. The $1 is a rounding allowance.
+- `not_included` is `["meals", "local_transport"]` in My Plan mode and `["local_transport"]` in search mode,
+  where the note `activities_in_itinerary` says that the itinerary's estimate covers activities and meals.
+  Other selections have no rule yet. When any other key of `selections` holds a non-empty list whose items
+  carry a numeric `price_usd` or `estimated_cost_usd`, that key is added to `not_included`.
+- **Assumptions**: `budget_covers_default` when `budget_covers` was not sent or is null; `rooms_default` when a
+  hotel line used it; `travellers_default`; `live_fare_all_adults`; and `children_full_price` when `children`
+  or `infants` is 1 or more and an AI-written price was multiplied by `n`.
+
+**Answer.** Amounts are in dollars, converted from cents.
+
+```jsonc
+{
+  "total":  {"lo": 2790.0, "hi": 2790.0, "unit": "USD/trip", "basis": "agent"},   // null when nothing is known
+  "sure_lo": 1640.0,
+  "lines":  [{"kind": "flight", "label": "Flight JFK–HND", "lo": 1640.0, "hi": 1640.0, "basis": "observed",
+              "params": {"party_total": 1640.0, "travellers": 2}}],
+  "unknown": [{"kind": "activity", "label": "Tea ceremony", "reason": "no_price"}],
+  "notes":   [{"code": "sum_mismatch", "params": {"what": "hotel_total", "stated": 900.0, "recomputed": 840.0}}],
+  "assumptions": [{"code": "rooms_default", "text": "1 room(s): one per two travellers.", "params": {"rooms": 1}}],
+  "not_included": ["meals", "local_transport"],
+  "budget": {"limit": 3000.0, "covers": "party", "verdict": "cannot_tell", "by_estimates": true}   // null without a budget
+}
+```
+
+- `budget` is null when `budget_usd` is not a number above 0. With `budget_covers: "person"` the limit is
+  `budget_usd × n`; any other value means `"party"`.
+- `by_estimates` is true when the total's basis is weaker than `published` and the verdict is not `over`.
+- A flight's label is "Flight " plus `outbound.origin`, an en dash and `outbound.destination` when both are
+  text, else "Flight". Other labels are the item's `name`, else "Hotel", "Activity" or "SIM". `params` hold the figures the amount was made from: `per_person` or
+  `party_total` and `travellers`; `nightly`, `nights`, `rooms`; `each` and `travellers`. Labels are English
+  fallbacks; clients translate from `kind`, `code` and `params`.
+
+**Tests.** The worked example of section 14: total 2,790, `sure_lo` 1,640, one unknown → `cannot_tell`, by
+estimates; the same plan without the unpriced activity → `within`, by estimates. A live fare of $3,200 (the
+party's total) against $3,000 → `over`; the same fare not live, $1,600 per person → `may_be_over`. A live fare
+with `price_usd: 0` → unknown. One-way trip → nights from `return_date`. Multi-city with one fare per leg →
+both fares counted, hotel unknown (`multi_city`). A hotel with only `total_price_usd` and no dates → known. No
+dates and a nightly rate → unknown. An activity priced 0 is free and known. Text where a number should be →
+unknown, no exception. Search mode gives a range and `depends`; a leg with one live and one AI fare adds
+nothing to `sure_lo`. The three `sum_mismatch` cases. An empty plan → `total: null`, `cannot_tell`. Both
+`flight` and `flights` present → both counted. A live fare with `fares_fresh` false, or with one child in
+the party → `published`, and never `over`.
+
+#### 1b-3. The carbon target check
+
+**Files.** `backend/app/services/carbon.py`, `backend/app/api/routes/carbon.py`; `backend/tests/test_carbon.py`;
+`docs/Carbon-Footprint.md`.
+
+**Build.**
+
+1. `CarbonTripRequest` gains `targets: dict[str, float] | None` (keys `flights`, `stays`, `transport`,
+   `activities`, `food`, the keys of `carbon_targets`; unknown keys and negative values are dropped) and
+   `previous_total_kg: float | None`.
+2. `compute(req, live=None, *, check_targets=False)`. The route passes
+   `check_targets=settings.trip_ledgers_enabled`, so `compute` stays pure and reads no settings.
+3. `smallest_levers(hint: dict, need_kg: float) -> list[dict] | None` (F20), pure. Work in tenths of a kilogram
+   (`round(x × 10)`). It reads the first five categories of `targets_hint` (the calculator has exactly five)
+   and, in each, the four levers with the largest `saving_kg`; levers that save nothing are ignored. The
+   options of a category are, in this order: no change; each lever on its own, largest saving first (one
+   change each); and the floor. The floor saves `current_kg − floor_kg`. It is offered only when that exceeds
+   the best single lever by more than 0.1 kg, and only for these categories, counted as the levers that
+   make it:
+
+   | Category `key` | Levers that make the floor |
+   |---|---|
+   | `flights` | every flight lever present |
+   | `ground` | `walk_cycle` and `intercity_rail`, when present |
+   | `stays` | every stay lever present |
+   | `food`, `activities` | no floor option: the best single lever is the floor |
+
+   Try every combination. Keep those whose savings reach the need. Return the one with the fewest changes,
+   then the smallest total saving, then the smallest list of category positions, then of option positions.
+   The need is the verdict's `over_kg`; it counts as zero when `round(need × 10) < 1`. Return `[]` for a zero
+   need and `None` when no combination is enough. "Present" in the table means among the levers read; a floor
+   with no such lever is not offered. Each entry is
+   `{"category": <the category's key>, "code", "label", "saving_kg", "params"}`. A floor entry has
+   `"code": "all"`, `"label"`: its levers' labels joined by " + ", `"params": {}`, and
+   `"levers": [{"code", "params"}]`.
+4. When `check_targets` is true and `target_kg`, `targets` or `previous_total_kg` was sent, the answer gains
+   `target_check`. It reads `total_kg`, `categories[]` (`key`, `kg`, `included`) and `lines[]` (`category`,
+   `method`) of the answer, and `targets_hint`.
+
+```jsonc
+"target_check": {
+  "total":      {"target_kg": 420.0, "actual_kg": 476.4, "over_kg": 56.4, "state": "missed", "met": false},   // null without target_kg
+  "categories": [{"key": "food", "target_key": "food", "target_kg": 60.0, "actual_kg": 101.2, "over_kg": 41.2,
+                  "state": "missed", "met": false}],          // in the calculator's order
+  "not_higher": true,                    // null without previous_total_kg; actual ≤ previous + 0.05
+  "weakest_method": "estimate",          // over the lines of the categories that have a target, or all lines
+                                         // for a total target: estimate < factor < measured_tim; null without lines
+  "flight_methods": ["factor"],          // the distinct methods of the flight lines, sorted by name; two = a mixed total
+  "left_out":   [],                      // the answer's assumption codes that are among LEFT_OUT_CODES
+  "floor_kg":   106.0,                   // targets_hint.floor_kg
+  "reachable":  true,
+  "levers":     [{"category": "food", "code": "diet", "label": "Eat vegan", "saving_kg": 61.1, "params": {"diet": "vegan"}}]
+}
+```
+
+   - `LEFT_OUT_CODES = ("flights_none", "stays_none", "flight_unknown_airport", "intercity_unknown",
+     "activities_unmodelled")`.
+   - `state` is `cannot_tell` when the answer has no lines, or, for a category, when its `included` is false;
+     else `met` or `missed`. `met` is the boolean `state == "met"`. `over_kg` is 0.0 unless missed.
+   - A category is met when `actual_kg ≤ target_kg + 0.05`. The total is met when
+     `actual_kg ≤ target_kg + 0.5`: the clients send the total as a whole number of kilograms.
+   - `levers` answers the total target when it is missed. When the total is met or absent and a category is
+     missed, `levers` holds, for each missed category, its own smallest sufficient option. When nothing is
+     missed, `levers` is `[]`.
+   - `reachable` is false, and `levers` is null, when the total or any missed category has no sufficient option.
+   - Without any of the three inputs, or with `check_targets` false, the answer is byte-identical to today's,
+     so the golden tests stay untouched.
+
+**Tests.** Hand-worked cases first: one lever is preferred to two; the gentlest sufficient diet is chosen;
+flights with levers 10, 9 and 9 and a floor saving of 25, plus two other categories with one lever of 8 each,
+need 27 → the flights floor plus the earlier lever of 8; a food category whose floor differs from its best diet
+by rounding only → no floor option; a target under the floor → `reachable: false`, `levers: null`; a target
+already met → `levers: []`. Then `smallest_levers` against a separately written try-everything reference on
+2,000 random hints (seed 3). A category whose target is met while the total is not; a reachable total with an
+unreachable category → `reachable: false`; `state` in all three values; `not_higher` true, false and null;
+unknown target keys ignored; no inputs → no `target_check` key; `check_targets` false → no key.
+
+#### 1b-4. Join: the budget finding, the record of leads, the score
+
+**Files.** `backend/app/services/itinerary_optimization.py`, `agents/orchestrator.py`,
+`api/routes/stress_test.py`, `schemas/request.py`, `core/config.py`, `api/routes/client_config.py`; their
+tests; `docs/Configuration.md`.
+
+**Build.** All of this happens only when both switches are on. It lowers no severity, drops no finding and
+changes no finding's power to start a revision (open decisions 10 and 11). Which revision is kept can change
+only through the score: part 4, and an `over_budget` finding that appears in a new audit.
+
+1. **Plumbing.** `optimize` gains `request=None` and passes it on. `/stress-test` returns the agent's verdict
+   without calling `finalize`, so the rules below live in `merge_verdict` (score, leads) and in one new
+   function, `requested_states(request, audit, engine, itinerary) -> list[dict]`, called from both `finalize`
+   and the route. `StressTestRequest` gains optional `hotels: dict | None`; web `buildStressTestPayload` and
+   Android `StressRecheck.kt` send it. Without hotels a re-check returns no budget finding. `CheckResult` gains
+   `ledger_verdict: str | None = None` (None means not called, or failed). The orchestrator and the route build
+   `check` as a closure over the request and the results, since `safe_check(plan)` sees neither.
+2. **The budget finding** (after open decisions 3 and 6). `ledger_findings(request, results, itinerary) ->
+   tuple[list[dict], str | None]` in `trip_cost.py` runs `compute` in search mode with the request's budget and
+   `fares_fresh=True`, and returns the verdict with at most one finding:
+
+   | Verdict | Finding |
+   |---|---|
+   | `over` | `over_budget`, `medium`, `certainty: "clashes"` |
+   | `may_be_over` | `over_budget`, `medium`, `certainty: "may_clash"` |
+   | anything else | none |
+
+   `ledger_findings` is built with the rest and always returns the verdict, so that budget leads can be
+   recorded and measured; until open decisions 3 and 6 are settled it returns no finding. `id` is
+   `budget-over-budget-ledger`, `category` is `budget`, `origin` is `engine`. The same-id rule of package 1-4
+   applies to `timing` findings only. `params` are `total` (the low
+   end), `limit`, `over`, `basis` and `unknown`. English text: "The trip may cost / costs more than your budget";
+   "Even the cheapest options come to about {total}; your budget is {limit}." `safe_check` (package 1-4) calls
+   it inside its own `try`. The finding is added beside the agent's own budget findings; none of them is
+   dropped or changed.
+3. **The record of leads** (F8). `merge_verdict` first deletes `origin`, `engine_check`, `certainty`, `code`,
+   `params` and `facts_used` from every agent finding, so that an agent cannot pose as the engine. Then each
+   agent finding gets `origin: "agent"`, and, when its `category` is `timing` or `budget`, `engine_check`:
+
+   | Category | `confirmed` | `not_checked` | `not_found` |
+   |---|---|---|---|
+   | `timing` | the engine has a finding for the same `day_number` | `engine.ran` is false; or the finding has no integer `day_number`; or `unchecked` has an entry for that day or for the whole trip (`day_number: null`) | otherwise |
+   | `budget` | the ledger's verdict is `over` or `may_be_over` | the ledger was not called or failed, or its verdict is `cannot_tell` or `depends` | the verdict is `within` |
+
+   The first matching column wins, read left to right: `confirmed`, then `not_checked`, then `not_found`.
+   `carbon` leads get no `engine_check` in this step. Until step 0b, `no_opening_hours` is reported for the
+   whole trip, so a timing lead is `confirmed` when the engine has a finding on its day and `not_checked`
+   otherwise; none is `not_found`.
+4. **The score** (after open decision 7). In `merge_verdict`, so that every audit in the loop carries it:
+   `score = _derived_score(findings)` and `overall = _derived_overall(findings)`, in place of the agent's own.
+   Both functions exist today and expect normalised findings: the score is 100 minus 20 for each high, 8 for
+   each medium and 3 for each low finding, not below 0; the colour is red with two or more highs, amber with
+   one high or two or more mediums, else green. `is_better` is unchanged and then compares derived scores.
+   This replaces the `min(…)` rule of package 1-4. The route's score also feeds stored trip-prep progress and
+   one game award; say so in the pull request.
+5. **Requested fixes.** The request's `TripOptimization` item gains two optional fields, `origin` and `stop`,
+   which the clients copy from the finding (`origin`, `params.stop`). They are hints: a false one can only make
+   a state read `honoured` for the traveller who sent it. `requested` has one entry, `{"id", "state"}`, for
+   each item returned by `selected_optimizations(request)`. That function is not changed, so prompts stay
+   byte-identical; `requested_states` reads `origin` and `stop` from `request.optimizations`, matched by id. Two stop names are the same when they are equal
+   after trimming and lower-casing. The first matching row wins:
+
+   | State | When |
+   |---|---|
+   | `not_honoured` | a finding with that id is present in the new audit |
+   | `unknown` | the item's `origin` is not `engine` or it has no `stop`; or `engine.ran` is false |
+   | `not_honoured` | some engine finding's `params.stop` is the same stop |
+   | `removed` | no slot of the new itinerary has that stop as its `activity` |
+   | `unknown` | `unchecked` has an entry with the `day_number` of the stop's day (whole-trip entries do not count here) |
+   | `honoured` | otherwise |
+
+**Tests.** Over budget by live fares → one `medium` engine finding beside the agent's, and the agent's `high`
+budget finding still `high`. An agent finding that carries `origin: "engine"` loses it. `engine_check` in
+every cell of the table; with the engine failed → `not_checked`. The score is the same for the same findings
+whatever the agent sent, in every round of the loop. `requested` shows each row of its table, including a stop
+that moved and still fails under another code → `not_honoured`, and the engine failed → `unknown`. A re-check
+without hotels → no budget finding. Each switch off → byte-identical output. The exhaustive loop test of
+package 1-4 still passes.
+
+#### 1b-5. Show it on web and Android
+
+**Files.** Web: `utils/carbon.js`, `components/CarbonFootprint.jsx`, `components/CarbonPlanner.jsx`,
+`utils/carbonPlanner.js`, `pages/ResultsPage.jsx` (keep the last `total_kg` and diet across `runReplan`),
+`components/results/TripOptimization.jsx` (`optimizationsPatch` copies `origin` and `params.stop`),
+`utils/replan.js` (`cleanOptimizations` keeps them), `utils/stressTestPayload.js`, `utils/planHelpers.js`,
+`components/CostBreakdown.jsx`, seven languages. Android: `CarbonRequests.kt`, `Carbon.kt`, `CarbonTargets.kt`,
+`CarbonPlanner.kt`, `CarbonPlannerCard.kt`, `CarbonFootprintCard.kt`, `Itinerary.kt`
+(`StressTestData.requested`), `ReplanPatch.kt`, `StressRecheck.kt`, `HealthCheckParts.kt` (the icon table),
+`TripOptimization.kt`, `PlanCost.kt` and the My Plan cost view, strings. `docs/Feature-Parity.md` shows "?" for
+Android on the Budget planner, best-value package and cost breakdown although the code exists; correct those
+rows too.
+
+**Build.**
+
+1. **Carbon planner.** After a re-plan, every carbon request sends `target_kg` (the request's
+   `carbon_target_kg`), `targets` (its `carbon_targets`), and `previous_total_kg` when the diet is unchanged.
+   No client sends `target_kg` today; sending it also returns `suggested_appetite`, which is ignored here.
+   Show the result in one sentence under the sliders: "Target met, by estimates", or "11 kg over your target",
+   then the levers by name. Lever names are English `label`s from the backend today, so this package adds one
+   string per lever code (`economy_cabin`, `nonstop`, `rail`, `share_rooms`, `public_transport`, `walk_cycle`,
+   `intercity_rail`, `diet` with the diet's name, `skip_motorised`, `all`) in seven languages on web and
+   Android. When `reachable` is false: "This target cannot be reached with the options we can measure." When
+   `left_out` is not empty: "Some parts of the trip are not counted." When `flight_methods` has two entries:
+   "The flights are measured in two different ways."
+2. **Trip Optimization.** Show `requested` as sentences: "1 of 3 fixes confirmed. Still open: … Could not be
+   checked: … No longer in the plan: …". Add the missing `carbon` category to the existing category icons on
+   web and Android; an icon names a category and vouches for nothing. `engine_check` is not shown (open
+   decision 10).
+3. **Plan cost** (after open decisions 3 and 6). Bring `computePlanCostBreakdown` and Android's `PlanCost.kt`
+   into line with package 1b-2, tested against a copy of `trip_cost/cases.json`, as the day-time fixture is
+   shared in package 1-2. Show "by estimates" and "2 items have no price" beside the total, and one sentence
+   beside the trip price watch's total saying how that total is worked out. This reverses the clients'
+   present order (they use `total_price_usd` first), multiplies AI-written fares and activities by the
+   travellers, and drops the seven-night default, so every My Plan total and budget status changes. The
+   existing `planHelpers` and `PlanCost` tests must be rewritten and listed in the pull request. Keep the old
+   arithmetic while `features.trip_ledgers` is off.
+
+**Tests.** Each `target_check` state in two languages; a carbon answer without `target_check`; `requested`
+empty and with every state; an older client with the new fields; the shared cost cases on all three platforms.
+
+**Step 1b is done when** the tests pass; the planted errors of section 15 meet both limits; on the recorded
+searches every `over_budget` finding has been read by a person; a re-plan from the Carbon planner shows whether
+it met its target on web and Android; the share of `not_found` budget leads in which the agent was right has
+been measured and written into this page (no timing lead can be `not_found` until step 0b); and the added time
+per search is measured on the production machine and under 5 ms.
+
+### 19.6 Step 0b: sourced facts
 
 **0b-1. Choose the source (do this first; no product code).** Take 100 venues from the six saved searches. For each
 candidate source record: found (matched by F12), has position, has hours, hours correct against the venue's own
@@ -1732,14 +2705,15 @@ CREATE TABLE IF NOT EXISTS venue_facts (
 - Expiry: hours 30 days, positions 365, closures 7. Expired means `unknown`, not "probably still true".
 - `services/place_match.py`: `match(item, candidates) -> str | None` (F12) returns the `place_id` and sets it on the
   slot, so the engine can find its facts. Step 2 reuses it.
-- Two sources differ → both are kept; the check returns `unknown`, the label is **Sources disagree**.
+- Two sources differ → both are kept and the check returns `unknown`. Nothing new is shown for it: opening
+  hours carry no badge.
 - Fetch after a search, in the background, within a daily limit. A search only reads.
 - Switch `VENUE_FACTS_ENABLED`, off by default. Add the table to the documented list and to the backup rules.
 
 **Tests.** Round trip, expiry, rejected malformed hours, disagreement, past-midnight hours, attribution present, no
 network call during a search.
 
-### 19.6 Steps 2–6: interfaces
+### 19.7 Steps 2–6: interfaces
 
 Names and shapes to build toward. Write a full plan, in the style of 19.4, before each.
 
@@ -1748,19 +2722,21 @@ Names and shapes to build toward. Write a full plan, in the style of 19.4, befor
 | 2 | `services/trip_graph.py` | `build(request, results, itinerary, facts) -> TripGraph` with `nodes: dict[id, Node]`, `edges: list[Edge(src, kind, dst, fact)]`; read-only | same input → same graph; nothing without a source tag |
 | 2 | `services/place_check.py` | `check_places(graph) -> CheckResult`, code `wrong_city`, params `stop, city, km`; needs a sourced position; 100 km; day trips use their own destination | Kyoto temple in Tokyo → 360 km; Nikko day trip quiet; no position → unchecked |
 | 2 | `services/witnesses.py` | `witnesses(sources: list[Source]) -> list[list[Source]]` (F13) | syndicated text counts once |
-| 3 | `services/trip_rules.py` | `check_rules(graph) -> CheckResult`; codes `outside_dates, room_before_checkin, too_young, over_budget, visa_too_late, missing_must_include, bad_order` | one passing, one failing and one unknown case per code |
+| 2 | `services/trip_graph.py` | `shape_errors(graph) -> list[dict]` (section 3.3), run before any check | a price without a unit, an emission without a method and a total that differs from its parts are each reported |
+| 3 | `services/trip_rules.py` | `check_rules(graph) -> CheckResult`; codes `outside_dates, room_before_checkin, too_young, over_share, visa_too_late, missing_must_include, bad_order` (`over_budget` is built in step 1b) | one passing, one failing and one unknown case per code |
 | 3 | `services/choices.py` | `minimal_conflict(rules, holds) -> list`, `corrections(rules, holds, limit=3) -> list[list]` (F7) | compared with brute force on up to 10 rules; laws never offered |
-| 4 | `services/route_solver.py` | `solve(stops, days, travel, seed, rounds=200) -> Plan` (F17) | every plan passes the step 1 engine; same seed → same plan; must-includes kept |
-| 5 | `services/check_order.py` | `next_check(claims, seconds_left) -> Claim or None` (F16) | visa before café; never over budget |
+| 4 | `services/route_solver.py` | `solve(stops, days, travel, seed, rounds=200, limits=None) -> Plan` (F17); `best_day(stops, travel, start, end) -> Plan` for up to 12 stops; `trade_offs(plans) -> list[Plan]` | every plan passes the step 1 engine; same seed → same plan; must-includes kept; `best_day` equals trying every order on days of up to six stops; no returned plan is dominated |
+| 5 | `services/check_order.py` | `next_check(claims, seconds_left) -> Claim or None` (F16) | visa before café; never more seconds than are left |
 | 5 | `services/answer_spread.py` | `entropy(groups: list[int]) -> float` (F14) | `[3,1,1]` → 0.950; `[5]` → 0 |
 | 6a | `db/outcomes_db.py` | item id, label shown, scores used, outcome, how known (`volunteered` or `sampled`), consent; deleted with the account | deletion; export |
 | 6b | `services/calibration.py` | `fit_isotonic(scores, outcomes)`, `risk_bar(losses, alpha) -> float or None` (F15) | 18 perfect cases at 5 % → `None`; 19 → a bar |
 
-**Three special cases.** `visa_too_late` must not use `trip_prep.visa_lead_days` when the processing time is
+**Two special cases.** `visa_too_late` must not use `trip_prep.visa_lead_days` when the processing time is
 unknown, because that function then returns a default: report `unknown`. It goes to the traveller and never triggers
-a revision. `over_budget` needs the number of rooms (open decision 3).
+a revision. `over_share` (a Budget planner share is exceeded) needs the shares to be sent with the request (open
+decision 8).
 
-### 19.7 Commands and definition of done
+### 19.8 Commands and definition of done
 
 ```bash
 # from the travel-planner folder
@@ -1781,9 +2757,9 @@ A package is done when:
 - [ ] `docs/Feature-Parity.md`, `docs/Verification-Badges.md`, `docs/Configuration.md` and this page are updated;
 - [ ] a reviewer who has not seen the work has tried to break it.
 
-**Turning it off.** Steps 1 and later: set the switch to `false`. Step 0a has no switch: revert the pull request.
+**Turning it off.** Steps 1, 1b and later: set the step's switch to `false`. Step 0a has no switch: revert the pull request.
 
-### 19.8 Inputs most likely to cause trouble
+### 19.9 Inputs most likely to cause trouble
 
 | Input | Expected behaviour | Package |
 |---|---|---|
@@ -1791,56 +2767,101 @@ A package is done when:
 | Itinerary written in Hindi or Chinese | `kind` drives the logic, never the text; ids use a CRC-32 when a name has no Latin letters | 1-3 |
 | Traveller moved or renamed stops, then pressed Re-check | The edited plan is checked, not the original | 1-4 |
 | Template itinerary after a timeout (no `kind`, no positions) | No high findings | 1-3 |
-| Older Android app with the new backend | Shows its old words, no number, no crash | 0a-5 |
+| Older Android app with the new backend | Shows its old words, no number, no crash | 0a |
+| A price written as text ("about $40"), or negative | The line is unknown; nothing is counted as 0 | 1b-2 |
+| A free activity (`price_usd: 0`) | Known and free; it is not "missing" | 1b-2 |
+| Children and infants in the party | AI-written fares and tickets are counted at the full price for everyone, and the assumption `children_full_price` says so; a live fare is already the party's total | 1b-2 |
+| A budget of 0 or none | No budget verdict | 1b-2 |
+| A carbon target below the floor | `reachable: false`; no levers are suggested | 1b-3 |
+| A diet changed between the old and the new carbon request | `not_higher` compares like with like only when the diet is the same; otherwise the client sends no `previous_total_kg` | 1b-5 |
+| A re-plan that returns the same plan | `not_higher` is true, the target is "not met", and the traveller is told so | 1b-3 |
+| A live fare stored as 0 | Unknown, not free | 1b-2 |
+| A multi-city trip with one picked hotel | The hotel line is unknown (`multi_city`); it is not multiplied by the whole trip's nights | 1b-2 |
+| An agent finding that claims `origin: "engine"` | The claim is deleted before merging | 1b-4 |
+| The engine fails during a re-plan | Every `requested` state is `unknown`; nothing reads as honoured | 1b-4 |
+| A client older than step 1 with the checker on | Shows engine findings by their English `title` and `detail`; ignores `certainty`, `unchecked`, `slack`, `requested` | 1-5, 1b-5 |
 
 ## 20. Glossary
 
-- **Basis** — an extra field that says what a label rests on: a named source, a reference table or an estimate.
-- **Certificate** — a small piece of evidence that lets anyone re-check a verdict (F1).
-- **Exchangeable** — drawn in the same way, so that order does not matter (F15).
-- **Forward pass** — one walk through a day, working out the earliest time for each stop (F2).
-- **Hitting set** — a set that takes at least one member from every conflict (F7).
-- **MaxSAT, MaxSMT** — breaking the cheapest set of wishes while keeping every law (F6, F9).
-- **Metamorphic, property-based testing** — testing general laws on many generated inputs (F18).
-- **Model checking** — exploring every state of a system to prove a rule (F5, F18).
 - **Adaptive greedy selection** — repeatedly making the most useful next check.
 - **Aho-Corasick, interval tree, MinHash, locality-sensitive hashing, compressed sparse row, Merkle-DAG** —
   ways to store or search large data quickly (section 12). O(…) says how the work grows with size.
 - **Automaton** — a simple machine that reads a sequence step by step and accepts or rejects it.
+- **Basis** — what a label or a number rests on. For labels: a named source or a reference table. For numbers:
+  agent-written, estimate, factor, published or observed (F19).
 - **Belief propagation** — passing doubt or support between linked items.
 - **Bellman-Ford, Floyd-Warshall** — classic methods that test and tighten a network of time rules.
+- **Bitemporal** — keeping two dates for a fact: when it is true, and when we read it (3.2).
+- **Certainty** — on a finding: "clashes" when sourced facts prove it, "may clash" when an estimate is involved.
+- **Certificate** — a small piece of evidence that lets anyone re-check a verdict (F1).
+- **CO₂e** — carbon dioxide equivalent: all greenhouse gases counted as the amount of CO₂ that would warm the
+  planet as much.
+- **Confidence sequence** — a running range for a rate that stays valid however often it is checked (F15).
 - **Conformal risk control** — setting a bar from known cases so errors stay under a limit on average.
+- **Contract** — a promise made by a re-plan, written as a test on the new plan (F21).
 - **Copy detection** — spotting sources that repeat each other.
 - **Counterexample-guided synthesis** — each new version must avoid the exact problem found in the last.
 - **Datalog** — a small language for if-then rules.
 - **Dempster-Shafer theory** — combining evidence while keeping "unknown" apart from "conflict".
+- **DESNZ** — the UK Department for Energy Security and Net Zero, which publishes the emission factors the
+  calculator uses.
+- **Dominated plan, Pareto set** — a plan that another matches or beats on every count and beats on at least
+  one; the plans left when those are removed (F20).
 - **Dynamic controllability** — whether a plan can still succeed by adjusting as delays happen.
+- **Engine** — the rule-based checks of steps 1 and 1b, as opposed to the reviewing agent.
+- **Exchangeable** — drawn in the same way, so that order does not matter (F15).
+- **Finding** — one problem a check or the reviewing agent reports, with a reason and a suggested fix.
 - **First-order rule** — a rule about all things of a kind, such as "every museum visit".
+- **Floor** — the lowest footprint a category can reach with the changes the calculator can measure.
+- **Forward pass** — one walk through a day, working out the earliest time for each stop (F2).
 - **Grounding** — matching an item to a real, known place.
-- **Iterated local search** — improving a plan by small changes and occasional shakes.
+- **Guarded quantity** — a number with a range, a unit and a basis, which cannot be added to a different unit
+  (F19).
+- **Guesser, Checker, Fixer** — the agents that write the plan; the rule-based system that tests it; whatever repairs it (section 2).
+- **Hitting set** — a set that takes at least one member from every conflict (F7).
 - **Isotonic regression** — adjusting scores so that higher ones really are right more often (step 6b).
+- **Iterated local search** — improving a plan by small changes and occasional shakes.
 - **Key fact** — the one fact a label speaks for (section 5).
+- **Knapsack problem** — choosing items of the highest total value within a limit (F20).
+- **Law, wish, hint** — a rule that can never be broken; a rule the traveller set and may release; a preference
+  that only changes a score (6.1).
+- **Lead** — a finding from the reviewing agent, before a rule-based check has looked at it (11.13).
+- **Ledger** — the running account of one of the three things a trip spends: time, money, carbon (3.1).
+- **Lever** — one change to a trip, with its measured effect in minutes, dollars and kilograms (11.11).
+- **LLM-Modulo** — a design in which a language model proposes and outside checkers accept or reject (section 2).
 - **Marginal probability** — the chance one item is right, given everything else.
 - **Markov chain** — a model of step-by-step chance.
 - **Markov Decision Process** — a framework for choosing actions under uncertainty.
 - **Markov Logic Network** — logical rules with strengths.
+- **MaxSAT, MaxSMT** — breaking the cheapest set of wishes while keeping every law (F6, F9).
+- **Metamorphic, property-based testing** — testing general laws on many generated inputs (F18).
 - **Minimal conflict, minimal correction** — a clash or a fix with nothing unnecessary in it.
+- **Model checking** — exploring every state of a system to prove a rule (F5, F18).
 - **Monte-Carlo Tree Search** — exploring many options by sampling the promising ones.
 - **Neuro-symbolic** — combining neural networks with logic.
 - **Orienteering problem** — choosing and ordering stops to gain the most in limited time.
 - **Personalized PageRank** — ranking things by how closely they link to a starting point.
+- **Planted error** — a mistake put into a test trip on purpose, to see whether a check finds it (section 15).
 - **Probabilistic graphical model, Markov random field** — a network of linked likelihoods.
+- **Probabilistic Soft Logic** — rules with strengths whose statements can be partly true (F9).
 - **Provenance** — the record of where a fact came from.
+- **Re-plan, revision** — a re-plan is a new search the traveller asks for; a revision is a rewrite the app
+  makes by itself during a search.
+- **Reviewing agent** — the stress-test agent behind the Trip Health Check, also called Trip Optimization.
 - **Semantic entropy** — how much repeated answers differ in meaning.
+- **Shape rule** — a test that every fact of a kind has the fields it must have (3.3).
+- **Shortfall** — how many minutes a stop misses a deadline by.
 - **Simple Temporal Network** — a set of "at least" and "at most" rules between times.
 - **Slack** — spare time before something breaks.
-- **Shortfall** — how much too late a stop would start.
 - **SMT solver (z3)** — a general tool for mixed logic and arithmetic.
 - **Temporal logic over finite traces** — "always", "never" and "eventually" rules about a sequence that
   ends.
+- **Travel Impact Model** — Google's published per-flight emission figures.
 - **Trip Knowledge Graph** — the trip as things joined by relationships.
+- **Trust** (of a finding) — the time engine's own scale for how sure a limit is; F19 maps it to the basis of numbers.
 - **Union-Find** — a quick way to merge groups.
 - **Whittle index** — a priority rule for things that change while nobody looks.
+- **Witness** — an independent source; copies of one source count as one witness (11.2).
 
 ## 21. References
 
@@ -1901,9 +2922,36 @@ A package is done when:
 55. Bresina, Jónsson, Morris & Rajan, *Activity Planning for the Mars Exploration Rovers*, ICAPS 2005 (section 7b)
 56. Bellman, *On a Routing Problem*, Quarterly of Applied Mathematics 16, 1958 (F2)
 57. Floyd, *Algorithm 97: Shortest Path*, Communications of the ACM 5(6), 1962 (F2)
+58. Kambhampati, Valmeekam, Guan, Verma, Stechly, Bhambri, Saldyt & Murthy, *Position: LLMs Can't Plan, But Can Help Planning in LLM-Modulo Frameworks*, ICML 2024 (PMLR 235)
+59. Xie, Zhang, Chen, Zhu, Lou, Tian, Xiao & Su, *TravelPlanner: A Benchmark for Real-World Planning with Language Agents*, ICML 2024
+60. Shao, Zhang, Yang, Chen and others, *ChinaTravel: An Open-Ended Travel Planning Benchmark with Compositional Constraint Validation for Language Agents*, ICLR 2026
+61. Gavalas, Konstantopoulos, Mastakas & Pantziou, *A Survey on Algorithmic Approaches for Solving Tourist Trip Design Problems*, Journal of Heuristics 20(3), 2014
+62. Souffriau, Vansteenwegen, Vanden Berghe & Van Oudheusden, *The Multiconstraint Team Orienteering Problem with Multiple Time Windows*, Transportation Science 47(1), 2013
+63. Held & Karp, *A Dynamic Programming Approach to Sequencing Problems*, Journal of the Society for Industrial and Applied Mathematics 10(1), 1962
+64. Moore, *Interval Analysis*, Prentice-Hall, 1966
+65. Kennedy, *Relational Parametricity and Units of Measure*, POPL 1997
+66. Bistarelli, Montanari & Rossi, *Semiring-Based Constraint Satisfaction and Optimization*, Journal of the ACM 44(2), 1997
+67. Khatib, Morris, Morris & Rossi, *Temporal Constraint Reasoning With Preferences*, IJCAI 2001
+68. Bach, Broecheler, Huang & Getoor, *Hinge-Loss Markov Random Fields and Probabilistic Soft Logic*, Journal of Machine Learning Research 18(109), 2017
+69. Dantzig, *Discrete-Variable Extremum Problems*, Operations Research 5(2), 1957
+70. Sinha & Zoltners, *The Multiple-Choice Knapsack Problem*, Operations Research 27(3), 1979
+71. Haimes, Lasdon & Wismer, *On a Bicriterion Formulation of the Problems of Integrated System Identification and System Optimization*, IEEE Transactions on Systems, Man, and Cybernetics 1(3), 1971
+72. Meyer, *Applying "Design by Contract"*, IEEE Computer 25(10), 1992
+73. Jensen & Snodgrass, *Temporal Data Management*, IEEE Transactions on Knowledge and Data Engineering 11(1), 1999
+74. Knublauch & Kontokostas (editors), *Shapes Constraint Language (SHACL)*, W3C Recommendation, 2017
+75. Gibbs & Candès, *Adaptive Conformal Inference Under Distribution Shift*, NeurIPS 2021
+76. Bertsimas & Sim, *The Price of Robustness*, Operations Research 52(1), 2004
+77. Min, Krishna, Lyu, Lewis, Yih, Koh, Iyyer, Zettlemoyer & Hajishirzi, *FActScore: Fine-grained Atomic Evaluation of Factual Precision in Long Form Text Generation*, EMNLP 2023
+78. Mohri & Hashimoto, *Language Models with Conformal Factuality Guarantees*, ICML 2024 (PMLR 235)
+79. Howard, Ramdas, McAuliffe & Sekhon, *Time-Uniform, Nonparametric, Nonasymptotic Confidence Sequences*, Annals of Statistics 49(2), 2021
+80. Lee and others, *The Contribution of Global Aviation to Anthropogenic Climate Forcing for 2000 to 2018*, Atmospheric Environment 244, 2021
+81. ISO 14083:2023, *Greenhouse gases — Quantification and reporting of greenhouse gas emissions arising from transport chain operations*
+82. Poore & Nemecek, *Reducing Food's Environmental Impacts Through Producers and Consumers*, Science 360(6392), 2018
 
 ## See also
 
 - [Verification Badges](Verification-Badges.md): the badges shipped today
+- [Carbon Footprint](Carbon-Footprint.md): the calculator that is the carbon ledger
+- [Trip Planning Features](Trip-Planning-Features.md): the Budget planner, best-value package and Trip Health Check
 - [Architecture](Architecture.md): the pipeline this plugs into
 - [Agent System](Agent-System.md): the agents being checked

@@ -104,6 +104,7 @@ backend/
   requirements.txt      runtime deps; requirements-dev.txt for tests/lint
   scripts/build_place_data.py   offline place-data generator
   scripts/llm_eval.py           offline LLM provider/model eval (run + compare)
+  scripts/verification_prototypes.py   manual prototypes quoted by docs/Verification-Architecture.md (never CI)
   tests/                pytest suite + data/golden_places.csv
   app/
     main.py             FastAPI app, lifespan (restore → seed → tables → admin → backup loop), routers, /health
