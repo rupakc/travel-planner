@@ -4,6 +4,7 @@ the beta-component preflight, and a host bundle free of macOS metadata.
 Run: python3 -m pytest infrastructure/gcp/tests -q"""
 
 import base64
+import json
 import os
 import subprocess
 import tarfile
@@ -20,11 +21,19 @@ echo "$(basename "$0") $* [quota=${CLOUDSDK_BILLING_QUOTA_PROJECT:-}]" >>"$CALLS
 if [[ "$(basename "$0")" == gcloud && "$1 $2" == "components list" ]]; then
   printf '%s\n' $FAKE_COMPONENTS
 fi
+if [[ "$*" == *"projects get-iam-policy"* ]]; then cat "$FAKE_POLICY"; fi
+if [[ "$*" == *"projects set-iam-policy"* ]]; then cp "${@: -1}" "$FAKE_POLICY.new"; fi
 exit 0
 """
 
+POLICY = {
+    "bindings": [{"role": "roles/owner", "members": ["user:you@example.com"]}],
+    "etag": "BwY=",
+    "version": 1,
+}
 
-def run(tmp_path, *flags, components="core beta bq", env_extra=None):
+
+def run(tmp_path, *flags, components="core beta bq", env_extra=None, policy=None):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
     for name in ("gcloud", "curl"):
@@ -33,6 +42,7 @@ def run(tmp_path, *flags, components="core beta bq", env_extra=None):
         stub.chmod(0o755)
     calls = tmp_path / "calls"
     calls.write_text("")
+    (tmp_path / "policy.json").write_text(json.dumps(policy or POLICY))
     base = {
         k: v for k, v in os.environ.items() if k != "CLOUDSDK_BILLING_QUOTA_PROJECT"
     }
@@ -41,6 +51,7 @@ def run(tmp_path, *flags, components="core beta bq", env_extra=None):
         "PATH": f"{bin_dir}:{os.environ['PATH']}",
         "CALLS": str(calls),
         "FAKE_COMPONENTS": components,
+        "FAKE_POLICY": str(tmp_path / "policy.json"),
         "BOOTSTRAP_WORK": str(tmp_path / "work"),
         **(env_extra or {}),
     }
@@ -129,6 +140,58 @@ def test_host_bundle_is_clean_and_ordered(tmp_path):
     assert expected <= set(names)
     assert "host/systemd/voyager.service" in names
     assert not any(n.startswith("tests/") or "__pycache__" in n for n in names)
+
+
+def test_deleted_backups_stay_recoverable(tmp_path):
+    p, calls = run(tmp_path)
+    assert p.returncode == 0, p.stderr
+    (update,) = [c for c in calls if "storage buckets update" in c]
+    assert "--soft-delete-duration=7d" in update and "--versioning" in update
+    assert not any("clear-soft-delete" in c for c in calls)
+    dry, _ = run(tmp_path, "--dry-run")
+    lines = [" ".join(ln.split()) for ln in dry.stderr.splitlines()]
+    (created,) = [ln for ln in lines if "buckets create" in ln]
+    assert "--soft-delete-duration=7d" in created
+
+
+def test_audit_logs_are_added_and_the_rest_of_the_policy_is_kept(tmp_path):
+    before = POLICY | {
+        "auditConfigs": [
+            {
+                "service": "storage.googleapis.com",
+                "auditLogConfigs": [{"logType": "DATA_READ"}],
+            }
+        ]
+    }
+    p, _ = run(tmp_path, policy=before)
+    assert p.returncode == 0, p.stderr
+    after = json.loads((tmp_path / "policy.json.new").read_text())
+    assert after["bindings"] == POLICY["bindings"] and after["etag"] == POLICY["etag"]
+    kinds = [{"logType": "DATA_READ"}, {"logType": "DATA_WRITE"}]
+    assert {c["service"]: c["auditLogConfigs"] for c in after["auditConfigs"]} == {
+        "storage.googleapis.com": kinds,
+        "secretmanager.googleapis.com": kinds,
+    }
+    # A second run finds them and writes nothing
+    p, calls = run(tmp_path, policy=after)
+    assert p.returncode == 0, p.stderr
+    assert not any("set-iam-policy" in c for c in calls)
+
+
+def test_an_unreadable_policy_is_never_written_back(tmp_path):
+    p, calls = run(tmp_path, policy={"version": 1})
+    assert p.returncode != 0
+    assert not any("set-iam-policy" in c for c in calls)
+
+
+def test_unusual_traffic_alert_is_valid_and_watches_this_vm(tmp_path):
+    p, calls = run(tmp_path)
+    assert p.returncode == 0, p.stderr
+    policy = json.loads((tmp_path / "work" / "traffic.json").read_text())
+    condition = policy["conditions"][0]["conditionThreshold"]
+    assert 'instance_name="voyager-vm"' in condition["filter"]
+    assert condition["thresholdValue"] == 2 * 1024**3
+    assert any("policies create" in c and "traffic.json" in c for c in calls)
 
 
 OAUTH_SECRETS = [
