@@ -77,12 +77,17 @@ Runs on every push to any branch and on pull requests to `main`.
 
 ### docs.yml
 
-Runs on push to `main` and by hand. Installs `mkdocs`, `mkdocstrings[python]`, `mkdocs-material` and `ghp-import`, runs `mkdocs build` from `mkdocs.yml`, **copies `docs_homepage/index.html` over `site/index.html`**, and publishes `site/` to the `gh-pages` branch, served at https://rupakc.github.io/travel-planner/. The custom homepage therefore replaces `docs/index.md` at the site root; the docs pages live under it (for example `/Home/`, `/Architecture/`).
+Runs on push to `main` and by hand; a pull request that touches the docs runs the build only. Two jobs:
+
+- **`build`** (read-only) installs the packages locked in `requirements-docs.txt` (exact versions and hashes), runs `mkdocs build` from `mkdocs.yml` and **copies `docs_homepage/index.html` over `site/index.html`**. The custom homepage therefore replaces `docs/index.md` at the site root; the docs pages live under it (for example `/Home/`, `/Architecture/`).
+- **`publish`** (may write, installs nothing) puts the built site on the `gh-pages` branch with `deploy/ci/publish-site.sh`, served at https://rupakc.github.io/travel-planner/.
+
+To add or update a package, edit `requirements-docs.in` and run the command in it.
 
 To check the docs locally:
 
 ```bash
-pip install mkdocs mkdocs-material "mkdocstrings[python]"
+pip install -r requirements-docs.txt
 mkdocs build --strict      # or: mkdocs serve
 ```
 

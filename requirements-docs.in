@@ -1,0 +1,7 @@
+# The docs site's build packages. After a change (or to update them), write the lock with
+# releases at least a week old:
+#   uv pip compile requirements-docs.in -o requirements-docs.txt --generate-hashes --python-version 3.12 \
+#     --python-platform x86_64-manylinux_2_28 --exclude-newer "$(date -d '7 days ago' +%F)" --custom-compile-command "see requirements-docs.in"
+mkdocs
+mkdocs-material
+mkdocstrings[python]
