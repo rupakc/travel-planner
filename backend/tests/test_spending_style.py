@@ -374,3 +374,13 @@ def test_a_first_save_without_the_style_is_medium():
         "medium"
     )
     assert get_preferences(name)["budget_category"] == "medium"
+
+
+def test_the_refinement_prompt_never_makes_up_a_budget():
+    import inspect
+
+    from app.agents import chat_agent
+
+    src = inspect.getsource(chat_agent.ChatAgent._apply_modification_hint)
+    assert "1500" not in src and "8000" not in src
+    assert "never make up a budget" in src

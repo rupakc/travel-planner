@@ -1432,7 +1432,8 @@ class ChatAgent:
             "Examples: 'make it cheaper' -> {\"budget_usd\": <current * 0.7>}, "
             '\'extend by 2 days\' -> {"return_date": "..."}\n'
             "budget_usd is the total in USD for the whole party and the whole trip.\n"
-            "If budget_usd is null, set to 1500 for cheaper requests, 8000 for luxury.\n"
+            "If the current budget_usd is null, leave it out unless the user states "
+            "an amount: never make up a budget from words like cheaper or luxury.\n"
             "IMPORTANT: Return ONLY valid JSON."
         )
         try:
