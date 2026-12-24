@@ -228,7 +228,10 @@
     "overFlight": "Au-dessus de votre budget vols",
     "overStay": "Au-dessus de votre budget hébergement",
     "hiddenShowAll": "{{count}} masqués — tout afficher",
-    "overActivity": "Au-dessus de votre budget activités"
+    "overActivity": "Au-dessus de votre budget activités",
+    "noteEst": "D’après des estimations : ce prix a été écrit par l’IA et n’est pas un prix en direct.",
+    "noteActivityOver": "D’après des estimations : ne fait pas partie des activités retenues qui rentrent dans la part activités de votre budget. Les prix ont été écrits par l’IA.",
+    "noteActivityFits": "D’après des estimations : dans la part activités de votre budget. Les prix ont été écrits par l’IA."
   },
   "weather": {
     "estimate": "Estimation d’après le climat historique : les conditions réelles peuvent varier",
@@ -441,11 +444,18 @@
   "pricing": {
     "now": "Auj.",
     "days90": "90 j",
-    "bookNow": "Réserver",
-    "considerWaiting": "Pensez à patienter",
-    "confidence": "confiance {{level}}",
+    "bookNow": "Conseil de l’IA : réservez maintenant",
+    "considerWaiting": "Conseil de l’IA : attendre peut valoir la peine",
+    "confidence": "Confiance de l’IA elle-même : {{level}}",
     "bestWindow": "Meilleure période : {{window}}",
-    "estimate": "Estimation fondée sur l’historique — pas de données de marché en direct. {{disclaimer}}"
+    "estimate": "Une estimation de l’IA fondée sur ce qu’elle sait en général de l’évolution des tarifs. Ce n’est ni l’historique des prix de cette liaison ni un prix en direct.",
+    "chartCaption": "Esquisse de l’IA sur l’évolution habituelle des tarifs avant le départ. Ce n’est pas l’historique des prix de cette liaison.",
+    "chartAria": "Esquisse de l’IA du niveau habituel des tarifs dans les semaines précédant le départ, avec aujourd’hui indiqué. Ce ne sont pas des prix mesurés.",
+    "status": {
+      "above_average": "Estimation de l’IA : au-dessus du niveau habituel",
+      "below_average": "Estimation de l’IA : en dessous du niveau habituel",
+      "average": "Estimation de l’IA : à peu près le niveau habituel"
+    }
   },
   "emergency": {
     "numbers": "Numéros d’urgence",

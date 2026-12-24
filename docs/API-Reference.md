@@ -293,7 +293,7 @@ Two optional fields carry a trip imported with `POST /api/import/extract`:
 | `facts` | 0, then 1 | `crawler`, then `ai` | Place facts ([Place Facts](Place-Facts.md)). The `crawler` yield is sent only when the crawler answered with facts. An AI error after it is not sent. Absent when `PLACE_FACTS_ENABLED=false` |
 | `flights`, `weather`, `hotels`, `activities`, `places_to_see`, `walking_tours`, `events` | 1 | `ai` | `hotels`, `activities` and `places_to_see` are sent twice: before and after link enrichment |
 | `packing_list` | deferred | `ai` (`static` for the template fallback) | Starts when activities and weather are in |
-| `pricing_advisor` | deferred | `ai` | Starts when flights have at least 3 results; skipped on error or after 120 s |
+| `pricing_advisor` | deferred | `ai` | Starts when flights have at least 3 results and at least one of them has a price (with no priced fare there is nothing to judge, so it is not run); skipped on error or after 120 s. The server, not the model, sets `current_avg_price_usd` (the per-person average of the fares found; `current_avg_price_covers: "person"`) and makes `price_status` one of `above_average` / `below_average` / `average` or `null` and `recommendation` one of `book_now` / `wait` or `null`. The section is streamed only when both are known values (`is_showable`): the web app from before this rule draws a status and a tip whatever it is sent, and the app and the backend deploy independently. Clients show each pill only for its known values and never show the model's `price_status_label` or `disclaimer` |
 | `itinerary` | 2 | none | Starts when activities and hotels are in; template fallback after 60 s |
 | `stress_test` | after the itinerary | `ai` | 90 s timeout; on error an error section is sent |
 | `done` | — | — | Always last |
@@ -340,6 +340,9 @@ Same request and agents, run sequentially; returns a single JSON object. For tes
       "country": "Portugal",
       "estimated_cost_usd_low": 1400,
       "estimated_cost_usd_high": 2200,
+      "cost_basis": "agent",
+      "cost_covers": "party",
+      "cost_travelers": 1,
       "visa_type": "visa-free",
       "visa_verified": true,
       "weather_emoji": "☀️",
@@ -353,7 +356,11 @@ Same request and agents, run sequentially; returns a single JSON object. For tes
 }
 ```
 
-`visa_verified: true` means the visa type came from the static visa table; otherwise it is the model's guess and the UI shows a warning badge. Errors: `422` invalid request, `504` after 30 s, `500` agent failure, `503` with `detail` "AI limit reached for this month — try again on the 1st." when the monthly AI spend cap has tripped (not cached). Results are cached for 30 minutes.
+`visa_verified: true` means the visa type came from the static visa table; otherwise it is the model's guess and the UI shows a warning badge.
+
+The cost range is written by the model and is never an observed price. The server, not the model, labels it: `cost_basis` is always `agent`, `cost_covers` is `party` (the prompt asks for the whole trip for all travellers together, flights included) and `cost_travelers` is adults + children + seniors + infants. Clients show the range as "AI estimate, not a quote" and add "Whole trip for all N travellers together, flights included" only when `cost_covers` is `party` and `cost_travelers` equals the party the client sent (a count the traveller did not enter is never stated); a response without these fields (an older server, a cached answer) gets no such sentence. `adults` may be `0` (two seniors are a valid party, as on `TravelSearchRequest`); a request with no traveller at all is a `422`. The budget reaches the model through `services/party.budget_line`, as for every agent, and the prompt forbids "fits your budget" claims in `match_reasons`.
+
+Errors: `422` invalid request, `504` after 30 s, `500` agent failure, `503` with `detail` "AI limit reached for this month — try again on the 1st." when the monthly AI spend cap has tripped (not cached). Results are cached for 30 minutes.
 
 ### POST /api/import/extract
 
@@ -460,14 +467,16 @@ Lightweight summary of one destination, used by the Search page's Compare mode (
     "included_in_daily": true,
     "nights": 7,
     "partial": false,
-    "budget_status": "under"
+    "budget_status": "under",
+    "travelers": 2,
+    "party_total_usd": 2640
   },
   "missing": []
 }
 ```
 Any piece that failed or timed out is `null` and its name is listed in `missing`; `ease`/`daily_cost_usd` are `null` for destinations outside the static tables. `flight.source` of `estimate` marks a non-live fare; `visa.verified` is true only for static-table data. `ease.grade` is `green` (≥ 71), `amber` (41–70) or `red` (≤ 40).
 
-**Estimate (per traveller):** `flight_usd` is the cheapest fare per person: `flight.price_usd` when `flight.price_covers` is `person` (an AI-written fare), and `flight.price_usd ÷ num_travelers` when it is `party` (a live fare is the total for all travellers); it is also sent as `flight.per_person_usd`, which the apps use to mark the best column. `daily_usd` = `daily_cost_usd` × days (days = nights, min 1; nights default to 7 without a `return_date`). `daily_cost_usd` is an all-in daily budget that already includes lodging, so when it is known `total_usd = flight_usd + daily_usd` and `stay_usd` is shown for reference only (`included_in_daily: true`) — above, 620 + 700 = 1320. When the daily figure is unknown, `total_usd = flight_usd + stay_usd` and `included_in_daily` is `false`. `stay_usd` = typical nightly × nights × rooms ÷ travellers, with rooms = ⌈num_travelers ÷ 2⌉ (the one room rule of the app) — above, 110 × 7 × 1 ÷ 2 = 385. `partial` is `true` when the flight or the daily figure is unknown; the total then sums only the known parts. `budget_status` compares `total_usd × num_travelers` with `budget_usd` (the party's budget): `over`, `under` (only for a complete estimate), or `null` with no budget or when a partial total is still within it.
+**Estimate (per traveller):** `flight_usd` is the cheapest fare per person: `flight.price_usd` when `flight.price_covers` is `person` (an AI-written fare), and `flight.price_usd ÷ num_travelers` when it is `party` (a live fare is the total for all travellers); it is also sent as `flight.per_person_usd`, which the apps use to mark the best column. `daily_usd` = `daily_cost_usd` × days (days = nights, min 1; nights default to 7 without a `return_date`). `daily_cost_usd` is an all-in daily budget that already includes lodging, so when it is known `total_usd = flight_usd + daily_usd` and `stay_usd` is shown for reference only (`included_in_daily: true`) — above, 620 + 700 = 1320. When the daily figure is unknown, `total_usd = flight_usd + stay_usd` and `included_in_daily` is `false`. `stay_usd` = typical nightly × nights × rooms ÷ travellers, with rooms = ⌈num_travelers ÷ 2⌉ (the one room rule of the app) — above, 110 × 7 × 1 ÷ 2 = 385. `partial` is `true` when the flight or the daily figure is unknown; the total then sums only the known parts. `budget_status` compares `total_usd × num_travelers` with `budget_usd` (the party's budget): `over`, `under` (only for a complete estimate), or `null` with no budget or when a partial total is still within it. `party_total_usd` is that compared amount (`total_usd × travelers`) and `travelers` the party size — above, 1320 × 2 = 2640 against 3000. Both verdicts rest on this estimate (our reference daily spend, and often an AI-written fare), so under the "Under budget" / "Over budget" pill the apps add the plain sentence "Budget compared by this estimate, not a fact." with the party amount, and never state either as a fact. Each column also says what its figure adds up, chosen from `flight_usd`, `stay_usd` and `included_in_daily`: flight + reference daily spend (stay included); the daily spend only (no flight price); for a destination outside the daily-spend table, flight + a typical hotel rate "with no food, local transport or activities"; or the flight or the hotel rate alone.
 
 **Errors:** `422` for multi-city or invalid requests; `502` when every piece failed; `503` whose `detail` is the friendly AI-paused text ("AI limit reached for this month — try again on the 1st.", or the billing-disabled message) when any piece hit the AI spend cap or disabled billing.
 

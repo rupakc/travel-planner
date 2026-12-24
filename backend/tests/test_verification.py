@@ -712,9 +712,13 @@ async def test_stream_run_attaches_verification_everywhere():
         "tips",
         "getting_around",
         "forex",
-        "pricing_advisor",
     ]:
         setattr(orch, attr, _FakeAgent({"ok": True}))
+    # The advisor section streams only with both verdicts known (is_showable); a
+    # result without them is dropped, which its own test covers.
+    orch.pricing_advisor = _FakeAgent(
+        {"price_status": "average", "recommendation": "wait"}
+    )
     orch.itinerary = _FakeAgent({"days": [{"day": 1}]})
     orch.packing_list = _FakeAgent({"categories": []})
     orch.stress_test = _FakeAgent({"overall": "ok"})
