@@ -6192,6 +6192,14 @@ The owner asked for the faults of section 4.4 to be fixed at once and delegated 
   <code>sure_lo</code>; the agent's prompt says whether the app reports an overrun itself or whether the agent may (the
   checks are off, or a part has no price); the apps stopped passing the carbon answer's <code>suggested_appetite</code>
   to a re-plan, because it now describes the previous target.</li>
+<li>After a third independent review, of the fixes above: the server's own template itinerary (written when
+  the itinerary agent times out or fails) is marked <code>price_basis: "placeholder"</code> and is not counted, because
+  it never carried <code>source: "template"</code>; a search footprint with no flight counted can never read "target
+  met" (a search, unlike a plan, had no <code>flights_none</code> assumption); the re-check's prompt is built with
+  <code>fares_fresh</code> false like its budget check; a shared plan shows a flights total only when every leg has a
+  price; the web ledger got the backend's caps (1,000 travellers or rooms), its year rule and its "a budget
+  under one cent is no budget" rule, with four more shared cases (41 in all). Android (PR #165) was built
+  against the same cases.</li>
 <li>Still open from section 4.4: the trip price watch keeps its own arithmetic (AI fares are not multiplied
   by the travellers there) and can differ from My Plan's total; a multi-city plan's single hotel has no price in the ledger (<code>multi_city</code>);
   the Preferences budget is still treated as typed; the pricing chart, "rough cost range" and "fits your
