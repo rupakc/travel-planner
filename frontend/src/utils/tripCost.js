@@ -250,3 +250,17 @@ export function planLedger(selections, searchData) {
     fares_fresh: false,
   })
 }
+
+/**
+ * A price per person (an activity, an admission, a ticket) for the whole
+ * party in dollars, or null when it is no usable price. Free (0) is a price.
+ */
+export function perPersonForParty(price, travellers) {
+  const each = number(price)
+  if (each === null) return null
+  const n = isCount(travellers) ? travellers : 1
+  return usd(toCents(each) * n)
+}
+
+/** A positive amount of money (a plain decimal written as text counts), else null. */
+export const positiveAmount = (v) => positive(v)

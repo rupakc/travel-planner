@@ -692,5 +692,26 @@
     "note": {
       "hotel_country_average": "酒店排放系数是国家平均值，因此换酒店不会降低此估算。"
     }
+  },
+  "budgetFit": {
+    "hidden": {
+      "flights_other": "有 {{count}} 个航班的全员票价超过了整个行程预算 {{budget}}，已隐藏。",
+      "hotels_other": "有 {{count}} 家酒店的全程住宿费用超过了整个行程预算 {{budget}}，已隐藏。",
+      "activities_other": "有 {{count}} 项活动的全员费用超过了整个行程预算 {{budget}}，已隐藏。",
+      "places_to_see_other": "有 {{count}} 个景点的全员门票超过了整个行程预算 {{budget}}，已隐藏。",
+      "events_other": "有 {{count}} 场活动演出的全员票价超过了整个行程预算 {{budget}}，已隐藏。"
+    },
+    "shown": {
+      "flights_other": "此列表中有 {{count}} 个航班的全员票价超过了整个行程预算 {{budget}}。",
+      "hotels_other": "此列表中有 {{count}} 家酒店的全程住宿费用超过了整个行程预算 {{budget}}。",
+      "activities_other": "此列表中有 {{count}} 项活动的全员费用超过了整个行程预算 {{budget}}。",
+      "places_to_see_other": "此列表中有 {{count}} 个景点的全员门票超过了整个行程预算 {{budget}}。",
+      "events_other": "此列表中有 {{count}} 场活动演出的全员票价超过了整个行程预算 {{budget}}。"
+    },
+    "noneFitsCheapest": "这里找到的选项都超出了整个行程预算 {{budget}}。以下是最便宜的几个。",
+    "noneFits": "这里找到的选项都超出了整个行程预算 {{budget}}。",
+    "showThem": "显示它们",
+    "showAll": "全部显示",
+    "hideThem": "隐藏它们"
   }
 }

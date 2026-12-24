@@ -1,0 +1,743 @@
+{
+  "about": "Hand-worked cases for 'does this ONE item alone cost more than the whole trip budget?' (backend services/budget_fit.py, web utils/budgetFit.js, Android BudgetFit.kt). cost is USD for the whole party, null when unknown; fit is within / over / unknown, null without a budget. The Android copy (core/domain/src/test/resources/budget_fit/cases.json) must stay byte-identical. A case that names a client under skip does not apply to it (Android's decoder reads live_fare 1 as true before the check sees it).",
+  "cases": [
+    {
+      "name": "hotel: a luxury room costs 600 x 7 x 1 = 4200, over a 1500 budget",
+      "kind": "hotel",
+      "search": {
+        "departure_date": "2027-04-01",
+        "return_date": "2027-04-08",
+        "num_travelers": 2,
+        "budget_usd": 1500
+      },
+      "item": {
+        "name": "Grand",
+        "price_per_night_usd": 600
+      },
+      "cost": 4200,
+      "fit": "over"
+    },
+    {
+      "name": "hotel: 214 x 7 = 1498 fits",
+      "kind": "hotel",
+      "search": {
+        "departure_date": "2027-04-01",
+        "return_date": "2027-04-08",
+        "num_travelers": 2,
+        "budget_usd": 1500
+      },
+      "item": {
+        "name": "Mid",
+        "price_per_night_usd": 214
+      },
+      "cost": 1498,
+      "fit": "within"
+    },
+    {
+      "name": "hotel: 215 x 7 = 1505 is over by 5",
+      "kind": "hotel",
+      "search": {
+        "departure_date": "2027-04-01",
+        "return_date": "2027-04-08",
+        "num_travelers": 2,
+        "budget_usd": 1500
+      },
+      "item": {
+        "name": "Mid+",
+        "price_per_night_usd": 215
+      },
+      "cost": 1505,
+      "fit": "over"
+    },
+    {
+      "name": "hotel: 214.28 x 7 = 1499.96 fits",
+      "kind": "hotel",
+      "search": {
+        "departure_date": "2027-04-01",
+        "return_date": "2027-04-08",
+        "num_travelers": 2,
+        "budget_usd": 1500
+      },
+      "item": {
+        "name": "Edge",
+        "price_per_night_usd": 214.28
+      },
+      "cost": 1499.96,
+      "fit": "within"
+    },
+    {
+      "name": "hotel: 214.29 x 7 = 1500.03 is over by 3 cents",
+      "kind": "hotel",
+      "search": {
+        "departure_date": "2027-04-01",
+        "return_date": "2027-04-08",
+        "num_travelers": 2,
+        "budget_usd": 1500
+      },
+      "item": {
+        "name": "Edge+",
+        "price_per_night_usd": 214.29
+      },
+      "cost": 1500.03,
+      "fit": "over"
+    },
+    {
+      "name": "hotel: no price is unknown, never over",
+      "kind": "hotel",
+      "search": {
+        "departure_date": "2027-04-01",
+        "return_date": "2027-04-08",
+        "num_travelers": 2,
+        "budget_usd": 1500
+      },
+      "item": {
+        "name": "No price"
+      },
+      "cost": null,
+      "fit": "unknown"
+    },
+    {
+      "name": "hotel: a zero rate is no price",
+      "kind": "hotel",
+      "search": {
+        "departure_date": "2027-04-01",
+        "return_date": "2027-04-08",
+        "num_travelers": 2,
+        "budget_usd": 1500
+      },
+      "item": {
+        "name": "Zero",
+        "price_per_night_usd": 0
+      },
+      "cost": null,
+      "fit": "unknown"
+    },
+    {
+      "name": "hotel: only a stay total, 1400 for one room",
+      "kind": "hotel",
+      "search": {
+        "departure_date": "2027-04-01",
+        "return_date": "2027-04-08",
+        "num_travelers": 2,
+        "budget_usd": 1500
+      },
+      "item": {
+        "name": "Stay",
+        "total_price_usd": 1400
+      },
+      "cost": 1400,
+      "fit": "within"
+    },
+    {
+      "name": "hotel: a stay total is per room; 3 travellers need 2 rooms, 2800",
+      "kind": "hotel",
+      "search": {
+        "departure_date": "2027-04-01",
+        "return_date": "2027-04-08",
+        "num_travelers": 3,
+        "budget_usd": 1500
+      },
+      "item": {
+        "name": "Stay",
+        "total_price_usd": 1400
+      },
+      "cost": 2800,
+      "fit": "over"
+    },
+    {
+      "name": "hotel: 4 travellers, 2 rooms: 100 x 7 x 2 = 1400",
+      "kind": "hotel",
+      "search": {
+        "departure_date": "2027-04-01",
+        "return_date": "2027-04-08",
+        "num_travelers": 4,
+        "budget_usd": 1500
+      },
+      "item": {
+        "name": "Two rooms",
+        "price_per_night_usd": 100
+      },
+      "cost": 1400,
+      "fit": "within"
+    },
+    {
+      "name": "hotel: 5 travellers, 3 rooms: 100 x 7 x 3 = 2100",
+      "kind": "hotel",
+      "search": {
+        "departure_date": "2027-04-01",
+        "return_date": "2027-04-08",
+        "num_travelers": 5,
+        "budget_usd": 1500
+      },
+      "item": {
+        "name": "Three rooms",
+        "price_per_night_usd": 100
+      },
+      "cost": 2100,
+      "fit": "over"
+    },
+    {
+      "name": "hotel: a nightly rate without a return date cannot be priced",
+      "kind": "hotel",
+      "search": {
+        "departure_date": "2027-04-01",
+        "num_travelers": 2,
+        "budget_usd": 1500
+      },
+      "item": {
+        "name": "No dates",
+        "price_per_night_usd": 100
+      },
+      "cost": null,
+      "fit": "unknown"
+    },
+    {
+      "name": "hotel: a multi-city trip splits its nights, so one hotel is unknown",
+      "kind": "hotel",
+      "search": {
+        "departure_date": "2027-04-01",
+        "return_date": "2027-04-08",
+        "num_travelers": 2,
+        "budget_usd": 1500,
+        "destinations": [
+          "Paris",
+          "Rome"
+        ]
+      },
+      "item": {
+        "name": "Paris hotel",
+        "city": "Paris",
+        "price_per_night_usd": 900
+      },
+      "cost": null,
+      "fit": "unknown"
+    },
+    {
+      "name": "hotel: the nightly rate wins over a stated total",
+      "kind": "hotel",
+      "search": {
+        "departure_date": "2027-04-01",
+        "return_date": "2027-04-08",
+        "num_travelers": 2,
+        "budget_usd": 1500
+      },
+      "item": {
+        "name": "Both",
+        "price_per_night_usd": 300,
+        "total_price_usd": 900
+      },
+      "cost": 2100,
+      "fit": "over"
+    },
+    {
+      "name": "flight: a live fare is already for everyone; 1600 is over",
+      "kind": "flight",
+      "search": {
+        "departure_date": "2027-04-01",
+        "return_date": "2027-04-08",
+        "num_travelers": 2,
+        "budget_usd": 1500
+      },
+      "item": {
+        "price_usd": 1600,
+        "live_fare": true
+      },
+      "cost": 1600,
+      "fit": "over"
+    },
+    {
+      "name": "flight: a live fare equal to the budget is within",
+      "kind": "flight",
+      "search": {
+        "departure_date": "2027-04-01",
+        "return_date": "2027-04-08",
+        "num_travelers": 2,
+        "budget_usd": 1500
+      },
+      "item": {
+        "price_usd": 1500,
+        "live_fare": true
+      },
+      "cost": 1500,
+      "fit": "within"
+    },
+    {
+      "name": "flight: an AI fare is per person; 700 x 2 = 1400",
+      "kind": "flight",
+      "search": {
+        "departure_date": "2027-04-01",
+        "return_date": "2027-04-08",
+        "num_travelers": 2,
+        "budget_usd": 1500
+      },
+      "item": {
+        "price_usd": 700
+      },
+      "cost": 1400,
+      "fit": "within"
+    },
+    {
+      "name": "flight: an AI fare of 751 x 2 = 1502 is over",
+      "kind": "flight",
+      "search": {
+        "departure_date": "2027-04-01",
+        "return_date": "2027-04-08",
+        "num_travelers": 2,
+        "budget_usd": 1500
+      },
+      "item": {
+        "price_usd": 751
+      },
+      "cost": 1502,
+      "fit": "over"
+    },
+    {
+      "name": "flight: live_fare must be exactly true; 1 is per person",
+      "kind": "flight",
+      "search": {
+        "departure_date": "2027-04-01",
+        "return_date": "2027-04-08",
+        "num_travelers": 2,
+        "budget_usd": 1500
+      },
+      "item": {
+        "price_usd": 800,
+        "live_fare": 1
+      },
+      "cost": 1600,
+      "fit": "over",
+      "skip": [
+        "android"
+      ]
+    },
+    {
+      "name": "flight: a zero fare is no price",
+      "kind": "flight",
+      "search": {
+        "departure_date": "2027-04-01",
+        "return_date": "2027-04-08",
+        "num_travelers": 2,
+        "budget_usd": 1500
+      },
+      "item": {
+        "price_usd": 0
+      },
+      "cost": null,
+      "fit": "unknown"
+    },
+    {
+      "name": "flight: words are no price",
+      "kind": "flight",
+      "search": {
+        "departure_date": "2027-04-01",
+        "return_date": "2027-04-08",
+        "num_travelers": 2,
+        "budget_usd": 1500
+      },
+      "item": {
+        "price_usd": "varies"
+      },
+      "cost": null,
+      "fit": "unknown"
+    },
+    {
+      "name": "activity: 45 x 2 = 90",
+      "kind": "activity",
+      "search": {
+        "departure_date": "2027-04-01",
+        "return_date": "2027-04-08",
+        "num_travelers": 2,
+        "budget_usd": 1500
+      },
+      "item": {
+        "name": "Tea",
+        "price_usd": 45
+      },
+      "cost": 90,
+      "fit": "within"
+    },
+    {
+      "name": "activity: free is within at 0",
+      "kind": "activity",
+      "search": {
+        "departure_date": "2027-04-01",
+        "return_date": "2027-04-08",
+        "num_travelers": 2,
+        "budget_usd": 1500
+      },
+      "item": {
+        "name": "Park",
+        "price_usd": 0
+      },
+      "cost": 0,
+      "fit": "within"
+    },
+    {
+      "name": "activity: no price is unknown",
+      "kind": "activity",
+      "search": {
+        "departure_date": "2027-04-01",
+        "return_date": "2027-04-08",
+        "num_travelers": 2,
+        "budget_usd": 1500
+      },
+      "item": {
+        "name": "Tour",
+        "price_usd": null
+      },
+      "cost": null,
+      "fit": "unknown"
+    },
+    {
+      "name": "activity: 800 x 2 = 1600 is over",
+      "kind": "activity",
+      "search": {
+        "departure_date": "2027-04-01",
+        "return_date": "2027-04-08",
+        "num_travelers": 2,
+        "budget_usd": 1500
+      },
+      "item": {
+        "name": "Heli",
+        "price_usd": 800
+      },
+      "cost": 1600,
+      "fit": "over"
+    },
+    {
+      "name": "activity: a plain decimal written as text counts",
+      "kind": "activity",
+      "search": {
+        "departure_date": "2027-04-01",
+        "return_date": "2027-04-08",
+        "num_travelers": 2,
+        "budget_usd": 1500
+      },
+      "item": {
+        "name": "Text",
+        "price_usd": "45"
+      },
+      "cost": 90,
+      "fit": "within"
+    },
+    {
+      "name": "activity: without a traveller count the price is for one",
+      "kind": "activity",
+      "search": {
+        "departure_date": "2027-04-01",
+        "return_date": "2027-04-08",
+        "budget_usd": 1500
+      },
+      "item": {
+        "name": "Heli",
+        "price_usd": 800
+      },
+      "cost": 800,
+      "fit": "within"
+    },
+    {
+      "name": "place: free entry",
+      "kind": "place",
+      "search": {
+        "departure_date": "2027-04-01",
+        "return_date": "2027-04-08",
+        "num_travelers": 2,
+        "budget_usd": 1500
+      },
+      "item": {
+        "name": "Shrine",
+        "admission_fee_usd": 0
+      },
+      "cost": 0,
+      "fit": "within"
+    },
+    {
+      "name": "place: unknown admission",
+      "kind": "place",
+      "search": {
+        "departure_date": "2027-04-01",
+        "return_date": "2027-04-08",
+        "num_travelers": 2,
+        "budget_usd": 1500
+      },
+      "item": {
+        "name": "Museum",
+        "admission_fee_usd": null
+      },
+      "cost": null,
+      "fit": "unknown"
+    },
+    {
+      "name": "place: 760 x 2 = 1520 is over",
+      "kind": "place",
+      "search": {
+        "departure_date": "2027-04-01",
+        "return_date": "2027-04-08",
+        "num_travelers": 2,
+        "budget_usd": 1500
+      },
+      "item": {
+        "name": "Private island",
+        "admission_fee_usd": 760
+      },
+      "cost": 1520,
+      "fit": "over"
+    },
+    {
+      "name": "place: price_usd is not a place's price",
+      "kind": "place",
+      "search": {
+        "departure_date": "2027-04-01",
+        "return_date": "2027-04-08",
+        "num_travelers": 2,
+        "budget_usd": 1500
+      },
+      "item": {
+        "name": "Wrong key",
+        "price_usd": 5000
+      },
+      "cost": null,
+      "fit": "unknown"
+    },
+    {
+      "name": "event: Free",
+      "kind": "event",
+      "search": {
+        "departure_date": "2027-04-01",
+        "return_date": "2027-04-08",
+        "num_travelers": 2,
+        "budget_usd": 1500
+      },
+      "item": {
+        "name": "Market",
+        "price": "Free"
+      },
+      "cost": 0,
+      "fit": "within"
+    },
+    {
+      "name": "event: the low end of a range, 30 x 2 = 60",
+      "kind": "event",
+      "search": {
+        "departure_date": "2027-04-01",
+        "return_date": "2027-04-08",
+        "num_travelers": 2,
+        "budget_usd": 1500
+      },
+      "item": {
+        "name": "Show",
+        "price": "$30-80"
+      },
+      "cost": 60,
+      "fit": "within"
+    },
+    {
+      "name": "event: Varies is unknown",
+      "kind": "event",
+      "search": {
+        "departure_date": "2027-04-01",
+        "return_date": "2027-04-08",
+        "num_travelers": 2,
+        "budget_usd": 1500
+      },
+      "item": {
+        "name": "Fest",
+        "price": "Varies"
+      },
+      "cost": null,
+      "fit": "unknown"
+    },
+    {
+      "name": "event: 800 x 2 = 1600 is over",
+      "kind": "event",
+      "search": {
+        "departure_date": "2027-04-01",
+        "return_date": "2027-04-08",
+        "num_travelers": 2,
+        "budget_usd": 1500
+      },
+      "item": {
+        "name": "Gala",
+        "price": "$800"
+      },
+      "cost": 1600,
+      "fit": "over"
+    },
+    {
+      "name": "event: from 751, 1502 is over",
+      "kind": "event",
+      "search": {
+        "departure_date": "2027-04-01",
+        "return_date": "2027-04-08",
+        "num_travelers": 2,
+        "budget_usd": 1500
+      },
+      "item": {
+        "name": "Final",
+        "price": "from $751"
+      },
+      "cost": 1502,
+      "fit": "over"
+    },
+    {
+      "name": "event: another currency is unknown",
+      "kind": "event",
+      "search": {
+        "departure_date": "2027-04-01",
+        "return_date": "2027-04-08",
+        "num_travelers": 2,
+        "budget_usd": 1500
+      },
+      "item": {
+        "name": "Opera",
+        "price": "€900"
+      },
+      "cost": null,
+      "fit": "unknown"
+    },
+    {
+      "name": "event: no price text",
+      "kind": "event",
+      "search": {
+        "departure_date": "2027-04-01",
+        "return_date": "2027-04-08",
+        "num_travelers": 2,
+        "budget_usd": 1500
+      },
+      "item": {
+        "name": "Parade"
+      },
+      "cost": null,
+      "fit": "unknown"
+    },
+    {
+      "name": "no budget: nothing is judged",
+      "kind": "hotel",
+      "search": {
+        "departure_date": "2027-04-01",
+        "return_date": "2027-04-08",
+        "num_travelers": 2
+      },
+      "item": {
+        "name": "Grand",
+        "price_per_night_usd": 600
+      },
+      "cost": null,
+      "fit": null
+    },
+    {
+      "name": "a zero budget is no budget",
+      "kind": "activity",
+      "search": {
+        "departure_date": "2027-04-01",
+        "return_date": "2027-04-08",
+        "num_travelers": 2,
+        "budget_usd": 0
+      },
+      "item": {
+        "name": "Tea",
+        "price_usd": 45
+      },
+      "cost": null,
+      "fit": null
+    }
+  ],
+  "event_prices": [
+    {
+      "text": "Free",
+      "floor": 0
+    },
+    {
+      "text": "free entry",
+      "floor": 0
+    },
+    {
+      "text": "FREE (donations welcome)",
+      "floor": 0
+    },
+    {
+      "text": "Freedom Festival pass",
+      "floor": null
+    },
+    {
+      "text": "$30",
+      "floor": 30
+    },
+    {
+      "text": "$30-80",
+      "floor": 30
+    },
+    {
+      "text": "$30–$80",
+      "floor": 30
+    },
+    {
+      "text": "from $30",
+      "floor": 30
+    },
+    {
+      "text": "From $30",
+      "floor": 30
+    },
+    {
+      "text": "~$1,200.50",
+      "floor": 1200.5
+    },
+    {
+      "text": "US$45",
+      "floor": 45
+    },
+    {
+      "text": "$ 15",
+      "floor": 15
+    },
+    {
+      "text": "$30+",
+      "floor": 30
+    },
+    {
+      "text": "$30k",
+      "floor": null
+    },
+    {
+      "text": "$1.5M",
+      "floor": null
+    },
+    {
+      "text": "$1,20",
+      "floor": null
+    },
+    {
+      "text": "€30",
+      "floor": null
+    },
+    {
+      "text": "30",
+      "floor": null
+    },
+    {
+      "text": "Varies",
+      "floor": null
+    },
+    {
+      "text": "",
+      "floor": null
+    },
+    {
+      "text": "About $30",
+      "floor": null
+    },
+    {
+      "text": "Tickets $30",
+      "floor": null
+    },
+    {
+      "text": "$30.5",
+      "floor": 30.5
+    },
+    {
+      "text": "$30.555",
+      "floor": null
+    }
+  ]
+}

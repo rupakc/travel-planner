@@ -5,6 +5,7 @@ from datetime import timedelta
 from ..core.config import settings
 from ..schemas.request import MAX_TRIP_DAYS, TravelSearchRequest
 from ..services import (
+    budget_fit,
     carbon_daily,
     emergency_verification,
     item_images,
@@ -1041,11 +1042,17 @@ class TravelOrchestrator:
             else 7
         )
         nights = min(nights, MAX_TRIP_DAYS)
+        # Like the itinerary agent: nothing that alone costs more than the
+        # whole budget is scheduled (no-op without a budget)
         activity_list = [
-            a for a in (activities.get("results") or []) if not a.get("error")
+            a
+            for a in budget_fit.affordable(activities.get("results") or [])
+            if not a.get("error")
         ]
         hotel_name = (
-            hotels.get("results", [{}])[0].get("name", "your hotel")
+            budget_fit.cheapest_first_if_all_over(hotels["results"])[0].get(
+                "name", "your hotel"
+            )
             if hotels.get("results")
             else "your hotel"
         )
