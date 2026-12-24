@@ -21,6 +21,16 @@ Changes since the project started on 2026-05-17. From 2026-08-30 on, every chang
 
 ---
 
+## 2026-12-24: signing in to the Android app returns through the site
+
+- Social sign-in in the app ends at `/auth/app` on the site, never at an address that another app could claim. Android opens it in the Voyager app directly; otherwise the page asks first.
+- `/.well-known/assetlinks.json` tells Android which app belongs to the site, so shared trips and emailed links can open in the app too.
+- When the app signs in on a phone the account wasn't used on before, its confirmed address gets an email. This needs email sending to be set up.
+
+Reference: [Accounts API](Accounts-API.md#3-oauth-with-the-system-browser).
+
+---
+
 ## 2026-12-24: self-hosting needs its own secrets
 
 - `docker compose up` no longer has a built-in signing key or admin password: set `JWT_SECRET_KEY` and `ADMIN_PASSWORD` in `.env`. The app doesn't start with an empty, short or example value.

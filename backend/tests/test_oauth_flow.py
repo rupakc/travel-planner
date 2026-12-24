@@ -20,6 +20,7 @@ from app.services.oauth.base import OAuthError, ProviderProfile, pkce_challenge
 from app.services.oauth.secrets_box import open_
 
 BASE_FINAL = public_url("/auth/callback")
+APP_FINAL = public_url("/auth/app")
 
 
 class FakeProvider:
@@ -377,7 +378,7 @@ def test_mobile_requires_challenge_and_verifier(c, providers):
         c, "github", client="ios", challenge=challenge,
         redirect_uri="voyager://auth/callback",
     )  # fmt: skip
-    assert loc.startswith("voyager://auth/callback?code=")
+    assert loc.startswith(APP_FINAL + "?code=")
     code = _q(loc)["code"]
     c.cookies.clear()  # the app has no browser cookie
     r = c.post("/api/auth/oauth/exchange", json={"code": code, "verifier": "w" * 43})
@@ -421,7 +422,53 @@ def test_mobile_redirect_allowlist(c, providers):
         c, "facebook", client="ios", challenge=challenge,
         redirect_uri="voyager://auth/callback",
     )  # fmt: skip
-    assert r.headers["location"] == "voyager://auth/callback?error=provider_unavailable"
+    assert r.headers["location"] == APP_FINAL + "?error=provider_unavailable"
+
+
+def test_a_code_never_goes_to_an_address_any_app_can_claim(c, providers, monkeypatch):
+    providers["github"].profile = _profile(_email())
+    args = {"client": "android", "challenge": pkce_challenge("v" * 43)}
+    for sent in ("voyager://auth/callback", APP_FINAL):
+        loc = _round_trip(c, "github", redirect_uri=sent, **args)
+        assert loc.startswith(APP_FINAL + "?code=")
+    # Only an explicit development setting sends it to such an address
+    monkeypatch.setattr(settings, "oauth_mobile_redirects", ["voyager://auth/callback"])
+    loc = _round_trip(c, "github", redirect_uri="voyager://auth/callback", **args)
+    assert loc.startswith("voyager://auth/callback?code=")
+
+
+def test_a_social_sign_in_on_a_new_phone_is_emailed(c, providers, monkeypatch):
+    from app.services import account_email
+
+    sent = []
+
+    async def fake(kind, to, **kw):
+        sent.append((kind, to))
+        return True
+
+    monkeypatch.setattr(account_email, "send_account_email", fake)
+    monkeypatch.setattr(account_email, "email_delivery_available", lambda: True)
+    email = _email()
+    providers["github"].profile = _profile(email)
+    verifier = "v" * 43
+    args = {"client": "android", "challenge": pkce_challenge(verifier)}
+
+    def exchange(device):
+        code = _q(_round_trip(c, "github", **args))["code"]
+        c.cookies.clear()
+        body = {"code": code, "verifier": verifier, "device_name": device}
+        return c.post("/api/auth/oauth/exchange", json=body).json()
+
+    token = exchange("Pixel")["signup_token"]
+    name = f"m_{uuid.uuid4().hex[:8]}"
+    c.post(
+        "/api/auth/oauth/complete",
+        json={"signup_token": token, "client": "android", "username": name,
+              "device_name": "Pixel"},
+    )  # fmt: skip
+    assert exchange("Pixel")["status"] == "signed_in" and sent == []
+    assert exchange("Galaxy")["status"] == "signed_in"
+    assert sent == [("new_device", email)]
 
 
 # ── State ────────────────────────────────────────────────────────────────────

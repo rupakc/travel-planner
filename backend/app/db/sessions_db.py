@@ -85,6 +85,19 @@ def create_refresh(
         )
 
 
+def device_seen(user_id: str, client: str, device_name: str | None) -> bool:
+    """True when the user signed in on this kind of device under this name
+    before (as far back as sessions are kept)."""
+    with get_connection() as conn:
+        return bool(
+            conn.execute(
+                """SELECT 1 FROM refresh_tokens
+                   WHERE user_id = ? AND client = ? AND device_name IS ? LIMIT 1""",
+                (user_id, client, device_name),
+            ).fetchone()
+        )
+
+
 def _access_key(token: str) -> str:
     """Hash of the signed part of an access token (the signature can be
     written in more than one way, the signed part can't)."""
