@@ -692,7 +692,7 @@ promise as a test on the new plan:
 | Money budget | Add the money ledger | over · may be over · cannot tell · within · depends on picks |
 | A selected fix that the engine reported | Run the engine again and look for any finding about the same stop | honoured · not honoured · removed · cannot tell |
 | A selected fix that only the reviewing agent reported | No test | still reported under the same id: not honoured · otherwise cannot tell |
-| A lower carbon target | The new figure should not be higher than the old one | not higher · higher |
+| Any re-plan that sends the old footprint | The new figure should not be higher than the old one | not higher · higher |
 
 - **Traveller sees:** "Re-planned. Carbon: 431 kg, 11 kg over your 420 kg target, by estimates. Budget: within,
   by estimates. 2 of 3 fixes confirmed; the late arrival on day 1 is still there."
@@ -1917,7 +1917,7 @@ same pull request. Line numbers are avoided on purpose.
 |---|---|
 | 0a | Built on 2026-12-23. See "As built" in 19.3 |
 | 1 | Ready. The rules in 1-3 were built and tested in a prototype on 2026-12-23. Until 0b supplies opening hours, serious findings come mainly from live flights |
-| 1b | Packages 1b-1 to 1b-3 are ready and need neither a decision nor step 1. Package 1b-4 needs package 1-4; its budget finding waits for open decision 6 and its score rule for open decision 7. Package 1b-5 shows the carbon check at once, and money totals only after open decisions 3 and 6 |
+| 1b | Packages 1b-1 to 1b-3 are ready and need neither a decision nor step 1. Package 1b-4 needs package 1-4; its budget finding waits for open decisions 3 and 6 and its score rule for open decision 7. Package 1b-5 shows the carbon check at once, and money totals only after open decisions 3 and 6 |
 | 0b | Blocked on open decision 1. Package 0b-1 produces the evidence for it |
 | 2–6 | First interfaces are in 19.7. They are incomplete for step 5 (re-checking saved trips, source search) and step 6b (belief propagation, the watched error rate, claim checking). Write a detailed plan before starting each. Open decision 5 blocks 6b, 8 blocks `over_share`, 4 decides chat |
 
@@ -2499,7 +2499,9 @@ the party → `published`, and never `over`.
 
    Try every combination. Keep those whose savings reach the need. Return the one with the fewest changes,
    then the smallest total saving, then the smallest list of category positions, then of option positions.
-   Return `[]` when the need is under 0.1 kg and `None` when no combination is enough. Each entry is
+   The need is the verdict's `over_kg`; it counts as zero when `round(need × 10) < 1`. Return `[]` for a zero
+   need and `None` when no combination is enough. "Present" in the table means among the levers read; a floor
+   with no such lever is not offered. Each entry is
    `{"category": <the category's key>, "code", "label", "saving_kg", "params"}`. A floor entry has
    `"code": "all"`, `"label"`: its levers' labels joined by " + ", `"params": {}`, and
    `"levers": [{"code", "params"}]`.
@@ -2515,7 +2517,7 @@ the party → `published`, and never `over`.
   "not_higher": true,                    // null without previous_total_kg; actual ≤ previous + 0.05
   "weakest_method": "estimate",          // over the lines of the categories that have a target, or all lines
                                          // for a total target: estimate < factor < measured_tim; null without lines
-  "flight_methods": ["factor"],          // the distinct methods of the flight lines; two entries = a mixed total
+  "flight_methods": ["factor"],          // the distinct methods of the flight lines, sorted by name; two = a mixed total
   "left_out":   [],                      // the answer's assumption codes that are among LEFT_OUT_CODES
   "floor_kg":   106.0,                   // targets_hint.floor_kg
   "reachable":  true,
@@ -2552,13 +2554,16 @@ unknown target keys ignored; no inputs → no `target_check` key; `check_targets
 tests; `docs/Configuration.md`.
 
 **Build.** All of this happens only when both switches are on. It lowers no severity, drops no finding and
-starts or stops no revision (open decisions 10 and 11).
+changes no finding's power to start a revision (open decisions 10 and 11). Which revision is kept can change
+only through the score: part 4, and an `over_budget` finding that appears in a new audit.
 
 1. **Plumbing.** `optimize` gains `request=None` and passes it on. `/stress-test` returns the agent's verdict
    without calling `finalize`, so the rules below live in `merge_verdict` (score, leads) and in one new
    function, `requested_states(request, audit, engine, itinerary) -> list[dict]`, called from both `finalize`
    and the route. `StressTestRequest` gains optional `hotels: dict | None`; web `buildStressTestPayload` and
-   Android `StressRecheck.kt` send it. Without hotels a re-check returns no budget finding.
+   Android `StressRecheck.kt` send it. Without hotels a re-check returns no budget finding. `CheckResult` gains
+   `ledger_verdict: str | None = None` (None means not called, or failed). The orchestrator and the route build
+   `check` as a closure over the request and the results, since `safe_check(plan)` sees neither.
 2. **The budget finding** (after open decisions 3 and 6). `ledger_findings(request, results, itinerary) ->
    tuple[list[dict], str | None]` in `trip_cost.py` runs `compute` in search mode with the request's budget and
    `fares_fresh=True`, and returns the verdict with at most one finding:
@@ -2569,7 +2574,10 @@ starts or stops no revision (open decisions 10 and 11).
    | `may_be_over` | `over_budget`, `medium`, `certainty: "may_clash"` |
    | anything else | none |
 
-   `id` is `budget-over-budget`, `category` is `budget`, `origin` is `engine`. `params` are `total` (the low
+   `ledger_findings` is built with the rest and always returns the verdict, so that budget leads can be
+   recorded and measured; until open decisions 3 and 6 are settled it returns no finding. `id` is
+   `budget-over-budget-ledger`, `category` is `budget`, `origin` is `engine`. The same-id rule of package 1-4
+   applies to `timing` findings only. `params` are `total` (the low
    end), `limit`, `over`, `basis` and `unknown`. English text: "The trip may cost / costs more than your budget";
    "Even the cheapest options come to about {total}; your budget is {limit}." `safe_check` (package 1-4) calls
    it inside its own `try`. The finding is added beside the agent's own budget findings; none of them is
@@ -2583,8 +2591,10 @@ starts or stops no revision (open decisions 10 and 11).
    | `timing` | the engine has a finding for the same `day_number` | `engine.ran` is false; or the finding has no integer `day_number`; or `unchecked` has an entry for that day or for the whole trip (`day_number: null`) | otherwise |
    | `budget` | the ledger's verdict is `over` or `may_be_over` | the ledger was not called or failed, or its verdict is `cannot_tell` or `depends` | the verdict is `within` |
 
+   The first matching column wins, read left to right: `confirmed`, then `not_checked`, then `not_found`.
    `carbon` leads get no `engine_check` in this step. Until step 0b, `no_opening_hours` is reported for the
-   whole trip, so every timing lead is `not_checked`.
+   whole trip, so a timing lead is `confirmed` when the engine has a finding on its day and `not_checked`
+   otherwise; none is `not_found`.
 4. **The score** (after open decision 7). In `merge_verdict`, so that every audit in the loop carries it:
    `score = _derived_score(findings)` and `overall = _derived_overall(findings)`, in place of the agent's own.
    Both functions exist today and expect normalised findings: the score is 100 minus 20 for each high, 8 for
@@ -2595,7 +2605,8 @@ starts or stops no revision (open decisions 10 and 11).
 5. **Requested fixes.** The request's `TripOptimization` item gains two optional fields, `origin` and `stop`,
    which the clients copy from the finding (`origin`, `params.stop`). They are hints: a false one can only make
    a state read `honoured` for the traveller who sent it. `requested` has one entry, `{"id", "state"}`, for
-   each item returned by `selected_optimizations(request)`. Two stop names are the same when they are equal
+   each item returned by `selected_optimizations(request)`. That function is not changed, so prompts stay
+   byte-identical; `requested_states` reads `origin` and `stop` from `request.optimizations`, matched by id. Two stop names are the same when they are equal
    after trimming and lower-casing. The first matching row wins:
 
    | State | When |
@@ -2659,7 +2670,7 @@ empty and with every state; an older client with the new fields; the shared cost
 **Step 1b is done when** the tests pass; the planted errors of section 15 meet both limits; on the recorded
 searches every `over_budget` finding has been read by a person; a re-plan from the Carbon planner shows whether
 it met its target on web and Android; the share of `not_found` budget leads in which the agent was right has
-been measured and written into this page (timing leads are all `not_checked` until step 0b); and the added time
+been measured and written into this page (no timing lead can be `not_found` until step 0b); and the added time
 per search is measured on the production machine and under 5 ms.
 
 ### 19.6 Step 0b: sourced facts
