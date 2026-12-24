@@ -13,6 +13,7 @@ MAX_TEXT = 2000
 MAX_ITEMS = 100
 _SCALAR = object()
 _LAYOUT = object()
+_NIGHTS = object()  # nights asked per city, aligned with `destinations`
 
 _LEG = dict.fromkeys(
     (
@@ -158,7 +159,7 @@ SEARCH = {
     "destinations": [_SCALAR],
     # nights asked per city (with the dates they size each city's stay);
     # removed again unless the share shows exact dates
-    "destination_nights": [_SCALAR],
+    "destination_nights": _NIGHTS,
     "interests": [_SCALAR],
 }
 
@@ -191,11 +192,29 @@ def _layout(value):
     return {"fingerprint": mark, "positions": moves}
 
 
+def _nights(value):
+    """Whole nights or null, one entry per city: an entry of any other kind
+    becomes null in place (dropping it would move every later city's nights
+    onto the wrong city). 2.0 is 2, as in the money ledger."""
+    if not isinstance(value, list):
+        return _DROP
+
+    def whole(v):
+        if isinstance(v, float) and math.isfinite(v) and v.is_integer():
+            v = int(v)
+        ok = isinstance(v, int) and not isinstance(v, bool) and v > 0
+        return v if ok else None
+
+    return [whole(v) for v in value[:MAX_ITEMS]]
+
+
 def _pick(value, spec):
     if spec is _SCALAR:
         return _scalar(value)
     if spec is _LAYOUT:
         return _layout(value)
+    if spec is _NIGHTS:
+        return _nights(value)
     if isinstance(spec, list):
         if not isinstance(value, list):
             return _DROP
@@ -215,11 +234,4 @@ def public_selections(selections) -> dict:
 
 
 def public_search(search) -> dict:
-    out = _pick(search if isinstance(search, dict) else {}, SEARCH)
-    if "destination_nights" in out:
-        # whole nights or null, nothing else: clients read it as numbers
-        out["destination_nights"] = [
-            v if isinstance(v, int) and not isinstance(v, bool) and v > 0 else None
-            for v in out["destination_nights"]
-        ]
-    return out
+    return _pick(search if isinstance(search, dict) else {}, SEARCH)

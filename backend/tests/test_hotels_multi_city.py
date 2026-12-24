@@ -69,10 +69,38 @@ async def test_without_a_return_date_no_total_is_worked_out():
     agent = _agent(
         {"results": [{"name": "P", "city": "Paris", "price_per_night_usd": 150}]}
     )
+    agent.execute.return_value["results"][0]["total_price_usd"] = 300
     out = await agent.run(_request(destinations=["Paris", "Rome"], return_date=None))
+    # the model's own total is for nights nobody stated: it is not shown
     assert out["results"] == [
         {"name": "P", "city": "Paris", "price_per_night_usd": 150, "stop_index": 0}
     ]
+    # and the prompt states no stays that nobody chose (never "2 night(s)")
+    prompt = agent.execute.await_args.args[0]
+    assert "STAY PER CITY" not in prompt and "night(s)" not in prompt
+    assert "Number of nights" not in prompt and "Check-out" not in prompt
+    assert "leave total_price_usd out" in prompt
+    assert "exactly as the city is named" in prompt
+
+
+@pytest.mark.asyncio
+async def test_the_base_prompt_never_gives_the_whole_trip_as_one_hotels_stay():
+    agent = _agent({"results": []})
+    await agent.run(_request(destinations=["Paris", "Rome"]))
+    prompt = agent.execute.await_args.args[0]
+    assert "Check-in" not in prompt and "Number of nights:" not in prompt
+    assert "Nights on the whole trip, across all cities: 7" in prompt
+    await agent.run(_request())
+    single = agent.execute.await_args.args[0]
+    assert "Check-in: 2027-04-01" in single and "Number of nights: 7" in single
+
+
+def test_the_agent_definition_agrees_with_the_per_city_stay():
+    from pathlib import Path
+
+    text = (Path(__file__).parents[2] / ".agents" / "hotels.md").read_text()
+    assert "price_per_night × num_nights" not in text
+    assert "the hotel's OWN city" in text
 
 
 @pytest.mark.asyncio

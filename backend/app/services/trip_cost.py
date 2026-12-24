@@ -50,7 +50,8 @@ _ASSUMPTION_TEXT = {
 
 def default_rooms(travellers: int) -> int:
     """The one room rule of the app: one room per two travellers, rounded up."""
-    n = travellers if _is_int(travellers) and 1 <= travellers <= MAX_COUNT else 1
+    n = _whole(travellers)
+    n = n if n is not None and 1 <= n <= MAX_COUNT else 1
     return max(1, math.ceil(n / 2))
 
 
@@ -59,6 +60,18 @@ def default_rooms(travellers: int) -> int:
 
 def _is_int(v) -> bool:
     return isinstance(v, int) and not isinstance(v, bool)
+
+
+def _whole(v) -> int | None:
+    """A whole number, however it was written: 2 and 2.0 are both 2 (JSON has
+    one number type, and a browser cannot tell them apart), while 2.5, "2"
+    and true are not counts. One rule for travellers, rooms, nights asked
+    per city and a hotel's stop, the same in all three ledgers."""
+    if _is_int(v):
+        return v
+    if isinstance(v, float) and math.isfinite(v) and v.is_integer():
+        return int(v)
+    return None
 
 
 _PLAIN_DECIMAL = re.compile(r"[0-9]+(\.[0-9]+)?")
@@ -141,41 +154,87 @@ def _stop_nights(
     if nights is None:
         return None
     asked = search.get("destination_nights")
-    asked = (
-        [v if _is_int(v) and v > 0 else None for v in asked]
-        if isinstance(asked, list)
-        else None
-    )
+    if isinstance(asked, list):
+        asked = [_whole(v) for v in asked]
+        asked = [v if v is not None and v > 0 else None for v in asked]
+    else:
+        asked = None
     n = len(stops)
     return allocate_city_days(n, max(nights, n), asked)
 
 
-def stop_of(hotel: dict, stops: list[str]) -> int | str:
-    """Which city of the trip a hotel is in: the index of the first stop its
-    ``city`` names, else the ``stop_index`` the server wrote on it (the apps
-    keep stops as airport codes, which a city name cannot be matched to).
-    When neither says, the reason: ``no_city`` (the hotel names no city) or
-    ``city_not_in_trip``."""
+def stop_keys(stops: list[str], names=None) -> list[set[str]]:
+    """What each stop may be called when matching a hotel's city: the stop
+    as the trip holds it and, when the caller looked it up, the city behind
+    an airport code (``names``, aligned with the stops). The ledger does no
+    lookup of its own."""
+    names = names if isinstance(names, list) else []
+    keys = []
+    for i, stop in enumerate(stops):
+        named = names[i] if i < len(names) else None
+        keys.append({k for k in (city_key(stop), city_key(named)) if k})
+    return keys
+
+
+def visits(keys: list[set[str]]) -> list[int | None]:
+    """For each stop of a trip that comes to a city more than once (Rome,
+    Florence, Rome; or two airports of one city), which visit it is, from 1;
+    None for a city the trip visits once."""
+    out: list[int | None] = []
+    for i, mine in enumerate(keys):
+        same = [j for j, other in enumerate(keys) if mine & other]
+        out.append(same.index(i) + 1 if len(same) > 1 else None)
+    return out
+
+
+def stops_of(hotel: dict, stops: list[str], names=None) -> list[int] | str:
+    """Every stop of the trip a hotel can serve: the stops its ``city``
+    names, else the stop the server wrote on it (``stop_index``; the apps
+    keep stops as airport codes, which a city name cannot be matched to)
+    with the other visits to that same city. When neither says, the reason:
+    ``no_city`` (the hotel names no city) or ``city_not_in_trip``."""
+    key = city_key(hotel.get("city"))
+    keys = stop_keys(stops, names)
+    if key:
+        hits = [i for i, k in enumerate(keys) if key in k]
+        if hits:
+            return hits
+    at = _whole(hotel.get("stop_index"))
+    if at is not None and 0 <= at < len(stops):
+        return [i for i, k in enumerate(keys) if i == at or (k & keys[at])]
+    return "city_not_in_trip" if key else "no_city"
+
+
+def stop_of(hotel: dict, stops: list[str], names=None) -> int | str:
+    """The one stop a picked hotel is priced for: the first stop its
+    ``city`` names, else its ``stop_index``; else the reason (see
+    :func:`stops_of`). A plan holds one hotel, so it is one stay: a second
+    visit to the same city is a stay of its own."""
     key = city_key(hotel.get("city"))
     if key:
-        for i, stop in enumerate(stops):
-            if city_key(stop) == key:
+        for i, k in enumerate(stop_keys(stops, names)):
+            if key in k:
                 return i
-    at = hotel.get("stop_index")
-    if _is_int(at) and 0 <= at < len(stops):
+    at = _whole(hotel.get("stop_index"))
+    if at is not None and 0 <= at < len(stops):
         return at
     return "city_not_in_trip" if key else "no_city"
 
 
 def stamp_hotel_stops(data, destinations, nights: list[int] | None = None) -> None:
     """Writes ``stop_index`` on every hotel of a multi-city search whose
-    ``city`` names one of the trip's cities, so a client that holds the stops
-    as airport codes can still tell which city's nights a hotel is for.
-    Never guesses: a hotel in no listed city gets no index.
+    ``city`` names one of the trip's cities (the first such stop), so a
+    client that holds the stops as airport codes can still tell which city's
+    nights a hotel is for. Never guesses: a hotel in no listed city gets no
+    index.
 
     With the ``nights`` of each stop, a placed hotel's ``total_price_usd``
     becomes its nightly rate x its own city's nights (one room, as the agent
-    prices it): the model's own multiplication is often by the whole trip."""
+    prices it): the model's own multiplication is often by the whole trip.
+    When the trip comes to that city more than once and the visits differ in
+    length, or the nights are not known (no return date), no single total is
+    true of "the stay" the card speaks of, so the total is removed and the
+    card shows the nightly rate alone."""
     if not isinstance(data, dict) or not isinstance(destinations, list):
         return
     stops = [_text(d) for d in destinations]
@@ -183,14 +242,20 @@ def stamp_hotel_stops(data, destinations, nights: list[int] | None = None) -> No
         return
     for hotel in _dicts(data.get("results")):
         hotel.pop("stop_index", None)  # never the model's own
-        at = stop_of(hotel, stops)
-        if not _is_int(at):
+        at = stops_of(hotel, stops)
+        if isinstance(at, str):
             continue
-        hotel["stop_index"] = at
+        hotel["stop_index"] = at[0]
         nightly = _positive(hotel.get("price_per_night_usd"))
-        stay = nights[at] if nights and at < len(nights) else None
-        if nightly is not None and _is_int(stay) and stay >= 1:
+        if nightly is None:
+            continue
+        # Without the nights (no return date) the same holds: no total
+        stays = {nights[i] if nights and i < len(nights) else None for i in at}
+        stay = stays.pop() if len(stays) == 1 else None
+        if _is_int(stay) and stay >= 1:
             hotel["total_price_usd"] = _usd(_cents(nightly) * stay)
+        else:
+            hotel.pop("total_price_usd", None)
 
 
 def _nights(search: dict) -> int | None:
@@ -214,14 +279,14 @@ class _Ledger:
         self.assumptions: dict[str, dict] = {}
         self.not_included: list[str] = []
 
-        n = search.get("num_travelers")
-        if _is_int(n) and 1 <= n <= MAX_COUNT:
+        n = _whole(search.get("num_travelers"))
+        if n is not None and 1 <= n <= MAX_COUNT:
             self.n = n
         else:
             self.n = 1
             self.assume("travellers_default")
         self.young = any(
-            _is_int(search.get(k)) and search[k] >= 1 for k in ("children", "infants")
+            (_whole(search.get(k)) or 0) >= 1 for k in ("children", "infants")
         )
         self.nights = _nights(search)
         # A multi-city trip: its cities in order and the nights in each
@@ -229,8 +294,14 @@ class _Ledger:
         self.stop_nights = (
             _stop_nights(search, self.stops, self.nights) if self.stops else None
         )
-        rooms = req.get("rooms")
-        self.rooms_given = _is_int(rooms) and 1 <= rooms <= MAX_COUNT
+        # The cities behind stops held as airport codes, when the caller
+        # looked them up; and which stops are a repeat visit to a city
+        self.stop_names = req.get("stop_names")
+        self.visits = (
+            visits(stop_keys(self.stops, self.stop_names)) if self.stops else []
+        )
+        rooms = _whole(req.get("rooms"))
+        self.rooms_given = rooms is not None and 1 <= rooms <= MAX_COUNT
         self.rooms = rooms if self.rooms_given else default_rooms(self.n)
         self.fares_fresh = req.get("fares_fresh") is True
 
@@ -391,27 +462,37 @@ class _Ledger:
             return
         # Multi-city: the hotel is for its own city's nights, and every
         # other city is a stay nobody has priced yet.
-        at = stop_of(h, self.stops)
+        at = stop_of(h, self.stops, self.stop_names)
         if not _is_int(at):
             self.miss("hotel", label, at)
             return
         q, info = self.stay(h, at)
         if q is None:
-            self.miss("hotel", label, info, city=self.stops[at], stop=at)
+            self.miss("hotel", label, info, **self.where(at))
         else:
             self.rooms_used()
-            self.line("hotel", label, q, **info, city=self.stops[at], stop=at)
+            self.line("hotel", label, q, **info, **self.where(at))
         for i in range(len(self.stops)):
             if i != at:
                 self.no_stay(i, "no_hotel")
 
+    def where(self, at: int) -> dict:
+        """Which stay a line or an unknown part is: its city as the trip
+        holds it, its stop and, when the trip comes to that city more than
+        once, which visit (so two stays in Rome can be told apart)."""
+        out = {"city": self.stops[at], "stop": at}
+        if self.visits[at] is not None:
+            out["visit"] = self.visits[at]
+        return out
+
+    def stay_label(self, what: str, at: int) -> str:
+        name = city_name(self.stops[at])
+        label = f"{what} in {name}" if name else what
+        return f"{label} (stop {at + 1})" if self.visits[at] is not None else label
+
     def no_stay(self, at: int, reason: str) -> None:
         """A city of the trip whose stay has no price."""
-        city = self.stops[at]
-        name = city_name(city)
-        self.miss(
-            "hotel", f"Stay in {name}" if name else "Stay", reason, city=city, stop=at
-        )
+        self.miss("hotel", self.stay_label("Stay", at), reason, **self.where(at))
 
     def hotel_list(self, hotels: list[dict]) -> None:
         if not hotels:
@@ -437,16 +518,19 @@ class _Ledger:
         )
 
     def hotel_list_by_city(self, hotels: list[dict]) -> None:
-        """Multi-city: one line per city, from its cheapest to its dearest
-        hotel for that city's nights. A city with no hotel that can be
-        priced is a stay without a price. A hotel that is in none of the
-        trip's cities is not an option for any of them."""
+        """Multi-city: one line per stop, from its cheapest to its dearest
+        hotel for that stop's nights. A hotel is an option at every stop in
+        its city (a trip may come to a city twice). A stop with no hotel
+        that can be priced is a stay without a price. A hotel that is in
+        none of the trip's cities is not an option for any of them."""
         by_stop: dict[int, list[dict]] = {}
         for h in hotels:
-            at = stop_of(h, self.stops)
-            if _is_int(at):
-                by_stop.setdefault(at, []).append(h)
-        for at, city in enumerate(self.stops):
+            at = stops_of(h, self.stops, self.stop_names)
+            if isinstance(at, str):
+                continue
+            for i in at:
+                by_stop.setdefault(i, []).append(h)
+        for at in range(len(self.stops)):
             options = by_stop.get(at, [])
             if not options:
                 self.no_stay(at, "no_hotel")
@@ -459,16 +543,14 @@ class _Ledger:
                 continue
             self.rooms_used()
             lo, hi = min(q.lo for q in priced), max(q.hi for q in priced)
-            name = city_name(city)
             self.line(
                 "hotel",
-                f"Hotel in {name}" if name else "Hotel",
+                self.stay_label("Hotel", at),
                 Quantity(lo, hi, "USD/trip", "agent"),
                 options=len(options),
                 nights=self.stop_nights[at] if self.stop_nights else None,
                 rooms=self.rooms,
-                city=city,
-                stop=at,
+                **self.where(at),
             )
 
     # per-person items -------------------------------------------------------
@@ -750,7 +832,7 @@ def budget_check(ledger: dict) -> dict | None:
         # Which parts have no price, so the apps can name them ("the stay in
         # Rome") instead of saying only that something is missing.
         "unknown_parts": [
-            {k: u[k] for k in ("kind", "reason", "city") if k in u}
+            {k: u[k] for k in ("kind", "reason", "city", "stop", "visit") if k in u}
             for u in ledger.get("unknown") or []
         ],
         # What the observed (fresh live) prices alone come to: the part of

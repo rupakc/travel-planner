@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
-import { computeTripCost, defaultRooms, fareForParty, hotelStop, planLedger, stayForParty, stopNights, toCents, tripNights, tripStops } from './tripCost'
+import { computeTripCost, defaultRooms, fareForParty, hotelStop, planLedger, stayForParty, stopKeys, stopNights, stopVisits, toCents, tripNights, tripStops } from './tripCost'
+import { cityCache } from './cityNames'
 import { allocateDays } from './mustInclude'
 
 // The same hand-worked cases as the server (backend/tests/test_trip_cost.py)
@@ -129,5 +130,44 @@ describe('multi-city stays', () => {
     const out = planLedger({ activities: [{ name: 'A', price_usd: 10 }] }, { ...trip(6), num_travelers: 2 })
     expect(out.unknown).toEqual([])
     expect(out.total.lo).toBe(20)
+  })
+  it('a city visited twice: the picked hotel is one stay (the first), and each stop knows which visit it is', () => {
+    const stops = ['Rome, Italy', 'Florence, Italy', 'Rome, Italy']
+    expect(stopVisits(stopKeys(stops))).toEqual([1, null, 2])
+    expect(stopVisits(stopKeys(['ORY', 'CDG']))).toEqual([null, null])
+    expect(stopVisits(stopKeys(['ORY', 'CDG'], ['Paris', 'Paris, France']))).toEqual([1, 2])
+    expect(hotelStop({ city: 'rome' }, stops)).toBe(0)
+    const out = planLedger(
+      { hotel: { name: 'Sole', city: 'Rome', price_per_night_usd: 100 } },
+      { ...trip(7, { destinations: stops, destination_nights: [1, null, null] }), num_travelers: 2 },
+    )
+    expect(out.lines[0].params).toEqual({ nightly: 100, nights: 1, rooms: 1, city: 'Rome, Italy', stop: 0, visit: 1 })
+    expect(out.unknown).toEqual([
+      { kind: 'hotel', label: 'Stay in Florence', reason: 'no_hotel', city: 'Florence, Italy', stop: 1 },
+      { kind: 'hotel', label: 'Stay in Rome (stop 3)', reason: 'no_hotel', city: 'Rome, Italy', stop: 2, visit: 2 },
+    ])
+  })
+  it('stops held as airport codes are matched through the cities already looked up, never by a lookup of its own', () => {
+    const hotel = { name: 'Sole', city: 'Rome', price_per_night_usd: 120 }
+    const sd = { ...trip(7, { destinations: ['CDG', 'FCO'] }), num_travelers: 2 }
+    cityCache.delete('CDG')
+    cityCache.delete('FCO')
+    // a plan saved before the server wrote stop_index, and nothing looked up yet: honestly unknown
+    expect(planLedger({ hotel }, sd).unknown).toEqual([{ kind: 'hotel', label: 'Sole', reason: 'city_not_in_trip' }])
+    cityCache.set('CDG', 'Paris')
+    cityCache.set('FCO', 'Rome')
+    try {
+      const out = planLedger({ hotel }, sd)
+      // 7 nights split 4 + 3: 120 × 3 × 1 room
+      expect(out.total.lo).toBe(360)
+      expect(out.unknown).toEqual([{ kind: 'hotel', label: 'Stay in CDG', reason: 'no_hotel', city: 'CDG', stop: 0 }])
+      // the pure ledger takes the names as an argument
+      expect(hotelStop(hotel, ['CDG', 'FCO'], ['Paris', 'Rome'])).toBe(1)
+      expect(hotelStop(hotel, ['CDG', 'FCO'], [null, 7])).toBe('city_not_in_trip')
+      expect(hotelStop(hotel, ['CDG', 'FCO'], 'Rome')).toBe('city_not_in_trip')
+    } finally {
+      cityCache.delete('CDG')
+      cityCache.delete('FCO')
+    }
   })
 })

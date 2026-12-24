@@ -2852,6 +2852,8 @@ export function MyPlanDrawer({ isOpen, onClose, selections, planName, onPlanName
   const [saving, setSaving]         = useState(false)
   const [saveMsg, setSaveMsg]       = useState('')
   const [savedPlans, setSavedPlans] = useState([])
+  // Saved plans keep their stops are kept as airport codes: look their cities up, so the money ledger can place a hotel by its city
+  useAirportCities(savedPlans.flatMap((p) => p?.search_data?.destinations || []))
   const [loadingPlans, setLoadingPlans] = useState(false)
   const [deletingId, setDeletingId] = useState(null)
   const [sharingId, setSharingId] = useState(null)
@@ -3884,6 +3886,8 @@ export default function ResultsPage() {
   // Trip details (dates, budget) of a saved plan loaded into the drawer — it
   // may be a different trip from the results on screen
   const [loadedPlanSearchData, setLoadedPlanSearchData] = useState(null)
+  // An opened plan keeps its own stops as airport codes: look their cities up for the money ledger
+  useAirportCities(loadedPlanSearchData?.destinations || [])
   const [isFlightFilterOpen, setIsFlightFilterOpen] = useState(false)
   const [isFlightFilterLoading, setIsFlightFilterLoading] = useState(false)
   const [activeFlightFilterCount, setActiveFlightFilterCount] = useState(0)

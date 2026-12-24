@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest'
+import { cityCache } from './cityNames'
 import { budgetTone, computePlanCost, computePlanCostBreakdown, countSelections, planBudgetStatus, planCostDetail, sameFlight, stopName, unknownNames, unplacedHotels, EMPTY_SELECTIONS } from './planHelpers'
 
 const legFlight = (legIndex, price, airline = 'TestAir', flightNumber = 'TA1') => ({
@@ -228,6 +229,24 @@ describe('from the independent review', () => {
       expect(unplacedHotels(d.unknown, tt)).toEqual(['Namba'])
       expect(unplacedHotels(planCostDetail({ hotel: { price_per_night_usd: 100 } }, multi).unknown, tt)).toEqual(['Hotel'])
       expect(unplacedHotels(null, tt)).toEqual([])
+    })
+
+    it('says which stop when the trip comes to a city twice, so two stays in Rome can be told apart', () => {
+      const t2 = (key, opts) => (key === 'cost.stayInStop' ? `stay in ${opts.city}, stop ${opts.stop} of the trip (no hotel picked)` : tt(key, opts))
+      const twice = { ...multi, destinations: ['Rome, Italy', 'Florence', 'Rome, Italy'], destination_nights: [1, null, null] }
+      const d = planCostDetail({ hotel: { name: 'Sole', city: 'Rome', price_per_night_usd: 100 } }, twice)
+      expect(d.total).toBe(100)
+      expect(unknownNames(d.unknown, t2)).toEqual(['stay in Florence (no hotel picked)', 'stay in Rome, stop 3 of the trip (no hotel picked)'])
+    })
+
+    it('without a name lookup it uses the cities already looked up (the printed plan), never a bare code when it knows better', () => {
+      const d = planCostDetail({ hotel: { ...lumen, stop_index: 0 } }, multi)
+      cityCache.set('FCO', 'Rome')
+      try {
+        expect(unknownNames(d.unknown, tt)).toEqual(['stay in Rome (no hotel picked)'])
+        expect(stopName('FCO')).toBe('Rome')
+      } finally { cityCache.delete('FCO') }
+      expect(unknownNames(d.unknown, tt)).toEqual(['stay in FCO (no hotel picked)'])
     })
 
     it('names a stop as people say it', () => {

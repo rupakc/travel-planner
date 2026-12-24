@@ -85,6 +85,14 @@ describe('CostBreakdown', () => {
     expect(container.querySelector('[class*="rounded-full"][class*="border"]')).toBeNull()
   })
 
+  it('multi-city: two stays in one city are told apart by their stop', () => {
+    const twice = { ...TRIP, return_date: '2027-04-08', destinations: ['Rome, Italy', 'Florence', 'Rome, Italy'], destination_nights: [1, null, null] }
+    render({ hotel: { name: 'Sole', city: 'Rome', price_per_night_usd: 100 } }, twice)
+    expect(text()).toContain('nightly rate × nights in Rome, stop 1 of the trip (1) × rooms (1)')
+    expect(container.querySelector('[data-testid="cost-unknown"]').textContent)
+      .toBe('2 items have no price and are not counted: stay in Florence (no hotel picked), stay in Rome, stop 3 of the trip (no hotel picked).')
+  })
+
   it('multi-city: a hotel that is in no city of the trip is not priced, and we say why', () => {
     const multi = { ...TRIP, destinations: ['Tokyo', 'Kyoto'] }
     render({ flight: { price_usd: 400 }, hotel: { name: 'Namba', city: 'Osaka', price_per_night_usd: 100 } }, multi)

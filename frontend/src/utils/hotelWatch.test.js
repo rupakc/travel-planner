@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest'
-import { hotelGuests, hotelStay, hotelWatchSpec, hotelPreview, matchedElsewhere } from './hotelWatch'
+import { hotelGuests, hotelStay, hotelWatchSpec, hotelPreview, legacyHotelWatchSpec, matchedElsewhere } from './hotelWatch'
 
 const TODAY = new Date('2026-11-05T12:00:00Z')
 const SEARCH = { destination: 'Lisbon, Portugal', departure_date: '2026-12-10', return_date: '2026-12-14', num_travelers: 2, adults: 2 }
@@ -93,5 +93,26 @@ describe('matchedElsewhere', () => {
     expect(matchedElsewhere({ title: 'Lumen Hotel', subject: { requested_name: 'lumen  hotel' } })).toBe(false)
     expect(matchedElsewhere({ title: 'Lumen Hotel', subject: {} })).toBe(false)
     expect(matchedElsewhere(null)).toBe(false)
+  })
+})
+
+describe('a watch made before the trip was split like the server (2 cities, 5 nights)', () => {
+  // The server gives 2 + 3 nights; this app used to give 3 + 2
+  const multi = { ...SEARCH, destination: 'Rome', destinations: ['Paris', 'Rome'], departure_date: '2026-12-10', return_date: '2026-12-15' }
+  it('the card is dated like the server now', () => {
+    expect(hotelStay({ ...HOTEL, city: 'Paris' }, multi, TODAY)).toMatchObject({ check_in: '2026-12-10', check_out: '2026-12-12' })
+    expect(hotelStay({ ...HOTEL, city: 'Rome' }, multi, TODAY)).toMatchObject({ check_in: '2026-12-12', check_out: '2026-12-15' })
+  })
+  it('and the old dates are still looked for, for the same property', () => {
+    const paris = legacyHotelWatchSpec({ ...HOTEL, city: 'Paris' }, multi, TODAY)
+    expect(paris).toMatchObject({ name: 'Lumen Hotel', city: 'Paris', check_in: '2026-12-10', check_out: '2026-12-13', adults: 2, rooms: 1 })
+    const rome = legacyHotelWatchSpec({ ...HOTEL, city: 'Rome' }, multi, TODAY)
+    expect(rome).toMatchObject({ check_in: '2026-12-13', check_out: '2026-12-15' })
+  })
+  it('there is no second look when the dates never moved', () => {
+    expect(legacyHotelWatchSpec(HOTEL, SEARCH, TODAY)).toBeNull()
+    expect(legacyHotelWatchSpec({ ...HOTEL, city: 'Paris' }, { ...multi, return_date: '2026-12-16' }, TODAY)).toBeNull()
+    expect(legacyHotelWatchSpec({ ...HOTEL, city: 'Paris' }, { ...multi, destination_nights: [2, null] }, TODAY)).toBeNull()
+    expect(legacyHotelWatchSpec({ ...HOTEL, city: 'Oslo' }, multi, TODAY)).toBeNull()
   })
 })

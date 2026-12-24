@@ -37,6 +37,7 @@
         "flights": "the flights",
         "hotel": "the hotel",
         "stayIn": "the stay in {{city}}",
+        "stayInStop": "the stay in {{city}} (stop {{stop}} of the trip)",
         "activities": "activities and meals"
       }
     },

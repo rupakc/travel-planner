@@ -1,5 +1,6 @@
 import i18n from '../i18n'
 import { fmtNumber } from '../i18n/format'
+import { cachedOrSame } from './cityNames'
 import { cityName, planLedger } from './tripCost'
 
 const usd0 = (n) => fmtNumber(Math.round(n), { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
@@ -108,14 +109,19 @@ const FALLBACK_LABELS = new Set(['Hotel', 'Activity', 'SIM', 'Flight'])
  * Names for the items that have no price, in the reader's language: the
  * item's own name, else its category ("Flights"); each name once. A city of
  * a multi-city trip with no hotel picked reads "stay in Rome (no hotel
- * picked)". `t` is the plan namespace's; `name` (optional, from
- * useAirportCities) turns an airport code into its city.
+ * picked)", and when the trip comes to that city more than once it says
+ * which stop of the trip. `t` is the plan namespace's; `name` turns an
+ * airport code into its city (from useAirportCities; by default the cities
+ * already looked up in this session, so a printed plan names them too).
  */
 export function unknownNames(unknown, t, name = null) {
   const names = (unknown || []).map((u) => {
     if (u.kind === 'hotel' && u.reason === 'no_hotel') {
       const city = stopName(u.city, name)
-      return city ? t('cost.stayIn', { city }) : t('cost.stayNoHotel')
+      if (!city) return t('cost.stayNoHotel')
+      return u.visit !== undefined && Number.isInteger(u.stop)
+        ? t('cost.stayInStop', { city, stop: u.stop + 1 })
+        : t('cost.stayIn', { city })
     }
     return u.kind === 'flight' || !u.label || FALLBACK_LABELS.has(u.label)
       ? t(`cost.cat.${UNKNOWN_CAT[u.kind]}`, { defaultValue: u.label || '' })
@@ -126,7 +132,7 @@ export function unknownNames(unknown, t, name = null) {
 
 /** A stop of the trip as people say it ("Rome"), an airport code named by `name` when it can. */
 export function stopName(city, name = null) {
-  return cityName((name && name(city)) || city)
+  return cityName((name && name(city)) || cachedOrSame(city))
 }
 
 /**

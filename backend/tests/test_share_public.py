@@ -311,6 +311,22 @@ def test_a_shared_multi_city_plan_can_price_its_hotel_like_my_plan():
     legacy = sp.sanitize_legacy_plan(plan)
     assert legacy["search_data"]["destination_nights"] == [3, None]
     # whole nights or null, whatever was saved
-    plan["search_data"]["destination_nights"] = [True, "3", 2.5, -1, 4]
+    # a list or an object among them stays in its place as null: dropping it
+    # would move the later cities' nights onto the wrong city
+    plan["search_data"]["destination_nights"] = [
+        True,
+        "3",
+        [2],
+        {"n": 2},
+        2.5,
+        -1,
+        4,
+        3.0,
+    ]
     odd = sp.sanitize_plan(plan, {"dates": "exact"}, None)["search_data"]
-    assert odd["destination_nights"] == [None, None, None, None, 4]
+    assert odd["destination_nights"] == [None, None, None, None, None, None, 4, 3]
+    plan["search_data"]["destination_nights"] = "3"
+    assert (
+        "destination_nights"
+        not in (sp.sanitize_plan(plan, {"dates": "exact"}, None)["search_data"])
+    )

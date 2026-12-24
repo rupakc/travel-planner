@@ -6,6 +6,7 @@ import {
   PartyPopper, Star, Clock, DollarSign, Lightbulb, Wifi, Footprints,
 } from 'lucide-react'
 import { planCostDetail } from '../utils/planHelpers'
+import { useAirportCities } from '../hooks/useAirportCities'
 import { faresForParty, partyUnitLabel, travellersOf } from '../utils/fareLabel'
 
 // "~$X planned" only when every selected item could be priced. A shared
@@ -335,6 +336,8 @@ export default function SharePage({ download = downloadCard }) {
   const { token } = useParams()
   const [plan, setPlan] = useState(null)
   const [status, setStatus] = useState('loading')
+  // Stops are kept as airport codes: look their cities up, so the money ledger can place a hotel by its city
+  useAirportCities(plan?.search_data?.destinations || [])
   const [downloading, setDownloading] = useState(false)
   const [downloadFailed, setDownloadFailed] = useState(false)
   const busy = useRef(false)

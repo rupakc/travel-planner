@@ -41,11 +41,13 @@ export default function CostBreakdown({ selections, searchData }) {
     }
     if (p.key === 'hotel' && p.lines.length > 0 && p.lines.every((l) => l.params?.nightly !== undefined)) {
       // The nights the line was priced for: its own city's on a multi-city trip
-      const { nights, city } = p.lines[0].params
+      const { nights, city, stop, visit } = p.lines[0].params
       const where = city === undefined ? '' : stopName(city, cityOf)
-      return where
-        ? t('cost.how.hotelCity', { city: where, nights, rooms: party.rooms })
-        : t('cost.how.hotel', { nights, rooms: party.rooms })
+      if (!where) return t('cost.how.hotel', { nights, rooms: party.rooms })
+      // a city the trip comes to twice: say which stop this stay is
+      return visit !== undefined
+        ? t('cost.how.hotelCityStop', { city: where, stop: stop + 1, nights, rooms: party.rooms })
+        : t('cost.how.hotelCity', { city: where, nights, rooms: party.rooms })
     }
     if (p.key === 'activities' && party.travellers > 1) return t('cost.how.perPerson', { n: party.travellers })
     return null

@@ -95,21 +95,29 @@ function roundHalfEven(x) {
   return Math.abs(x - Math.trunc(x)) === 0.5 && r % 2 !== 0 ? r - 1 : r
 }
 
-// Days per stop, mirroring allocate_city_days on the server (schemas/request.py)
-export function allocateDays(n, totalDays, nights) {
+// Days per stop, mirroring allocate_city_days on the server (schemas/request.py).
+// `round` is only ever replaced by allocateDaysHalfUp below.
+export function allocateDays(n, totalDays, nights, round = roundHalfEven) {
   const requested = Array.from({ length: n }, (_, i) => (Number.isInteger(nights?.[i]) && nights[i] > 0 ? nights[i] : null))
   const fixed = requested.reduce((t, d) => t + (d || 0), 0)
   const free = requested.filter((d) => d == null).length
   const remaining = totalDays - fixed
   if (requested.some(Boolean) && remaining >= free && (free || remaining === 0)) {
     if (!free) return requested
-    const bounds = Array.from({ length: free + 1 }, (_, i) => roundHalfEven((i * remaining) / free))
+    const bounds = Array.from({ length: free + 1 }, (_, i) => round((i * remaining) / free))
     let k = 0
     return requested.map((d) => (d != null ? d : bounds[k + 1] - bounds[k++]))
   }
-  const bounds = Array.from({ length: n + 1 }, (_, i) => roundHalfEven((i * totalDays) / n))
+  const bounds = Array.from({ length: n + 1 }, (_, i) => round((i * totalDays) / n))
   return Array.from({ length: n }, (_, i) => bounds[i + 1] - bounds[i])
 }
+
+/**
+ * The split this app made before it followed the server's rounding: a half
+ * went up (5 nights over 2 stops was 3 + 2, now 2 + 3). Only for finding a
+ * hotel watch that was created with those dates; nothing new is dated by it.
+ */
+export const allocateDaysHalfUp = (n, totalDays, nights) => allocateDays(n, totalDays, nights, Math.round)
 
 /** The stop (short city name) that day `dayNumber` is in, or null for a single-city trip. */
 export function cityForDay(dayNumber, searchData) {

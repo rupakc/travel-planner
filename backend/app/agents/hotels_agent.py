@@ -60,11 +60,27 @@ class HotelsAgent(ToolAgent, _URLSearchMixin):
             if request.return_date
             else 7
         )
+        # On a multi-city trip the dates are the whole trip's, and each hotel
+        # is for one city's part of them (given below when it is known).
+        if request.is_multi_city:
+            stay_lines = (
+                f"Trip starts: {request.departure_date}\n"
+                f"Trip ends: {request.return_date or 'N/A'}\n"
+                + (
+                    f"Nights on the whole trip, across all cities: {nights}\n"
+                    if request.return_date
+                    else ""
+                )
+            )
+        else:
+            stay_lines = (
+                f"Check-in: {request.departure_date}\n"
+                f"Check-out: {request.return_date or 'N/A'}\n"
+                f"Number of nights: {nights}\n"
+            )
         prompt = (
             f"Find hotels in {request.destination} (identify the country and use the full location, e.g. 'Tokyo, Japan').\n"
-            f"Check-in: {request.departure_date}\n"
-            f"Check-out: {request.return_date or 'N/A'}\n"
-            f"Number of nights: {nights}\n"
+            f"{stay_lines}"
             f"Number of travelers: {request.num_travelers}\n"
             f"Budget: {budget_line(request)}\n"
             f"Return 12 hotels across all four budget tiers (luxury, premium, mid-range, budget). Include source and source_snippet for each.\n"
@@ -76,21 +92,29 @@ class HotelsAgent(ToolAgent, _URLSearchMixin):
                 f"MANDATORY COVERAGE: at least 3 hotels for EACH city "
                 f"({', '.join(request.destinations)}) — never skip a city — "
                 "still covering multiple budget tiers per city. Order the "
-                "results city by city in trip order."
+                "results city by city in trip order. Write each hotel's "
+                "'city' exactly as the city is named in this list."
             )
-            # Each city's own stay: a hotel there is booked for these nights
-            # only, never for the whole trip.
-            stays = "; ".join(
-                f"{s['city']}: {s['nights']} night(s), "
-                f"{s['start_date']} to {s['end_date']}"
-                for s in request.city_stays or []
-            )
-            prompt += (
-                f"\nSTAY PER CITY: {stays}. Price each hotel for the nights "
-                "in ITS OWN city only: total_price_usd = price_per_night_usd "
-                "x that city's nights. Write each hotel's 'city' exactly as "
-                "the city is named in this list."
-            )
+            if request.return_date:
+                # Each city's own stay: a hotel there is booked for these
+                # nights only, never for the whole trip.
+                stays = "; ".join(
+                    f"{s['city']}: {s['nights']} night(s), "
+                    f"{s['start_date']} to {s['end_date']}"
+                    for s in request.city_stays or []
+                )
+                prompt += (
+                    f"\nSTAY PER CITY: {stays}. Price each hotel for the "
+                    "nights in ITS OWN city only: total_price_usd = "
+                    "price_per_night_usd x that city's nights."
+                )
+            else:
+                # Without a return date nobody knows how long each stay is:
+                # no nights are stated and no total is asked for.
+                prompt += (
+                    "\nThe nights in each city are not known: give "
+                    "price_per_night_usd only and leave total_price_usd out."
+                )
         if request.taste_context:
             prompt += (
                 f"\n{request.taste_context}\n"

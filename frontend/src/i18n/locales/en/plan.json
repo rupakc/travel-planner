@@ -101,6 +101,7 @@
     "unknown_one": "{{count}} item has no price and is not counted: {{names}}.",
     "unknown_other": "{{count}} items have no price and are not counted: {{names}}.",
     "stayIn": "stay in {{city}} (no hotel picked)",
+    "stayInStop": "stay in {{city}}, stop {{stop}} of the trip (no hotel picked)",
     "stayNoHotel": "a stay with no hotel picked",
     "hotelCity": "We cannot tell which city of this trip {{name}} is in, so we do not know how many nights to count.",
     "assume": {
@@ -116,7 +117,8 @@
       "perPerson": "price per person × {{n}}",
       "flightMixed": "live fares as read; other fares per person × travellers",
       "hotel": "nightly rate × nights ({{nights}}) × rooms ({{rooms}})",
-      "hotelCity": "nightly rate × nights in {{city}} ({{nights}}) × rooms ({{rooms}})"
+      "hotelCity": "nightly rate × nights in {{city}} ({{nights}}) × rooms ({{rooms}})",
+      "hotelCityStop": "nightly rate × nights in {{city}}, stop {{stop}} of the trip ({{nights}}) × rooms ({{rooms}})"
     },
     "someEstimates": "Some of these prices were written by AI and are not live prices."
   },

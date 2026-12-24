@@ -27,9 +27,13 @@ export function unknownPartNames(check) {
     const key = PART[p?.kind]
     if (!key) return []
     const city = typeof p.city === 'string' ? p.city.split(',')[0].trim() : ''
-    names.push(key === 'hotel' && city
-      ? i18n.t('sections:tripOptimization.budget.part.stayIn', { city })
-      : i18n.t(`sections:tripOptimization.budget.part.${key}`))
+    // a city the trip comes to twice: say which stop the stay is
+    const repeat = Number.isInteger(p.visit) && Number.isInteger(p.stop)
+    if (key === 'hotel' && city) {
+      names.push(repeat
+        ? i18n.t('sections:tripOptimization.budget.part.stayInStop', { city, stop: p.stop + 1 })
+        : i18n.t('sections:tripOptimization.budget.part.stayIn', { city }))
+    } else names.push(i18n.t(`sections:tripOptimization.budget.part.${key}`))
   }
   return [...new Set(names)]
 }

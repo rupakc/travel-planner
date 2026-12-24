@@ -398,7 +398,7 @@ class TestStressTestRoute:
         check = out["budget_check"]
         assert check["verdict"] == "cannot_tell" and check["lo"] == total - 300
         assert check["unknown_parts"] == [
-            {"kind": "hotel", "reason": "no_hotel", "city": "Kyoto"}
+            {"kind": "hotel", "reason": "no_hotel", "city": "Kyoto", "stop": 1}
         ]
 
     def test_route_without_hotels_cannot_tell(self, client):

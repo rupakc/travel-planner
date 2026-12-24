@@ -42,6 +42,7 @@
         "flights": "les vols",
         "hotel": "l’hôtel",
         "stayIn": "le séjour à {{city}}",
+        "stayInStop": "le séjour à {{city}} (étape {{stop}} du voyage)",
         "activities": "les activités et les repas"
       }
     },

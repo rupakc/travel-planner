@@ -39,6 +39,15 @@ describe('budgetCheckSentence', () => {
     ] })
     expect(budgetCheckSentence(many)).toBe('Budget check: we cannot tell whether this fits your $3,000 budget, because these parts of the trip have no price: the flights, the hotel, the stay in Paris, activities and meals.')
   })
+  it('two stays in one city are told apart by their stop', () => {
+    const twice = check({ verdict: 'cannot_tell', lo: 240, hi: 240, unknown: 2, unknown_parts: [
+      { kind: 'hotel', reason: 'no_hotel', city: 'Rome, Italy', stop: 0, visit: 1 },
+      { kind: 'hotel', reason: 'no_hotel', city: 'Rome, Italy', stop: 2, visit: 2 },
+    ] })
+    expect(unknownPartNames(twice)).toEqual(['the stay in Rome (stop 1 of the trip)', 'the stay in Rome (stop 3 of the trip)'])
+    // a city visited once carries a stop too, and is named plainly
+    expect(unknownPartNames({ unknown_parts: [{ kind: 'hotel', reason: 'no_hotel', city: 'Kyoto', stop: 1 }] })).toEqual(['the stay in Kyoto'])
+  })
   it('an older server, or a part we cannot name, gets the general sentence', () => {
     const general = 'Budget check: we cannot tell whether this fits your $3,000 budget, because part of the trip has no price.'
     expect(budgetCheckSentence(check({ verdict: 'cannot_tell', lo: null, hi: null, unknown: 1 }))).toBe(general)

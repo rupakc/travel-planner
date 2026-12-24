@@ -107,6 +107,7 @@
     "unknown_many": "{{count}} éléments n’ont pas de prix et ne sont pas comptés : {{names}}.",
     "unknown_other": "{{count}} éléments n’ont pas de prix et ne sont pas comptés : {{names}}.",
     "stayIn": "séjour à {{city}} (aucun hôtel choisi)",
+    "stayInStop": "séjour à {{city}}, étape {{stop}} du voyage (aucun hôtel choisi)",
     "stayNoHotel": "un séjour sans hôtel choisi",
     "hotelCity": "Impossible de dire dans quelle ville de ce voyage se trouve {{name}} : nous ne savons donc pas combien de nuits compter.",
     "assume": {
@@ -123,7 +124,8 @@
       "perPerson": "prix par personne × {{n}}",
       "flightMixed": "tarifs en direct tels quels ; les autres par personne × voyageurs",
       "hotel": "prix par nuit × nuits ({{nights}}) × chambres ({{rooms}})",
-      "hotelCity": "prix par nuit × nuits à {{city}} ({{nights}}) × chambres ({{rooms}})"
+      "hotelCity": "prix par nuit × nuits à {{city}} ({{nights}}) × chambres ({{rooms}})",
+      "hotelCityStop": "prix par nuit × nuits à {{city}}, étape {{stop}} du voyage ({{nights}}) × chambres ({{rooms}})"
     },
     "someEstimates": "Certains de ces prix ont été écrits par l’IA et ne sont pas des prix en direct."
   },

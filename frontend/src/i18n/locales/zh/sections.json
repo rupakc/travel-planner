@@ -32,6 +32,7 @@
         "flights": "航班",
         "hotel": "酒店",
         "stayIn": "{{city}}的住宿",
+        "stayInStop": "{{city}}的住宿（行程第 {{stop}} 站）",
         "activities": "活动和餐饮"
       }
     },
