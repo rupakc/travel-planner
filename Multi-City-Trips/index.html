@@ -885,6 +885,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#what-the-stays-cost" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the stays cost
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#journey-order-is-guaranteed-twice" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1869,6 +1880,19 @@
 </tbody>
 </table>
 <p>Every result carries a <code>city</code> field, rendered as a 📍 city chip on each card so items are easy to attribute at a glance.</p>
+<h2 id="what-the-stays-cost">What the stays cost</h2>
+<p>A hotel on a multi-city trip is for one city, so the money ledger (<code>backend/app/services/trip_cost.py</code>, web <code>utils/tripCost.js</code>, Android <code>TripCost.kt</code>; shared cases in <code>backend/tests/fixtures/trip_cost/cases.json</code>) prices it for <strong>the nights of its own city only</strong>: nightly rate × that city's nights from <code>city_stays</code> × rooms (one room per two travellers). It is never multiplied by the whole trip.</p>
+<ul>
+<li><strong>Which city a hotel is in.</strong> By its <code>city</code> when that names one of <code>destinations</code> (first part of the name, case and accents ignored: "rome, italy" is "Rome, Italy"). The apps keep stops as airport codes, which a city name cannot be matched to, so two more things help, in this order: the cities the app has already looked up for those codes (passed to the ledger as <code>stop_names</code>; the ledger itself never looks anything up), and the <code>stop_index</code> the hotels agent's results carry (0-based, written by the server after the model answers; a hotel in none of the trip's cities gets none). The second covers plans saved before <code>stop_index</code> existed.</li>
+<li><strong>The total on a hotel card.</strong> With a return date the agent is told each city's nights, and the server sets a placed hotel's <code>total_price_usd</code> to its nightly rate × its own city's nights. When no total would be true of "the stay" (no return date, so nobody knows the nights; or a city visited twice for different lengths) the total is removed and the card shows the nightly rate alone. Without a return date the prompt states no stays and asks for no total.</li>
+<li><strong>A city visited twice</strong> (Rome → Florence → Rome, or two airports of one city). In a search a hotel there is an option for each of those stays, each priced for its own nights, so the budget can still be judged. In My Plan the one picked hotel is one stay, the first; the later visit is a stay of its own with no hotel. Lines and missing stays of such a city carry <code>visit</code> (1, 2, …) and are worded with their stop ("stay in Rome, stop 3 of the trip").</li>
+<li><strong>Whole numbers.</strong> Travellers, rooms, nights asked per city and <code>stop_index</code> count when they are whole numbers, however written (2 and 2.0 are the same in JSON, and a browser cannot tell them apart); 2.5, "2" and <code>true</code> do not. Nights too many for the trip are not dropped: as on the server, none of the asked nights is then honoured.</li>
+<li><strong>A search</strong> (the Trip Health Check's budget check) gets one stay line per city, from the cheapest to the dearest hotel there. A city with no hotel that can be priced is an unknown part (<code>no_hotel</code>, <code>no_price</code> or <code>no_dates</code>), named in the sentence ("…because this part of the trip has no price: the stay in Rome").</li>
+<li><strong>My Plan</strong> holds one hotel. It is priced for its own city, and every other city is listed as "stay in Rome (no hotel picked)": an item without a price, never counted as $0. The budget line therefore reads "cannot tell" until every city's stay has a price. Picking one hotel per city is not possible yet.</li>
+<li><strong>A hotel that cannot be placed</strong> (no <code>city</code>, or a city that is not on the trip) has no price, with reason <code>no_city</code> or <code>city_not_in_trip</code>; the other stays are then not guessed.</li>
+<li><strong>Without a return date</strong> the split of the trip is not known, so a nightly rate cannot be multiplied (<code>no_dates</code>).</li>
+<li>The split rounds a half to the even number, like Python's <code>round</code> on the server: 5 nights over two cities is 2 + 3. The web and Android mirrors (<code>allocateDays</code>) do the same.</li>
+</ul>
 <h2 id="journey-order-is-guaranteed-twice">Journey order is guaranteed, twice</h2>
 <p>LLM output order is not trusted:</p>
 <ul>
