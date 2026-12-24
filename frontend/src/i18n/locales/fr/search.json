@@ -217,8 +217,11 @@
     "visaRequired": "Visa requis",
     "visaVerify": "Vérifier le visa",
     "costRange": "~{{low}}–{{high}} $US",
-    "roughEstimate": "estimation approximative",
-    "planThisTrip": "Planifier ce voyage →"
+    "roughEstimate": "estimation de l’IA, pas un devis",
+    "planThisTrip": "Planifier ce voyage →",
+    "covers_one": "Tout le voyage pour {{count}} voyageur, vols compris.",
+    "covers_many": "Tout le voyage pour les {{count}} voyageurs ensemble, vols compris.",
+    "covers_other": "Tout le voyage pour les {{count}} voyageurs ensemble, vols compris."
   },
   "compare": {
     "intro": "Comparez deux ou trois destinations côte à côte (coût, vols, hôtels, météo et visa) avant de vous lancer dans un plan complet.",

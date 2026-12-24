@@ -237,9 +237,9 @@ def _estimate(request, flight, hotel, daily_cost) -> dict:
 
     budget = _positive(request.budget_usd)
     status = None
-    if total is not None and budget is not None:
-        # Budget is for the whole party; the estimate is per traveller.
-        party_total = total * max(request.num_travelers, 1)
+    # Budget is for the whole party; the estimate is per traveller.
+    party_total = total * n if total is not None else None
+    if party_total is not None and budget is not None:
         if party_total > budget:
             status = "over"
         elif not partial:
@@ -252,7 +252,12 @@ def _estimate(request, flight, hotel, daily_cost) -> dict:
         "included_in_daily": included_in_daily,
         "nights": nights,
         "partial": partial,
+        # "under"/"over" compare party_total_usd with the budget. Both rest on
+        # this estimate (a reference daily spend, and often an AI-written
+        # fare), so clients word them "by this estimate", never as a fact.
         "budget_status": status,
+        "travelers": n,
+        "party_total_usd": _round(party_total, 2),
     }
 
 

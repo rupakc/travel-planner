@@ -36,6 +36,7 @@ describe('budget planner on result cards', () => {
   // The card's content is dimmed; the over-budget tag itself stays at full opacity
   const isDimmed = (card) => card.className.includes(DIM) || !!card.querySelector(`.${DIM}`)
   const tagOf = (card) => [...card.querySelectorAll('span')].find((el) => /^Over your \w+ budget$/.test(el.textContent))
+  const noteOf = (card) => card.querySelector('[data-testid="budget-note"]')
   const expectFullOpacityTag = (card) => {
     const tag = tagOf(card)
     expect(tag).toBeDefined()
@@ -56,7 +57,10 @@ describe('budget planner on result cards', () => {
       const onSelect = vi.fn()
       render(<HotelsSection data={data} selections={emptySel} onSelect={onSelect} budget={{ over, hideOver: false, onShowAll: () => {} }} />)
       expect(isDimmed(cardOf('Pricey Palace'))).toBe(true)
-      expect(cardOf('Pricey Palace').textContent).toContain('Over your stay budget')
+      // The pill keeps its short words; a hotel rate is AI-written, and the sentence under it says so
+      expect(tagOf(cardOf('Pricey Palace')).textContent).toBe('Over your stay budget')
+      expect(noteOf(cardOf('Pricey Palace')).textContent).toBe('By estimates: this price was written by AI and is not a live price.')
+      expect(noteOf(cardOf('Fits Inn'))).toBeNull()
       expectFullOpacityTag(cardOf('Pricey Palace'))
       expect(cardOf('Pricey Palace').textContent).toContain('Add to Plan')
       expect(isDimmed(cardOf('Fits Inn'))).toBe(false)
@@ -101,6 +105,20 @@ describe('budget planner on result cards', () => {
       expect(text()).toContain('1 hidden — show all')
     })
 
+    it('says "by estimates" for an AI-written fare, and not for a live fare', () => {
+      const ai = rt('A1', 900)
+      const live = { ...rt('L1', 950), live_fare: true }
+      const data = { results: [rt('C1', 300), ai, live] }
+      const over = new Set([flightKey(ai), flightKey(live)])
+      render(<FlightsSection data={data} selections={emptySel} onSelect={() => {}} budget={{ over, hideOver: false }} />)
+      // The old screen said "Over your flight budget" for both, as a fact
+      expect(tagOf(cardOf('$900')).textContent).toBe('Over your flight budget')
+      expect(noteOf(cardOf('$900')).textContent).toContain('By estimates: this price was written by AI')
+      // a live fare is an observed price: no qualifier
+      expect(tagOf(cardOf('$950')).textContent).toBe('Over your flight budget')
+      expect(noteOf(cardOf('$950'))).toBeNull()
+    })
+
     it('legacy table rows: dimmed and hidden too', () => {
       const a = legacy('A', 200)
       const b = legacy('B', 800)
@@ -135,13 +153,16 @@ describe('budget planner on result cards', () => {
   })
 
   describe('ActivitiesSection', () => {
-    it('tags planner picks with "Fits your budget"', () => {
+    it('tags planner picks, and says in a sentence that it is the activities share, by estimates', () => {
       const data = { results: [{ name: 'Tram ride', category: 'culture', price_usd: 5 }, { name: 'Balloon', category: 'adventure', price_usd: 300 }] }
       render(<ActivitiesSection data={data} selections={emptySel} onSelect={() => {}} />)
       expect(text()).not.toContain('Fits your budget')
       render(<ActivitiesSection data={data} selections={emptySel} onSelect={() => {}} budget={{ picked: new Set(['Tram ride']) }} />)
+      // The pill as before; an activity price is AI-written and the pick is against the activities share only
       expect(cardOf('Tram ride').textContent).toContain('Fits your budget')
+      expect(noteOf(cardOf('Tram ride')).textContent).toBe('By estimates: within the activities share of your budget. Prices were written by AI.')
       expect(cardOf('Balloon').textContent).not.toContain('Fits your budget')
+      expect(noteOf(cardOf('Balloon'))).toBeNull()
     })
 
     it('dims and tags over-budget activities, and hides them under "show only what fits"', () => {
@@ -149,7 +170,10 @@ describe('budget planner on result cards', () => {
       const budget = { picked: new Set(['Tram ride']), over: new Set(['Balloon']), hideOver: false, onShowAll: () => {} }
       render(<ActivitiesSection data={data} selections={emptySel} onSelect={() => {}} budget={budget} />)
       expect(isDimmed(cardOf('Balloon'))).toBe(true)
-      expect(cardOf('Balloon').textContent).toContain('Over your activities budget')
+      // The pill as before. The sentence says only what is always true: an activity dearer than the whole
+      // share is "over" with nothing spent, so "left out after better matches" would be false for it
+      expect(tagOf(cardOf('Balloon')).textContent).toBe('Over your activities budget')
+      expect(noteOf(cardOf('Balloon')).textContent).toBe('By estimates: not among the picks that fit the activities share of your budget. Prices were written by AI.')
       expect(isDimmed(cardOf('Tram ride'))).toBe(false)
       // Show-only-fits hides the over-budget one behind a "show all" row
       render(<ActivitiesSection data={data} selections={emptySel} onSelect={() => {}} budget={{ ...budget, hideOver: true }} />)

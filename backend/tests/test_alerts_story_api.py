@@ -159,6 +159,7 @@ def test_advice_flight_cached_24h(client, monkeypatch):
     assert r2.json()["cached"] is True and r2.json()["tip"] == r1.json()["tip"]
     assert run.call_count == 1
     assert run.call_args.kwargs["avg_price"] == 480.0  # typical midpoint
+    assert run.call_args.kwargs["price_kind"] == "typical_mid"  # and called that
     # an expired tip is regenerated
     alerts_db.put_advice(
         "flight",

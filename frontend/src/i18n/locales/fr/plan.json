@@ -168,7 +168,13 @@
     "forParty_one": "pour {{count}} voyageur",
     "forParty_many": "pour les {{count}} voyageurs ensemble",
     "forParty_other": "pour les {{count}} voyageurs ensemble",
-    "eachPerson": "{{amount}} par personne"
+    "eachPerson": "{{amount}} par personne",
+    "basis_one": "Ce qui rentre est calculé pour {{count}} voyageur à partir des prix de vos résultats. Les prix des hôtels et des activités ont été écrits par l’IA, tout comme les tarifs non signalés comme en direct : c’est un calcul d’après des estimations.",
+    "basis_many": "Ce qui rentre est calculé pour les {{count}} voyageurs ensemble à partir des prix de vos résultats. Les prix des hôtels et des activités ont été écrits par l’IA, tout comme les tarifs non signalés comme en direct : c’est un calcul d’après des estimations.",
+    "unpriced_one": "{{count}} option n’a pas de prix : impossible de dire si elle rentre.",
+    "unpriced_many": "{{count}} options n’ont pas de prix : impossible de dire si elles rentrent.",
+    "basis_other": "Ce qui rentre est calculé pour les {{count}} voyageurs ensemble à partir des prix de vos résultats. Les prix des hôtels et des activités ont été écrits par l’IA, tout comme les tarifs non signalés comme en direct : c’est un calcul d’après des estimations.",
+    "unpriced_other": "{{count}} options n’ont pas de prix : impossible de dire si elles rentrent."
   },
   "best": {
     "title": "Forfait meilleur rapport qualité-prix",
@@ -203,7 +209,7 @@
       "freeEntry": "Entrée gratuite",
       "coversTrip": "Couvre votre voyage de {{days}} jours",
       "cheapestPlan": "Forfait le moins cher",
-      "cheaperStay": "Hébergement moins cher pour respecter votre budget"
+      "cheaperStay": "Hébergement moins cher, choisi parce que le forfait dépassait votre budget d’après des estimations"
     },
     "partyTotal_one": "Total pour {{count}} voyageur. Les prix écrits par l’IA sont des estimations.",
     "partyTotal_many": "Total pour les {{count}} voyageurs. Les prix écrits par l’IA sont des estimations.",

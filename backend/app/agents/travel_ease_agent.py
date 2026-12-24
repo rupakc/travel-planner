@@ -17,9 +17,11 @@ orchestrator keeps the Phase-0 static score.
 from __future__ import annotations
 
 import logging
+import re
 
 from ..schemas.request import TravelSearchRequest
-from ..services.party import budget_per_person_per_day, party_size
+from ..services.party import budget_line as party_budget_line
+from ..services.party import budget_per_person_per_day
 from .base_agent import BaseAgent, locale_kw
 from .loader import load_agent_definition
 from .static_results import (
@@ -47,6 +49,12 @@ _VISA_BANDS: dict[str, tuple[int, int]] = {
     "evisa": (11, 13),
     "visa-required": (5, 8),
 }
+
+
+# A cost note must name an estimate, say "per person" and say that flights are
+# not counted: that needs more room than the old 220 characters.
+NOTE_LIMIT = 320
+TIP_LIMIT = 160
 
 
 def _clamp_score(value, default: int = 10) -> int:
@@ -82,13 +90,65 @@ def _normalize_visa_type(visa_type: str | None) -> str | None:
     return synonyms.get(t, t)
 
 
+# Marks that end a sentence wherever they stand (no space follows them in
+# Chinese; the danda ends a Hindi or Bengali sentence).
+_HARD_ENDS = "。！？।॥"
+# A "." after one of these is an abbreviation, not the end of a sentence.
+_ABBREVIATIONS = {
+    "e.g",
+    "i.e",
+    "vs",
+    "approx",
+    "mr",
+    "mrs",
+    "ms",
+    "dr",
+    "st",
+    "no",
+    "ca",
+}
+_INITIALS = re.compile(r"(?:[^\W\d_]\.)*[^\W\d_]$")
+
+
+def _sentence_ends(text: str) -> list[int]:
+    """Index just past each sentence end in ``text``.
+
+    "." "!" "?" end a sentence only before whitespace or the end of the text,
+    and a "." does not when it closes an abbreviation ("U.S.", "e.g.", a
+    single letter). "。！？" and the danda "।" end one wherever they stand.
+    """
+    ends = []
+    for i, ch in enumerate(text):
+        if ch in _HARD_ENDS:
+            ends.append(i + 1)
+        elif ch in ".!?" and (i + 1 == len(text) or text[i + 1].isspace()):
+            if ch == ".":
+                word = text[:i].rsplit(None, 1)[-1] if text[:i].strip() else ""
+                word = word.lstrip("(\"'“‘")
+                if word.lower() in _ABBREVIATIONS or _INITIALS.fullmatch(word):
+                    continue
+            ends.append(i + 1)
+    return ends
+
+
 def _clean_text(value, limit: int) -> str | None:
+    """The model's text, at most ``limit`` characters. A longer text is cut at
+    the end of its last whole sentence, never mid-sentence: half a sentence
+    ("…your budget pays for") can say the opposite of the whole. With no
+    sentence end inside the limit it is cut at a word and marked with "…"."""
     if not isinstance(value, str):
         return None
     text = value.strip()
     if not text or text.lower() in {"null", "none", "n/a"}:
         return None
-    return text[:limit]
+    if len(text) <= limit:
+        return text
+    ends = [e for e in _sentence_ends(text) if e <= limit]
+    if ends and ends[-1] >= limit // 3:
+        return text[: ends[-1]].strip()
+    head = text[: limit - 1]
+    cut = head.rsplit(None, 1)[0] if len(head.split()) > 1 else head
+    return cut.rstrip(" ,;:—-、，") + "…"
 
 
 def _per_day_budget(request: TravelSearchRequest, days: int) -> float | None:
@@ -142,10 +202,12 @@ class TravelEaseAgent(BaseAgent):
         visa_summary: str,
     ) -> str:
         per_day = _per_day_budget(request, days)
+        # The budget said the one way every agent hears it, then the per-day
+        # figure the cost factor compares (flights are not taken off it).
         budget_line = (
-            f"Per-day budget: ~${per_day:.0f} per person per day (total "
-            f"${request.budget_usd:.0f} for {party_size(request)} traveller(s) "
-            f"over {days} days)."
+            f"Budget: {party_budget_line(request)}. Per-day budget: ~${per_day:.0f} "
+            f"per person per day over {days} days, before flights (the budget "
+            "must pay for the flights too)."
             if per_day
             else "Per-day budget: not provided (score cost_vs_budget 12)."
         )
@@ -190,7 +252,9 @@ class TravelEaseAgent(BaseAgent):
             "matches the authoritative visa facts and nationality; the five scores for "
             "each destination are genuinely differentiated by location (no copy-paste "
             "between destinations); every note is concrete and specific to that "
-            "destination; cost scores match the per-day budget; scores are consistent "
+            "destination; cost scores match the per-day budget, and each cost note calls "
+            "its figure an estimate per person, leaves flights out and gives no "
+            "'fits / within / under budget' verdict; scores are consistent "
             "with their notes. Fix anything wrong. Return ONLY the corrected JSON.\n\n"
             "DRAFT:\n" + json.dumps(draft)
         )
@@ -213,8 +277,8 @@ class TravelEaseAgent(BaseAgent):
                 "max": _SUB_MAX,
                 "weight": _CONFIDENCE_WEIGHTS[key],
                 "label": _CONFIDENCE_LABELS[key],
-                "note": _clean_text(s.get("note"), 220),
-                "tip": _clean_text(s.get("tip"), 160),
+                "note": _clean_text(s.get("note"), NOTE_LIMIT),
+                "tip": _clean_text(s.get("tip"), TIP_LIMIT),
                 "why": _CONFIDENCE_WHY[key],
             }
         total = _weighted_total(raw)
