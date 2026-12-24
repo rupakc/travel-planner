@@ -146,7 +146,7 @@ Results from the current data:
 
 ### Bare airport codes
 
-The one web path: when a request's origin or destination is a bare 3-letter code that is not in the database or `REPLACED_CODES`, `lookup_iata` runs a DuckDuckGo search plus an LLM extraction (agent model, `llm.generate_sync`) to name the city, and stores the answer (`backend/app/db/database.py`). Everything else is local.
+A request whose origin or destination is a bare 3-letter code is named from the local data only (`lookup_iata` in `backend/app/db/database.py`: the airports table, then `METRO_CODES` and `REPLACED_CODES`). A code none of them knows is kept as typed: nothing is searched on the web, and nothing is stored. Rows that older versions guessed from the web are removed when the backend starts (`seed_airports._drop_guessed_airports`).
 
 ### Folding and shared rules
 

@@ -3,7 +3,7 @@ import logging
 from datetime import timedelta
 
 from ..core.config import settings
-from ..schemas.request import TravelSearchRequest
+from ..schemas.request import MAX_TRIP_DAYS, TravelSearchRequest
 from ..services import (
     carbon_daily,
     emergency_verification,
@@ -999,6 +999,7 @@ class TravelOrchestrator:
             if request.return_date
             else 7
         )
+        nights = min(nights, MAX_TRIP_DAYS)
         activity_list = [
             a for a in (activities.get("results") or []) if not a.get("error")
         ]

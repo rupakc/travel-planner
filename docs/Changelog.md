@@ -4,6 +4,18 @@ Changes since the project started on 2026-05-17. From 2026-08-30 on, every chang
 
 ---
 
+## 2026-12-24: request limits and plan invitations
+
+- Being invited to co-edit a plan now asks first: the invitation shows on Trips and in the My Plan drawer, and the plan is shared once it is accepted. Existing collaborators keep their access.
+- Every request has a size limit that fits its route, and text fields, trip lengths and lists have sensible maximums.
+- Saved plans, snapshots and feedback only store values that can be read back; one damaged row no longer affects the rest of a list or an export.
+- Airport codes are looked up in local data only.
+- Screenshots are checked in a worker thread, and changing a password is rate limited.
+
+Reference: [API Reference](API-Reference.md#request-size-limits), [Configuration](Configuration.md).
+
+---
+
 ## 2026-12-24: verification design, three ledgers (docs only)
 
 - [Verification Architecture](Verification-Architecture.md) now covers money and carbon beside time, lists every signal the Budget planner, Carbon footprint and Trip Optimization already produce, and adds a ready-to-build step 1b.

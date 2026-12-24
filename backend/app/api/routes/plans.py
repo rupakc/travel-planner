@@ -1,14 +1,15 @@
 import logging
 import secrets
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, field_validator
 
 from ...core.auth import get_current_user
-from ...core.rate_limit import rate_limit
+from ...core.json_guard import CleanText, JsonObject
+from ...core.rate_limit import caller_key, rate_limit, too_many, try_consume
+from ...db import plan_invites_db, social_db
 from ...db.plan_collaborators_db import (
     MAX_COLLABORATORS,
-    add_collaborator,
     count_collaborators,
     get_collaborated_plan_ids,
     get_collaborator,
@@ -79,16 +80,16 @@ def _clip_name(value):
 
 
 class SavePlanRequest(BaseModel):
-    name: str
-    search_data: dict
-    selections: dict
+    name: CleanText
+    search_data: JsonObject
+    selections: JsonObject
 
     _clip = field_validator("name")(_clip_name)
 
 
 class UpdatePlanRequest(BaseModel):
-    name: str | None = None
-    selections: dict | None = None
+    name: CleanText | None = None
+    selections: JsonObject | None = None
 
     _clip = field_validator("name")(_clip_name)
 
@@ -239,35 +240,82 @@ def get_plan_collaborators(
     plan = _accessible_plan(plan_id, current_user)
     if not plan:
         raise HTTPException(status_code=404, detail="Plan not found")
-    return {"owner": plan["username"], "collaborators": list_collaborators(plan_id)}
+    people = [{**c, "status": "accepted"} for c in list_collaborators(plan_id)]
+    if plan["username"] == current_user["username"]:
+        people += plan_invites_db.list_for_plan(plan_id)
+    return {"owner": plan["username"], "collaborators": people}
+
+
+def _invitee(username: str, owner: dict) -> str | None:
+    """The account an invitation reaches, or None. The owner isn't told which:
+    the answer would say who has an account and who blocked them."""
+    target = get_user_by_username(username)
+    if not target or not target.get("is_active"):
+        return None
+    if social_db.is_blocked_either_way(owner["id"], target["id"]):
+        return None
+    return target["username"]
 
 
 @router.post("/plans/{plan_id}/collaborators")
 def add_plan_collaborator(
     plan_id: int,
     req: AddCollaboratorRequest,
+    request: Request,
     current_user: dict = Depends(get_current_user),
 ):
-    """Invite a user (by username) to co-edit. Owner only."""
+    """Invite a user (by username) to co-edit. Owner only. They get access once
+    they accept (``/plan-invites``); until then the entry is ``pending``."""
     plan = get_plan(plan_id)
     if not plan or plan["username"] != current_user["username"]:
         raise HTTPException(status_code=404, detail="Plan not found")
     if not req.username:
         raise HTTPException(status_code=400, detail="A username is required")
-    target = get_user_by_username(req.username)
-    if not target or not target.get("is_active"):
-        raise HTTPException(status_code=404, detail="No active user with that username")
-    if target["username"] == plan["username"]:
+    if req.username == plan["username"]:
         raise HTTPException(status_code=400, detail="The owner already has full access")
-    new = not get_collaborator(plan_id, target["username"])
-    if new and count_collaborators(plan_id) >= MAX_COLLABORATORS:
+    existing = get_collaborator(plan_id, req.username)
+    if existing:
+        return {**existing, "status": "accepted"}
+    wait = try_consume("collaborate", caller_key(request, current_user))
+    if wait is not None:
+        raise too_many(wait)
+    waiting = plan_invites_db.list_for_plan(plan_id)
+    if (
+        req.username not in {i["username"] for i in waiting}
+        and count_collaborators(plan_id) + len(waiting) >= MAX_COLLABORATORS
+    ):
         raise HTTPException(
             status_code=409,
             detail=f"A plan can have at most {MAX_COLLABORATORS} collaborators",
         )
-    return add_collaborator(
-        plan_id, target["username"], invited_by=current_user["username"]
+    return plan_invites_db.add_invite(
+        plan_id,
+        req.username,
+        _invitee(req.username, current_user),
+        invited_by=current_user["username"],
     )
+
+
+@router.get("/plan-invites")
+def list_plan_invites(current_user: dict = Depends(get_current_user)):
+    """Plans other people asked the caller to co-edit, waiting for an answer."""
+    return {"invites": plan_invites_db.list_for_user(current_user["username"])}
+
+
+@router.post("/plan-invites/{plan_id}/accept")
+def accept_plan_invite(plan_id: int, current_user: dict = Depends(get_current_user)):
+    """Join a plan as a co-editor; it then shows up in ``GET /plans``."""
+    if not plan_invites_db.accept(plan_id, current_user["username"]):
+        raise HTTPException(status_code=404, detail="Invitation not found")
+    return {"success": True}
+
+
+@router.delete("/plan-invites/{plan_id}")
+def decline_plan_invite(plan_id: int, current_user: dict = Depends(get_current_user)):
+    """Turn an invitation down. The owner isn't told."""
+    if not plan_invites_db.decline(plan_id, current_user["username"]):
+        raise HTTPException(status_code=404, detail="Invitation not found")
+    return {"success": True}
 
 
 @router.delete("/plans/{plan_id}/collaborators/{username}")
@@ -285,6 +333,7 @@ def remove_plan_collaborator(
         raise HTTPException(
             status_code=403, detail="You can't remove this collaborator"
         )
-    if not remove_collaborator(plan_id, username):
+    withdrawn = is_owner and plan_invites_db.withdraw(plan_id, username)
+    if not (remove_collaborator(plan_id, username) or withdrawn):
         raise HTTPException(status_code=404, detail="Not a collaborator on this plan")
     return {"success": True}

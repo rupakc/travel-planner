@@ -11,7 +11,7 @@ _MAX_RESOLVE_CODES = 25
 
 @router.get("/airports/search")
 async def airport_search(
-    q: str = Query(..., min_length=1, description="Search query"),
+    q: str = Query(..., min_length=1, max_length=200, description="Search query"),
     limit: int = Query(10, ge=1, le=50),
 ):
     """Search airports by IATA code, city, name, or country."""

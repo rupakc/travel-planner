@@ -26,14 +26,6 @@ def seeded_db(client):
     """The session client seeds the place data on startup."""
 
 
-@pytest.fixture(autouse=True)
-def no_web(monkeypatch):
-    def _fail(*_a, **_kw):
-        raise AssertionError("place resolution must not hit the web")
-
-    monkeypatch.setattr("app.db.database._web_search_iata", _fail)
-
-
 def _airport(code):
     with get_connection() as conn:
         return conn.execute(

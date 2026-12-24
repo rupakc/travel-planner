@@ -205,13 +205,14 @@ export async function createShare(token, body) {
   return res.data
 }
 
-/** Collaborators on a saved plan → { owner, collaborators: [{username, role, invited_by, created_at}] }. */
+/** Collaborators on a saved plan → { owner, collaborators: [{username, role, invited_by, created_at, status}] };
+ *  status 'pending' = invited, not accepted yet (only the owner sees those). */
 export async function getPlanCollaborators(planId, token) {
   const res = await api.get(`/plans/${encodeURIComponent(planId)}/collaborators`, authHeaders(token))
   return res.data
 }
 
-/** Invite a user (by username) to co-edit a plan (owner only). */
+/** Invite a user (by username) to co-edit a plan (owner only). They join once they accept. */
 export async function addPlanCollaborator(planId, username, token) {
   const res = await api.post(`/plans/${encodeURIComponent(planId)}/collaborators`, { username }, authHeaders(token))
   return res.data
@@ -220,6 +221,20 @@ export async function addPlanCollaborator(planId, username, token) {
 /** Remove a collaborator (owner removes anyone; a collaborator can remove themselves). */
 export async function removePlanCollaborator(planId, username, token) {
   await api.delete(`/plans/${encodeURIComponent(planId)}/collaborators/${encodeURIComponent(username)}`, authHeaders(token))
+}
+
+/** Plans other people asked the caller to co-edit → { invites: [{plan_id, plan_name, invited_by, created_at}] }. */
+export async function getPlanInvites(token) {
+  const res = await api.get('/plan-invites', authHeaders(token))
+  return res.data
+}
+
+export async function acceptPlanInvite(planId, token) {
+  await api.post(`/plan-invites/${encodeURIComponent(planId)}/accept`, null, authHeaders(token))
+}
+
+export async function declinePlanInvite(planId, token) {
+  await api.delete(`/plan-invites/${encodeURIComponent(planId)}`, authHeaders(token))
 }
 
 /** Stop a legacy plan share: DELETE /plans/{id}/share (204). */

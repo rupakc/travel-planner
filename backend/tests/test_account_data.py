@@ -95,6 +95,7 @@ _FIXED = {
     "idea_saves": {"idea_id": 10**9},
     # composite (plan_id, username) PK — pin a plan id nobody else uses
     "plan_collaborators": {"plan_id": 10**9},
+    "plan_invites": {"plan_id": 10**9},
     "comments": {"idea_id": 10**9},
 }
 

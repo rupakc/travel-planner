@@ -5,6 +5,7 @@ import logging
 import uuid
 from datetime import UTC, datetime
 
+from ..core.json_guard import load_json_object
 from .database import get_connection
 
 logger = logging.getLogger(__name__)
@@ -84,8 +85,5 @@ def list_feedback(
 def _row_to_dict(row) -> dict:
     d = dict(row)
     if d.get("metadata"):
-        try:
-            d["metadata"] = json.loads(d["metadata"])
-        except Exception:
-            d["metadata"] = {}
+        d["metadata"] = load_json_object(d["metadata"], what="feedback metadata")
     return d

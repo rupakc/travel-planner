@@ -225,7 +225,16 @@
     "inviteFailed": "Couldn't add that person.",
     "removeFailed": "Couldn't remove that person.",
     "remove": "Remove collaborator",
-    "leave": "Leave this plan"
+    "leave": "Leave this plan",
+    "pending": "Invited",
+    "withdraw": "Withdraw invitation",
+    "invites": {
+      "title": "Plan invitations",
+      "text": "{{user}} invited you to edit “{{plan}}” together.",
+      "accept": "Accept",
+      "decline": "Decline",
+      "failed": "That invitation couldn't be answered. It may have been withdrawn."
+    }
   },
   "trust": {
     "heading": "Trust & verification",

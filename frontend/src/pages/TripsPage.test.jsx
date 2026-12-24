@@ -13,6 +13,10 @@ vi.mock('../services/tripsApi', () => ({
   listTrips: vi.fn(), getPrep: vi.fn(), getTripStats: vi.fn(), createTrip: vi.fn(), notifyTripsChanged: vi.fn(),
 }))
 
+vi.mock('../services/api', () => ({
+  getPlanInvites: vi.fn(() => Promise.resolve({ invites: [] })), acceptPlanInvite: vi.fn(), declinePlanInvite: vi.fn(),
+}))
+
 import * as api from '../services/tripsApi'
 import { emit } from '../telemetry/client'
 import TripsPage from './TripsPage'

@@ -1464,9 +1464,15 @@ def _city_country(city: str | None) -> str | None:
     return None
 
 
+# A place name is far shorter than this. The phrase count grows with the
+# square of the word count, so both are bounded.
+_MAX_PLACE_CHARS = 300
+_MAX_SEGMENT_WORDS = 16
+
+
 def _word_phrases(segment: str) -> list[str]:
     """Every run of whole words in a segment, longest first."""
-    words = segment.split()
+    words = segment.split()[:_MAX_SEGMENT_WORDS]
     return [
         " ".join(words[i : i + n])
         for n in range(len(words), 0, -1)
@@ -1482,7 +1488,8 @@ def normalise_place(destination: str) -> dict:
     country None. Country names are returned as table keys ("United
     Kingdom" → "uk"). ``tokens`` holds every whole word and phrase.
     """
-    text = CODE_PREFIX_RE.sub("", destination or "", count=1)
+    destination = (destination or "")[:_MAX_PLACE_CHARS]
+    text = CODE_PREFIX_RE.sub("", destination, count=1)
     segments = [seg for seg in (_clean_place(s) for s in text.split(",")) if seg]
     tokens = {phrase for seg in segments for phrase in _word_phrases(seg)}
     if not segments:

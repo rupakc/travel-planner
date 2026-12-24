@@ -290,9 +290,12 @@ AI-calling endpoints are rate-limited per signed-in user, or per client IP for a
 | `RATE_LIMIT_SIGNUP` | `5` | `/api/auth/signup` per client IP |
 | `RATE_LIMIT_OAUTH` | `30` | `/api/auth/oauth/*` per client IP |
 | `RATE_LIMIT_REFRESH` | `60` | `/api/auth/refresh` per client IP |
-| `RATE_LIMIT_ACCOUNT` | `30` | Account writes: profile, settings, onboarding, avatar, delete |
+| `RATE_LIMIT_ACCOUNT` | `30` | Account writes: profile, settings, onboarding, avatar, password change, delete. Wrong passwords given to the last two also count as failed logins. |
+| `RATE_LIMIT_COLLABORATE` | `20` | Invitations to co-edit a plan, per user |
+| `RATE_LIMIT_WATCH_MATCH` | `240` | `/api/fare-watches/match` and `/api/price-watches/match`, per user |
+| `RATE_LIMIT_HEALTH` | `30` | `/health/agents` per caller |
 
-Counters live in process memory: they reset on restart and are not shared between processes or instances, so a multi-instance deployment would need a shared store. Anonymous callers are keyed by the connecting address; behind a reverse proxy all anonymous traffic shares one key unless the proxy address is replaced (for example with uvicorn `--proxy-headers`).
+Counters live in process memory (at most 50,000 keys, the least recently used go first): they reset on restart and are not shared between processes or instances, so a multi-instance deployment would need a shared store. Anonymous callers are keyed by the connecting address; behind a reverse proxy all anonymous traffic shares one key unless the proxy address is replaced (for example with uvicorn `--proxy-headers`).
 
 ## Production (container entrypoint)
 

@@ -265,7 +265,7 @@ def list_price_watches(
     return [serialize(w) for w in price_watch_db.list_watches(user["id"], kind)]
 
 
-@router.post("/price-watches/match")
+@router.post("/price-watches/match", dependencies=[Depends(rate_limit("watch_match"))])
 def match_price_watch(body: _Spec, user: dict = Depends(get_current_user)):
     """The user's watch for this hotel / activity / plan, if any (no live
     lookups)."""

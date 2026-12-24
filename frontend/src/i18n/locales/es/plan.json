@@ -233,7 +233,16 @@
     "inviteFailed": "No se pudo añadir a esa persona.",
     "removeFailed": "No se pudo quitar a esa persona.",
     "remove": "Quitar colaborador",
-    "leave": "Salir de este plan"
+    "leave": "Salir de este plan",
+    "pending": "Invitación enviada",
+    "withdraw": "Retirar invitación",
+    "invites": {
+      "title": "Invitaciones a planes",
+      "text": "{{user}} te ha invitado a editar «{{plan}}» en común.",
+      "accept": "Aceptar",
+      "decline": "Rechazar",
+      "failed": "No se pudo responder a la invitación. Puede que la hayan retirado."
+    }
   },
   "trust": {
     "heading": "Confianza y verificación",

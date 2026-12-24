@@ -5,23 +5,24 @@ from pydantic import BaseModel, Field
 
 from ...core.auth import get_current_user
 from ...db.preferences_db import get_preferences, save_preferences
+from ...schemas.request import Tags
 
 router = APIRouter()
 
 
 class PreferencesUpdate(BaseModel):
     budget_category: str = Field("medium", pattern="^(low|medium|high)$")
-    nationality: str = ""
-    current_residence: str = ""
-    residence_permits: list[str] = Field(default_factory=list)
-    existing_visas: list[str] = Field(default_factory=list)
-    interests: list[str] = Field(default_factory=list)
+    nationality: str = Field("", max_length=200)
+    current_residence: str = Field("", max_length=200)
+    residence_permits: Tags = Field(default_factory=list)
+    existing_visas: Tags = Field(default_factory=list)
+    interests: Tags = Field(default_factory=list)
     num_travelers: int = Field(1, ge=1, le=20)
     adults: int = Field(1, ge=0, le=20)
     children: int = Field(0, ge=0, le=20)
     seniors: int = Field(0, ge=0, le=20)
     infants: int = Field(0, ge=0, le=20)
-    accessibility_needs: list[str] = Field(default_factory=list)
+    accessibility_needs: Tags = Field(default_factory=list)
     # Optional: an older client that leaves them out keeps the stored values
     trip_type: Literal["round_trip", "one_way"] | None = None
     carbon_appetite: float | None = Field(None, ge=0, le=1, allow_inf_nan=False)

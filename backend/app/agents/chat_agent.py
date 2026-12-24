@@ -9,7 +9,7 @@ from urllib.parse import quote
 from ..core import ai_quota, llm
 from ..core.errors import ApiError
 from ..core.rate_limit import try_consume
-from ..schemas.request import TravelSearchRequest
+from ..schemas.request import MAX_TRIP_DAYS, TravelSearchRequest
 from ..utils.geo import lookup_coords
 from .base_agent import with_language
 from .chat_itinerary_agent import ChatItineraryAgent
@@ -41,6 +41,33 @@ def import_link_request(message: str) -> str | None:
     return url if url.lower().startswith(("http://", "https://")) else None
 
 
+def _one_line(text: str) -> str:
+    """Runs of whitespace as single spaces. Every pattern below is matched
+    against this form, so a long run can't make one of them backtrack."""
+    return " ".join((text or "").split())
+
+
+# Session context the client echoes back goes into prompts: short values only
+_CONTEXT_TEXT = 300
+_CONTEXT_ITEMS = 20
+
+
+def _bounded_context(context: dict) -> dict:
+    def short(value):
+        return value[:_CONTEXT_TEXT] if isinstance(value, str) else value
+
+    def scalar(value) -> bool:
+        return value is None or isinstance(value, str | int | float)
+
+    out = {}
+    for key, value in context.items():
+        if scalar(value):
+            out[key] = short(value)
+        elif isinstance(value, list):
+            out[key] = [short(v) for v in value[:_CONTEXT_ITEMS] if scalar(v)]
+    return out
+
+
 _PLANNING_PATTERNS = re.compile(
     r"|".join(
         [
@@ -51,8 +78,8 @@ _PLANNING_PATTERNS = re.compile(
             r"\bfull\b.{0,20}\b(trip|travel)\b.{0,15}\bplan",
             r"\borganize\b.{0,20}\b(trip|travel|vacation)",
             r"\bplan\b.{0,15}\bfor\s+me\b",
-            r"\bplan\b.{0,25}\b\d+\s*[-–]?\s*(day|night|week)",  # "plan 10 days visiting..."
-            r"\b\d+\s*[-–]?\s*(day|night|week)s?\s+(visit|in|to|across|around|explor)",  # "10 days visiting Paris"
+            r"\bplan\b.{0,25}\b\d{1,4} ?[-–]? ?(day|night|week)",  # "plan 10 days visiting..."
+            r"\b\d{1,4} ?[-–]? ?(day|night|week)s?\s+(visit|in|to|across|around|explor)",  # "10 days visiting Paris"
             r"\bvisiting\b.{0,60}\bfrom\b",  # "visiting Paris, Rome from London"
             r"\bsearch\b.{0,20}\b(flights?\b.{0,15}hotels?|everything)",
             r"\bwhat\s+do\s+i\s+need\b.{0,30}\b(trip|travel|visit)",
@@ -276,11 +303,11 @@ class ChatAgent:
         """
         self._locale = locale
         if session_context:
-            self._session_context = {**session_context}
+            self._session_context = _bounded_context(session_context)
         self._taste_context = taste_context
         self._rate_limit_key = rate_limit_key
 
-        last_msg = messages[-1]["content"] if messages else ""
+        last_msg = _one_line(messages[-1]["content"]) if messages else ""
         selections = selections or {}
         search_results = search_results or {}
 
@@ -2046,44 +2073,49 @@ class ChatAgent:
           '3 days Barcelona, 4 days Paris, 3 days Amsterdam' → 10 - 1 = 9 (sum minus 1)
           '5 days in Tokyo' → 4
         """
-        t = text.lower()
+        nights = ChatAgent._stated_nights(_one_line(text).lower())
+        return min(nights, MAX_TRIP_DAYS) if nights else None
+
+    @staticmethod
+    def _stated_nights(t: str) -> int | None:
 
         # Pattern: "X-day trip" or "X day trip"
-        m = re.search(r"\b(\d+)\s*[-–]?\s*day\s+trip\b", t)
+        m = re.search(r"\b(\d{1,4}) ?[-–]? ?day\s+trip\b", t)
         if m:
             return max(1, int(m.group(1)) - 1)
 
         # Pattern: "X week(s)" or "X-week"
-        m = re.search(r"\b(\d+)\s*[-–]?\s*week(?:s)?\b", t)
+        m = re.search(r"\b(\d{1,4}) ?[-–]? ?week(?:s)?\b", t)
         if m:
             return int(m.group(1)) * 7
 
         # Pattern: "X nights"
-        m = re.search(r"\b(\d+)\s+nights?\b", t)
+        m = re.search(r"\b(\d{1,4})\s+nights?\b", t)
         if m:
             return int(m.group(1))
 
         # Pattern: "X days visiting/exploring/in/to/across" — single number with travel verb
         m = re.search(
-            r"\b(\d+)\s+days?\s+(?:in|at|around|visiting|exploring|to|across|of)\b", t
+            r"\b(\d{1,4})\s+days?\s+(?:in|at|around|visiting|exploring|to|across|of)\b",
+            t,
         )
         if m:
             return max(1, int(m.group(1)) - 1)
 
         # Pattern: "plan X days" — "plan 10 days visiting..."
-        m = re.search(r"\bplan\b.{0,10}\b(\d+)\s+days?\b", t)
+        m = re.search(r"\bplan\b.{0,10}\b(\d{1,4})\s+days?\b", t)
         if m:
             return max(1, int(m.group(1)) - 1)
 
         # Pattern: per-city day allocations like "3 days Paris, 4 days Rome, 3 days Athens"
         # Sum the days, then subtract 1 (N days ≡ N-1 nights for the last city)
-        city_days = re.findall(r"\b(\d+)\s+days?\b", t)
+        city_days = re.findall(r"\b(\d{1,4})\s+days?\b", t)
         if len(city_days) >= 2:
             total = sum(int(d) for d in city_days)
             return max(1, total - 1)
 
         # Catch-all: any standalone "X days" mention
-        m = re.search(r"\b(\d+)\s+days?\b", t)
+        m = re.search(r"\b(\d{1,4})\s+days?\b", t)
         if m:
             return max(1, int(m.group(1)) - 1)
 

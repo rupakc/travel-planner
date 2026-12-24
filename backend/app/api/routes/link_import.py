@@ -2,6 +2,7 @@
 screenshots. Returns an ImportPreview for the traveller to review; planning
 then runs as a normal search with ``must_include``."""
 
+import asyncio
 import base64
 import binascii
 import hashlib
@@ -25,6 +26,7 @@ from ...schemas.link_import import (
     ResolvedPlace,
     ResolvePlaceRequest,
 )
+from ...services.avatar import DECODE_SLOT, MAX_PIXELS
 from ...services.link_fetch import LinkFetchError, read_link
 from ...services.link_import import build_preview, resolve_one_place
 
@@ -82,18 +84,24 @@ def _sniff(data: bytes) -> str | None:
 
 
 def _gif_to_png(data: bytes) -> bytes | None:
-    """First frame of a GIF as PNG, or None when Pillow isn't installed."""
+    """First frame of a GIF as PNG, or None when Pillow isn't installed.
+    ValueError when it has too many pixels: the size is read from the header,
+    before anything is decoded, and one image is decoded at a time."""
     try:
         from PIL import Image
     except ImportError:
         return None
-    with Image.open(io.BytesIO(data)) as img:
-        out = io.BytesIO()
-        img.convert("RGBA").save(out, format="PNG")
-        return out.getvalue()
+    with Image.open(io.BytesIO(data), formats=["GIF"]) as img:
+        if img.width * img.height > MAX_PIXELS:
+            raise ValueError("too many pixels")
+        with DECODE_SLOT:
+            out = io.BytesIO()
+            img.convert("RGBA").save(out, format="PNG")
+    return out.getvalue()
 
 
 def _checked_images(body: ImportRequest) -> list[dict]:
+    """Runs in a worker thread: decoding megabytes must not stall the server."""
     images = body.images or []
     if len(images) > MAX_IMAGES:
         raise _fail(
@@ -149,6 +157,13 @@ def _checked_images(body: ImportRequest) -> list[dict]:
                     f"Screenshot {i} is a GIF, which we can't read. Save it as "
                     "PNG or JPEG and try again.",
                 )
+            if len(png) > MAX_IMAGE_BYTES:
+                raise _fail(
+                    422,
+                    "image_too_large",
+                    f"Screenshot {i} is too big to read. Crop it, or save it as a "
+                    "smaller PNG or JPEG.",
+                )
             media_type, data = "image/png", png
         checked.append(
             {"media_type": media_type, "data_base64": base64.b64encode(data).decode()}
@@ -166,10 +181,12 @@ async def extract_trip(
     body: ImportRequest, user: dict = Depends(get_current_user)
 ) -> dict:
     kind = body.kind
-    images = _checked_images(body) if kind == "images" else None
+    images = (
+        await asyncio.to_thread(_checked_images, body) if kind == "images" else None
+    )
 
     cache = get_cache()
-    key = _cache_key(body)
+    key = await asyncio.to_thread(_cache_key, body)
     if key in cache:
         return cache[key]
 
@@ -231,10 +248,12 @@ async def extract_booking(
     reviewable flights, stays and ground transport. Additive sibling of
     /import/extract; shares the import rate bucket and image checks."""
     kind = body.kind
-    images = _checked_images(body) if kind == "images" else None
+    images = (
+        await asyncio.to_thread(_checked_images, body) if kind == "images" else None
+    )
 
     cache = get_cache()
-    key = "booking:" + _cache_key(body)[len("import:") :]
+    key = "booking:" + (await asyncio.to_thread(_cache_key, body))[len("import:") :]
     if key in cache:
         return cache[key]
 

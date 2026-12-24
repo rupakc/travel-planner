@@ -9,6 +9,7 @@ import { emit } from '../telemetry/client'
 import TripCard from '../components/trips/TripCard'
 import NextTripPanel from '../components/trips/NextTripPanel'
 import CreateTripDialog from '../components/trips/CreateTripDialog'
+import PlanInvites from '../components/PlanInvites'
 import BucketRing from '../components/trips/BucketRing'
 
 // The Trips hub: the pinned trip's "what now" panel, then every trip grouped
@@ -83,6 +84,8 @@ export default function TripsPage() {
           className="min-h-[44px] rounded-lg bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800"
         >{t('create.open')}</button>
       </div>
+
+      <PlanInvites token={token} onAccepted={load} />
 
       {failed && (
         <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">

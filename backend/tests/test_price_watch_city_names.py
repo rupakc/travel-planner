@@ -16,7 +16,6 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 from app.core.cache import get_cache
-from app.db import database
 from app.db.database import airport_city
 from app.db.plans_db import save_plan
 from app.db.users_db import create_user
@@ -32,10 +31,6 @@ NOW = datetime(2026, 11, 4, 12, 0, tzinfo=UTC)
 @pytest.fixture(autouse=True)
 def _env(monkeypatch):
     monkeypatch.setattr(fare_watch, "utcnow", lambda: NOW)
-    # A code we don't know must never be looked up on the web
-    monkeypatch.setattr(
-        database, "_web_search_iata", AsyncMock(side_effect=AssertionError("web"))
-    )
     get_cache().clear()
     yield
     get_cache().clear()

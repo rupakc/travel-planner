@@ -29,10 +29,16 @@
 }
 
 {$SITE_HOST} {
-	# Screenshots for "plan from a link" (4 × ≤ 5 MB base64) fit; anything
-	# larger is refused before it reaches the app (the app checks too)
-	request_body {
+	# Anything larger is refused before it reaches the app (which has its own,
+	# tighter limit per route): screenshots for "plan from a link" (4 × ≤ 5 MB
+	# base64) need 32 MB, everything else (saved plans, photos) fits in 3 MB
+	@uploads path /api/import/*
+	request_body @uploads {
 		max_size 32MB
+	}
+	@small_bodies not path /api/import/*
+	request_body @small_bodies {
+		max_size 3MB
 	}
 
 	# Compress text, but never text/event-stream: SSE must flush per event

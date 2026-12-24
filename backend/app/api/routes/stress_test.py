@@ -7,6 +7,7 @@ from pydantic import Field
 from ...agents.stress_test_agent import StressTestAgent
 from ...core.auth import get_optional_user
 from ...core.config import settings
+from ...core.json_guard import JsonObject
 from ...db import plans_db, trip_prep_db
 from ...game import trip_hooks
 from ...schemas.request import TravelSearchRequest
@@ -20,10 +21,12 @@ router = APIRouter()
 class StressTestRequest(TravelSearchRequest):
     """Stress-test the assembled plan: itinerary plus optional context."""
 
-    itinerary: dict = Field(..., description="Itinerary with days/slots to audit")
-    flights: dict | None = Field(None, description="Flight results for timing checks")
-    visa: dict | None = Field(None, description="Visa requirement context")
-    weather: dict | None = Field(None, description="Weather forecast context")
+    itinerary: JsonObject = Field(..., description="Itinerary with days/slots to audit")
+    flights: JsonObject | None = Field(
+        None, description="Flight results for timing checks"
+    )
+    visa: JsonObject | None = Field(None, description="Visa requirement context")
+    weather: JsonObject | None = Field(None, description="Weather forecast context")
     plan_id: int | None = Field(None, description="Trip whose prep to update")
 
 

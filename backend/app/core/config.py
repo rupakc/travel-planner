@@ -177,6 +177,9 @@ class Settings(BaseSettings):
     rate_limit_oauth: int = 30
     rate_limit_refresh: int = 60
     rate_limit_account: int = 30
+    rate_limit_health: int = 30  # /health/agents (per IP)
+    rate_limit_watch_match: int = 240  # /fare-watches/match, /price-watches/match
+    rate_limit_collaborate: int = 20  # plan invitations sent (per user)
     # false = every AI route requires sign-in (production); true keeps the
     # anonymous /search, /discover and single-agent routes (local dev)
     allow_anonymous_ai: bool = True

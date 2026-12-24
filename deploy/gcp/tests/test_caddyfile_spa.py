@@ -166,3 +166,13 @@ def test_crawler_proxy_gives_up_fast_and_unreachable_app_serves_spa():
 
 def test_csp_unchanged_by_crawler_route():
     assert TEXT.count("Content-Security-Policy") == 1
+
+
+def test_only_uploads_may_send_a_large_body():
+    """Two request_body directives without disjoint matchers would both wrap
+    the body, and the smaller limit would cut screenshot uploads off."""
+    assert "@uploads path /api/import/*" in TEXT
+    assert "@small_bodies not path /api/import/*" in TEXT
+    assert "max_size 32MB" in _block("request_body @uploads")
+    assert "max_size 3MB" in _block("request_body @small_bodies")
+    assert len(re.findall(r"^\s*request_body\b", TEXT, re.M)) == 2

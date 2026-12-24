@@ -175,9 +175,8 @@ def test_existing_db_migrates_in_place(temp_db, data_dir):
     assert rows["BER"]["name"] == "Berlin Brandenburg Airport"
     assert rows["BER"]["id"] == 1
     assert (rows["BER"]["region"], rows["BER"]["type_rank"]) == ("DE-BR", 0)
-    # web-saved row kept untouched and scheduled
-    assert rows["XWB"]["city"] == "Webtown"
-    assert rows["XWB"]["scheduled"] == 1
+    # a row guessed from a web lookup is dropped
+    assert "XWB" not in rows
     # a seed row the dataset dropped is kept but no longer scheduled
     assert rows["PNH"]["scheduled"] == 0
     assert rows["KBP"]["scheduled"] == 0
@@ -316,7 +315,7 @@ def test_changed_data_reseeds_and_rebuilds(temp_db, data_dir, tmp_path):
     assert {r[0] for r in _rows("SELECT geonameid FROM place_names")} == {2950159}
 
 
-def test_web_saved_rows_survive_a_reseed(temp_db, data_dir):
+def test_hand_added_rows_survive_a_reseed(temp_db, data_dir):
     seed_airports.seed(data_dir)
     with get_connection() as conn:
         conn.execute(
@@ -574,11 +573,7 @@ def test_autocomplete_hides_unscheduled_airports_unless_code_typed(client):
     assert [r["iata_code"] for r in database.search_airports("KBP")][:1] == ["KBP"]
 
 
-def test_known_obsolete_code_needs_no_web_search(client, monkeypatch):
-    def _fail(*_a, **_kw):
-        raise AssertionError("no web search for a known code")
-
-    monkeypatch.setattr(database, "_web_search_iata", _fail)
+def test_known_obsolete_code_resolves(client):
     info = database.lookup_iata("PNH")
     assert (info["city"], info["country"]) == ("Phnom Penh", "Cambodia")
     assert database.lookup_iata("KBP")["city"] == "Kiev"  # unscheduled row

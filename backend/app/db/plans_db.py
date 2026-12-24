@@ -3,6 +3,8 @@
 import json
 from datetime import date
 
+from ..core.json_guard import load_json_object
+from ..core.places import MAX_PLACE_LENGTH
 from .database import get_connection
 from .trip_children import delete_trip_children
 
@@ -33,10 +35,30 @@ def create_plans_table() -> None:
         )
 
 
+_PLACE_FIELDS = ("origin", "destination", "nationality")
+_MAX_STOPS = 20
+
+
+def _bounded_places(search: dict) -> dict:
+    """``search_data`` with its place names cut to the length a search accepts:
+    trip prep, reminders and pushes look them up on every pass."""
+    out = dict(search)
+    for key in _PLACE_FIELDS:
+        if isinstance(out.get(key), str):
+            out[key] = out[key][:MAX_PLACE_LENGTH]
+    if isinstance(out.get("destinations"), list):
+        out["destinations"] = [
+            d[:MAX_PLACE_LENGTH] if isinstance(d, str) else d
+            for d in out["destinations"][:_MAX_STOPS]
+        ]
+    return out
+
+
 def _row_to_dict(row) -> dict:
     d = dict(row)
-    d["search_data"] = json.loads(d["search_data"])
-    d["selections"] = json.loads(d["selections"])
+    what = f"plan {d['id']}"
+    d["search_data"] = _bounded_places(load_json_object(d["search_data"], what=what))
+    d["selections"] = load_json_object(d["selections"], what=what)
     return d
 
 
@@ -156,3 +178,4 @@ def delete_plan(plan_id: int, username: str) -> None:
             delete_trip_children(conn, plan_id)
             conn.execute("DELETE FROM shares WHERE plan_id = ?", (plan_id,))
             conn.execute("DELETE FROM plan_collaborators WHERE plan_id = ?", (plan_id,))
+            conn.execute("DELETE FROM plan_invites WHERE plan_id = ?", (plan_id,))

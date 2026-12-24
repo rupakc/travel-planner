@@ -32,7 +32,7 @@ MAX_PIXELS = 16_000_000
 # One decode at a time across uploads and provider imports. Acquired inside
 # the worker thread (process_upload runs via asyncio.to_thread), so the event
 # loop never waits on it.
-_DECODE_SLOT = threading.BoundedSemaphore(1)
+DECODE_SLOT = threading.BoundedSemaphore(1)
 _REDUCE_MODES = {"L", "LA", "RGB", "RGBA"}
 _ORIENT = {
     2: Image.Transpose.FLIP_LEFT_RIGHT,
@@ -77,7 +77,7 @@ def process_upload(data: bytes, content_type: str) -> bytes:
     ctype = (content_type or "").split(";")[0].strip().lower()
     if ctype not in ALLOWED_TYPES:
         raise _bad_type()
-    with _DECODE_SLOT:
+    with DECODE_SLOT:
         return _decode(data)
 
 
