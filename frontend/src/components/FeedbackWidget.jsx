@@ -72,7 +72,7 @@ export default function FeedbackWidget() {
       <button
         onClick={open ? handleClose : handleOpen}
         data-tid="feedback.toggle"
-        className="fixed bottom-20 sm:bottom-6 left-6 z-50 flex h-10 items-center gap-2 px-3.5 bg-teal-700 hover:bg-teal-800 text-white text-sm font-medium rounded-full shadow-lg transition-all"
+        className="fixed fab-level left-6 z-50 flex h-10 items-center gap-2 px-3.5 bg-teal-700 hover:bg-teal-800 text-white text-sm font-medium rounded-full shadow-lg transition-all"
         title={t('feedback.triggerTitle')}
       >
         {open ? <X size={15} /> : <MessageSquarePlus size={15} />}
@@ -81,7 +81,7 @@ export default function FeedbackWidget() {
 
       {/* Panel */}
       {open && (
-        <div className="fixed bottom-36 sm:bottom-20 left-6 z-50 w-80 max-w-[calc(100vw-3rem)] bg-white rounded-2xl shadow-2xl border border-gray-200 overflow-hidden">
+        <div className="fixed fab-panel left-6 z-50 w-80 max-w-[calc(100vw-3rem)] bg-white rounded-2xl shadow-2xl border border-gray-200 overflow-hidden">
           {done ? (
             <div className="p-6 text-center">
               <div className="text-3xl mb-2">🙏</div>
