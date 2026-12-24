@@ -17,25 +17,33 @@ describe('tourAboutRows', () => {
     ])
   })
 
-  it('adds the AI text as its own untitled paragraph with the AI sentence', () => {
+  it('adds the AI text in its own paragraph with the AI label ABOVE it (MIN4)', () => {
     expect(tourAboutRows({ description: SNIPPET, about_truncated: true, about_ai: AI }, tr)).toEqual([
       { type: 'paragraph', title: 'detail.about', text: SNIPPET },
-      { type: 'paragraph', text: AI, note: 'detailAbout.aiNote' },
+      { type: 'note', text: 'detailAbout.aiNote' },
+      { type: 'paragraph', text: AI },
     ])
   })
 
-  it('titles a lone AI text as About and still labels it', () => {
+  it('titles a lone AI text as About and labels it above', () => {
     expect(tourAboutRows({ about_ai: AI, reason: 'r' }, tr)).toEqual([
-      { type: 'paragraph', title: 'detail.about', text: AI, note: 'detailAbout.aiNote' },
+      { type: 'note', text: 'detailAbout.aiNote' },
+      { type: 'paragraph', title: 'detail.about', text: AI },
     ])
   })
 
   it('says the rest is on the provider page only for a flagged text without AI', () => {
     expect(tourAboutRows({ description: SNIPPET, about_truncated: true }, tr)).toEqual([
-      { type: 'paragraph', title: 'detail.about', text: SNIPPET, note: 'detailAbout.partialNote' },
+      { type: 'paragraph', title: 'detail.about', text: SNIPPET },
+      { type: 'note', text: 'detailAbout.partialNote' },
     ])
-    expect(tourAboutRows({ description: SNIPPET, about_truncated: 1 }, tr)[0].note).toBeUndefined()
-    expect(tourAboutRows({ description: SNIPPET, about_truncated: false }, tr)[0].note).toBeUndefined()
+    // Not flagged → no note.
+    expect(tourAboutRows({ description: SNIPPET, about_truncated: 1 }, tr)).toEqual([
+      { type: 'paragraph', title: 'detail.about', text: SNIPPET },
+    ])
+    expect(tourAboutRows({ description: SNIPPET, about_truncated: false }, tr)).toEqual([
+      { type: 'paragraph', title: 'detail.about', text: SNIPPET },
+    ])
   })
 
   it('falls back to the reason as a summary, unless the caller shows it', () => {

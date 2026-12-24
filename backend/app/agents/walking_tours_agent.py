@@ -212,23 +212,41 @@ class WalkingToursAgent(BaseAgent):
         picked = merge_recommendations(tours, llm)
         results = top_up(tours, picked) if picked else rank_fallback(tours)
         # Complete "About" text from each shown tour's own page when the
-        # listing only had a teaser (crawled provider text, never generated).
-        results = await enrich_tour_details(results)
-        # Text the provider itself cut off ends at its last complete sentence
-        # and is flagged; only then, as the last resort, the model may write a
-        # fuller text from the tour's own record into the separate `about_ai`.
-        results = finalize_about(results)
-        ai_down = isinstance(llm, dict) and llm.get("error_code") in _AI_DOWN_CODES
-        if not ai_down:
-            results = await add_about_ai(
-                results, locale=locale_kw(request).get("locale")
-            )
-        cut_off = [t for t in results if t.get("about_truncated")]
-        logger.info(
-            "walking-tour about: %d tour(s) shown, %d with cut-off provider text, "
-            "%d of those with an AI text",
-            len(results),
-            len(cut_off),
-            sum(1 for t in cut_off if t.get("about_ai")),
+        # listing only had a teaser (crawled provider text, never generated),
+        # then flag any text the provider itself cut off.
+        results = finalize_about(await enrich_tour_details(results))
+        # The last-resort AI `about_ai` runs in `enrich()` so it never blocks
+        # the section's first paint (the streaming orchestrator streams the
+        # provider text, then re-streams once `enrich` fills `about_ai`). It is
+        # remembered here so a spend-capped picks call skips the second call.
+        self._about_locale = locale_kw(request).get("locale")
+        self._about_ai_down = isinstance(llm, dict) and llm.get("error_code") in (
+            _AI_DOWN_CODES
         )
         return {"results": results, "sources": sources}
+
+    async def enrich(self, data: dict) -> dict | None:
+        """Fill ``about_ai`` for cut-off tours (the last resort, after the
+        tour's own page). Returns the updated section to re-stream, or ``None``
+        when nothing changed. Never raises; honours the kill switch, the spend
+        cap, the locale and the batched one-call budget via ``add_about_ai``.
+        """
+        if not isinstance(data, dict) or data.get("error"):
+            return None
+        tours = data.get("results")
+        if not isinstance(tours, list) or getattr(self, "_about_ai_down", False):
+            return None
+        updated = await add_about_ai(tours, locale=getattr(self, "_about_locale", None))
+        if updated is tours or updated == tours:
+            return None
+        out = {**data, "results": updated}
+        cut_off = [
+            t for t in updated if isinstance(t, dict) and t.get("about_truncated")
+        ]
+        logger.info(
+            "walking-tour about: %d tour(s), %d cut-off, %d with an AI text",
+            len(updated),
+            len(cut_off),
+            sum(1 for t in cut_off if isinstance(t, dict) and t.get("about_ai")),
+        )
+        return out

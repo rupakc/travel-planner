@@ -23,17 +23,15 @@ export function tourAboutRows(tour, tr, { summary = true } = {}) {
   const ai = text(tour.about_ai)
   const rows = []
   if (provider) {
-    const partial = !ai && tour.about_truncated === true
-    rows.push({
-      type: 'paragraph', title: tr('detail.about'), text: provider,
-      ...(partial ? { note: tr('detailAbout.partialNote') } : {}),
-    })
+    rows.push({ type: 'paragraph', title: tr('detail.about'), text: provider })
+    // No AI text: say the rest is on the provider's page (plain sentence, below).
+    if (!ai && tour.about_truncated === true) rows.push({ type: 'note', text: tr('detailAbout.partialNote') })
   }
   if (ai) {
-    rows.push({
-      type: 'paragraph', ...(provider ? {} : { title: tr('detail.about') }),
-      text: ai, note: tr('detailAbout.aiNote'),
-    })
+    // MIN4: the "written by AI" label comes ABOVE the AI text, so a top-down
+    // reader meets the label before the AI prose.
+    rows.push({ type: 'note', text: tr('detailAbout.aiNote') })
+    rows.push({ type: 'paragraph', ...(provider ? {} : { title: tr('detail.about') }), text: ai })
   }
   if (!rows.length && summary && text(tour.reason)) {
     // Only our short AI reason exists: label it as a summary, not the provider's About.

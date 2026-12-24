@@ -127,11 +127,12 @@ def test_complete_sentences_drops_only_the_unfinished_tail():
     assert complete_sentences(zh).endswith("故事。")
 
 
-def test_presentable_never_adds_or_keeps_our_own_ellipsis():
+def test_presentable_trims_to_a_complete_sentence_for_ranking_only():
+    # `presentable` is used to RANK page candidates by complete-text length, not
+    # to trim what is shown (finalize keeps provider text verbatim — MINOR-1).
     assert presentable(FULL) == FULL
     assert presentable(TEASER) == FIRST
     assert not presentable(TEASER).endswith(("…", "..."))
-    # Not even one complete sentence: the provider's own words stay as written.
     assert presentable(ONE_SENTENCE_CUT) == ONE_SENTENCE_CUT
     assert presentable("Free tour of the old town") == "Free tour of the old town"
 
@@ -213,16 +214,18 @@ def test_merge_then_finalize_gives_the_full_text_with_no_flag():
 # --- cut-off text is shown to its last complete sentence ------------------------
 
 
-def test_finalize_ends_cut_off_text_at_a_sentence_and_flags_it():
+def test_finalize_keeps_provider_text_verbatim_and_flags_cut_off():
+    # MINOR-1: the provider's own text is NEVER trimmed by us — a cut teaser is
+    # shown in full (less text loss) with about_truncated set; the client adds
+    # the plain "rest is on the provider's page" sentence.
     untouched = _tour()
     [out] = finalize_about([untouched])
-    assert out["description"] == FIRST
+    assert out["description"] == TEASER  # verbatim, not trimmed to FIRST
     assert out["about_truncated"] is True
     assert untouched["description"] == TEASER  # input not changed
-    # A longer but still cut-off page text: both fields end on a sentence.
+    # A page text that is itself cut off: kept whole, flagged.
     [out] = finalize_about([merge_about(_tour(), META_CUT)])
-    assert out["about"] == f"{FIRST} {SECOND}"
-    assert not out["description"].endswith(("…", "..."))
+    assert out["about"] == META_CUT
     assert out["about_truncated"] is True
 
 
@@ -238,8 +241,14 @@ def test_finalize_leaves_complete_and_unknown_text_alone():
 
 def test_finalize_keeps_a_single_unfinished_sentence_as_the_provider_wrote_it():
     [out] = finalize_about([_tour(description=ONE_SENTENCE_CUT)])
-    assert out["description"] == ONE_SENTENCE_CUT
+    assert out["description"] == ONE_SENTENCE_CUT  # ends on provider's own "…"
     assert out["about_truncated"] is True
+    # MINOR-2: a single complete sentence with no closing mark is NOT cut off.
+    whole_line = _tour(
+        description="A long single complete description of the whole old town and all of its many winding medieval lanes"
+    )
+    [out] = finalize_about([whole_line])
+    assert "about_truncated" not in out
 
 
 def test_finalize_flag_follows_the_text_that_is_shown():
@@ -282,7 +291,7 @@ def test_prompt_carries_only_the_record_as_untrusted_data():
         "meeting_point": "Plaça Nova",
         "price_note": "Free · tip-based",
         "languages": ["English", "Spanish"],
-        "snippet": FIRST,
+        "snippet": TEASER,
     }
     # No rating, review count, link or image goes to the model.
     assert "4.8" not in prompt and "guruwalk.com" not in prompt
@@ -298,12 +307,19 @@ def test_clean_about_ai_accepts_honest_prose():
 @pytest.mark.parametrize(
     "bad",
     [
-        AI_TEXT + " The tour starts at 10:00 every day.",  # invented time
+        AI_TEXT + " The tour starts at 10:00 every day.",  # invented time (digit)
         AI_TEXT + " The cathedral was begun in 1298.",  # a number not in the record
         AI_TEXT + " Most guests tip around €10.",  # invented price
         AI_TEXT + " Book on www.guruwalk.com today.",  # link
         AI_TEXT + " Write to hola@example.com first.",  # email
         "**Highlights**\n\n- Gothic Quarter\n- Roman wall " + AI_TEXT,  # markup
+        AI_TEXT + " It begins at ten in the morning.",  # B1: spelled time
+        AI_TEXT + " Tours run every Monday and on weekends.",  # B1: weekday
+        AI_TEXT + " Your guide Maria shares the city's story.",  # B1: named guide
+        AI_TEXT + " Offered in English and Spanish for visitors.",  # B1: languages
+        AI_TEXT + " It is a highly rated, award-winning favourite.",  # B1: rating
+        AI_TEXT + " The group gathers by the fountain in Plaza Reial.",  # B1: meeting
+        AI_TEXT + " The route then explores the old town of Madrid.",  # B1: wrong city
         "A short text about the tour that says very little.",  # too short
         FIRST,  # only repeats the snippet
         None,
@@ -342,7 +358,7 @@ def test_apply_about_ai_stores_it_apart_from_the_providers_words():
     }
     out = apply_about_ai([a, b, whole], result)
     assert out[0]["about_ai"] == AI_TEXT
-    assert out[0]["description"] == a["description"] == FIRST  # provider text kept
+    assert out[0]["description"] == a["description"] == TEASER  # provider text kept
     assert out[0]["about_truncated"] is True
     assert "about_ai" not in out[1] and "about_ai" not in out[2]
     assert "about_ai" not in a  # inputs untouched
@@ -382,7 +398,7 @@ async def test_add_about_ai_kill_switch(monkeypatch):
     agent = _stub_agent({"tours": [{"id": _cut()["id"], "about": AI_TEXT}]})
     [out] = await add_about_ai([_cut()], agent=agent)
     agent.execute.assert_not_awaited()
-    assert "about_ai" not in out and out["description"] == FIRST
+    assert "about_ai" not in out and out["description"] == TEASER
 
 
 def test_kill_switch_is_on_by_default():
@@ -405,8 +421,7 @@ async def test_add_about_ai_failure_leaves_the_snippet_as_it_is(answer):
     tours = [_cut()]
     out = await add_about_ai(tours, agent=_stub_agent(answer))
     assert out == tours
-    assert out[0]["description"] == FIRST and "about_ai" not in out[0]
-    assert not out[0]["description"].endswith(("…", "..."))
+    assert out[0]["description"] == TEASER and "about_ai" not in out[0]
 
 
 async def test_add_about_ai_survives_a_raising_or_slow_model(monkeypatch):
@@ -490,7 +505,8 @@ async def _run_agent(tour, picks, about_answer, monkeypatch, **req):
         AsyncMock(return_value=([tour], [SOURCE])),
     )
     result = await agent.run(_request(**req))
-    return result, about
+    enriched = await agent.enrich(result)
+    return (enriched or result), about
 
 
 async def test_agent_adds_ai_text_under_a_cut_off_snippet(monkeypatch):
@@ -500,7 +516,7 @@ async def test_agent_adds_ai_text_under_a_cut_off_snippet(monkeypatch):
         tour, {"recommendations": []}, answer, monkeypatch, locale="fr"
     )
     [out] = result["results"]
-    assert out["description"] == FIRST  # the provider's words, to a full sentence
+    assert out["description"] == TEASER  # the provider's words, verbatim (MINOR-1)
     assert out["about_truncated"] is True
     assert out["about_ai"] == AI_TEXT
     assert out["url"] == tour["url"]  # the provider's page is one tap away
@@ -512,7 +528,7 @@ async def test_agent_model_failure_shows_the_snippet_without_ellipsis(monkeypatc
         _tour(), {"recommendations": []}, {"error": "boom"}, monkeypatch
     )
     [out] = result["results"]
-    assert out["description"] == FIRST and "about_ai" not in out
+    assert out["description"] == TEASER and "about_ai" not in out
     assert out["about_truncated"] is True
 
 
@@ -523,7 +539,7 @@ async def test_agent_skips_the_second_call_when_the_spend_cap_is_hit(monkeypatch
     result, about = await _run_agent(tour, picks, answer, monkeypatch)
     about.execute.assert_not_awaited()
     [out] = result["results"]
-    assert out["description"] == FIRST and "about_ai" not in out
+    assert out["description"] == TEASER and "about_ai" not in out
 
 
 def test_reason_over_the_cap_ends_on_a_sentence_or_a_whole_word():
@@ -537,6 +553,156 @@ def test_reason_over_the_cap_ends_on_a_sentence_or_a_whole_word():
     assert len(out) <= 200 and out.endswith("wonderful")
     assert not out.endswith(("…", "..."))
     assert _clean_reason("Short reason") == "Short reason"
+
+
+# --- the hard content gate (B1), on its own and through clean_about_ai ----------
+
+
+def _record_blob_for(tour):
+    from app.agents.walking_tour_about_agent import _record_blob
+
+    return _record_blob(tour)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "The walk begins at ten in the morning by the cathedral steps.",  # spelled time
+        "Tours depart every Monday and on weekends throughout the year.",  # weekday
+        "This is a highly rated walk, among the best loved in the city.",  # rating
+        "The walk is offered in English and Spanish for all visitors.",  # languages
+        "Your guide Maria will lead you through the old backstreets.",  # named guide
+        "The group gathers by the fountain in Plaza Reial before leaving.",  # meeting
+        "The route then explores the old town of Madrid and its palace.",  # wrong city
+    ],
+)
+def test_guard_rejects_word_form_invented_checkable_facts(bad):
+    from app.agents import walking_tour_about_guard as guard
+
+    record = _record_blob_for(_tour())
+    assert guard.check(bad, record) is not None
+
+
+def test_guard_rejects_a_free_or_tip_claim_only_when_the_record_is_silent():
+    from app.agents import walking_tour_about_guard as guard
+
+    paid = _record_blob_for(_tour(price_note="From 15 euro per person"))
+    assert guard.check("A free, tip-based walk for everyone.", paid) is not None
+    free = _record_blob_for(_tour(price_note="Free - tip-based"))
+    assert guard.check("A free, tip-based walk for everyone.", free) is None
+
+
+def test_guard_allows_facts_that_are_in_the_record():
+    from app.agents import walking_tour_about_guard as guard
+
+    tour = _tour(
+        meeting_point="Plaça Nova",
+        languages=["English", "Spanish"],
+        price_note="Free · tip-based",
+    )
+    record = _record_blob_for(tour)
+    # Each of these restates something the record actually holds.
+    for ok in (
+        "This free, tip-based walk is led by a local historian.",  # price_note has free/tip
+        "It is offered in English and Spanish for visitors.",  # languages in record
+        "The group meets at Plaça Nova to begin the walk.",  # meeting_point present
+        "The walk explores the Gothic Quarter of Barcelona.",  # the record's own city
+    ):
+        assert guard.check(ok, record, allow_meeting=True) is None
+
+
+def test_guard_runs_in_the_asked_locale_and_keeps_english():
+    from app.agents import walking_tour_about_guard as guard
+
+    record = _record_blob_for(_tour())
+    # A Spanish answer is guarded with Spanish terms...
+    assert guard.check("Un paseo muy valorado y premiado.", record, locale="es")
+    # ...and English words dropped into any answer are still caught.
+    assert guard.check("Un paseo highly rated por el casco antiguo.", record, "es")
+    # A Chinese answer: wrong city in Han script is caught.
+    assert guard.check("这次徒步游览马德里的老城区。", record, locale="zh")
+
+
+def test_clean_about_ai_rejects_a_word_form_time_and_falls_back():
+    text = AI_TEXT + " The walk begins in the morning near the cathedral."
+    assert clean_about_ai(text, _cut()) is None
+
+
+# --- M1: the AI call runs in enrich(), not run() --------------------------------
+
+
+async def _agent_for(tour, picks, monkeypatch):
+    from app.agents import walking_tours_agent
+    from app.agents.walking_tours_agent import WalkingToursAgent
+
+    agent = WalkingToursAgent.__new__(WalkingToursAgent)
+    agent.execute = AsyncMock(return_value=picks)
+
+    async def no_pages(tours):
+        return [dict(t) for t in tours]
+
+    monkeypatch.setattr(walking_tours_agent, "enrich_tour_details", no_pages)
+    monkeypatch.setattr(
+        walking_tours_agent,
+        "fetch_city_tours",
+        AsyncMock(return_value=([tour], [SOURCE])),
+    )
+    return agent
+
+
+async def test_run_does_not_call_the_about_model_the_first_paint_is_fast(monkeypatch):
+    from app.agents import walking_tours_agent
+
+    called = AsyncMock(side_effect=AssertionError("add_about_ai ran inside run()"))
+    monkeypatch.setattr(walking_tours_agent, "add_about_ai", called)
+    agent = await _agent_for(_tour(), {"recommendations": []}, monkeypatch)
+    result = await agent.run(_request(locale="fr"))
+    [out] = result["results"]
+    # First paint: the provider's own text, already flagged, no AI call, no about_ai.
+    assert out["description"] == TEASER and out["about_truncated"] is True
+    assert "about_ai" not in out
+    called.assert_not_awaited()
+    # run() remembered the locale for the deferred enrich.
+    assert agent._about_locale == "fr"
+    assert agent._about_ai_down is False
+
+
+async def test_enrich_fills_about_ai_and_re_streams(monkeypatch):
+    from app.agents import walking_tours_agent
+
+    about = _stub_agent({"tours": [{"id": _tour()["id"], "about": AI_TEXT}]})
+
+    def with_stub(tours, **kw):
+        return about_agent.add_about_ai(tours, agent=about, **kw)
+
+    monkeypatch.setattr(walking_tours_agent, "add_about_ai", with_stub)
+    agent = await _agent_for(_tour(), {"recommendations": []}, monkeypatch)
+    first = await agent.run(_request(locale="de"))
+    enriched = await agent.enrich(first)
+    assert enriched is not None  # re-stream happens
+    [out] = enriched["results"]
+    assert out["about_ai"] == AI_TEXT
+    assert about.execute.call_args.kwargs == {"locale": "de"}
+    # Nothing to add → no re-stream.
+    assert (
+        await agent.enrich({"results": [_tour(description=FULL)], "sources": []})
+        is None
+    )
+    assert await agent.enrich({"error": "boom"}) is None
+
+
+async def test_enrich_skips_the_model_when_the_picks_call_was_spend_capped(monkeypatch):
+    from app.agents import walking_tours_agent
+
+    called = AsyncMock(return_value=[])
+    monkeypatch.setattr(walking_tours_agent, "add_about_ai", called)
+    agent = await _agent_for(
+        _tour(), {"error": "AI limit", "error_code": "ai_limit"}, monkeypatch
+    )
+    first = await agent.run(_request())
+    assert agent._about_ai_down is True
+    assert await agent.enrich(first) is None
+    called.assert_not_awaited()
 
 
 def test_schema_accepts_the_new_fields():

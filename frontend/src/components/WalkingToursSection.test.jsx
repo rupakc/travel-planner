@@ -153,9 +153,10 @@ describe('WalkingToursSection', () => {
 
     it('puts the AI text under the provider snippet with the plain AI sentence', () => {
       const dialog = open(tour({ description: FIRST, about_truncated: true, about_ai: AI }))
+      // MIN4: label ABOVE the AI paragraph → DOM order is provider, note, AI.
       const texts = paragraphs(dialog).map(n => n.textContent)
-      expect(texts).toEqual([FIRST, AI, AI_NOTE])
-      const ai = paragraphs(dialog)[1]
+      expect(texts).toEqual([FIRST, AI_NOTE, AI])
+      const ai = paragraphs(dialog).find(n => n.textContent === AI)
       expect(ai.className).toContain('whitespace-pre-line')
       expect(ai.className).not.toMatch(/line-clamp|truncate/)
       // One sentence only: the AI note replaces the "beginning of" note.
@@ -172,6 +173,10 @@ describe('WalkingToursSection', () => {
     it('shows the AI sentence only with the AI field', () => {
       const dialog = open(tour({ description: FIRST, about_truncated: true }))
       expect(paragraphs(dialog).map(n => n.textContent)).toEqual([FIRST, PARTIAL_NOTE])
+      // The note is a plain sentence, not a badge.
+      const note = dialog.querySelector('[data-testid="item-modal-note"]')
+      expect(note.tagName).toBe('P')
+      expect(note.className).not.toMatch(/rounded|bg-|border/)
       expect(dialog.textContent).not.toContain('Written by AI')
       expect(dialog.querySelector('[data-tid="modal.book"]').getAttribute('href')).toBe(tour().url)
     })

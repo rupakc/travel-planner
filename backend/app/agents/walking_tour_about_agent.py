@@ -26,6 +26,7 @@ from ..services.walking_tours import (
     looks_truncated,
     provider_about,
 )
+from . import walking_tour_about_guard as guard
 from .base_agent import BaseAgent
 from .loader import load_agent_definition
 
@@ -64,6 +65,21 @@ def _ascii_digits(text: str) -> str:
 
 def _squash(text: str) -> str:
     return _SPACE_RE.sub(" ", text).strip().casefold()
+
+
+def _record_blob(tour: dict) -> str:
+    """Everything the model was allowed to use, as one plain string (the facts
+    the content gate checks the output against). The internal ``id`` is left
+    out — it is not a fact."""
+    parts: list[str] = []
+    for key, value in tour_record(tour).items():
+        if key == "id":
+            continue
+        if isinstance(value, str):
+            parts.append(value)
+        elif isinstance(value, list):
+            parts += [v for v in value if isinstance(v, str)]
+    return " ".join(parts)
 
 
 def needs_about_ai(tour: object) -> bool:
@@ -112,24 +128,29 @@ def build_about_prompt(tours: list[dict]) -> str:
     return "\n".join(lines)
 
 
-def clean_about_ai(text: object, tour: dict) -> str | None:
+def clean_about_ai(text: object, tour: dict, locale: str | None = None) -> str | None:
     """The model's text when it is safe to show, else None.
 
-    Refused: anything with a link, address, phone number, markup or currency
-    sign; any number that is not in the tour's record (a made-up time, price,
-    year or rating); text that is too short, that only repeats the snippet, or
-    that has no complete sentence. Text over the cap ends at its last complete
-    sentence; nothing is ever cut mid-sentence and no "…" is added.
+    Refused when it carries a link, address, phone number, markup or currency
+    sign; any number not in the tour's record (a made-up time, price, year or
+    rating); any WORD-FORM invented checkable fact — a clock time, a weekday or
+    schedule, a rating/popularity claim, a free/tip claim, a language or a named
+    guide not in the record, or a place that is a known city/country other than
+    the record's (``walking_tour_about_guard``); text too short, only the
+    snippet again, or with no complete sentence. Over the cap it ends at its
+    last complete sentence; nothing is cut mid-sentence and no "…" is added.
+    "When in doubt, reject": the provider's own text is always a safe fallback.
     """
     cleaned = clean_text(text) if isinstance(text, str) else None
     if not cleaned:
         return None
     if _CONTACT_RE.search(cleaned) or _MARKUP_RE.search(cleaned):
         return None
-    record_text = _ascii_digits(json.dumps(tour_record(tour), ensure_ascii=False))
+    record_text = _record_blob(tour)
+    record_digits = _ascii_digits(record_text)
     if _MONEY_RE.search(cleaned) and not _MONEY_RE.search(record_text):
         return None
-    known_numbers = set(_DIGITS_RE.findall(record_text))
+    known_numbers = set(_DIGITS_RE.findall(record_digits))
     if any(n not in known_numbers for n in _DIGITS_RE.findall(_ascii_digits(cleaned))):
         return None
     if len(cleaned) > ABOUT_AI_MAX_CHARS:
@@ -141,11 +162,21 @@ def clean_about_ai(text: object, tour: dict) -> str | None:
     snippet = _squash(provider_about(tour) or "")
     if _squash(cleaned) == snippet or _squash(cleaned) in snippet:
         return None
+    allow_meeting = bool(
+        isinstance(tour, dict) and str(tour.get("meeting_point") or "").strip()
+    )
+    reason = guard.check(cleaned, record_text, locale, allow_meeting=allow_meeting)
+    if reason:
+        logger.info("walking-tour about_ai rejected (%s)", reason)
+        return None
     return cleaned
 
 
 def apply_about_ai(
-    tours: list[dict], result: object, asked: set[str] | None = None
+    tours: list[dict],
+    result: object,
+    asked: set[str] | None = None,
+    locale: str | None = None,
 ) -> list[dict]:
     """Tours with ``about_ai`` set from the model's answer (new dicts, same
     order). Only ids that were asked for (``asked``; default: every tour that
@@ -164,7 +195,7 @@ def apply_about_ai(
             and tour["id"] in texts
             and (asked is None or tour["id"] in asked)
         ):
-            about = clean_about_ai(texts[tour["id"]], tour)
+            about = clean_about_ai(texts[tour["id"]], tour, locale)
             if about:
                 tour = {**tour, "about_ai": about}
         out.append(tour)
@@ -216,7 +247,7 @@ async def add_about_ai(
             (result or {}).get("error_code") if isinstance(result, dict) else "bad",
         )
         return tours
-    out = apply_about_ai(tours, result, {t["id"] for t in wanted})
+    out = apply_about_ai(tours, result, {t["id"] for t in wanted}, locale)
     written = sum(1 for t in out if isinstance(t, dict) and t.get("about_ai"))
     logger.info(
         "walking-tour about_ai: %d of %d cut-off description(s) got an AI text",

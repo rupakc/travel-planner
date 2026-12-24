@@ -248,20 +248,25 @@ def looks_truncated(text: str | None) -> bool:
 
 
 def is_cut_off(text: str | None) -> bool:
-    """True when provider text plainly stops before its end: it ends in an
-    ellipsis, or it is at least ``_CUT_MIN_CHARS`` long and stops without any
-    closing mark. Stricter than ``looks_truncated``: this one decides what we
-    tell the traveller, so a short line without a full stop is not "cut off"."""
+    """True when provider text plainly stops before its end. Stricter than
+    ``looks_truncated`` (this decides what we tell the traveller): either the
+    text ends in an ellipsis, or it ends without a closing mark AND an earlier
+    complete sentence exists — so a single whole sentence with no full stop
+    ("Free tour of the old town", a long one-line description) is NOT cut off.
+    """
     if not text or not text.strip():
         return False
     if _ELLIPSIS_END_RE.search(text):
         return True
     core = _without_decoration(text)
-    return (
-        len(core) == len(text.rstrip())
-        and len(core) >= _CUT_MIN_CHARS
-        and not _TERMINAL_END_RE.search(core)
-    )
+    # A complete sentence followed by unterminated text is a cut-off tail; a
+    # single sentence with no closing mark is a whole line, not a truncation.
+    ends = [
+        m.end()
+        for m in _SENTENCE_END_RE.finditer(core)
+        if not _is_abbreviation(core[: m.end()])
+    ]
+    return bool(ends) and core[ends[-1] :].strip() != ""
 
 
 def _is_abbreviation(head: str) -> bool:
@@ -1030,11 +1035,12 @@ def finalize_about(tours: list[dict]) -> list[dict]:
     """How each tour's provider text is shown once every source was tried
     (new dicts, same order).
 
-    Text the provider itself cut off (a teaser ending in "…", or a meta
-    description that stops mid-sentence) ends at its last complete sentence,
-    and the tour gets ``about_truncated: True`` so clients can say, in a plain
-    sentence, that the provider's page has the rest. Complete text is never
-    touched and gets no flag.
+    The provider's own text is left EXACTLY as written — never trimmed, never
+    given an ellipsis of ours (MINOR-1: trimming a long teaser to its first
+    complete sentence loses too much). When that text reached us cut off (ends
+    in "…", or a complete sentence followed by an unfinished tail), the tour is
+    flagged ``about_truncated: True`` so clients add a plain sentence pointing
+    to the provider's own page (and, when written, the fuller ``about_ai``).
     """
     out = []
     for tour in tours:
@@ -1043,10 +1049,6 @@ def finalize_about(tours: list[dict]) -> list[dict]:
             continue
         tour = dict(tour)
         shown = provider_about(tour)
-        for key in ("about", "description"):
-            value = tour.get(key)
-            if isinstance(value, str) and value.strip():
-                tour[key] = presentable(value.strip())
         if shown and is_cut_off(shown):
             tour["about_truncated"] = True
         out.append(tour)
