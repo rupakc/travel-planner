@@ -2741,8 +2741,8 @@
 </tr>
 <tr>
 <td><code>OAUTH_MOBILE_REDIRECTS</code></td>
-<td><code>["voyager://auth/callback"]</code></td>
-<td>Exact-match allow-list of mobile <code>redirect_uri</code> values (<code>&lt;base&gt;/auth/callback</code> is always allowed).</td>
+<td><code>[]</code></td>
+<td>Development builds only: extra mobile <code>redirect_uri</code> values that get the sign-in code directly. Leave it empty in production, because any app can claim an address like <code>x://</code>. <code>&lt;base&gt;/auth/app</code> and <code>&lt;base&gt;/auth/callback</code> are always allowed.</td>
 </tr>
 </tbody>
 </table>

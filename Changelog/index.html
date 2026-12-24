@@ -1679,6 +1679,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#2026-12-24-signing-in-to-the-android-app-returns-through-the-site" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2026-12-24: signing in to the Android app returns through the site
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#2026-12-24-self-hosting-needs-its-own-secrets" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2111,6 +2122,14 @@
 <li><strong>Runbook.</strong> How to replace every secret, step by step.</li>
 <li>The owner applies these on the VM and in the project (<a href="../Deployment-GCP/#rollout-of-the-daily-share-the-container-limits-and-the-audit-logs-once">rollout</a>).</li>
 </ul>
+<hr />
+<h2 id="2026-12-24-signing-in-to-the-android-app-returns-through-the-site">2026-12-24: signing in to the Android app returns through the site</h2>
+<ul>
+<li>Social sign-in in the app ends at <code>/auth/app</code> on the site, never at an address that another app could claim. Android opens it in the Voyager app directly; otherwise the page asks first.</li>
+<li><code>/.well-known/assetlinks.json</code> tells Android which app belongs to the site, so shared trips and emailed links can open in the app too.</li>
+<li>When the app signs in on a phone the account wasn't used on before, its confirmed address gets an email. This needs email sending to be set up.</li>
+</ul>
+<p>Reference: <a href="../Accounts-API/#3-oauth-with-the-system-browser">Accounts API</a>.</p>
 <hr />
 <h2 id="2026-12-24-self-hosting-needs-its-own-secrets">2026-12-24: self-hosting needs its own secrets</h2>
 <ul>
