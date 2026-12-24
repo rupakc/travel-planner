@@ -52,6 +52,29 @@ describe('BudgetPlanner', () => {
   const button = (t) => [...container.querySelectorAll('button')].find((b) => b.textContent.includes(t))
   const totalInput = () => container.querySelector('input[type="number"]')
 
+  it('says what "fits" rests on: AI-written prices, for the whole party', () => {
+    const est = (o) => ({ fits: new Set(), over: new Set(), count: 6, total: 12, unknown: 0, estimated: 12, ...o })
+    render({ fit: fit({ hotels: est(), travellers: 2 }) })
+    const basis = container.querySelector('[data-testid="budget-basis"]').textContent
+    expect(basis).toContain('for all 2 travellers together')
+    expect(basis).toContain('written by AI')
+    expect(basis).toContain('by estimates')
+    expect(container.querySelector('[data-testid="budget-unpriced"]')).toBeNull()
+    // Nothing judged on an AI-written price (live fares only): no such sentence
+    render({ fit: fit({ hotels: est({ estimated: 0 }), flights: est({ estimated: 0 }) }) })
+    expect(container.querySelector('[data-testid="budget-basis"]')).toBeNull()
+  })
+
+  it('lists options with no price as "cannot tell", never as not fitting', () => {
+    const set = (o) => ({ fits: new Set(), over: new Set(), count: 6, total: 12, unknown: 0, estimated: 12, ...o })
+    render({ fit: fit({ hotels: set({ unknown: 2 }), flights: set({ unknown: 1 }) }) })
+    expect(container.querySelector('[data-testid="budget-unpriced"]').textContent)
+      .toBe('3 options have no price, so we cannot tell whether they fit.')
+    render({ fit: fit({ hotels: set({ unknown: 1 }) }) })
+    expect(container.querySelector('[data-testid="budget-unpriced"]').textContent)
+      .toBe('1 option has no price, so we cannot tell whether it fits.')
+  })
+
   it('shows the total, three labelled sliders and the read-only rest', () => {
     render()
     expect(text()).toContain('Budget Planner')

@@ -22,7 +22,7 @@ if [[ -n "${APP_IMAGE:-}" ]]; then services+=(app); fi
 if [[ -n "${CADDY_IMAGE:-}" ]]; then services+=(caddy); fi
 export APP_IMAGE="${APP_IMAGE:-unused}" CADDY_IMAGE="${CADDY_IMAGE:-unused}"
 # localhost: Caddy signs its own certificate instead of asking Let's Encrypt
-export SITE_HOST=localhost ACME_EMAIL=ops@example.test
+export SITE_HOST=localhost ACME_EMAIL=ops@example.test OLD_SITE_HOST=old.localhost
 
 cat >app.env <<EOF
 JWT_SECRET_KEY=$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')
@@ -72,8 +72,12 @@ done
 if [[ " ${services[*]} " == *" caddy "* ]]; then
   curl -fsSk --retry 5 --retry-all-errors https://localhost/ | grep -q '<div id="root"'
   echo "ok   caddy serves the web app over HTTPS"
+  to="$(curl -sSk --resolve old.localhost:443:127.0.0.1 -o /dev/null -w '%{http_code} %{redirect_url}' 'https://old.localhost/share/x?y=1')"
+  [[ "$to" == "308 https://localhost/share/x?y=1" ]] || { echo "::error::the old name answers '$to'" >&2; exit 1; }
+  echo "ok   the name before a move sends browsers to the site"
 fi
 if ((${#services[@]} == 2)); then
   curl -fsSk https://localhost/health | grep -q '"status"'
-  echo "ok   caddy reaches the app"
+  curl -fsSk --resolve old.localhost:443:127.0.0.1 https://old.localhost/health | grep -q '"status"'
+  echo "ok   caddy reaches the app, also under the old name"
 fi

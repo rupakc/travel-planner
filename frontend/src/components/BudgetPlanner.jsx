@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import { Wallet, ChevronDown, RotateCcw, Loader2, RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { fmtNumber } from '../i18n/format'
+import { fitBasis } from '../utils/budgetPlanner'
 
 const usd = (n) => fmtNumber(Math.round(Number(n) || 0), { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
 
@@ -89,6 +90,7 @@ export default function BudgetPlanner({
   // The nightly rate per room that still fits the stay share
   const maxNightly = fit.nights > 0 ? Math.floor(allocation.stay / (fit.nights * (fit.rooms || 1))) : 0
   const offerCheaperHotels = fit.hotels.count < MIN_HOTELS_FITTING && maxNightly >= 1
+  const basis = fitBasis(fit)
 
   const commitTotal = () => {
     if (draftTotal === null) return
@@ -246,6 +248,14 @@ export default function BudgetPlanner({
           </div>
           {onReplan && (
             <p className="mt-1.5 text-[11px] text-gray-400">{t('budget.replanHint')}</p>
+          )}
+          {/* What "fits" rests on: plain sentences, no badge. Shown whenever a
+              judged price was written by AI (every hotel and activity price is). */}
+          {basis.estimated > 0 && (
+            <p className="mt-2 text-xs text-gray-600" data-testid="budget-basis">{t('budget.basis', { count: fit.travellers || 1 })}</p>
+          )}
+          {basis.unknown > 0 && (
+            <p className="mt-1 text-xs text-gray-600" data-testid="budget-unpriced">{t('budget.unpriced', { count: basis.unknown })}</p>
           )}
         </div>
       )}

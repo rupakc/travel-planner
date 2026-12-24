@@ -12,5 +12,14 @@
     "submit": "Konto erstellen",
     "submitting": "Wird erstellt…",
     "signedAs": "Angemeldet als {{email}}"
+  },
+  "app": {
+    "title": "Weiter in der Voyager-App",
+    "body": "Du bist fast angemeldet. Tippe auf die Schaltfläche, um zur App zurückzukehren.",
+    "open": "Voyager-App öffnen",
+    "warning": "Mach nur weiter, wenn du die Anmeldung in der Voyager-App auf diesem Handy gestartet hast. Wenn nicht, schließe diese Seite.",
+    "failedTitle": "Die Anmeldung wurde nicht abgeschlossen",
+    "failedBody": "Geh zurück zur Voyager-App und beginne noch einmal.",
+    "otherDevice": "Dieser Link funktioniert auf dem Handy, auf dem du die Anmeldung gestartet hast."
   }
 }

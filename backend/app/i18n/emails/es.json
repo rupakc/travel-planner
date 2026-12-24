@@ -19,5 +19,10 @@
   "email_changed.body": "Hola, {{username}}: esta dirección ya no es el correo de tu cuenta de Voyager. Si no fuiste tú, usa el botón de abajo en un plazo de {{days}} días: recupera esta dirección, cierra la sesión en todos los dispositivos y te permite elegir una contraseña nueva.",
   "email_changed.button": "Deshacer y crear una contraseña",
   "email_changed.ignore": "Si hiciste este cambio, no tienes que hacer nada.",
+  "new_device.subject": "Nuevo inicio de sesión en tu cuenta de Voyager",
+  "new_device.heading": "Nuevo inicio de sesión en un teléfono",
+  "new_device.body": "Hola, {{username}}: alguien acaba de iniciar sesión en tu cuenta en la app Voyager desde un teléfono que no habías usado antes. Si no fuiste tú, restablece tu contraseña ahora: así se cierra la sesión en todos los dispositivos.",
+  "new_device.button": "Restablecer contraseña",
+  "new_device.ignore": "Si fuiste tú, no tienes que hacer nada.",
   "footer": "Enviado por Voyager. Por favor, no respondas a este mensaje."
 }

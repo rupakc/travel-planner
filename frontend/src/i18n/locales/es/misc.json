@@ -163,7 +163,19 @@
     "missing": "Falta: {{list}}",
     "duration": "{{h}} h {{m}} min",
     "errorCheck": "Revisa los datos del viaje",
-    "errorUnavailable": "Servicio no disponible: inténtalo de nuevo"
+    "errorUnavailable": "Servicio no disponible: inténtalo de nuevo",
+    "estimateNote": "El coste estimado del viaje es una estimación, no un precio en firme; cada columna indica qué suma. Una tarifa marcada «estimación» la escribió la IA. Tu presupuesto se compara con el coste para todos los viajeros.",
+    "byEstimate": "Presupuesto comparado según esta estimación, no es un hecho.",
+    "made": {
+      "flightDaily": "Suma el precio del vuelo que se muestra abajo y nuestro gasto diario de referencia (alojamiento incluido) por cada día.",
+      "daily": "Solo nuestro gasto diario de referencia (alojamiento incluido) por cada día. No se encontró precio de vuelo, así que el vuelo no está incluido.",
+      "flightStay": "Suma el precio del vuelo que se muestra abajo y una tarifa de hotel típica para la estancia. No incluye comida, transporte local ni actividades.",
+      "flight": "Solo el precio del vuelo que se muestra abajo. No incluye alojamiento ni gastos diarios.",
+      "stay": "Solo una tarifa de hotel típica para la estancia. No se encontró precio de vuelo; tampoco incluye comida, transporte local ni actividades."
+    },
+    "byEstimateParty_one": "Presupuesto comparado según esta estimación, no es un hecho. Unos {{amount}} para {{count}} viajero.",
+    "byEstimateParty_many": "Presupuesto comparado según esta estimación, no es un hecho. Unos {{amount}} para los {{count}} viajeros.",
+    "byEstimateParty_other": "Presupuesto comparado según esta estimación, no es un hecho. Unos {{amount}} para los {{count}} viajeros."
   },
   "nearby": {
     "title": "Cerca de mí",

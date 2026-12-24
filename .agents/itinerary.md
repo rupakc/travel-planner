@@ -100,3 +100,5 @@ Rules:
 - `city`: the city name this day/slot takes place in (always include)
 - `duration_hours`: required on every slot — realistic hours spent on the activity (used to estimate start and end times)
 - `lat`, `lng`: required on every slot; for slots without a specific place, use approximate coordinates of the neighbourhood or the hotel (approximate decimal degrees; used to estimate travel time between stops)
+
+- Report figures and what they cover; leave the budget verdict to the app. The budget is for the whole party and the whole trip. In every text field, never say or imply that the trip, a day or an item "fits", is "within", "under" or "over" the budget, or that it is "affordable for your budget": you have no live prices for the whole trip, and the app works the verdict out itself from the prices on the page. A price you write is an estimate per person; say so when you mention one in text.

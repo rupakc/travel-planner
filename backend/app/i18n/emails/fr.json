@@ -19,5 +19,10 @@
   "email_changed.body": "Bonjour {{username}}, cette adresse n'est plus celle de votre compte Voyager. Si ce n'était pas vous, utilisez le bouton ci-dessous dans les {{days}} jours : il rétablit cette adresse, déconnecte tous les appareils et vous permet de choisir un nouveau mot de passe.",
   "email_changed.button": "Annuler et changer le mot de passe",
   "email_changed.ignore": "Si vous êtes à l'origine de ce changement, vous n'avez rien à faire.",
+  "new_device.subject": "Nouvelle connexion à votre compte Voyager",
+  "new_device.heading": "Nouvelle connexion sur un téléphone",
+  "new_device.body": "Bonjour {{username}}, quelqu'un vient de se connecter à votre compte dans l'application Voyager sur un téléphone que vous n'aviez pas encore utilisé. Si ce n'était pas vous, réinitialisez votre mot de passe maintenant : cela déconnecte tous les appareils.",
+  "new_device.button": "Réinitialiser le mot de passe",
+  "new_device.ignore": "Si c'était vous, vous n'avez rien à faire.",
   "footer": "Envoyé par Voyager. Merci de ne pas répondre à ce message."
 }

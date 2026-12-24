@@ -28,6 +28,7 @@ import CheckEmailPage      from './pages/CheckEmailPage'
 import ForgotPasswordPage  from './pages/ForgotPasswordPage'
 import ResetPasswordPage   from './pages/ResetPasswordPage'
 import OAuthCallbackPage   from './pages/OAuthCallbackPage'
+import AppReturnPage       from './pages/AppReturnPage'
 import ChooseUsernamePage  from './pages/ChooseUsernamePage'
 import AccountPage         from './pages/AccountPage'
 import SettingsSync        from './components/account/SettingsSync'
@@ -252,6 +253,7 @@ export default function App() {
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password"  element={<ResetPasswordPage />} />
       <Route path="/auth/callback"   element={<OAuthCallbackPage />} />
+      <Route path="/auth/app"        element={<AppReturnPage />} />
       <Route path="/auth/username"   element={<ChooseUsernamePage />} />
       {/* Public share link — works without login */}
       <Route path="/share/:token"    element={<SharePage />} />
