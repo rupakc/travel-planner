@@ -316,7 +316,7 @@ The image starts with `python -m app.entrypoint`, which execs uvicorn (one worke
 | `SSE_KEEPALIVE_SECONDS` | `15` | `/api/search` and `/api/chat` send a `: keepalive` comment after this much silence. When the client disconnects, every task the stream started is cancelled. |
 | `PORT`, `GRACEFUL_SHUTDOWN_SECONDS` | `8001`, `5` | uvicorn port and graceful-shutdown timeout. |
 
-The entrypoint refuses to start when `JWT_SECRET_KEY` is empty after the secrets are read.
+After the secrets are read, the app refuses to start when `JWT_SECRET_KEY` is empty, shorter than 32 bytes or an example value, or when `ADMIN_PASSWORD` is an example value or shorter than 8 characters (`backend/app/core/startup_secrets.py`). `uvicorn` started by hand checks the same. One exception keeps a running site up: a short value that comes from Secret Manager is logged as an error instead.
 
 ## Logging
 
@@ -344,8 +344,8 @@ Browser storage used by the app: `tp_token` (login token), `tp_recent_searches_o
 ANTHROPIC_API_KEY=sk-ant-...
 # …or Gemini on Vertex AI (after `gcloud auth application-default login`):
 # GCP_PROJECT=voyager-prod-ohzkl
-JWT_SECRET_KEY=3f0c...   # 64 hex characters
-ADMIN_PASSWORD=LocalDevPassword123
+JWT_SECRET_KEY=   # python3 -c "import secrets; print(secrets.token_hex(32))"
+ADMIN_PASSWORD=   # your choice, at least 8 characters
 # Optional
 SERPAPI_KEY=
 SERPER_KEY=
@@ -354,6 +354,6 @@ RATE_LIMIT_ENABLED=false
 LOG_FORMAT=text
 ```
 
-Values set by `docker-compose.yml`: `LLM_PROVIDER` (default `auto`), `GCP_PROJECT`, `GCP_LOCATION` (default `global`), `ANTHROPIC_API_KEY`, `JWT_SECRET_KEY` (default `change-me-in-compose`), `ADMIN_PASSWORD` (default `admin-dev-password`), `DATA_DIR=/data`, `BACKUP_BUCKET=` (empty) and `CORS_ORIGINS=http://localhost:8080` for the backend, and `BACKEND_URL=http://backend:8001` for the frontend.
+Values set by `docker-compose.yml`: `LLM_PROVIDER` (default `auto`), `GCP_PROJECT`, `GCP_LOCATION` (default `global`), `ANTHROPIC_API_KEY`, `JWT_SECRET_KEY` and `ADMIN_PASSWORD` (both required), `BIND_ADDRESS` (default `127.0.0.1`: only this computer), `DATA_DIR=/data`, `BACKUP_BUCKET=` (empty) and `CORS_ORIGINS=http://localhost:8080` for the backend, and `BACKEND_URL=http://backend:8001` for the frontend.
 
 Production on the VM (see [Deployment on GCP](Deployment-GCP.md)): `deploy/gcp/compose.yaml` sets `DATA_DIR=/data` (the disk), `BACKUP_MODE=vm`, `BACKUP_EXPORT_DIR=/tmp` (tmpfs), `AGENTS_DIR`, `FORWARDED_ALLOW_IPS=172.30.0.0/24` and `LOG_FORMAT=json`. Everything else is in `/opt/voyager/app.env` (`deploy/gcp/app.env.example`): `SECRET_MANAGER_SECRETS`, `BACKUP_BUCKET`, `ALLOW_ANONYMOUS_AI=false`, `FCM_USE_ADC=true`, `LLM_PROVIDER=gemini`, `GCP_PROJECT`, `GCP_LOCATION`, the SMTP settings and `FARE_WATCH_DAILY_CALL_BUDGET=6`.
