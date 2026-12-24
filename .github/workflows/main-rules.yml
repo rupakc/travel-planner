@@ -1,0 +1,40 @@
+# Daily: do both repositories' main branches still take changes only through a
+# pull request with passing checks? A weakened rule is a red run and a GitHub
+# notification. Reads public settings; changes nothing. When a CI job is
+# renamed or added, update the ruleset and the lists here together.
+name: Main branch rules
+
+on:
+  schedule:
+    - cron: "23 6 * * *" # daily 06:23 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read # checkout
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - repo: rupakc/travel-planner
+            checks: lint-backend lint-frontend security test-backend test-deploy-kit test-frontend host-checks image-builds
+          - repo: rupakc/travel-planner-android
+            checks: build
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Rules on main of ${{ matrix.repo }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ matrix.repo }}
+          CHECKS: ${{ matrix.checks }}
+        run: |
+          set -euo pipefail
+          read -ra checks <<<"$CHECKS"
+          gh api "repos/$REPO/rules/branches/main" | python3 deploy/ci/check_main_rules.py "${checks[@]}"
