@@ -4,6 +4,15 @@ Changes since the project started on 2026-05-17. From 2026-08-30 on, every chang
 
 ---
 
+## 2026-12-24: docs site built in a read-only job
+
+- The docs site is built with locked packages in a read-only job and published by a separate one. Pull requests that touch the docs build them.
+- No app behaviour changes.
+
+Reference: [Testing and CI](Testing-and-CI.md#docsyml).
+
+---
+
 ## 2026-12-24: a photo on every card, never a watermarked one
 
 - Every hotel, activity, place and event card gets a photo. A quick pass (the item's page, Wikipedia, Wikimedia Commons) shows with the section; a second one searches the web for the rest, looks at each candidate with the AI model, and widens the search (local names, venues, main sights) when the obvious one finds nothing.
