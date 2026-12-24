@@ -1974,7 +1974,7 @@
 <li><strong>Trip.</strong> Departure and return dates, budget in USD, nationality (<code>NationalitySearch</code> → <code>GET /api/nationalities/search</code>), residence permits and existing visas, interests.</li>
 <li><strong>Travellers</strong> (<code>TravelerPanel</code>): adults 18–64, seniors 65+, children 5–17, infants 0–4, plus accessibility needs (wheelchair, visual, hearing, cognitive).</li>
 <li><strong>Discovery style</strong> slider (serendipity 0–1): Famous classics, Balanced mix, Hidden gems.</li>
-<li>Submitting records a recent search and writes the fields back to Preferences. Saved preferences pre-fill the form on load; the budget category maps to USD as low 1000, medium 3000, high 8000.</li>
+<li>Submitting records a recent search and writes the fields back to Preferences. Saved preferences pre-fill the form on load, except the budget: it is typed for each trip, for the whole trip and everyone travelling (the sentence under every budget field), and the saved spending style is never turned into an amount. With no budget and a saved style of Budget or Luxury, the form says that the style is used as a hint, not as a limit.</li>
 <li>There is no pace control on the form. <code>pace</code> (relaxed / balanced / packed) is set by the "Slow it down" remix or through the API.</li>
 </ul>
 <h3 id="surprise-me">"Surprise me 🎲"</h3>

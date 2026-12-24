@@ -1744,12 +1744,12 @@
 <h2 id="preferences">Preferences</h2>
 <p>Saved per account (<code>GET/PUT /api/preferences</code>, <code>frontend/src/pages/PreferencesPage.jsx</code>):</p>
 <ul>
-<li><strong>Travel Budget</strong>: Budget, Mid-range or Luxury (pre-fills the Search budget as 1000, 3000 or 8000 USD).</li>
+<li><strong>Spending style</strong> (<code>budget_category</code>): Budget, Mid-range or Luxury. A hint for the kind of stays, food and activities suggested, never an amount of money: it is not turned into a budget anywhere, and the Search form's budget is never pre-filled from it. When a search has no budget and the style is Budget or Luxury, the agents are told about it as a hint (<code>features.spending_style</code>), and the Search form says so in a sentence.</li>
 <li><strong>Identity</strong>: nationality and current residence (used as the default departure city).</li>
 <li><strong>Documents</strong>: residence permits and existing visas.</li>
 <li><strong>Travel Style</strong>: interests, the traveller mix and accessibility needs.</li>
 </ul>
-<p><strong>Two-way binding</strong> (<code>frontend/src/context/AuthContext.jsx</code>): saved preferences pre-fill the Search form on load, and submitting a search writes its fields back to preferences. The app therefore always remembers the latest defaults. A loaded recent search takes precedence over the pre-fill.</p>
+<p><strong>Two-way binding</strong> (<code>frontend/src/context/AuthContext.jsx</code>): saved preferences pre-fill the Search form on load, and submitting a search writes its fields back to preferences. The app therefore always remembers the latest defaults. The budget is the exception in both directions: it is typed for each trip (for the whole trip and everyone travelling), never pre-filled, and a search sends the saved spending style back unchanged. A loaded recent search takes precedence over the pre-fill.</p>
 <h2 id="recent-searches">Recent searches</h2>
 <p>Every submitted search, from the Search form or from the Results page's search panel, is saved to the account (<code>/api/recent-searches</code>): the newest 8, with identical searches merged (interest order ignored). They appear in a collapsible strip above the Search form; see <a href="../Trip-Planning-Features/#recent-searches">Trip Planning Features</a>.</p>
 <h2 id="per-search-settings">Per-search settings</h2>
