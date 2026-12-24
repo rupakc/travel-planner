@@ -21,11 +21,14 @@ const isInt = (v) => typeof v === 'number' && Number.isInteger(v)
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 const dicts = (v) => (Array.isArray(v) ? v.filter(isObj) : [])
 const text = (v) => (typeof v === 'string' ? v.trim() : '')
+// Travellers or rooms beyond this are not a real party (the backend's MAX_COUNT)
+const MAX_COUNT = 1000
+const isCount = (v) => isInt(v) && v >= 1 && v <= MAX_COUNT
 const weaker = (a, b) => (BASES.indexOf(a) <= BASES.indexOf(b) ? a : b)
 
 /** The one room rule of the app: one room per two travellers, rounded up. */
 export function defaultRooms(travellers) {
-  const n = isInt(travellers) && travellers >= 1 ? travellers : 1
+  const n = isCount(travellers) ? travellers : 1
   return Math.max(1, Math.ceil(n / 2))
 }
 
@@ -53,7 +56,8 @@ export function toCents(v) {
 const usd = (cents) => cents / 100
 
 function isoDay(v) {
-  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return null
+  // ASCII digits only, and no year 0 (the backend's calendar starts at year 1)
+  if (typeof v !== 'string' || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(v) || v.startsWith('0000')) return null
   const t = Date.parse(`${v}T00:00:00Z`)
   if (!Number.isFinite(t)) return null
   // Reject dates the calendar does not have (2027-02-31)
@@ -71,7 +75,7 @@ export function tripNights(search) {
 /** The party: { travellers, assumed } — one traveller, as an assumption, when none is given. */
 export function partySize(search) {
   const n = search?.num_travelers
-  return isInt(n) && n >= 1 ? { travellers: n, assumed: false } : { travellers: 1, assumed: true }
+  return isCount(n) ? { travellers: n, assumed: false } : { travellers: 1, assumed: true }
 }
 
 /** True when a fare's price is already the total for all travellers. */
@@ -84,7 +88,7 @@ export const isPartyFare = (fare) => fare?.live_fare === true
 export function fareForParty(fare, travellers) {
   const price = positive(fare?.price_usd)
   if (price === null) return null
-  const n = isInt(travellers) && travellers >= 1 ? travellers : 1
+  const n = isCount(travellers) ? travellers : 1
   return usd(isPartyFare(fare) ? toCents(price) : toCents(price) * n)
 }
 
@@ -124,7 +128,7 @@ export function computeTripCost(req) {
   const young = ['children', 'infants'].some((k) => isInt(search[k]) && search[k] >= 1)
   const nights = tripNights(search)
   const multiCity = Array.isArray(search.destinations) && search.destinations.length >= 2
-  const roomsGiven = isInt(req?.rooms) && req.rooms >= 1
+  const roomsGiven = isCount(req?.rooms)
   const rooms = roomsGiven ? req.rooms : defaultRooms(n)
   const faresFresh = req?.fares_fresh === true
 
@@ -209,14 +213,17 @@ export function computeTripCost(req) {
     const covers = req?.budget_covers === 'person' ? 'person' : 'party'
     if (req?.budget_covers === null || req?.budget_covers === undefined) assume('budget_covers_default')
     const limitCents = toCents(limit) * (covers === 'person' ? n : 1)
-    let verdict
-    if (sureLo > limitCents) verdict = 'over'
-    else if (total && total.lo > limitCents) verdict = 'may_be_over'
-    else if (unknownCount > 0 || !total) verdict = 'cannot_tell'
-    else if (total.hi <= limitCents) verdict = 'within'
-    else verdict = 'depends'
-    const weak = !total || BASES.indexOf(total.basis) < BASES.indexOf('published')
-    budget = { limit: usd(limitCents), covers, verdict, by_estimates: weak && verdict !== 'over' }
+    // A budget that rounds to no cents is no budget
+    if (limitCents > 0) {
+      let verdict
+      if (sureLo > limitCents) verdict = 'over'
+      else if (total && total.lo > limitCents) verdict = 'may_be_over'
+      else if (unknownCount > 0 || !total) verdict = 'cannot_tell'
+      else if (total.hi <= limitCents) verdict = 'within'
+      else verdict = 'depends'
+      const weak = !total || BASES.indexOf(total.basis) < BASES.indexOf('published')
+      budget = { limit: usd(limitCents), covers, verdict, by_estimates: weak && verdict !== 'over' }
+    }
   }
 
   return {

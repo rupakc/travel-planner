@@ -179,7 +179,7 @@ async function downloadCard(plan) {
         destination: city(f.leg_to) || f.outbound?.destination,
         departure_date: f.leg_date,
       }, f.price_usd))
-      const t = faresForParty(legFlights, travellersOf(sd))
+      const t = legFlights.every((f) => f.price_usd > 0) ? faresForParty(legFlights, travellersOf(sd)) : 0
       if (t) add([tt('share.totalFlights', { amount: usd(t) }), partyUnitLabel(travellersOf(sd))].filter(Boolean).join(' '), { size: 28, weight: 600, gap: 6 })
     } else if (sel.flight.outbound) {
       legLine(tt('share.depart'), sel.flight.outbound, sel.flight.price_usd)
@@ -507,7 +507,8 @@ export default function SharePage({ download = downloadCard }) {
                       : <FlightRow tag={t('share.flight')} leg={sel.flight} price={sel.flight.price_usd} />}
                   </>
                 )}
-              {legFlights.length > 1 && (
+              {/* a sum that misses a leg is not the flights' total */}
+              {legFlights.length > 1 && legFlights.every((f) => f.price_usd > 0) && (
                 <p className="text-xs font-semibold text-sky-700 pt-1 border-t border-gray-100">
                   {t('share.totalFlights', { amount: usd(faresForParty(legFlights, travellersOf(sd))) })} {partyUnitLabel(travellersOf(sd))}
                 </p>

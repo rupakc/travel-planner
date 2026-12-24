@@ -3107,7 +3107,7 @@ export function MyPlanDrawer({ isOpen, onClose, selections, planName, onPlanName
                         <span className="font-medium text-gray-700">{f.outbound?.airline || f.airline}</span>
                         {(f.outbound?.flight_number || f.flight_number) && <span className="text-gray-400 ml-1">{f.outbound?.flight_number || f.flight_number}</span>}
                       </p>
-                      <p className="text-[11px] text-gray-500">{(f.leg_from || f.outbound?.origin || '').split(',')[0]} → {(f.leg_to || f.outbound?.destination || '').split(',')[0]}{f.leg_date ? ` · ${f.leg_date}` : ''} · <span className="font-semibold text-sky-700">${fmtNumber(Number(f.price_usd || 0))}</span></p>
+                      <p className="text-[11px] text-gray-500">{(f.leg_from || f.outbound?.origin || '').split(',')[0]} → {(f.leg_to || f.outbound?.destination || '').split(',')[0]}{f.leg_date ? ` · ${f.leg_date}` : ''}{f.price_usd > 0 && <> · <span className="font-semibold text-sky-700">${fmtNumber(Number(f.price_usd))}</span> · {fareUnitLabel(f, travellersOf(searchData))}</>}</p>
                     </div>
                     <button data-tid="drawer.remove.flights" onClick={() => onRemoveSelection('flights', f)} className="text-gray-400 hover:text-red-500 shrink-0"><X size={13}/></button>
                   </div>

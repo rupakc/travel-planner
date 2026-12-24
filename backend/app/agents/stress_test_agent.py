@@ -32,6 +32,8 @@ class StressTestAgent(BaseAgent):
         weather: dict | None = None,
         prior_findings: list[dict] | None = None,
         hotels: dict | None = None,
+        *,
+        fares_fresh: bool = True,
     ) -> dict:
         """Audit the plan. ``prior_findings`` (the high findings the itinerary
         was just revised to fix) turns this into a re-check: the agent reuses
@@ -40,11 +42,15 @@ class StressTestAgent(BaseAgent):
         ``severity``, ``title``, ``detail``, ``suggestion``, legacy ``issue``),
         with the score and colour derived from them. ``hotels`` lets the cost
         check price the stay; without it the stay is an unknown part.
+        ``fares_fresh`` is false on a re-check: fares of unknown age can never
+        prove the trip over the budget.
         """
         if not itinerary or not itinerary.get("days"):
             return {"error": "No itinerary available to stress-test"}
 
-        prompt = self.build_prompt(request, itinerary, flights, visa, weather, hotels)
+        prompt = self.build_prompt(
+            request, itinerary, flights, visa, weather, hotels, fares_fresh=fares_fresh
+        )
         prompt += self.optimizations_block(request)
         prompt += self.recheck_block(prior_findings)
         return normalize_verdict(await self.execute(prompt, **locale_kw(request)))
@@ -105,6 +111,8 @@ class StressTestAgent(BaseAgent):
         visa: dict | None,
         weather: dict | None,
         hotels: dict | None = None,
+        *,
+        fares_fresh: bool = True,
     ) -> str:
         days_out = (request.departure_date - date.today()).days
         dest = (
@@ -132,7 +140,10 @@ class StressTestAgent(BaseAgent):
         lines.append(
             trip_cost.prompt_block(
                 trip_cost.search_ledger(
-                    request, {"flights": flights, "hotels": hotels}, itinerary
+                    request,
+                    {"flights": flights, "hotels": hotels},
+                    itinerary,
+                    fares_fresh=fares_fresh,
                 ),
                 app_reports=settings.trip_ledgers_enabled,
             )

@@ -342,6 +342,7 @@ class _Ledger:
         days = (
             []
             if itinerary.get("source") == "template"
+            or itinerary.get("price_basis") == "placeholder"
             else _dicts(itinerary.get("days"))
         )
         for day in days:
@@ -687,7 +688,7 @@ def prompt_block(ledger: dict, *, app_reports: bool = True) -> str:
         )
     else:
         out.append(
-            "The app cannot settle this itself: if the figures above make an "
+            "The app does not report this itself: if the figures above make an "
             "overrun likely, you may report it as a budget finding, quoting "
             "these figures and saying what is unknown."
         )

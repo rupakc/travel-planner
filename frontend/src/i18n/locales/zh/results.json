@@ -280,7 +280,7 @@
     "arrivalTime": "到达时间",
     "partyTotal_other": "{{count}} 位旅客合计",
     "roundTripPartyTotal_other": "往返，{{count}} 位旅客合计",
-    "forTravellers_other": "{{count}} 位旅客"
+    "forTravellers_other": "共 {{count}} 位旅客"
   },
   "hotels": {
     "none": "没有找到酒店，请放宽预算或清除筛选",

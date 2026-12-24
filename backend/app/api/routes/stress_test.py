@@ -78,6 +78,7 @@ async def stress_test(
         visa=request.visa,
         weather=request.weather,
         hotels=request.hotels,
+        fares_fresh=False,
     )
     # The same rule-based checks as a full search (the budget check); the
     # score is derived from the findings, never the agent's own.

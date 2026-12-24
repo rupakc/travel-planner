@@ -87,6 +87,21 @@ class TestBuildPrompt:
         assert "- Hotel: no price known" in p_none
         assert "cannot be told" in p_none
 
+    def test_a_recheck_prompt_never_says_surely_over(self):
+        req = _request()
+        live = {
+            "results": [
+                {"price_usd": 99999.0, "live_fare": True, "outbound": {"airline": "X"}}
+            ]
+        }
+        fresh = StressTestAgent.build_prompt(req, _itinerary(), live, None, None)
+        stale = StressTestAgent.build_prompt(
+            req, _itinerary(), live, None, None, fares_fresh=False
+        )
+        assert "Result: over the budget." in fresh
+        assert "Result: over the budget." not in stale
+        assert "Result: over the budget even with the cheapest options" in stale
+
     def test_includes_deterministic_transit_when_stops_are_located(self):
         itin = {
             "days": [

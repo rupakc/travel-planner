@@ -228,7 +228,21 @@ REQ = {
         "return_date": "2027-04-08",
         "num_travelers": 2,
     },
-    "results": {"hotels": {"results": [{"name": "H", "price_per_night_usd": 100}]}},
+    "results": {
+        "flights": {
+            "results": [
+                {
+                    "outbound": {
+                        "origin": "LHR",
+                        "destination": "CDG",
+                        "stops": 0,
+                        "layovers": [],
+                    }
+                }
+            ]
+        },
+        "hotels": {"results": [{"name": "H", "price_per_night_usd": 100}]},
+    },
     "diet": "mixed",
 }
 
@@ -272,15 +286,23 @@ def test_target_under_the_floor_is_unreachable():
 
 
 def test_categories_and_unknown_keys():
-    food = next(c["kg"] for c in run()["categories"] if c["key"] == "food")
-    check = run(
-        targets={
-            "food": food - 20,
-            "transport": 500,
-            "flights": 10,
-            "bogus": 1,
-            "stays": -4,
-        }
+    # A search without flights: that category cannot be judged
+    req = {**REQ, "results": {"hotels": REQ["results"]["hotels"]}}
+    food = next(
+        c["kg"] for c in carbon.compute(req)["categories"] if c["key"] == "food"
+    )
+    check = carbon.compute(
+        {
+            **req,
+            "targets": {
+                "food": food - 20,
+                "transport": 500,
+                "flights": 10,
+                "bogus": 1,
+                "stays": -4,
+            },
+        },
+        check_targets=True,
     )["target_check"]
     by = {c["key"]: c for c in check["categories"]}
     assert set(by) == {"flights", "ground", "food"}
@@ -348,3 +370,28 @@ def test_a_total_missing_the_flights_or_the_stay_is_never_met():
         )
         assert check["not_higher"] is None and check["left_out"] == [code]
         assert check["levers"] == []
+
+
+def test_a_search_whose_flight_search_failed_is_never_met():
+    """From the third review: a search result (unlike a plan) has no
+    "flights_none" assumption when its flights are missing."""
+    answer = run()
+    cats = [
+        dict(c, included=False, kg=0.0) if c["key"] == "flights" else c
+        for c in answer["categories"]
+    ]
+    check = target_check(
+        dict(answer, categories=cats), {"target_kg": 99999, "previous_total_kg": 99999}
+    )
+    assert check["total"]["state"] == "cannot_tell" and check["not_higher"] is None
+    assert check["left_out"] == ["flights_none"]
+
+    out = carbon.compute(
+        {
+            "search": REQ["search"],
+            "results": {"flights": {"error": "timed out"}},
+            "target_kg": 99999,
+        },
+        check_targets=True,
+    )
+    assert out["target_check"]["total"]["state"] == "cannot_tell"

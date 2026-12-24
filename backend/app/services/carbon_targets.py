@@ -169,6 +169,11 @@ def target_check(answer: dict, req: dict) -> dict | None:
     codes = {a.get("code") for a in answer.get("assumptions") or []}
     # A total that leaves out the flights or the stay is not the trip's
     # footprint: it can neither meet a target nor be "not higher".
+    # A search whose flight search failed has no flight line and (unlike a
+    # plan) no "flights_none" assumption: the figure is just as incomplete.
+    cats_in = {c.get("key"): c.get("included") for c in answer.get("categories") or []}
+    if cats_in.get("flights") is False:
+        codes.add("flights_none")
     whole = bool(lines) and not (codes & set(INCOMPLETE_CODES))
     total = None
     if target is not None:

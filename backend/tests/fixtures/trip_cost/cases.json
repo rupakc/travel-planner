@@ -1609,6 +1609,164 @@
     "lines": [],
     "unknown": []
    }
+  },
+  {
+   "name": "party_beyond_cap",
+   "mode": "plan",
+   "why": "More than 1,000 travellers is not a real party: one traveller is assumed. 200 x 1 + 100 x 2 nights x 1 room.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-03",
+     "num_travelers": 1001
+    },
+    "selections": {
+     "flight": {
+      "price_usd": 200,
+      "outbound": {
+       "origin": "JFK",
+       "destination": "HND"
+      }
+     },
+     "hotel": {
+      "name": "H",
+      "price_per_night_usd": 100
+     }
+    },
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": {
+     "lo": 400.0,
+     "hi": 400.0,
+     "basis": "agent"
+    },
+    "unknown": [],
+    "assumptions": [
+     "rooms_default",
+     "travellers_default"
+    ],
+    "budget": null
+   }
+  },
+  {
+   "name": "rooms_beyond_cap",
+   "mode": "plan",
+   "why": "More than 1,000 rooms is ignored: one room per two travellers. 200 x 2 + 100 x 2 nights x 1 room.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-03",
+     "num_travelers": 2
+    },
+    "selections": {
+     "flight": {
+      "price_usd": 200,
+      "outbound": {
+       "origin": "JFK",
+       "destination": "HND"
+      }
+     },
+     "hotel": {
+      "name": "H",
+      "price_per_night_usd": 100
+     }
+    },
+    "rooms": 5000,
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": {
+     "lo": 600.0,
+     "hi": 600.0,
+     "basis": "agent"
+    },
+    "unknown": [],
+    "assumptions": [
+     "rooms_default"
+    ],
+    "budget": null
+   }
+  },
+  {
+   "name": "budget_below_a_cent",
+   "mode": "plan",
+   "why": "A budget that rounds to no cents is no budget, so there is no verdict.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-03",
+     "num_travelers": 2,
+     "budget_usd": 0.004
+    },
+    "selections": {
+     "flight": {
+      "price_usd": 200,
+      "outbound": {
+       "origin": "JFK",
+       "destination": "HND"
+      }
+     },
+     "hotel": {
+      "name": "H",
+      "price_per_night_usd": 100
+     }
+    },
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": {
+     "lo": 600.0,
+     "hi": 600.0,
+     "basis": "agent"
+    },
+    "unknown": [],
+    "assumptions": [
+     "rooms_default"
+    ],
+    "budget": null
+   }
+  },
+  {
+   "name": "year_zero_has_no_nights",
+   "mode": "plan",
+   "why": "Year 0000 is not a date: the stay cannot be priced from a nightly rate.",
+   "req": {
+    "search": {
+     "departure_date": "0000-01-01",
+     "return_date": "0000-01-03",
+     "num_travelers": 2
+    },
+    "selections": {
+     "flight": {
+      "price_usd": 200,
+      "outbound": {
+       "origin": "JFK",
+       "destination": "HND"
+      }
+     },
+     "hotel": {
+      "name": "H",
+      "price_per_night_usd": 100
+     }
+    },
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": {
+     "lo": 400.0,
+     "hi": 400.0,
+     "basis": "agent"
+    },
+    "unknown": [
+     {
+      "kind": "hotel",
+      "reason": "no_dates"
+     }
+    ],
+    "assumptions": [],
+    "budget": null
+   }
   }
  ]
 }

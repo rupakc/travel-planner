@@ -16,6 +16,7 @@ Six faults found while writing the [verification design](Verification-Architectu
 - **The Trip Health score is derived.** It is always 100 minus 20, 8 and 3 for each high, medium and low finding. The reviewing agent's own number is ignored, so the same findings always give the same score, and a revision is kept or dropped for reasons that can be repeated. The agent no longer does budget arithmetic: it is given the app's own cost check, with every amount for the whole party.
 - A shared plan shows "~$X planned" only when every item could be priced (a share that hides its dates cannot price the hotel), and its flight total is for the whole party. Compare marks the best flight per person.
 - The live-fare price filter is per person, as its label says (Google prices the whole party, so the limit is multiplied by the travellers).
+- When the itinerary could not be written and the app falls back to its template, the template's fixed slot costs are not counted as the trip's cost (the itinerary carries `price_basis: "placeholder"`), and a footprint from a search whose flight search failed never reads "target met".
 
 Switch: `TRIP_LEDGERS_ENABLED` (on by default) turns off the budget check and the carbon target check. Reference: [Verification Architecture](Verification-Architecture.md#195-step-1b-the-money-and-carbon-ledgers), [Carbon Footprint](Carbon-Footprint.md), [API Reference](API-Reference.md), [Configuration](Configuration.md).
 

@@ -1146,5 +1146,11 @@ class TravelOrchestrator:
                 }
             )
 
-        itinerary = {"days": days, "total_estimated_cost_usd": round(total_cost, 2)}
+        # The slot costs here are fixed placeholders, not prices for this
+        # trip: "price_basis" tells the money ledger not to count them.
+        itinerary = {
+            "days": days,
+            "total_estimated_cost_usd": round(total_cost, 2),
+            "price_basis": "placeholder",
+        }
         return ensure_must_include(itinerary, request)

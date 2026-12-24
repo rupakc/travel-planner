@@ -126,6 +126,20 @@ describe('SharePage kinds', () => {
     expect(container.querySelector('[data-tid="share.plan-own"]')).toBeTruthy()
   })
 
+  it('shows the flights total when every leg has a price', async () => {
+    const sd = { destination: 'Lisbon', num_travelers: 2 }
+    const leg = (extra) => ({ leg_from: 'NYC', leg_to: 'LIS', outbound: { airline: 'X', origin: 'JFK', destination: 'LIS' }, ...extra })
+    await show({ ...PLAN, search_data: sd, selections: { flights: [leg({ price_usd: 300, live_fare: true }), leg({ price_usd: 200 })] } })
+    expect(text()).toContain('$700 total flights for 2 travellers')
+  })
+
+  it('shows no flights total when a leg has no price (third review)', async () => {
+    const sd = { destination: 'Lisbon', num_travelers: 2 }
+    const leg = (extra) => ({ leg_from: 'NYC', leg_to: 'LIS', outbound: { airline: 'X', origin: 'JFK', destination: 'LIS' }, ...extra })
+    await show({ ...PLAN, search_data: sd, selections: { flights: [leg({ price_usd: 300, live_fare: true }), leg({})] } })
+    expect(text()).not.toContain('total flights')
+  })
+
   it('plan kind without dates or origin shows neither, with a byline when owner_name is present', async () => {
     await show({ ...PLAN, kind: 'plan', options: { dates: 'hidden' }, owner_name: 'Ana', search_data: { destination: 'Lisbon' } })
     expect(text()).not.toContain('From ')

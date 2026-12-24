@@ -220,6 +220,33 @@ def test_template_itinerary_costs_are_placeholders_not_estimates():
     assert all(ln["kind"] != "itinerary" for ln in led["lines"])
 
 
+def test_the_servers_own_fallback_itinerary_is_not_counted():
+    """From the third review: the orchestrator's template (itinerary timeout
+    or error) carries fixed $20-$40 slot costs; a budget must not read
+    "within" on those."""
+    from app.agents.orchestrator import TravelOrchestrator
+    from app.core.config import settings
+    from app.schemas.request import TravelSearchRequest
+
+    req = TravelSearchRequest(
+        origin="NYC",
+        destination="Tokyo",
+        departure_date="2027-04-01",
+        return_date="2027-04-08",
+        nationality="American",
+        budget_usd=3000,
+        num_travelers=2,
+    )
+    orch = TravelOrchestrator(settings.agents_dir)
+    itin = orch._build_fallback_itinerary(req, {"results": []}, HOTELS)
+    assert itin["price_basis"] == "placeholder" and "source" not in itin
+    assert any(s.get("estimated_cost_usd") for d in itin["days"] for s in d["slots"])
+    res = {"flights": {"results": [dict(FARE, price_usd=500)]}, "hotels": HOTELS}
+    led = trip_cost.search_ledger(req, res, itin)
+    assert led["budget"]["verdict"] == "cannot_tell"
+    assert all(ln["kind"] != "itinerary" for ln in led["lines"])
+
+
 def test_a_recheck_never_proves_over_on_fares_of_unknown_age():
     live = dict(FARE, price_usd=3400, live_fare=True)
     res = {"flights": {"results": [live]}, "hotels": HOTELS}

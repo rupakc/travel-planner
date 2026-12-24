@@ -123,8 +123,10 @@ export const reductionOf = (current, target) => (current > 0 ? clamp((current - 
 /**
  * carbon_appetite for a re-plan. The backend's formula: clamp(1 − cut/0.45,
  * 0, 1) where cut is the fractional reduction (a 45 % cut or more → 0). A
- * valid `suggested` value from the carbon answer (`suggested_appetite`) wins
- * over the local formula. A re-plan never loosens the traveller's
+ * valid `suggested` value wins over the local formula when a caller passes
+ * one; the Carbon planner does not (the answer's `suggested_appetite` belongs
+ * to the target the request carried, not to where the sliders are now). A
+ * re-plan never loosens the traveller's
  * preference: the result is at most the search's current appetite (`base`,
  * 0.5 when absent).
  */
