@@ -343,7 +343,11 @@
     "plan_many": "Planificar este viaje ({{count}} lugares)"
   },
   "pace": {
-    "label": "Ritmo del viaje"
+    "label": "Ritmo del viaje",
+    "relaxed": "Relajado",
+    "balanced": "Equilibrado",
+    "packed": "Intenso",
+    "hint": "Qué tan lleno está cada día — opcional; déjalo en equilibrado si no estás seguro."
   },
   "validation": {
     "required": "Elige desde dónde y hacia dónde vuelas, y tu nacionalidad; después planifica tu viaje.",

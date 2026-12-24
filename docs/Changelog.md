@@ -4,6 +4,14 @@ Changes since the project started on 2026-05-17. From 2026-08-30 on, every chang
 
 ---
 
+## 2026-12-24: Trip pace on the web search form (parity with the mobile app)
+
+The Android search form already offered a **Trip pace** control (relaxed / balanced / packed) and the backend already accepted `TravelSearchRequest.pace`, but the web form had no way to set it. This closes that parity gap and makes pace shape the plan end to end.
+
+- **Web.** A Trip pace chip group (Relaxed / Balanced / Packed) sits with the other optional inputs under the known-destination search form, defaulting to Balanced. It is form-local (not a stored preference, mirroring the mobile app) and its value rides into the search request alongside `serendipity`. Strings in all seven languages (`search:pace.*`). `frontend/src/pages/SearchPage.jsx`, `frontend/src/utils/tripOptions.js` (`PACE_VALUES`, `DEFAULT_PACE`, `normalizePace`).
+- **Agents.** Pace now reaches the whole planning workflow, not only the day-by-day itinerary: the search `itinerary` agent keeps reading `request.pace` directly, and `backend/app/agents/trip_context.py` now also gives `chat-itinerary` the same pacing guidance and the volume agents (activities, places, walking tours, events) a "shorter, higher-quality shortlist" (relaxed) or "generous, varied set" (packed) instruction. A balanced (default) pace produces `None` everywhere, so default requests keep byte-identical prompts and cache keys.
+- **Compatibility.** `pace` has been an optional backend field for both clients, so an older backend simply ignores it and an older SPA never sends it; nothing is removed or renamed.
+
 ## 2026-12-23: verified badges (positive-only per-item chips, Official tier, trip trust summary)
 
 Reference: [Verification Badges](Verification-Badges.md). Everything is additive and backward-compatible across the independent SPA/backend deploy; web + backend only, **Android parity pending** (tracked in [Feature Parity](Feature-Parity.md)).
