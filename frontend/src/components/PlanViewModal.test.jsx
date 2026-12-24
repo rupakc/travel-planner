@@ -48,6 +48,19 @@ describe('PlanViewModal', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
+  it('a plan shared to view only: no editing, sharing or deleting', async () => {
+    await render(<PlanViewModal plan={{ ...PLAN, access: 'viewer' }} token="tok" onClose={() => {}} />)
+    for (const id of ['plan.name-input', 'plan.save', 'plan.share', 'plan.delete']) expect(tid(id)).toBeNull()
+    expect(document.body.textContent).toContain('Lisbon in spring')
+  })
+
+  it('an editor saves, but only the owner shares or deletes', async () => {
+    await render(<PlanViewModal plan={{ ...PLAN, access: 'editor' }} token="tok" onClose={() => {}} />)
+    expect(tid('plan.save')).not.toBeNull()
+    expect(tid('plan.share')).toBeNull()
+    expect(tid('plan.delete')).toBeNull()
+  })
+
   it('inline: no dialog role, no backdrop, no close button; the plan body and Save stay', async () => {
     await render(<PlanViewModal plan={PLAN} token="tok" inline />)
     expect(document.body.querySelector('[role="dialog"]')).toBeNull()

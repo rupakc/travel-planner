@@ -262,8 +262,17 @@
       "text": "{{user}} hat dich eingeladen, „{{plan}}“ gemeinsam zu bearbeiten.",
       "accept": "Annehmen",
       "decline": "Ablehnen",
-      "failed": "Die Einladung konnte nicht beantwortet werden. Vielleicht wurde sie zurückgezogen."
-    }
+      "failed": "Die Einladung konnte nicht beantwortet werden. Vielleicht wurde sie zurückgezogen.",
+      "textView": "{{user}} hat dich eingeladen, „{{plan}}“ anzusehen."
+    },
+    "role": {
+      "label": "Was die Person darf",
+      "for": "Was {{user}} darf",
+      "editor": "Kann bearbeiten",
+      "viewer": "Kann ansehen"
+    },
+    "roleFailed": "Das konnte nicht geändert werden. Bitte versuche es erneut.",
+    "linkReplaced": "Der öffentliche Link dieses Plans wurde ersetzt. Der alte Link funktioniert nicht mehr."
   },
   "trust": {
     "heading": "Vertrauen & Verifizierung",

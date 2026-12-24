@@ -53,7 +53,7 @@ export default function PlanInvites({ token, onAccepted, className = '' }) {
         {invites.map((i) => (
           <li key={i.plan_id} data-tid="plan.invite" className="flex flex-wrap items-center justify-between gap-2">
             <span className="min-w-0 flex-1 basis-40 break-words text-sm text-gray-800 dark:text-gray-100">
-              {t('collab.invites.text', { user: i.invited_by, plan: i.plan_name })}
+              {t(i.role === 'viewer' ? 'collab.invites.textView' : 'collab.invites.text', { user: i.invited_by, plan: i.plan_name })}
             </span>
             <span className="flex gap-2">
               <button type="button" data-tid="plan.invite-accept" disabled={busy != null} onClick={() => answer(i, true)}

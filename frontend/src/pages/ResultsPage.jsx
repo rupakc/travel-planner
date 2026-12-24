@@ -3956,7 +3956,8 @@ export default function ResultsPage() {
     setSelections({ ...EMPTY_SELECTIONS, ...(plan.selections || {}) })
     planNameAutoRef.current = false
     setPlanName(plan.name)
-    setLoadedPlanId(plan.id)
+    // a plan shared to view only is saved as a copy of one's own
+    setLoadedPlanId(plan.access === 'viewer' ? null : plan.id)
     setLoadedPlanSearchData(plan.search_data || null)
     setPackageUndo(null)
     setLayoutUndo([])

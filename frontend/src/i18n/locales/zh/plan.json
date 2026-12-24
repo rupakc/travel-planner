@@ -248,8 +248,17 @@
       "text": "{{user}} 邀请你一起编辑“{{plan}}”。",
       "accept": "接受",
       "decline": "拒绝",
-      "failed": "无法回复该邀请，它可能已被撤回。"
-    }
+      "failed": "无法回复该邀请，它可能已被撤回。",
+      "textView": "{{user}} 邀请你查看“{{plan}}”。"
+    },
+    "role": {
+      "label": "对方的权限",
+      "for": "{{user}} 的权限",
+      "editor": "可编辑",
+      "viewer": "可查看"
+    },
+    "roleFailed": "无法更改，请重试。",
+    "linkReplaced": "此行程的公开链接已更换，旧链接不再有效。"
   },
   "trust": {
     "heading": "信任与验证",

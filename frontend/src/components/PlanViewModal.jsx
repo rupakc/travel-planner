@@ -85,9 +85,13 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
 
   // Edit affordances. `canEdit` controls the Remove buttons and Save; `showName`
   // the name input; `editItinerary` the per-slot note/activity fields.
-  const canEdit = editing !== false
-  const showName = !inline || editing === true
-  const editItinerary = editing === true
+  // Someone else's plan: a viewer changes nothing, and only the owner shares or
+  // deletes it (`access` is absent on an older backend).
+  const viewOnly = plan.access === 'viewer'
+  const isOwner = !plan.access || plan.access === 'owner'
+  const canEdit = editing !== false && !viewOnly
+  const showName = (!inline || editing === true) && !viewOnly
+  const editItinerary = editing === true && !viewOnly
 
   // Itinerary slot edits live in `itinerary_edits[key].activity` and notes in
   // `itinerary_notes[key]`, exactly as the Results-page editor writes them, so
@@ -182,6 +186,7 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 bg-gradient-to-r from-slate-500 to-slate-600 text-white shrink-0">
           <div className="flex-1 min-w-0 mr-3">
+            {!inline && !showName && <p className="truncate text-sm font-semibold">{name}</p>}
             {showName && <input
               value={name}
               onChange={e => setName(e.target.value)}
@@ -636,17 +641,17 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
 
         {/* Footer */}
         <div className="shrink-0 px-5 py-4 border-t border-gray-200 bg-gray-50 flex flex-wrap items-center justify-between gap-2">
-          {!inline && <button onClick={deletePlan} disabled={deleting} data-tid="plan.delete"
+          {!inline && isOwner && <button onClick={deletePlan} disabled={deleting} data-tid="plan.delete"
             className="flex items-center gap-1.5 px-3 py-2 text-red-600 border border-red-200 rounded-lg text-sm font-medium hover:bg-red-50 transition-colors disabled:opacity-50">
             {deleting ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />} {t('modal.delete')}
           </button>}
           <div className="flex flex-wrap items-center gap-2 flex-1 justify-end min-w-0">
             {msg && <span className={`text-sm font-medium ${/Failed$/.test(msg) ? 'text-red-600' : 'text-green-600'}`}>{t(`modal.msg.${msg}`)}</span>}
-            <button onClick={sharePlan} disabled={sharing} data-tid="plan.share"
+            {isOwner && <button onClick={sharePlan} disabled={sharing} data-tid="plan.share"
               title={t('modal.shareTitle')}
               className="flex items-center gap-1.5 px-3 py-2 text-violet-700 border border-violet-300 rounded-lg text-sm font-medium hover:bg-violet-50 transition-colors disabled:opacity-50">
               {sharing ? <Loader2 size={14} className="animate-spin" /> : <Share2 size={14} />} {t('modal.share')}
-            </button>
+            </button>}
             {!inline && <button onClick={onClose} data-tid="plan.modal-close" className="px-4 py-2 text-gray-600 border border-gray-300 rounded-lg text-sm font-medium hover:bg-gray-100 transition-colors">
               {t('modal.close')}
             </button>}
