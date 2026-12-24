@@ -5,7 +5,16 @@ import {
   Loader2, Download, Plane, Hotel, MapPin, Calendar, Users, Smartphone, Bus,
   PartyPopper, Star, Clock, DollarSign, Lightbulb, Wifi, Footprints,
 } from 'lucide-react'
-import { computePlanCost } from '../utils/planHelpers'
+import { planCostDetail } from '../utils/planHelpers'
+import { faresForParty, partyUnitLabel, travellersOf } from '../utils/fareLabel'
+
+// "~$X planned" only when every selected item could be priced. A shared
+// plan often hides its dates, and then the hotel has no price: a total
+// without it would be silently short, so none is shown.
+export function sharedPlanTotal(selections, searchData) {
+  const d = planCostDetail(selections, searchData)
+  return d.unknown.length ? 0 : d.total
+}
 import { safeUrl } from '../utils/planPrint'
 import { arrangeItinerary, slotKey } from '../utils/itineraryLayout'
 import { scheduleDays, timeRange } from '../utils/schedule'
@@ -144,7 +153,7 @@ async function downloadCard(plan) {
   const dates = tripDates(sd)
   if (dates) add(dates, { size: 38, color: dim, gap: 8 })
   if (sd.origin) add(`${tt('share.fromOrigin', { origin: sd.origin })} · ${tt('share.travelers', { count: sd.num_travelers || 1 })}`, { size: 34, color: dim, gap: 8 })
-  const totalCost = computePlanCost(sel, sd)
+  const totalCost = sharedPlanTotal(sel, sd)
   if (totalCost > 0) add(tt('share.plannedSpend', { amount: usd(Math.round(totalCost)) }), { size: 34, weight: 600, gap: 8 })
   if ((sd.interests || []).length) add(`✨ ${sd.interests.slice(0, 5).join(' · ')}`, { size: 30, color: faint, gap: 8 })
 
@@ -170,8 +179,8 @@ async function downloadCard(plan) {
         destination: city(f.leg_to) || f.outbound?.destination,
         departure_date: f.leg_date,
       }, f.price_usd))
-      const t = legFlights.reduce((a, f) => a + (Number(f.price_usd) || 0), 0)
-      if (t) add(tt('share.totalFlights', { amount: usd(t) }), { size: 28, weight: 600, gap: 6 })
+      const t = legFlights.every((f) => f.price_usd > 0) ? faresForParty(legFlights, travellersOf(sd)) : 0
+      if (t) add([tt('share.totalFlights', { amount: usd(t) }), partyUnitLabel(travellersOf(sd))].filter(Boolean).join(' '), { size: 28, weight: 600, gap: 6 })
     } else if (sel.flight.outbound) {
       legLine(tt('share.depart'), sel.flight.outbound, sel.flight.price_usd)
       if (sel.flight.return) legLine(tt('share.return'), sel.flight.return)
@@ -414,7 +423,7 @@ export default function SharePage({ download = downloadCard }) {
   const sel = plan.selections || {}
   const [c1, c2] = pickGradient(plan.name)
   const travelers = sd.num_travelers || 1
-  const totalCost = computePlanCost(sel, sd)
+  const totalCost = sharedPlanTotal(sel, sd)
   const arranged = sel.itinerary?.days?.length ? arrangeItinerary(sel.itinerary, sel.itinerary_layout, sel.itinerary_edits) : null
   const itinDays = arranged ? scheduleDays(arranged.days, sel.itinerary_edits) : []
   const legFlights = sel.flights || []
@@ -498,9 +507,10 @@ export default function SharePage({ download = downloadCard }) {
                       : <FlightRow tag={t('share.flight')} leg={sel.flight} price={sel.flight.price_usd} />}
                   </>
                 )}
-              {legFlights.length > 1 && (
+              {/* a sum that misses a leg is not the flights' total */}
+              {legFlights.length > 1 && legFlights.every((f) => f.price_usd > 0) && (
                 <p className="text-xs font-semibold text-sky-700 pt-1 border-t border-gray-100">
-                  {t('share.totalFlights', { amount: usd(legFlights.reduce((sum, f) => sum + (Number(f.price_usd) || 0), 0)) })}
+                  {t('share.totalFlights', { amount: usd(faresForParty(legFlights, travellersOf(sd))) })} {partyUnitLabel(travellersOf(sd))}
                 </p>
               )}
             </div>

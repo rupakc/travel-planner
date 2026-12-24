@@ -24,7 +24,21 @@
     "fixedChip_other": "{{count}} hohe Risiken behoben",
     "iterations_one": "In {{count}} Runde kritischer Prüfung verfeinert",
     "iterations_other": "In {{count}} Runden kritischer Prüfung verfeinert",
-    "allClear": "Nichts mehr anzupassen – alle Probleme mit hohem Risiko sind bereits behoben."
+    "allClear": "Nichts mehr anzupassen – alle Probleme mit hohem Risiko sind bereits behoben.",
+    "budget": {
+      "within": "Budget-Prüfung: etwa {{amount}} für die ganze Gruppe, innerhalb deines Budgets von {{limit}}. Das sind Schätzungen.",
+      "depends": "Budget-Prüfung: {{amount}} für die ganze Gruppe, je nach gewähltem Flug und Hotel. Dein Budget ist {{limit}}. Das sind Schätzungen.",
+      "mayBeOver": "Budget-Prüfung: Selbst die günstigsten Optionen kosten etwa {{amount}} für die ganze Gruppe. Dein Budget ist {{limit}}. Das sind Schätzungen.",
+      "over": "Budget-Prüfung: Schon die Live-Tarife liegen über deinem Budget von {{limit}}. Die günstigsten Optionen kosten {{amount}} für die ganze Gruppe.",
+      "cannotTell": "Budget-Prüfung: Wir können nicht sagen, ob das in dein Budget von {{limit}} passt, weil ein Teil der Reise keinen Preis hat."
+    },
+    "engine": {
+      "overBudget": {
+        "titleSure": "Die Reise kostet mehr als dein Budget",
+        "titleMaybe": "Die Reise könnte mehr kosten als dein Budget",
+        "detail": "Selbst die günstigsten Optionen kosten etwa {{total}} für die ganze Gruppe; dein Budget ist {{limit}}."
+      }
+    }
   },
   "clientItinerary": {
     "airport": "Flughafen",

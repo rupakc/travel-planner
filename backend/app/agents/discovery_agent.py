@@ -1,4 +1,5 @@
 from ..schemas.request import DiscoveryRequest
+from ..services.party import budget_line
 from .base_agent import BaseAgent, locale_kw
 from .loader import load_agent_definition
 from .static_results import find_visa_row
@@ -23,7 +24,7 @@ class DiscoveryAgent(BaseAgent):
             f"Traveler profile:\n"
             f"  Departure city: {request.origin}\n"
             f"  Nationality: {request.nationality}\n"
-            f"  Budget: {'$' + str(int(request.budget_usd)) if request.budget_usd else 'flexible'}\n"
+            f"  Budget: {budget_line(request)}\n"
             f"  Trip duration: {trip_days} nights ({request.departure_date} to {request.return_date or 'open-ended'})\n"
             f"  Travelers: {request.adults} adult(s)"
             + (f", {request.children} child(ren)" if request.children else "")

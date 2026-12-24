@@ -84,6 +84,39 @@ describe('CarbonFootprint', () => {
     expect(fetchTripCarbon).not.toHaveBeenCalled()
   })
 
+  it('says whether a re-planned trip met its carbon target, and stays silent otherwise', async () => {
+    await render()
+    expect(q('[data-testid="carbon-target-check"]')).toBeNull()
+    expect('target_kg' in fetchTripCarbon.mock.calls[0][0]).toBe(false)
+
+    fetchTripCarbon.mockResolvedValue({ ...ANSWER, target_check: {
+      total: { target_kg: 400, actual_kg: 456.4, over_kg: 56.4, state: 'missed', met: false },
+      categories: [], not_higher: null, weakest_method: 'estimate', flight_methods: ['factor'], left_out: [],
+      floor_kg: 106, reachable: true,
+      levers: [{ category: 'food', code: 'diet', label: 'Eat vegan', saving_kg: 61.1, params: { diet: 'vegan' } }],
+    } })
+    await render({ searchData: { ...SEARCH, carbon_target_kg: 400, carbon_targets: { food: 60 } } })
+    const sent = fetchTripCarbon.mock.calls.at(-1)[0]
+    expect(sent.target_kg).toBe(400)
+    expect(sent.targets).toEqual({ food: 60 })
+    const box = q('[data-testid="carbon-target-check"]')
+    expect(box.textContent).toContain('Your target was 400 kg. This plan comes to 456 kg: 56 kg over.')
+    expect(box.textContent).toContain('The smallest change that would reach it: Meals: Vegan (−61 kg).')
+  })
+
+  it('a re-plan after a re-plan follows the sliders, not the previous target (independent review)', async () => {
+    // The answer now carries suggested_appetite for the target the request sent
+    // (the previous re-plan's). It must not loosen the dial for new sliders.
+    config.current = { features: { carbon: 1, carbon_replan: true } }
+    fetchTripCarbon.mockResolvedValue({ ...ANSWER, suggested_appetite: 1 })
+    const onPendingChange = vi.fn()
+    await render({ onReplan: () => {}, onPendingChange, searchData: { ...SEARCH, carbon_target_kg: 800, carbon_appetite: 0.5 } })
+    const patches = onPendingChange.mock.calls.map((c) => c[0]).filter(Boolean)
+    expect(patches.length).toBeGreaterThan(0)
+    // untouched sliders: no cut, so the dial stays at the traveller's own 0.5, never 1
+    expect(patches.at(-1).carbon_appetite).toBe(0.5)
+  })
+
   it('hides itself when the endpoint answers 404', async () => {
     fetchTripCarbon.mockRejectedValue({ response: { status: 404 } })
     await render()
@@ -278,7 +311,8 @@ describe('CarbonFootprint', () => {
       const total = q('[data-tid="carbon.planner-total"]')
       expect(container.textContent).toContain('Lowest realistic ≈ 695 kg') // 400 + 250 + 15 + 30
       // hints from the backend: levers and the hotel note; stays can't move
-      expect(q('[data-testid="carbon-planner-levers-flights"]').textContent).toContain('Take the train for LHR–CDG')
+      // lever names come from the lever's code, in the reader's language
+      expect(q('[data-testid="carbon-planner-levers-flights"]').textContent).toContain('Take the train instead of flying')
       expect(q('[data-testid="carbon-planner-levers-flights"]').textContent).toContain('−200 kg')
       expect(q('[data-testid="carbon-planner-note-stays"]').textContent).toContain('country averages')
       expect(q('[data-tid="carbon.planner-slider-stays"]').disabled).toBe(true)

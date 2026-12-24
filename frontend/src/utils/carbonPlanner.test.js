@@ -29,7 +29,7 @@ describe('carbonPlanner', () => {
     ] } })
     const by = Object.fromEntries(cats.map((c) => [c.key, c]))
     expect(by.flights.min).toBe(420)
-    expect(by.flights.levers).toEqual([{ code: 'economy', label: 'Fly economy', kg_after: 420, saving_kg: 180 }])
+    expect(by.flights.levers).toEqual([{ code: 'economy', label: 'Fly economy', kg_after: 420, saving_kg: 180, params: {} }])
     expect(by.ground).toMatchObject({ min: 5, targetKey: 'transport' })
     expect(by.stays).toMatchObject({ min: 250, noteCode: 'hotel_country_average' })
     expect(by.food).toMatchObject({ min: 30, hinted: false, levers: [], noteCode: null })

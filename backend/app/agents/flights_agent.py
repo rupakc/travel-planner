@@ -5,6 +5,7 @@ from urllib.parse import urlparse
 from ..core.config import settings
 from ..schemas.request import TravelSearchRequest
 from ..services import flight_links, travel_impact
+from ..services.party import budget_line
 from ..services.serp_flights import SerpAPIError, flight_return_date
 from ..services.serp_flights import search as serp_search
 from ..services.serp_flights import search_multi_city as serp_search_multi_city
@@ -230,8 +231,7 @@ class FlightsAgent(ToolAgent, _URLSearchMixin):
             prompt += "Return date: N/A (one-way)\n"
 
         prompt += (
-            f"Travelers: {request.traveler_context}\n"
-            f"Budget: {'$' + str(int(request.budget_usd)) + ' total' if request.budget_usd else 'flexible'}\n"
+            f"Travelers: {request.traveler_context}\nBudget: {budget_line(request)}\n"
         )
         if request.children or request.infants:
             prompt += (
@@ -349,7 +349,7 @@ class FlightsAgent(ToolAgent, _URLSearchMixin):
             f"You MUST return one-way flight options for EVERY leg below — "
             f"not just the first or last:\n{leg_lines}\n"
             f"Travelers: {request.traveler_context}\n"
-            f"Budget: {'$' + str(int(request.budget_usd)) + ' total' if request.budget_usd else 'flexible'}\n"
+            f"Budget: {budget_line(request)}\n"
             "Return 3-5 one-way options PER LEG sorted by price. Every result "
             "MUST include: leg_index (0-based, matching the legs above), "
             "leg_from, leg_to, leg_date, and a city field set to leg_to. "

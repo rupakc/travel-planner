@@ -18,8 +18,8 @@ fees), with the nightly rate as ``unit_price`` — always on the total's basis
 (``hotel_prices._stay_prices``), so alerts never pair a before-tax nightly
 rate with a taxes-included total.
 
-Rooms default to the shared rule (``hotel_prices.rooms_for``: one room for
-up to 4 guests, then one per 4) — the same rooms a trip watch prices and the
+Rooms default to the shared rule (``hotel_prices.rooms_for``: one room per
+two guests, rounded up) — the same rooms a trip watch prices and the
 UI sends. A ``plan_id`` is kept only when it is the caller's own plan.
 
 Spec: ``{name, city, check_in, check_out, adults, rooms?=rooms_for(adults),

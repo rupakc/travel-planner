@@ -157,7 +157,8 @@ async def test_no_high_fast_path_single_stress_call():
     s = out.stress
     assert s["iterations"] == 1 and s["revisions"] == 0 and s["mitigated"] == []
     assert [f["severity"] for f in s["findings"]] == ["medium", "low"]
-    assert s["score"] == 85 and s["overall"] == "green"
+    # derived from the findings (100 - 8 - 3), never the agent's own 85
+    assert s["score"] == 89 and s["overall"] == "green"
 
 
 async def test_high_is_revised_and_resolved():
@@ -200,7 +201,7 @@ async def test_high_is_revised_and_resolved():
     assert {f["severity"] for f in s["findings"]} <= {"medium", "low"}
     assert all(f.get("id") and f.get("suggestion") is not None for f in s["findings"])
     assert s["iterations"] == 2 and s["revisions"] == 1
-    assert s["score"] == 84 and s["overall"] == "green"  # final plan's audit
+    assert s["score"] == 89 and s["overall"] == "green"  # final plan, derived
     assert "resolved" not in s
 
 
@@ -485,7 +486,7 @@ async def test_stream_revised_plan_restreams_itinerary_before_final_audit(
     assert "verification" not in v1 and "verification" not in v2
     assert final["mitigated"][0]["id"] == HIGH_LATE["id"]
     assert all(f["severity"] != "high" for f in final["findings"])
-    assert final["score"] == 92 and final["iterations"] == 2
+    assert final["score"] == 97 and final["iterations"] == 2  # 100 - 3, derived
     # the revision call carried the must-fix finding and the previous draft
     rev = orch.itinerary.calls[1]
     assert rev["must_fix"][0]["id"] == HIGH_LATE["id"]
@@ -510,3 +511,161 @@ async def test_sync_run_uses_the_optimisation_loop(monkeypatch):
     assert out["itinerary"]["days"][0]["slots"][0]["activity"] == "v2 0"
     assert out["stress_test"]["revisions"] == 1
     assert out["stress_test"]["mitigated"][0]["severity"] == "high"
+
+
+# ── Derived score, and the rule-based checks joined in ──────────────────
+
+
+@pytest.mark.parametrize("claimed", [0, 55, 100, None, "great", 250])
+def test_score_is_the_same_whatever_the_agent_sent(claimed):
+    v = opt.normalize_verdict(
+        _verdict(HIGH_LATE, MED, LOW, score=claimed, overall="green")
+    )
+    assert v["score"] == 100 - 20 - 8 - 3 and v["overall"] == "amber"
+    final = opt.finalize(v, {}, 1, 0)
+    assert final["score"] == 69 and final["overall"] == "amber"
+
+
+def test_agent_cannot_pose_as_the_engine():
+    forged = dict(
+        MED,
+        origin="engine",
+        certainty="clashes",
+        code="over_budget",
+        params={"total": 1},
+        engine_check="confirmed",
+        facts_used=["x"],
+    )
+    v = opt.normalize_verdict(
+        {"findings": [forged], "budget_check": {"verdict": "within"}}
+    )
+    (f,) = v["findings"]
+    assert f["origin"] == "agent"
+    assert not {"certainty", "code", "params", "engine_check", "facts_used"} & set(f)
+    assert "budget_check" not in v
+
+
+ENGINE = {
+    "findings": [
+        {
+            "id": "budget-over-budget-ledger",
+            "severity": "medium",
+            "category": "budget",
+            "title": "The trip may cost more than your budget",
+            "detail": "d",
+            "issue": "d",
+            "suggestion": "",
+            "code": "over_budget",
+            "certainty": "may_clash",
+            "params": {"total": 4000.0},
+        }
+    ],
+    "budget_check": {"verdict": "may_be_over", "limit": 3000.0},
+}
+
+
+def test_merge_engine_adds_findings_and_rederives_the_score():
+    agent_budget = dict(HIGH_VISA, id="budget-too-dear", category="budget")
+    v = opt.merge_engine(
+        opt.normalize_verdict(_verdict(agent_budget, LOW, score=99)), ENGINE
+    )
+    by = {f["id"]: f for f in v["findings"]}
+    assert by["budget-over-budget-ledger"]["origin"] == "engine"
+    assert by["budget-over-budget-ledger"]["certainty"] == "may_clash"
+    # the agent's own budget finding keeps its severity and stays
+    assert (
+        by["budget-too-dear"]["severity"] == "high"
+        and by["budget-too-dear"]["origin"] == "agent"
+    )
+    assert v["score"] == 100 - 20 - 3 - 8
+    assert v["budget_check"] == ENGINE["budget_check"]
+    assert opt.merge_engine(v, None) is v
+    assert opt.merge_engine({"error": "x"}, ENGINE) == {"error": "x"}
+
+
+def test_merge_engine_replaces_an_agent_finding_with_the_same_id():
+    clash = dict(LOW, id="budget-over-budget-ledger")
+    v = opt.merge_engine(opt.normalize_verdict(_verdict(clash)), ENGINE)
+    assert [(f["id"], f["origin"]) for f in v["findings"]] == [
+        ("budget-over-budget-ledger", "engine")
+    ]
+
+
+async def test_check_runs_for_every_plan_version_and_reaches_the_final_verdict():
+    seen = []
+
+    def check(itin):
+        tag = itin["days"][0]["slots"][0]["activity"].split()[0]
+        seen.append(tag)
+        return (
+            ENGINE
+            if tag == "v1"
+            else {"findings": [], "budget_check": {"verdict": "within"}}
+        )
+
+    stress = _Script(
+        _verdict(HIGH_LATE, score=10),
+        _verdict(
+            LOW, score=10, resolved=[{"id": HIGH_LATE["id"], "resolution": "Moved."}]
+        ),
+    )
+    out = await opt.optimize(_itin("v1"), stress, _Script(_itin("v2")), check=check)
+    assert seen == ["v1", "v2"]
+    assert out.revised and out.stress["budget_check"] == {"verdict": "within"}
+    assert (
+        len(out.stress["findings"]) == 1
+        and out.stress["findings"][0]["severity"] == "low"
+    )
+    assert out.stress["score"] == 97
+
+
+async def test_a_failing_check_never_costs_the_audit():
+    def check(_itin):
+        raise RuntimeError("boom")
+
+    out = await opt.optimize(
+        _itin("v1"), _Script(_verdict(MED)), _Script(), check=check
+    )
+    assert [f["severity"] for f in out.stress["findings"]] == ["medium"]
+    assert "budget_check" not in out.stress
+
+
+async def test_engine_budget_finding_is_medium_and_starts_no_revision():
+    revise = _Script()
+    out = await opt.optimize(
+        _itin("v1"), _Script(_verdict(LOW)), revise, check=lambda _i: ENGINE
+    )
+    assert revise.calls == []
+    assert [f["severity"] for f in out.stress["findings"]] == ["medium", "low"]
+    assert out.stress["findings"][0].get("unresolved") is None
+
+
+async def test_search_stream_carries_the_rule_based_budget_check(monkeypatch):
+    """End to end through the orchestrator: the reviewing agent gets the
+    hotels (so its cost check can price the stay), and the final verdict has
+    the budget check and its finding beside the agent's own."""
+    monkeypatch.setattr(settings, "place_facts_enabled", False)
+    orch = _orchestrator(_itin("v1"), _verdict(LOW, score=5, overall="red"))
+    orch.flights = _Fake(
+        {"results": [{"price_usd": 2500.0, "outbound": {"airline": "X"}}]}
+    )
+    orch.hotels = _Fake({"results": [{"name": "H", "price_per_night_usd": 300.0}]})
+    events = await _events(orch, _req(budget_usd=3000, num_travelers=1))
+    stress = next(e for e in events if e["type"] == "stress_test")["data"]
+    assert orch.stress_test.calls[0]["hotels"]["results"][0]["name"] == "H"
+    # 2,500 + 300 x 3 nights = 3,400 against 3,000
+    assert stress["budget_check"]["verdict"] == "may_be_over"
+    assert stress["budget_check"]["lo"] == 3400.0
+    by = {f["id"]: f for f in stress["findings"]}
+    assert by["budget-over-budget-ledger"]["origin"] == "engine"
+    assert stress["score"] == 100 - 8 - 3 and stress["overall"] == "green"
+    assert "verification" not in stress
+
+
+async def test_search_stream_without_a_budget_has_no_budget_check(monkeypatch):
+    monkeypatch.setattr(settings, "place_facts_enabled", False)
+    orch = _orchestrator(_itin("v1"), _verdict(LOW))
+    events = await _events(orch, _req(budget_usd=None))
+    stress = next(e for e in events if e["type"] == "stress_test")["data"]
+    assert "budget_check" not in stress
+    assert all(f["origin"] == "agent" for f in stress["findings"])

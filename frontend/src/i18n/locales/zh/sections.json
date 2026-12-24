@@ -20,7 +20,21 @@
     "fixedLabel": "已修复：",
     "fixedChip_other": "已修复 {{count}} 个高风险",
     "iterations_other": "经过 {{count}} 轮对抗式审查优化",
-    "allClear": "无需再调整——所有高风险问题都已修复。"
+    "allClear": "无需再调整——所有高风险问题都已修复。",
+    "budget": {
+      "within": "预算检查：全体约 {{amount}}，在你的 {{limit}} 预算之内。这些是估算。",
+      "depends": "预算检查：全体 {{amount}}，取决于你选的航班和酒店。你的预算是 {{limit}}。这些是估算。",
+      "mayBeOver": "预算检查：即使选最便宜的方案，全体也约需 {{amount}}。你的预算是 {{limit}}。这些是估算。",
+      "over": "预算检查：仅实时票价就已超过你的 {{limit}} 预算。最便宜的方案全体需 {{amount}}。",
+      "cannotTell": "预算检查：行程有一部分没有价格，因此无法判断是否符合你的 {{limit}} 预算。"
+    },
+    "engine": {
+      "overBudget": {
+        "titleSure": "这趟行程超出你的预算",
+        "titleMaybe": "这趟行程可能超出你的预算",
+        "detail": "即使选最便宜的方案，全体也约需 {{total}}；你的预算是 {{limit}}。"
+      }
+    }
   },
   "clientItinerary": {
     "airport": "机场",

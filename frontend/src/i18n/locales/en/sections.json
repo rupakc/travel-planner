@@ -24,7 +24,21 @@
     "fixedChip_other": "{{count}} high risks fixed",
     "iterations_one": "Refined in {{count}} round of adversarial review",
     "iterations_other": "Refined in {{count}} rounds of adversarial review",
-    "allClear": "Nothing left to tweak — every high-risk issue has already been fixed."
+    "allClear": "Nothing left to tweak — every high-risk issue has already been fixed.",
+    "budget": {
+      "within": "Budget check: about {{amount}} for the whole party, within your {{limit}} budget. These are estimates.",
+      "depends": "Budget check: {{amount}} for the whole party, depending on the flight and hotel you pick. Your budget is {{limit}}. These are estimates.",
+      "mayBeOver": "Budget check: even the cheapest options come to about {{amount}} for the whole party. Your budget is {{limit}}. These are estimates.",
+      "over": "Budget check: the live fares alone come to more than your {{limit}} budget. The cheapest options cost {{amount}} for the whole party.",
+      "cannotTell": "Budget check: we cannot tell whether this fits your {{limit}} budget, because part of the trip has no price."
+    },
+    "engine": {
+      "overBudget": {
+        "titleSure": "The trip costs more than your budget",
+        "titleMaybe": "The trip may cost more than your budget",
+        "detail": "Even the cheapest options come to about {{total}} for the whole party; your budget is {{limit}}."
+      }
+    }
   },
   "clientItinerary": {
     "airport": "Airport",

@@ -562,7 +562,7 @@ def test_compose_money_matches_ui_rule():
 # ── Final fix 2 ───────────────────────────────────────────────────────────────
 
 
-@pytest.mark.parametrize("adults,rooms", [(1, 1), (4, 1), (5, 2), (9, 3)])
+@pytest.mark.parametrize("adults,rooms", [(1, 1), (2, 1), (4, 2), (5, 3), (9, 5)])
 def test_rooms_default_to_the_shared_rule(adults, rooms):
     assert hotel._clean(spec(adults=adults))["rooms"] == rooms
     assert hotel._clean(spec(adults=adults))["rooms"] == hotel_prices.rooms_for(adults)

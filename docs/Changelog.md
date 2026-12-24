@@ -4,6 +4,24 @@ Changes since the project started on 2026-05-17. From 2026-08-30 on, every chang
 
 ---
 
+## 2026-12-24: one meaning for the budget, and honest totals
+
+Six faults found while writing the [verification design](Verification-Architecture.md) are fixed. No badge was added: everything new is a plain sentence.
+
+- **The budget is for the whole party, everywhere.** The Budget planner and the chat planner read it as "per person" while the search and its agents read it as a total. Now every screen and every agent prompt says the same, with a per-person figure shown beside it. Travel Ease and Compare divide by the travellers too.
+- **A flight price says what it covers.** A live fare is the total for all travellers; an AI-written fare is per person. Cards used to call both "per person", and My Plan added them as if they were the same. Cards now say "total for 2 travellers" or "per person", and every total counts each fare in its own unit.
+- **A missing price is never $0.** My Plan's cost lists the items that have no price ("1 item has no price and is not counted: …"), and the budget line says "cannot tell yet" instead of "under budget". Totals that rest on AI-written prices say "by estimates".
+- **One room rule.** My Plan, the carbon footprint, Compare and the hotel and trip price watches all assume one room per two travellers, and the cost breakdown says so. (Three different rules were in use. Watches made earlier keep the rooms they were created with.) A hotel is nightly rate × nights × rooms; seven nights are no longer assumed when the dates are unknown.
+- **Re-plans are checked.** After a Carbon planner re-plan the footprint card says whether the target was met, by how much it was missed, and the smallest change that would reach it (`target_check` from `POST /api/carbon/trip`). The Trip Health Check carries a rule-based budget check (`budget_check`, and an `over_budget` finding when even the cheapest options exceed the budget), worked out by arithmetic on the server and never by an agent.
+- **The Trip Health score is derived.** It is always 100 minus 20, 8 and 3 for each high, medium and low finding. The reviewing agent's own number is ignored, so the same findings always give the same score, and a revision is kept or dropped for reasons that can be repeated. The agent no longer does budget arithmetic: it is given the app's own cost check, with every amount for the whole party.
+- A shared plan shows "~$X planned" only when every item could be priced (a share that hides its dates cannot price the hotel), and its flight total is for the whole party. Compare marks the best flight per person.
+- The live-fare price filter is per person, as its label says (Google prices the whole party, so the limit is multiplied by the travellers).
+- When the itinerary could not be written and the app falls back to its template, the template's fixed slot costs are not counted as the trip's cost (the itinerary carries `price_basis: "placeholder"`), and a footprint from a search whose flight search failed never reads "target met".
+
+Switch: `TRIP_LEDGERS_ENABLED` (on by default) turns off the budget check and the carbon target check. Reference: [Verification Architecture](Verification-Architecture.md#195-step-1b-the-money-and-carbon-ledgers), [Carbon Footprint](Carbon-Footprint.md), [API Reference](API-Reference.md), [Configuration](Configuration.md).
+
+---
+
 ## 2026-12-24: confirming an email address, and the password before sensitive changes
 
 - A new email address becomes the account's when its link is used. Until then the old one stays in use, and nobody else is kept from signing up with it.

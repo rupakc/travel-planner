@@ -97,13 +97,36 @@
     },
     "transportNote": "Le transport local n’est pas inclus : les tarifs varient selon le voyage.",
     "total": "Total",
-    "budget": "Budget : {{amount}}"
+    "budget": "Budget : {{amount}}",
+    "party_one": "Total pour {{count}} voyageur.",
+    "party_many": "Total pour les {{count}} voyageurs.",
+    "party_other": "Total pour les {{count}} voyageurs.",
+    "perPerson": "{{amount}} par personne",
+    "byEstimates": "Selon des estimations : ces prix ont été écrits par l’IA et ne sont pas des prix en direct.",
+    "unknown_one": "{{count}} élément n’a pas de prix et n’est pas compté : {{names}}.",
+    "unknown_many": "{{count}} éléments n’ont pas de prix et ne sont pas comptés : {{names}}.",
+    "unknown_other": "{{count}} éléments n’ont pas de prix et ne sont pas comptés : {{names}}.",
+    "assume": {
+      "rooms_one": "Nous avons supposé {{count}} chambre : une pour deux voyageurs.",
+      "rooms_many": "Nous avons supposé {{count}} chambres : une pour deux voyageurs.",
+      "rooms_other": "Nous avons supposé {{count}} chambres : une pour deux voyageurs.",
+      "children": "Les enfants sont comptés au plein tarif.",
+      "liveAdults": "Le tarif en direct compte chaque voyageur comme un adulte.",
+      "travellers": "Nous ne savons pas combien de personnes voyagent ; les prix sont pour un voyageur."
+    },
+    "notIncluded": "Les repas et le transport local ne sont pas inclus.",
+    "how": {
+      "flightParty": "tarif en direct, déjà pour tous les voyageurs",
+      "perPerson": "prix par personne × {{n}}",
+      "flightMixed": "tarifs en direct tels quels ; les autres par personne × voyageurs",
+      "hotel": "prix par nuit × nuits ({{nights}}) × chambres ({{rooms}})"
+    },
+    "someEstimates": "Certains de ces prix ont été écrits par l’IA et ne sont pas des prix en direct."
   },
   "budget": {
     "title": "Planificateur de budget",
     "subtitle": "Répartissez votre budget et voyez ce qui convient",
     "total": "Budget total",
-    "perPerson": "par personne",
     "reset": "Réinitialiser",
     "resetDone": "Répartition du budget réinitialisée aux parts suggérées",
     "totalSet": "Budget total {{amount}}",
@@ -141,14 +164,17 @@
       "activities_other": "Couvre {{count}} activités ({{spent}})"
     },
     "replan": "Replanifier le voyage",
-    "replanHint": "Lance une nouvelle recherche avec votre budget ajusté"
+    "replanHint": "Lance une nouvelle recherche avec votre budget ajusté",
+    "forParty_one": "pour {{count}} voyageur",
+    "forParty_many": "pour les {{count}} voyageurs ensemble",
+    "forParty_other": "pour les {{count}} voyageurs ensemble",
+    "eachPerson": "{{amount}} par personne"
   },
   "best": {
     "title": "Forfait meilleur rapport qualité-prix",
     "subtitle": "Notre sélection au meilleur rapport qualité-prix parmi vos résultats",
     "total": "Total du forfait",
     "myPlanTotal": "Total de Mon plan : {{amount}}",
-    "perPerson": "Les prix des vols sont par personne",
     "add": "Tout ajouter à Mon plan",
     "added": "Ajouté à Mon plan",
     "undo": "Annuler",
@@ -178,7 +204,11 @@
       "coversTrip": "Couvre votre voyage de {{days}} jours",
       "cheapestPlan": "Forfait le moins cher",
       "cheaperStay": "Hébergement moins cher pour respecter votre budget"
-    }
+    },
+    "partyTotal_one": "Total pour {{count}} voyageur. Les prix écrits par l’IA sont des estimations.",
+    "partyTotal_many": "Total pour les {{count}} voyageurs. Les prix écrits par l’IA sont des estimations.",
+    "partyTotal_other": "Total pour les {{count}} voyageurs. Les prix écrits par l’IA sont des estimations.",
+    "rowsNote": "Les prix de la liste sont tels qu’indiqués : par personne pour les vols et activités écrits par l’IA, déjà pour tous pour les tarifs en direct."
   },
   "print": {
     "defaultName": "Plan de voyage",
@@ -222,7 +252,12 @@
     "budgetUnder": "{{amount}} sous le budget",
     "budgetOver": "{{amount}} au-dessus du budget",
     "hours": "{{n}} h",
-    "minutes": "{{n}} min"
+    "minutes": "{{n}} min",
+    "budgetUnderEst": "{{amount}} sous le budget, selon des estimations",
+    "budgetOverEst": "{{amount}} au-dessus du budget, selon des estimations",
+    "budgetUnknown_one": "Budget : impossible à dire, {{count}} élément n’a pas de prix",
+    "budgetUnknown_many": "Budget : impossible à dire, {{count}} éléments n’ont pas de prix",
+    "budgetUnknown_other": "Budget : impossible à dire, {{count}} éléments n’ont pas de prix"
   },
   "collab": {
     "title": "Collaborateurs",

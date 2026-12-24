@@ -253,7 +253,7 @@
     "hours": "{{n}} ঘ",
     "perNight": "{{amount}}/রাত",
     "total": "মোট {{amount}}",
-    "totalFlights": "মোট ফ্লাইট {{amount}} / জন",
+    "totalFlights": "মোট ফ্লাইট {{amount}}",
     "dayN": "দিন {{n}}",
     "alsoFromLink": "আপনার লিংক থেকে আরও: {{names}}",
     "estCost": "আনুমানিক ভ্রমণসূচি খরচ: {{amount}} / জন",

@@ -1,0 +1,1772 @@
+{
+ "about": "Hand-worked cases for the money ledger. Shared by backend/app/services/trip_cost.py, frontend/src/utils/tripCost.js and Android TripCost.kt ('plan' cases). Amounts in dollars. 'expect' lists only what a case is about. A case with 'skip' is not run on the platforms it names.",
+ "cases": [
+  {
+   "name": "worked_example",
+   "mode": "plan",
+   "why": "Section 14: 1,640 live party fare + 140 x 6 nights x 1 room + (95 + 60) x 2; one activity has no price.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-07",
+     "num_travelers": 2,
+     "budget_usd": 3000
+    },
+    "selections": {
+     "flight": {
+      "price_usd": 1640,
+      "live_fare": true,
+      "outbound": {
+       "origin": "JFK",
+       "destination": "HND"
+      }
+     },
+     "hotel": {
+      "name": "Hotel Asakusa",
+      "price_per_night_usd": 140,
+      "total_price_usd": 840
+     },
+     "activities": [
+      {
+       "name": "Sumo morning",
+       "price_usd": 95
+      },
+      {
+       "name": "Food walk",
+       "price_usd": 60
+      },
+      {
+       "name": "Tea ceremony",
+       "price_usd": null
+      }
+     ]
+    },
+    "fares_fresh": true,
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": {
+     "lo": 2790,
+     "hi": 2790,
+     "basis": "agent"
+    },
+    "sure_lo": 1640,
+    "unknown": [
+     {
+      "kind": "activity",
+      "reason": "no_price"
+     }
+    ],
+    "verdict": "cannot_tell",
+    "by_estimates": true,
+    "assumptions": [
+     "rooms_default"
+    ],
+    "party": {
+     "travellers": 2,
+     "nights": 6,
+     "rooms": 1
+    },
+    "lines": [
+     {
+      "kind": "flight",
+      "lo": 1640,
+      "hi": 1640,
+      "basis": "observed"
+     },
+     {
+      "kind": "hotel",
+      "lo": 840,
+      "hi": 840,
+      "basis": "agent"
+     },
+     {
+      "kind": "activity",
+      "lo": 190,
+      "hi": 190,
+      "basis": "agent"
+     },
+     {
+      "kind": "activity",
+      "lo": 120,
+      "hi": 120,
+      "basis": "agent"
+     }
+    ]
+   }
+  },
+  {
+   "name": "worked_example_all_priced",
+   "mode": "plan",
+   "why": "The same plan without the unpriced activity fits, by estimates.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-07",
+     "num_travelers": 2,
+     "budget_usd": 3000
+    },
+    "selections": {
+     "flight": {
+      "price_usd": 1640,
+      "live_fare": true,
+      "outbound": {
+       "origin": "JFK",
+       "destination": "HND"
+      }
+     },
+     "hotel": {
+      "name": "Hotel Asakusa",
+      "price_per_night_usd": 140,
+      "total_price_usd": 840
+     },
+     "activities": [
+      {
+       "name": "Sumo morning",
+       "price_usd": 95
+      },
+      {
+       "name": "Food walk",
+       "price_usd": 60
+      }
+     ]
+    },
+    "fares_fresh": true,
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": {
+     "lo": 2790,
+     "hi": 2790,
+     "basis": "agent"
+    },
+    "sure_lo": 1640,
+    "unknown": [],
+    "verdict": "within",
+    "by_estimates": true
+   }
+  },
+  {
+   "name": "live_fare_over",
+   "mode": "plan",
+   "why": "A fresh live fare of 3,200 is the party's total: surely over 3,000.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-07",
+     "num_travelers": 2,
+     "budget_usd": 3000
+    },
+    "selections": {
+     "flight": {
+      "price_usd": 3200,
+      "live_fare": true,
+      "outbound": {
+       "origin": "JFK",
+       "destination": "HND"
+      }
+     }
+    },
+    "fares_fresh": true,
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": {
+     "lo": 3200,
+     "hi": 3200,
+     "basis": "observed"
+    },
+    "sure_lo": 3200,
+    "verdict": "over",
+    "by_estimates": false,
+    "assumptions": []
+   }
+  },
+  {
+   "name": "ai_fare_may_be_over",
+   "mode": "plan",
+   "why": "An AI-written fare is per person: 1,600 x 2 = 3,200, by estimates only.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-07",
+     "num_travelers": 2,
+     "budget_usd": 3000
+    },
+    "selections": {
+     "flight": {
+      "price_usd": 1600,
+      "outbound": {
+       "origin": "JFK",
+       "destination": "HND"
+      }
+     }
+    },
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": {
+     "lo": 3200,
+     "hi": 3200,
+     "basis": "agent"
+    },
+    "sure_lo": 0,
+    "verdict": "may_be_over",
+    "by_estimates": true,
+    "lines": [
+     {
+      "kind": "flight",
+      "lo": 3200,
+      "hi": 3200,
+      "basis": "agent"
+     }
+    ]
+   }
+  },
+  {
+   "name": "live_fare_zero",
+   "mode": "plan",
+   "why": "The live search stores 0 when it has no price: unknown, not free.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-07",
+     "num_travelers": 2,
+     "budget_usd": 3000
+    },
+    "selections": {
+     "flight": {
+      "price_usd": 0,
+      "live_fare": true,
+      "outbound": {
+       "origin": "JFK",
+       "destination": "HND"
+      }
+     }
+    },
+    "fares_fresh": true,
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": null,
+    "sure_lo": 0,
+    "unknown": [
+     {
+      "kind": "flight",
+      "reason": "no_price"
+     }
+    ],
+    "verdict": "cannot_tell"
+   }
+  },
+  {
+   "name": "one_way",
+   "mode": "plan",
+   "why": "A one-way trip still stays until return_date: 100 x 6 nights.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-07",
+     "num_travelers": 2,
+     "budget_usd": 3000,
+     "trip_type": "one_way"
+    },
+    "selections": {
+     "hotel": {
+      "name": "H",
+      "price_per_night_usd": 100
+     }
+    },
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": {
+     "lo": 600,
+     "hi": 600,
+     "basis": "agent"
+    },
+    "verdict": "within",
+    "party": {
+     "travellers": 2,
+     "nights": 6,
+     "rooms": 1
+    }
+   }
+  },
+  {
+   "name": "multi_city",
+   "mode": "plan",
+   "why": "Each leg's fare counts (300 x 2 + 200 x 2); one hotel cannot be priced for two cities.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-07",
+     "num_travelers": 2,
+     "budget_usd": 3000,
+     "destinations": [
+      "Tokyo",
+      "Kyoto"
+     ]
+    },
+    "selections": {
+     "flights": [
+      {
+       "price_usd": 300,
+       "outbound": {
+        "origin": "JFK",
+        "destination": "HND"
+       }
+      },
+      {
+       "price_usd": 200,
+       "outbound": {
+        "origin": "JFK",
+        "destination": "HND"
+       }
+      }
+     ],
+     "hotel": {
+      "name": "Hotel Asakusa",
+      "price_per_night_usd": 140,
+      "total_price_usd": 840
+     }
+    },
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": {
+     "lo": 1000,
+     "hi": 1000,
+     "basis": "agent"
+    },
+    "unknown": [
+     {
+      "kind": "hotel",
+      "reason": "multi_city"
+     }
+    ],
+    "verdict": "cannot_tell"
+   }
+  },
+  {
+   "name": "hotel_total_without_dates",
+   "mode": "plan",
+   "why": "No dates, but the stay's own total is known: 900 x 1 room.",
+   "req": {
+    "search": {
+     "num_travelers": 2,
+     "budget_usd": 3000
+    },
+    "selections": {
+     "hotel": {
+      "name": "H",
+      "total_price_usd": 900
+     }
+    },
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": {
+     "lo": 900,
+     "hi": 900,
+     "basis": "agent"
+    },
+    "unknown": [],
+    "party": {
+     "travellers": 2,
+     "nights": null,
+     "rooms": 1
+    }
+   }
+  },
+  {
+   "name": "nightly_without_dates",
+   "mode": "plan",
+   "why": "A nightly rate without dates cannot be multiplied; seven nights are never assumed.",
+   "req": {
+    "search": {
+     "num_travelers": 2,
+     "budget_usd": 3000
+    },
+    "selections": {
+     "hotel": {
+      "name": "H",
+      "price_per_night_usd": 100
+     }
+    },
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": null,
+    "unknown": [
+     {
+      "kind": "hotel",
+      "reason": "no_dates"
+     }
+    ],
+    "verdict": "cannot_tell"
+   }
+  },
+  {
+   "name": "return_before_departure",
+   "mode": "plan",
+   "why": "Dates that make no sense are no dates.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-03-01",
+     "num_travelers": 2,
+     "budget_usd": 3000
+    },
+    "selections": {
+     "hotel": {
+      "name": "H",
+      "price_per_night_usd": 100
+     }
+    },
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": null,
+    "unknown": [
+     {
+      "kind": "hotel",
+      "reason": "no_dates"
+     }
+    ]
+   }
+  },
+  {
+   "name": "same_day_return",
+   "mode": "plan",
+   "why": "A same-day return still needs one night's room.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-01",
+     "num_travelers": 2,
+     "budget_usd": 3000
+    },
+    "selections": {
+     "hotel": {
+      "name": "H",
+      "price_per_night_usd": 100
+     }
+    },
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": {
+     "lo": 100,
+     "hi": 100,
+     "basis": "agent"
+    },
+    "party": {
+     "travellers": 2,
+     "nights": 1,
+     "rooms": 1
+    }
+   }
+  },
+  {
+   "name": "free_activity",
+   "mode": "plan",
+   "why": "A price of 0 is free and known.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-07",
+     "num_travelers": 2,
+     "budget_usd": 3000
+    },
+    "selections": {
+     "activities": [
+      {
+       "name": "Park",
+       "price_usd": 0
+      }
+     ]
+    },
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": {
+     "lo": 0,
+     "hi": 0,
+     "basis": "agent"
+    },
+    "unknown": [],
+    "verdict": "within",
+    "by_estimates": true
+   }
+  },
+  {
+   "name": "text_is_not_a_price",
+   "mode": "plan",
+   "why": "Text that is not a number is unknown; a plain decimal written as text (\"45\") still counts.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-07",
+     "num_travelers": 2,
+     "budget_usd": 3000
+    },
+    "selections": {
+     "flight": {
+      "price_usd": "varies",
+      "outbound": {
+       "origin": "JFK",
+       "destination": "HND"
+      }
+     },
+     "activities": [
+      {
+       "name": "A",
+       "price_usd": "45"
+      },
+      {
+       "name": "B",
+       "price_usd": 10
+      }
+     ]
+    },
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": {
+     "lo": 110,
+     "hi": 110,
+     "basis": "agent"
+    },
+    "unknown": [
+     {
+      "kind": "flight",
+      "reason": "no_price"
+     }
+    ],
+    "verdict": "cannot_tell"
+   }
+  },
+  {
+   "name": "currency_text_is_not_a_price",
+   "mode": "plan",
+   "skip": [
+    "android"
+   ],
+   "why": "Text with a currency sign is not a number. (Android's decoder reads \"$45\" as 45 before the ledger sees it, so this case is for the server and the web.)",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-07",
+     "num_travelers": 2,
+     "budget_usd": 3000
+    },
+    "selections": {
+     "activities": [
+      {
+       "name": "C",
+       "price_usd": "$45"
+      },
+      {
+       "name": "B",
+       "price_usd": 10
+      }
+     ]
+    },
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": {
+     "lo": 20,
+     "hi": 20,
+     "basis": "agent"
+    },
+    "unknown": [
+     {
+      "kind": "activity",
+      "reason": "no_price"
+     }
+    ]
+   }
+  },
+  {
+   "name": "junk_prices",
+   "mode": "plan",
+   "why": "A negative number, a boolean and an absurd figure are all unknown.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-07",
+     "num_travelers": 2,
+     "budget_usd": 3000
+    },
+    "selections": {
+     "activities": [
+      {
+       "name": "A",
+       "price_usd": -5
+      },
+      {
+       "name": "B",
+       "price_usd": true
+      },
+      {
+       "name": "C",
+       "price_usd": 2000000000
+      }
+     ],
+     "sim": {
+      "plan_name": "eSIM",
+      "price_usd": 0
+     }
+    },
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": null,
+    "unknown": [
+     {
+      "kind": "activity",
+      "reason": "no_price"
+     },
+     {
+      "kind": "activity",
+      "reason": "no_price"
+     },
+     {
+      "kind": "activity",
+      "reason": "no_price"
+     },
+     {
+      "kind": "sim",
+      "reason": "no_price"
+     }
+    ]
+   }
+  },
+  {
+   "name": "flight_and_flights",
+   "mode": "plan",
+   "why": "A plan with both a single flight and per-leg flights counts every one.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-07",
+     "num_travelers": 2,
+     "budget_usd": 3000
+    },
+    "selections": {
+     "flight": {
+      "price_usd": 400,
+      "outbound": {
+       "origin": "JFK",
+       "destination": "HND"
+      }
+     },
+     "flights": [
+      {
+       "price_usd": 100,
+       "outbound": {
+        "origin": "JFK",
+        "destination": "HND"
+       }
+      }
+     ]
+    },
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": {
+     "lo": 1000,
+     "hi": 1000,
+     "basis": "agent"
+    },
+    "lines": [
+     {
+      "kind": "flight",
+      "lo": 800,
+      "hi": 800,
+      "basis": "agent"
+     },
+     {
+      "kind": "flight",
+      "lo": 200,
+      "hi": 200,
+      "basis": "agent"
+     }
+    ]
+   }
+  },
+  {
+   "name": "stale_live_fare",
+   "mode": "plan",
+   "why": "A live fare read long ago is a published price: it can no longer prove 'over'.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-07",
+     "num_travelers": 2,
+     "budget_usd": 3000
+    },
+    "selections": {
+     "flight": {
+      "price_usd": 3200,
+      "live_fare": true,
+      "outbound": {
+       "origin": "JFK",
+       "destination": "HND"
+      }
+     }
+    },
+    "fares_fresh": false,
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": {
+     "lo": 3200,
+     "hi": 3200,
+     "basis": "published"
+    },
+    "sure_lo": 0,
+    "verdict": "may_be_over",
+    "by_estimates": false
+   }
+  },
+  {
+   "name": "live_fare_with_child",
+   "mode": "plan",
+   "why": "The live search prices everyone as an adult, so with a child the fare is not exact.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-07",
+     "num_travelers": 2,
+     "budget_usd": 3000,
+     "children": 1
+    },
+    "selections": {
+     "flight": {
+      "price_usd": 3200,
+      "live_fare": true,
+      "outbound": {
+       "origin": "JFK",
+       "destination": "HND"
+      }
+     }
+    },
+    "fares_fresh": true,
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": {
+     "lo": 3200,
+     "hi": 3200,
+     "basis": "published"
+    },
+    "sure_lo": 0,
+    "verdict": "may_be_over",
+    "assumptions": [
+     "live_fare_all_adults"
+    ]
+   }
+  },
+  {
+   "name": "ai_prices_with_child",
+   "mode": "plan",
+   "why": "AI-written prices are multiplied by every traveller, children included, and we say so.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-07",
+     "num_travelers": 2,
+     "budget_usd": 3000,
+     "children": 1
+    },
+    "selections": {
+     "flight": {
+      "price_usd": 500,
+      "outbound": {
+       "origin": "JFK",
+       "destination": "HND"
+      }
+     },
+     "activities": [
+      {
+       "name": "A",
+       "price_usd": 20
+      }
+     ]
+    },
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": {
+     "lo": 1040,
+     "hi": 1040,
+     "basis": "agent"
+    },
+    "assumptions": [
+     "children_full_price"
+    ]
+   }
+  },
+  {
+   "name": "four_travellers",
+   "mode": "plan",
+   "why": "Four travellers: two rooms. 250 x 4 + 100 x 3 nights x 2 rooms + 20 x 4 + one SIM plan 15.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-04",
+     "num_travelers": 4,
+     "budget_usd": 3000
+    },
+    "selections": {
+     "flight": {
+      "price_usd": 250,
+      "outbound": {
+       "origin": "JFK",
+       "destination": "HND"
+      }
+     },
+     "hotel": {
+      "name": "H",
+      "price_per_night_usd": 100
+     },
+     "activities": [
+      {
+       "name": "A",
+       "price_usd": 20
+      }
+     ],
+     "sim": {
+      "plan_name": "eSIM",
+      "price_usd": 15
+     }
+    },
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": {
+     "lo": 1695,
+     "hi": 1695,
+     "basis": "agent"
+    },
+    "verdict": "within",
+    "assumptions": [
+     "rooms_default"
+    ],
+    "party": {
+     "travellers": 4,
+     "nights": 3,
+     "rooms": 2
+    },
+    "lines": [
+     {
+      "kind": "flight",
+      "lo": 1000,
+      "hi": 1000,
+      "basis": "agent"
+     },
+     {
+      "kind": "hotel",
+      "lo": 600,
+      "hi": 600,
+      "basis": "agent"
+     },
+     {
+      "kind": "activity",
+      "lo": 80,
+      "hi": 80,
+      "basis": "agent"
+     },
+     {
+      "kind": "sim",
+      "lo": 15,
+      "hi": 15,
+      "basis": "agent"
+     }
+    ]
+   }
+  },
+  {
+   "name": "rooms_given",
+   "mode": "plan",
+   "why": "A stated number of rooms is used and is no assumption.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-04",
+     "num_travelers": 4,
+     "budget_usd": 3000
+    },
+    "selections": {
+     "hotel": {
+      "name": "H",
+      "price_per_night_usd": 100
+     }
+    },
+    "rooms": 1,
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": {
+     "lo": 300,
+     "hi": 300,
+     "basis": "agent"
+    },
+    "assumptions": [],
+    "party": {
+     "travellers": 4,
+     "nights": 3,
+     "rooms": 1
+    }
+   }
+  },
+  {
+   "name": "budget_per_person",
+   "mode": "plan",
+   "why": "A per-person budget is multiplied by the travellers before comparing.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-07",
+     "num_travelers": 2,
+     "budget_usd": 1000
+    },
+    "selections": {
+     "flight": {
+      "price_usd": 900,
+      "outbound": {
+       "origin": "JFK",
+       "destination": "HND"
+      }
+     }
+    },
+    "budget_covers": "person"
+   },
+   "expect": {
+    "total": {
+     "lo": 1800,
+     "hi": 1800,
+     "basis": "agent"
+    },
+    "limit": 2000,
+    "covers": "person",
+    "verdict": "within"
+   }
+  },
+  {
+   "name": "budget_meaning_not_given",
+   "mode": "plan",
+   "why": "Without a stated meaning the budget is the party's total, shown as an assumption.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-07",
+     "num_travelers": 2,
+     "budget_usd": 1000
+    },
+    "selections": {
+     "flight": {
+      "price_usd": 900,
+      "outbound": {
+       "origin": "JFK",
+       "destination": "HND"
+      }
+     }
+    },
+    "budget_covers": null
+   },
+   "expect": {
+    "total": {
+     "lo": 1800,
+     "hi": 1800,
+     "basis": "agent"
+    },
+    "limit": 1000,
+    "covers": "party",
+    "verdict": "may_be_over",
+    "assumptions": [
+     "budget_covers_default"
+    ]
+   }
+  },
+  {
+   "name": "no_traveller_count",
+   "mode": "plan",
+   "why": "Without a traveller count prices are for one traveller, shown as an assumption.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-07",
+     "budget_usd": 3000
+    },
+    "selections": {
+     "flight": {
+      "price_usd": 900,
+      "outbound": {
+       "origin": "JFK",
+       "destination": "HND"
+      }
+     }
+    },
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": {
+     "lo": 900,
+     "hi": 900,
+     "basis": "agent"
+    },
+    "assumptions": [
+     "travellers_default"
+    ],
+    "party": {
+     "travellers": 1,
+     "nights": 6,
+     "rooms": 1
+    }
+   }
+  },
+  {
+   "name": "empty_plan",
+   "mode": "plan",
+   "why": "Nothing selected: no total, and nothing can be said about the budget.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-07",
+     "num_travelers": 2,
+     "budget_usd": 3000
+    },
+    "selections": {},
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": null,
+    "unknown": [],
+    "verdict": "cannot_tell",
+    "lines": []
+   }
+  },
+  {
+   "name": "no_budget",
+   "mode": "plan",
+   "why": "Without a budget there is no verdict.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-07",
+     "num_travelers": 2
+    },
+    "selections": {
+     "flight": {
+      "price_usd": 100,
+      "outbound": {
+       "origin": "JFK",
+       "destination": "HND"
+      }
+     }
+    },
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": {
+     "lo": 200,
+     "hi": 200,
+     "basis": "agent"
+    },
+    "budget": null
+   }
+  },
+  {
+   "name": "hotel_total_disagrees",
+   "mode": "plan",
+   "why": "The stated stay total (900) is not 140 x 6: the recomputed 840 is used and the difference noted.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-07",
+     "num_travelers": 2,
+     "budget_usd": 3000
+    },
+    "selections": {
+     "hotel": {
+      "name": "H",
+      "price_per_night_usd": 140,
+      "total_price_usd": 900
+     }
+    },
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": {
+     "lo": 840,
+     "hi": 840,
+     "basis": "agent"
+    },
+    "notes": [
+     "sum_mismatch"
+    ]
+   }
+  },
+  {
+   "name": "cents_round_half_up",
+   "mode": "plan",
+   "why": "19.995 per person rounds to 20.00 before multiplying.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-07",
+     "num_travelers": 2,
+     "budget_usd": 3000
+    },
+    "selections": {
+     "activities": [
+      {
+       "name": "A",
+       "price_usd": 19.995
+      }
+     ]
+    },
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": {
+     "lo": 40,
+     "hi": 40,
+     "basis": "agent"
+    }
+   }
+  },
+  {
+   "name": "other_priced_selection",
+   "mode": "plan",
+   "why": "A priced item of a kind with no rule yet is named as not included.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-07",
+     "num_travelers": 2,
+     "budget_usd": 3000
+    },
+    "selections": {
+     "flight": {
+      "price_usd": 100,
+      "outbound": {
+       "origin": "JFK",
+       "destination": "HND"
+      }
+     },
+     "events": [
+      {
+       "name": "Concert",
+       "price_usd": 80
+      }
+     ]
+    },
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": {
+     "lo": 200,
+     "hi": 200,
+     "basis": "agent"
+    },
+    "not_included": [
+     "meals",
+     "local_transport",
+     "events"
+    ]
+   }
+  },
+  {
+   "name": "search_range",
+   "mode": "search",
+   "why": "Cheapest to dearest: fares 500-900 x 2, hotels 100-300 x 6 nights, itinerary (30 + 20) x 2.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-07",
+     "num_travelers": 2,
+     "budget_usd": 3000
+    },
+    "results": {
+     "flights": {
+      "results": [
+       {
+        "price_usd": 500,
+        "outbound": {
+         "origin": "JFK",
+         "destination": "HND"
+        }
+       },
+       {
+        "price_usd": 900,
+        "outbound": {
+         "origin": "JFK",
+         "destination": "HND"
+        }
+       }
+      ]
+     },
+     "hotels": {
+      "results": [
+       {
+        "name": "A",
+        "price_per_night_usd": 100
+       },
+       {
+        "name": "B",
+        "price_per_night_usd": 300
+       }
+      ]
+     },
+     "itinerary": {
+      "days": [
+       {
+        "day_number": 1,
+        "slots": [
+         {
+          "activity": "s0",
+          "estimated_cost_usd": 30
+         },
+         {
+          "activity": "s1",
+          "estimated_cost_usd": 20
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "fares_fresh": true,
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": {
+     "lo": 1700,
+     "hi": 3700,
+     "basis": "agent"
+    },
+    "sure_lo": 0,
+    "verdict": "depends",
+    "unknown": [],
+    "not_included": [
+     "local_transport"
+    ]
+   }
+  },
+  {
+   "name": "search_mixed_leg",
+   "mode": "search",
+   "why": "A leg with a live and an AI fare is no sure lower bound.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-07",
+     "num_travelers": 2,
+     "budget_usd": 3000
+    },
+    "results": {
+     "flights": {
+      "results": [
+       {
+        "price_usd": 1640,
+        "live_fare": true,
+        "outbound": {
+         "origin": "JFK",
+         "destination": "HND"
+        }
+       },
+       {
+        "price_usd": 700,
+        "outbound": {
+         "origin": "JFK",
+         "destination": "HND"
+        }
+       }
+      ]
+     }
+    },
+    "fares_fresh": true,
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": {
+     "lo": 1400,
+     "hi": 1640,
+     "basis": "agent"
+    },
+    "sure_lo": 0
+   }
+  },
+  {
+   "name": "search_all_live",
+   "mode": "search",
+   "why": "When every fare is a fresh live fare, the cheapest is a sure lower bound.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-07",
+     "num_travelers": 2,
+     "budget_usd": 3000
+    },
+    "results": {
+     "flights": {
+      "results": [
+       {
+        "price_usd": 3100,
+        "live_fare": true,
+        "outbound": {
+         "origin": "JFK",
+         "destination": "HND"
+        }
+       },
+       {
+        "price_usd": 3400,
+        "live_fare": true,
+        "outbound": {
+         "origin": "JFK",
+         "destination": "HND"
+        }
+       }
+      ]
+     }
+    },
+    "fares_fresh": true,
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": {
+     "lo": 3100,
+     "hi": 3400,
+     "basis": "observed"
+    },
+    "sure_lo": 3100,
+    "verdict": "over"
+   }
+  },
+  {
+   "name": "search_unpriced_option",
+   "mode": "search",
+   "why": "A fare without a price makes the leg's range unsure and adds one unknown.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-07",
+     "num_travelers": 2,
+     "budget_usd": 3000
+    },
+    "results": {
+     "flights": {
+      "results": [
+       {
+        "price_usd": 1000,
+        "live_fare": true,
+        "outbound": {
+         "origin": "JFK",
+         "destination": "HND"
+        }
+       },
+       {
+        "price_usd": 0,
+        "live_fare": true,
+        "outbound": {
+         "origin": "JFK",
+         "destination": "HND"
+        }
+       }
+      ]
+     }
+    },
+    "fares_fresh": true,
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": {
+     "lo": 1000,
+     "hi": 1000,
+     "basis": "agent"
+    },
+    "sure_lo": 0,
+    "unknown": [
+     {
+      "kind": "flight",
+      "reason": "unpriced_option"
+     }
+    ],
+    "verdict": "cannot_tell"
+   }
+  },
+  {
+   "name": "search_missing_sections",
+   "mode": "search",
+   "why": "Flights that failed and an empty hotel list are unknown parts, not free ones.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-07",
+     "num_travelers": 2,
+     "budget_usd": 3000
+    },
+    "results": {
+     "flights": {
+      "error": "boom"
+     },
+     "hotels": {
+      "results": []
+     },
+     "itinerary": {
+      "days": [
+       {
+        "day_number": 1,
+        "slots": [
+         {
+          "activity": "s0",
+          "estimated_cost_usd": 10
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": {
+     "lo": 20,
+     "hi": 20,
+     "basis": "agent"
+    },
+    "unknown": [
+     {
+      "kind": "flight",
+      "reason": "no_results"
+     },
+     {
+      "kind": "hotel",
+      "reason": "no_results"
+     }
+    ],
+    "verdict": "cannot_tell"
+   }
+  },
+  {
+   "name": "search_legs",
+   "mode": "search",
+   "why": "Multi-city: each leg's range is added; hotels cannot be priced per city yet.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-07",
+     "num_travelers": 2,
+     "budget_usd": 3000,
+     "destinations": [
+      "Tokyo",
+      "Kyoto"
+     ]
+    },
+    "results": {
+     "flights": {
+      "legs": [
+       {
+        "results": [
+         {
+          "price_usd": 300,
+          "outbound": {
+           "origin": "JFK",
+           "destination": "HND"
+          }
+         },
+         {
+          "price_usd": 400,
+          "outbound": {
+           "origin": "JFK",
+           "destination": "HND"
+          }
+         }
+        ]
+       },
+       {
+        "results": [
+         {
+          "price_usd": 100,
+          "outbound": {
+           "origin": "JFK",
+           "destination": "HND"
+          }
+         }
+        ]
+       }
+      ]
+     },
+     "hotels": {
+      "results": [
+       {
+        "name": "Hotel Asakusa",
+        "price_per_night_usd": 140,
+        "total_price_usd": 840
+       }
+      ]
+     }
+    },
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": {
+     "lo": 800,
+     "hi": 1000,
+     "basis": "agent"
+    },
+    "unknown": [
+     {
+      "kind": "hotel",
+      "reason": "multi_city"
+     }
+    ]
+   }
+  },
+  {
+   "name": "search_sums_recomputed",
+   "mode": "search",
+   "why": "The itinerary's own sums are not trusted: (30 + 20 + 40) x 2, with the stated 85 and 1,200 noted.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-07",
+     "num_travelers": 2,
+     "budget_usd": 3000
+    },
+    "results": {
+     "itinerary": {
+      "days": [
+       {
+        "day_number": 1,
+        "slots": [
+         {
+          "activity": "s0",
+          "estimated_cost_usd": 30
+         },
+         {
+          "activity": "s1",
+          "estimated_cost_usd": 20
+         }
+        ],
+        "daily_estimated_cost_usd": 85
+       },
+       {
+        "day_number": 2,
+        "slots": [
+         {
+          "activity": "s0",
+          "estimated_cost_usd": 40
+         },
+         {
+          "activity": "walk"
+         }
+        ],
+        "daily_estimated_cost_usd": 40
+       }
+      ],
+      "total_estimated_cost_usd": 1200
+     }
+    },
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": {
+     "lo": 180,
+     "hi": 180,
+     "basis": "agent"
+    },
+    "notes": [
+     "sum_mismatch",
+     "sum_mismatch",
+     "activities_in_itinerary"
+    ],
+    "unknown": []
+   }
+  },
+  {
+   "name": "both_or_neither",
+   "mode": "search",
+   "why": "Selections and results together are not a request.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-07",
+     "num_travelers": 2,
+     "budget_usd": 3000
+    },
+    "results": {},
+    "selections": {},
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": null,
+    "lines": [],
+    "unknown": []
+   }
+  },
+  {
+   "name": "party_beyond_cap",
+   "mode": "plan",
+   "why": "More than 1,000 travellers is not a real party: one traveller is assumed. 200 x 1 + 100 x 2 nights x 1 room.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-03",
+     "num_travelers": 1001
+    },
+    "selections": {
+     "flight": {
+      "price_usd": 200,
+      "outbound": {
+       "origin": "JFK",
+       "destination": "HND"
+      }
+     },
+     "hotel": {
+      "name": "H",
+      "price_per_night_usd": 100
+     }
+    },
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": {
+     "lo": 400.0,
+     "hi": 400.0,
+     "basis": "agent"
+    },
+    "unknown": [],
+    "assumptions": [
+     "rooms_default",
+     "travellers_default"
+    ],
+    "budget": null
+   }
+  },
+  {
+   "name": "rooms_beyond_cap",
+   "mode": "plan",
+   "why": "More than 1,000 rooms is ignored: one room per two travellers. 200 x 2 + 100 x 2 nights x 1 room.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-03",
+     "num_travelers": 2
+    },
+    "selections": {
+     "flight": {
+      "price_usd": 200,
+      "outbound": {
+       "origin": "JFK",
+       "destination": "HND"
+      }
+     },
+     "hotel": {
+      "name": "H",
+      "price_per_night_usd": 100
+     }
+    },
+    "rooms": 5000,
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": {
+     "lo": 600.0,
+     "hi": 600.0,
+     "basis": "agent"
+    },
+    "unknown": [],
+    "assumptions": [
+     "rooms_default"
+    ],
+    "budget": null
+   }
+  },
+  {
+   "name": "budget_below_a_cent",
+   "mode": "plan",
+   "why": "A budget that rounds to no cents is no budget, so there is no verdict.",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-03",
+     "num_travelers": 2,
+     "budget_usd": 0.004
+    },
+    "selections": {
+     "flight": {
+      "price_usd": 200,
+      "outbound": {
+       "origin": "JFK",
+       "destination": "HND"
+      }
+     },
+     "hotel": {
+      "name": "H",
+      "price_per_night_usd": 100
+     }
+    },
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": {
+     "lo": 600.0,
+     "hi": 600.0,
+     "basis": "agent"
+    },
+    "unknown": [],
+    "assumptions": [
+     "rooms_default"
+    ],
+    "budget": null
+   }
+  },
+  {
+   "name": "year_zero_has_no_nights",
+   "mode": "plan",
+   "why": "Year 0000 is not a date: the stay cannot be priced from a nightly rate.",
+   "req": {
+    "search": {
+     "departure_date": "0000-01-01",
+     "return_date": "0000-01-03",
+     "num_travelers": 2
+    },
+    "selections": {
+     "flight": {
+      "price_usd": 200,
+      "outbound": {
+       "origin": "JFK",
+       "destination": "HND"
+      }
+     },
+     "hotel": {
+      "name": "H",
+      "price_per_night_usd": 100
+     }
+    },
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": {
+     "lo": 400.0,
+     "hi": 400.0,
+     "basis": "agent"
+    },
+    "unknown": [
+     {
+      "kind": "hotel",
+      "reason": "no_dates"
+     }
+    ],
+    "assumptions": [],
+    "budget": null
+   }
+  }
+ ]
+}

@@ -93,13 +93,33 @@
     },
     "transportNote": "Local transport isn't included — fares vary by trip.",
     "total": "Total",
-    "budget": "Budget: {{amount}}"
+    "budget": "Budget: {{amount}}",
+    "party_one": "Total for {{count}} traveller.",
+    "party_other": "Total for all {{count}} travellers.",
+    "perPerson": "{{amount}} per person",
+    "byEstimates": "By estimates: these prices were written by AI and are not live prices.",
+    "unknown_one": "{{count}} item has no price and is not counted: {{names}}.",
+    "unknown_other": "{{count}} items have no price and are not counted: {{names}}.",
+    "assume": {
+      "rooms_one": "We assumed {{count}} room: one for every two travellers.",
+      "rooms_other": "We assumed {{count}} rooms: one for every two travellers.",
+      "children": "Children are counted at the full price.",
+      "liveAdults": "The live fare prices every traveller as an adult.",
+      "travellers": "We do not know how many are travelling, so prices are for one traveller."
+    },
+    "notIncluded": "Meals and local transport are not included.",
+    "how": {
+      "flightParty": "live fare, already for all travellers",
+      "perPerson": "price per person × {{n}}",
+      "flightMixed": "live fares as read; other fares per person × travellers",
+      "hotel": "nightly rate × nights ({{nights}}) × rooms ({{rooms}})"
+    },
+    "someEstimates": "Some of these prices were written by AI and are not live prices."
   },
   "budget": {
     "title": "Budget Planner",
     "subtitle": "Split your budget and see which options fit",
     "total": "Total budget",
-    "perPerson": "per person",
     "reset": "Reset",
     "resetDone": "Budget split reset to the suggested shares",
     "totalSet": "Total budget {{amount}}",
@@ -134,14 +154,16 @@
       "activities_other": "Fits {{count}} activities ({{spent}})"
     },
     "replan": "Re-plan trip",
-    "replanHint": "Runs a new search using your adjusted budget"
+    "replanHint": "Runs a new search using your adjusted budget",
+    "forParty_one": "for {{count}} traveller",
+    "forParty_other": "for all {{count}} travellers together",
+    "eachPerson": "{{amount}} per person"
   },
   "best": {
     "title": "Best Value Package",
     "subtitle": "Our picks for the best price-to-quality balance from your results",
     "total": "Package total",
     "myPlanTotal": "My Plan total: {{amount}}",
-    "perPerson": "Flight prices are per person",
     "add": "Add all to My Plan",
     "added": "Added to My Plan",
     "undo": "Undo",
@@ -171,7 +193,10 @@
       "coversTrip": "Covers your {{days}}-day trip",
       "cheapestPlan": "Cheapest plan",
       "cheaperStay": "Cheaper stay to fit your budget"
-    }
+    },
+    "partyTotal_one": "Total for {{count}} traveller. Prices written by AI are estimates.",
+    "partyTotal_other": "Total for all {{count}} travellers. Prices written by AI are estimates.",
+    "rowsNote": "Prices in the list are as listed: per person for flights and activities written by AI, already for everyone for live fares."
   },
   "print": {
     "defaultName": "Trip plan",
@@ -214,7 +239,11 @@
     "budgetUnder": "{{amount}} under budget",
     "budgetOver": "{{amount}} over budget",
     "hours": "{{n}}h",
-    "minutes": "{{n}}m"
+    "minutes": "{{n}}m",
+    "budgetUnderEst": "{{amount}} under budget, by estimates",
+    "budgetOverEst": "{{amount}} over budget, by estimates",
+    "budgetUnknown_one": "Budget: cannot tell yet, {{count}} item has no price",
+    "budgetUnknown_other": "Budget: cannot tell yet, {{count}} items have no price"
   },
   "collab": {
     "title": "Collaborators",

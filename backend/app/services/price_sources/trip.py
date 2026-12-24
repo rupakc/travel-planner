@@ -12,7 +12,7 @@ cost breakdown (``frontend/src/utils/planHelpers.js``):
   multi-city legs, or a route we can't price → estimate;
 - the selected hotel → **live** via ``hotel_prices`` (Google Hotels, matched
   by name, rooms by the shared ``hotel_prices.rooms_for`` rule — one room
-  for up to 4 travellers, then one per 4 — as a hotel watch). The baseline
+  per two travellers, rounded up — as a hotel watch). The baseline
   is the property look by ``property_token``, the same look every check
   makes, never the search list's price (they often differ, which would show
   a hotel drop that didn't happen); stored with the hotel watch's subject

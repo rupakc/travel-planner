@@ -61,6 +61,12 @@ class Settings(BaseSettings):
     # Place facts section on Results + POST /api/place-facts
     # (docs/Place-Facts.md): crawler facts first, AI fills empty groups
     place_facts_enabled: bool = True
+    # The money and carbon ledgers (docs/Verification-Architecture.md, step
+    # 1b): the Trip Health Check carries a rule-based budget check
+    # (services/trip_cost.py) and POST /api/carbon/trip answers whether a
+    # re-plan met its carbon targets (services/carbon_targets.py). No model,
+    # no network. Off = neither is sent.
+    trip_ledgers_enabled: bool = True
     # Background passes after each search section (never block first paint):
     # real hero images (item page og:image, licensed Wikimedia photos —
     # services/item_images.py) and independent multi-verifier checks

@@ -6,6 +6,7 @@ import { useClientConfig, featureOn } from '../hooks/useClientConfig'
 import { fmtNumber } from '../i18n/format'
 import { SourceLine } from './OfficialData'
 import CarbonPlanner from './CarbonPlanner'
+import { targetCheckSentences } from '../utils/carbonTargetCheck'
 import {
   DIETS, CATEGORY_KEYS, carbonRequestFromResults, carbonRequestFromSelections, pctLabel,
 } from '../utils/carbon'
@@ -100,6 +101,8 @@ export default function CarbonFootprint({ mode = 'results', searchData, results,
   const total = data?.total_kg || 0
   const hint = (data?.lower_carbon || []).filter((h) => h.saving_kg > 0).sort((a, b) => b.saving_kg - a.saving_kg)[0]
   const cmp = data?.comparisons || {}
+  // Did this (re-planned) trip meet the carbon targets it was planned for?
+  const targetLines = targetCheckSentences(data?.target_check, t)
   const liveSources = Array.isArray(data?.crawler_sources)
     ? data.crawler_sources.filter((s) => s && typeof s === 'object')
     : []
@@ -204,6 +207,14 @@ export default function CarbonFootprint({ mode = 'results', searchData, results,
               {DIETS.map((d) => <option key={d} value={d}>{t(`carbon.diet.${d}`)}</option>)}
             </select>
           </label>
+
+          {targetLines.length > 0 && (
+            <div className="mt-3 rounded-xl border border-gray-200 bg-white p-3 space-y-1" data-testid="carbon-target-check" role="status">
+              {targetLines.map((s) => (
+                <p key={s.key} className={`text-xs ${s.tone === 'note' ? 'text-gray-600' : 'text-gray-900 font-medium'}`}>{s.text}</p>
+              ))}
+            </div>
+          )}
 
           {plannerOn && total > 0 && (
             <CarbonPlanner data={data} baseAppetite={searchData?.carbon_appetite} onReplan={onReplan} onPendingChange={onPendingChange} />

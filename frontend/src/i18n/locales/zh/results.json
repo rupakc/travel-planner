@@ -277,7 +277,10 @@
     "numStops": "中转次数",
     "maxPrice": "最高价格（每人）",
     "departureTime": "出发时间",
-    "arrivalTime": "到达时间"
+    "arrivalTime": "到达时间",
+    "partyTotal_other": "{{count}} 位旅客合计",
+    "roundTripPartyTotal_other": "往返，{{count}} 位旅客合计",
+    "forTravellers_other": "共 {{count}} 位旅客"
   },
   "hotels": {
     "none": "没有找到酒店，请放宽预算或清除筛选",
@@ -566,6 +569,28 @@
       "activities_unmodelled": "涉及飞行的活动未计入（没有因子）：{{count}} 项。",
       "hotel_grid": "{{city}} 没有酒店住宿因子：按该国电网（{{g_per_kwh}} g CO₂e/kWh）× 每间夜 {{kwh}} kWh 当量计算。",
       "factors_newer": "有较新 DESNZ {{year}} 数值的因子采用该数值（来自 Voyager 爬虫）；其余来自内置表。"
+    },
+    "check": {
+      "met": "你的目标是 {{target}} kg。此方案为 {{actual}} kg：按我们的估算，目标已达成。",
+      "missed": "你的目标是 {{target}} kg。此方案为 {{actual}} kg：超出 {{over}} kg。",
+      "cannotTell": "我们无法按你的 {{target}} kg 目标衡量此方案。",
+      "catMissed": "{{name}}：{{actual}} kg，比 {{target}} kg 的目标多 {{over}} kg。",
+      "levers": "能达成目标的最小改动：{{levers}}。",
+      "leverItem": "{{name}}（−{{kg}} kg）",
+      "unreachable": "用我们能衡量的改动无法达成这个目标。我们能衡量的最低值约为 {{floor}} kg。",
+      "leftOut": "行程的某些部分未计入这个数字。",
+      "mixedFlights": "航班用两种不同方法衡量，因此其合计为近似值。",
+      "lever": {
+        "economy_cabin": "乘坐经济舱",
+        "nonstop": "乘坐直飞航班",
+        "rail": "乘火车代替飞行",
+        "share_rooms": "合住房间",
+        "public_transport": "乘坐公共交通",
+        "walk_cycle": "步行或骑车",
+        "intercity_rail": "城市之间乘火车",
+        "diet": "餐饮：{{diet}}",
+        "skip_motorised": "不参加游船、大巴游和自驾"
+      }
     }
   },
   "facts": {

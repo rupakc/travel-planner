@@ -1,7 +1,9 @@
 import json
 from datetime import date
 
+from ..core.config import settings
 from ..schemas.request import TravelSearchRequest
+from ..services import trip_cost
 from ..services.itinerary_optimization import (
     normalize_verdict,
     selected_optimizations,
@@ -29,17 +31,26 @@ class StressTestAgent(BaseAgent):
         visa: dict | None = None,
         weather: dict | None = None,
         prior_findings: list[dict] | None = None,
+        hotels: dict | None = None,
+        *,
+        fares_fresh: bool = True,
     ) -> dict:
         """Audit the plan. ``prior_findings`` (the high findings the itinerary
         was just revised to fix) turns this into a re-check: the agent reuses
         their ids for anything still wrong and lists the fixed ones under
         ``resolved``. Findings always come back normalised (stable ``id``,
-        ``severity``, ``title``, ``detail``, ``suggestion``, legacy ``issue``).
+        ``severity``, ``title``, ``detail``, ``suggestion``, legacy ``issue``),
+        with the score and colour derived from them. ``hotels`` lets the cost
+        check price the stay; without it the stay is an unknown part.
+        ``fares_fresh`` is false on a re-check: fares of unknown age can never
+        prove the trip over the budget.
         """
         if not itinerary or not itinerary.get("days"):
             return {"error": "No itinerary available to stress-test"}
 
-        prompt = self.build_prompt(request, itinerary, flights, visa, weather)
+        prompt = self.build_prompt(
+            request, itinerary, flights, visa, weather, hotels, fares_fresh=fares_fresh
+        )
         prompt += self.optimizations_block(request)
         prompt += self.recheck_block(prior_findings)
         return normalize_verdict(await self.execute(prompt, **locale_kw(request)))
@@ -99,6 +110,9 @@ class StressTestAgent(BaseAgent):
         flights: dict | None,
         visa: dict | None,
         weather: dict | None,
+        hotels: dict | None = None,
+        *,
+        fares_fresh: bool = True,
     ) -> str:
         days_out = (request.departure_date - date.today()).days
         dest = (
@@ -118,10 +132,22 @@ class StressTestAgent(BaseAgent):
             f"Travelers: {request.traveler_context}",
             f"Nationality: {request.nationality}",
         ]
-        if request.budget_usd:
-            lines.append(f"Stated budget: ${request.budget_usd:.0f} USD total")
 
         lines.append(StressTestAgent._summarize_itinerary(itinerary, request))
+        # Money: the app does the arithmetic (services/trip_cost.py), with
+        # every amount for the whole party. The agent is never asked to add
+        # up per-person and whole-party prices itself.
+        lines.append(
+            trip_cost.prompt_block(
+                trip_cost.search_ledger(
+                    request,
+                    {"flights": flights, "hotels": hotels},
+                    itinerary,
+                    fares_fresh=fares_fresh,
+                ),
+                app_reports=settings.trip_ledgers_enabled,
+            )
+        )
 
         transit_summary = StressTestAgent._summarize_transit(itinerary)
         if transit_summary:
@@ -183,13 +209,7 @@ class StressTestAgent(BaseAgent):
                 f"Day {day.get('day_number')}{city} ({date_str}{weekday}): "
                 + "; ".join(slots)
             )
-        total = itinerary.get("total_estimated_cost_usd")
-        header = "\nItinerary:"
-        if total is not None:
-            travelers = max(request.num_travelers, 1)
-            header = (
-                f"\nItinerary (estimated ${total} per person, {travelers} traveler(s)):"
-            )
+        header = "\nItinerary (slot costs are AI estimates, per person):"
         return header + "\n" + "\n".join(day_lines)
 
     @staticmethod
@@ -250,8 +270,6 @@ class StressTestAgent(BaseAgent):
                 f"{ret.get('departure_date', '?')} {ret.get('departure_time', '?')}, "
                 f"arrives {ret.get('arrival_time', '?')}, stops: {ret.get('stops', '?')}"
             )
-        if f.get("price_usd") is not None:
-            parts.append(f"Price: ${f['price_usd']} per person")
         return "\n".join(parts)
 
     @staticmethod

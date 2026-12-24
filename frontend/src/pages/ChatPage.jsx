@@ -37,11 +37,12 @@ import { useAlertsV2 } from '../hooks/useAlertsV2'
 import { tripFromPlan, tripFromSearch } from '../utils/fareWatch'
 import TripMap from '../components/TripMap'
 import CostBreakdown from '../components/CostBreakdown'
+import { fareUnitLabel, travellersOf } from '../utils/fareLabel'
 import CarbonFootprint from '../components/CarbonFootprint'
 import { selectionsHaveTravel } from '../utils/carbon'
 import PlanExport from '../components/PlanExport'
 import { enumLabel } from '../utils/enumLabel'
-import { generatePlanName, computePlanCost, getBudgetStatus, countSelections, EMPTY_SELECTIONS } from '../utils/planHelpers'
+import { generatePlanName, computePlanCost, planBudgetStatus, budgetTone, countSelections, EMPTY_SELECTIONS } from '../utils/planHelpers'
 import { localeField, workerError } from '../services/api'
 import { buildApiHistory } from '../utils/chatHistory'
 import { track } from '../utils/analytics'
@@ -637,7 +638,7 @@ export function ChatPlanDrawer({ isOpen, onClose, selections, searchContext, pla
 
   const selectedCount = countSelections(selections)
   const estimatedCost = computePlanCost(selections, searchContext)
-  const budget = getBudgetStatus(estimatedCost, searchContext?.budget_usd)
+  const budget = planBudgetStatus(selections, searchContext)
 
   const loadPlans = async () => {
     if (!token) return
@@ -763,7 +764,7 @@ export function ChatPlanDrawer({ isOpen, onClose, selections, searchContext, pla
             </div>
           </div>
           {budget && (
-            <div className={`mt-1.5 text-xs font-medium px-2.5 py-1 rounded-md inline-flex items-center gap-1.5 ${budget.status === 'under' ? 'bg-green-500/20 text-green-200' : 'bg-red-500/20 text-red-200'}`}>
+            <div className={`mt-1.5 text-xs font-medium px-2.5 py-1 rounded-md inline-flex items-center gap-1.5 ${budgetTone(budget.status, true)}`}>
               <DollarSign size={11} />
               {budget.label}
             </div>
@@ -806,12 +807,12 @@ export function ChatPlanDrawer({ isOpen, onClose, selections, searchContext, pla
                 <>
                   <p className="text-xs text-gray-500 mb-0.5">{t('drawer.outbound')} <span className="font-medium text-gray-700">{selections.flight.outbound.airline}</span>{selections.flight.outbound.flight_number && <span className="text-gray-400 ml-1">{selections.flight.outbound.flight_number}</span>} · {selections.flight.outbound.origin} → {selections.flight.outbound.destination}</p>
                   {selections.flight.return && <p className="text-xs text-gray-500 mb-0.5">{t('drawer.return')} <span className="font-medium text-gray-700">{selections.flight.return.airline}</span>{selections.flight.return.flight_number && <span className="text-gray-400 ml-1">{selections.flight.return.flight_number}</span>} · {selections.flight.return.origin} → {selections.flight.return.destination}</p>}
-                  <p className="text-xs font-semibold text-sky-700 mt-1">${fmtNumber(selections.flight.price_usd)} {selections.flight.trip_type === 'round_trip' ? t('drawer.roundTrip') : t('drawer.oneWay')}</p>
+                  <p className="text-xs font-semibold text-sky-700 mt-1">{selections.flight.price_usd > 0 ? `$${fmtNumber(selections.flight.price_usd)}` : '—'} {selections.flight.trip_type === 'round_trip' ? t('drawer.roundTrip') : t('drawer.oneWay')}{selections.flight.price_usd > 0 && <span className="font-normal text-gray-600"> · {fareUnitLabel(selections.flight, travellersOf(searchContext))}</span>}</p>
                 </>
               ) : (
                 <>
                   <p className="text-sm font-medium">{selections.flight.outbound?.airline || selections.flight.airline}</p>
-                  <p className="text-xs text-gray-500">${fmtNumber(selections.flight.price_usd)}</p>
+                  {selections.flight.price_usd > 0 && <p className="text-xs text-gray-500">${fmtNumber(selections.flight.price_usd)} · {fareUnitLabel(selections.flight, travellersOf(searchContext))}</p>}
                 </>
               )}
               {selections.flight.booking_url && <a href={selections.flight.booking_url} target="_blank" rel="noopener noreferrer" data-tid="chat.link-book" className="flex items-center gap-1 text-xs text-sky-600 hover:text-sky-800 font-medium mt-1"><ExternalLink size={10} /> {t('action.book')}</a>}
@@ -987,7 +988,7 @@ export function ChatPlanDrawer({ isOpen, onClose, selections, searchContext, pla
             <div className="space-y-2">
               {savedPlans.map(plan => {
                 const planCost = computePlanCost(plan.selections, plan.search_data)
-                const planBudget = getBudgetStatus(planCost, plan.search_data?.budget_usd)
+                const planBudget = planBudgetStatus(plan.selections, plan.search_data)
                 const isLoaded = loadedPlanId === plan.id
                 return (
                   <div key={plan.id}
@@ -1002,7 +1003,7 @@ export function ChatPlanDrawer({ isOpen, onClose, selections, searchContext, pla
                           <p className="text-xs text-gray-400">{plan.created_at?.slice(0, 10)}</p>
                           {planCost > 0 && <span className="text-xs font-medium text-teal-600">${fmtNumber(planCost, { maximumFractionDigits: 0 })}</span>}
                           {planBudget && (
-                            <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full ${planBudget.status === 'under' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                            <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full ${budgetTone(planBudget.status)}`}>
                               {planBudget.label}
                             </span>
                           )}
@@ -1132,7 +1133,7 @@ function BudgetTracker({ selections, searchContext }) {
   if (!budget || budget <= 0) return null
   const cost = computePlanCost(selections, searchContext)
   if (cost <= 0) return null
-  const budgetStatus = getBudgetStatus(cost, budget)
+  const budgetStatus = planBudgetStatus(selections, searchContext)
   const pct = Math.min((cost / budget) * 100, 100)
   const barColor = budgetStatus?.status === 'over' ? 'bg-red-500' : pct >= 80 ? 'bg-amber-400' : 'bg-emerald-400'
   const textColor = budgetStatus?.status === 'over' ? 'text-red-700' : pct >= 80 ? 'text-amber-700' : 'text-emerald-700'
@@ -1150,6 +1151,9 @@ function BudgetTracker({ selections, searchContext }) {
       </div>
       {budgetStatus?.status === 'over' && (
         <p className="text-[10px] text-red-600 mt-1">{budgetStatus.label}</p>
+      )}
+      {budgetStatus?.status === 'unknown' && (
+        <p className="text-[10px] text-gray-600 mt-1">{budgetStatus.label}</p>
       )}
     </div>
   )

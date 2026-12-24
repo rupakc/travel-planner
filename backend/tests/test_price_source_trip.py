@@ -530,15 +530,15 @@ def test_hotel_rooms_fit_the_party(stubs):
     user = _user()
     created = _create(user, _plan(user, search={**SEARCH, "num_travelers": 5})["id"])
     find = next(c for c in stubs.calls if c[0] == "hotel_find")
-    assert (find[5], find[6]) == (5, 2)  # 5 adults in 2 rooms (4 to a room)
+    assert (find[5], find[6]) == (5, 3)  # 5 adults in 3 rooms (2 to a room)
     h = _by_id(created.subject["components"])["hotel"]["subject"]
-    assert (h["adults"], h["rooms"]) == (5, 2)
+    assert (h["adults"], h["rooms"]) == (5, 3)
 
 
 @pytest.mark.parametrize(
-    "n,rooms", [(1, 1), (2, 1), (4, 1), (5, 2), (8, 2), (9, 3), (16, 4)]
+    "n,rooms", [(1, 1), (2, 1), (3, 2), (4, 2), (5, 3), (8, 4), (9, 5), (16, 8)]
 )
-def test_rooms_for_is_one_room_up_to_four_then_one_per_four(n, rooms):
+def test_rooms_for_is_one_room_per_two_guests(n, rooms):
     assert hotel_prices.rooms_for(n) == rooms
 
 
@@ -559,7 +559,7 @@ def test_trip_hotel_and_a_hotel_watch_request_the_same_stay(stubs, n):
         "check_out": "2026-12-14",
         "adults": n,
     }
-    ui_rooms = 1 if n <= 4 else -(-n // 4)  # frontend hotelGuests
+    ui_rooms = -(-n // 2)  # frontend hotelGuests
     for spec in (stay, {**stay, "rooms": ui_rooms}):
         stubs.calls.clear()
         get_cache().clear()

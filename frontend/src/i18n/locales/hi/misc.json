@@ -253,7 +253,7 @@
     "hours": "{{n}} घं.",
     "perNight": "{{amount}}/रात",
     "total": "कुल {{amount}}",
-    "totalFlights": "कुल फ़्लाइट {{amount}} / व्यक्ति",
+    "totalFlights": "कुल फ़्लाइट {{amount}}",
     "dayN": "दिन {{n}}",
     "alsoFromLink": "आपके लिंक से भी: {{names}}",
     "estCost": "अनुमानित यात्रा कार्यक्रम खर्च: {{amount}} / व्यक्ति",

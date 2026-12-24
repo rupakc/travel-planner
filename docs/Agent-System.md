@@ -93,7 +93,7 @@ Every specialist subclass overrides `run(request)` to build its user prompt and 
 
 **Itinerary.** Day-by-day plan with morning, afternoon and evening slots, each with `duration_hours` and `lat`/`lng`, which the frontend uses to derive estimated times. Template fallback after 60 s.
 
-**Stress Test.** Audits the final itinerary against flights, visa and weather: pacing, timings, visa deadlines, weather clashes. Also callable with an edited itinerary through `POST /api/stress-test` (the "Re-check" button).
+**Stress Test.** Audits the final itinerary against flights, visa and weather: pacing, timings, visa deadlines, weather clashes. Its score and colour are derived from its findings (100 − 20/8/3 per high/medium/low; `services/itinerary_optimization.py`), never the agent's own number. It does no budget arithmetic: the prompt carries the app's cost check (`services/trip_cost.py`, every amount for the whole party), and the rule-based budget check joins the verdict as `budget_check` and an `origin: "engine"` finding (`services/trip_checks.py`). Also callable with an edited itinerary through `POST /api/stress-test` (the "Re-check" button).
 
 **Discovery.** Powers *Surprise me* (`POST /api/discover`): five destinations with cost range, weather, visa type, flight time and match reasons. The visa type is replaced by the static visa table when it has an entry; otherwise it is shown as unverified. 30 s timeout (504), cached.
 

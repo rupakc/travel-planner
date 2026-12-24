@@ -11,6 +11,7 @@ import statistics
 
 from ..agents.static_results import get_destination_daily_cost
 from ..schemas.request import TravelSearchRequest
+from .trip_cost import default_rooms
 
 DEFAULT_NIGHTS = 7
 
@@ -78,6 +79,8 @@ def _summarize_flight(flights: dict | None) -> dict | None:
         "duration_minutes": _round(duration),
         "airline": airline if isinstance(airline, str) and airline else None,
         "source": fare.get("source") if isinstance(fare.get("source"), str) else None,
+        # What price_usd covers: a live fare is for all travellers together
+        "price_covers": "party" if fare.get("live_fare") is True else "person",
     }
 
 
@@ -183,16 +186,9 @@ def _label(request: TravelSearchRequest, flights: dict | None, hotels: dict | No
 
 
 def _rooms(request: TravelSearchRequest) -> int:
-    """Rooms needed, assuming two grown-ups per room (children/infants share).
-
-    Uses adults + seniors when the request set them to something non-zero;
-    otherwise falls back to two travellers per room.
-    """
-    explicit = {"adults", "seniors"} & request.model_fields_set
-    grown_ups = (request.adults or 0) + (request.seniors or 0)
-    if explicit and grown_ups > 0:
-        return math.ceil(grown_ups / 2)
-    return math.ceil(max(request.num_travelers, 1) / 2)
+    """Rooms needed: the one room rule of the app, one per two travellers
+    (``trip_cost.default_rooms``)."""
+    return default_rooms(max(request.num_travelers, 1))
 
 
 def _estimate(request, flight, hotel, daily_cost) -> dict:
@@ -215,9 +211,17 @@ def _estimate(request, flight, hotel, daily_cost) -> dict:
     )
     nights = max(nights, 0)
     days = max(nights, 1)
-    flight_usd = flight["price_usd"] if flight else None
-    nightly = hotel["typical_nightly_usd"] if hotel else None
     n = max(request.num_travelers, 1)
+    # A live fare is the total for all travellers; an AI-written one is per
+    # person. The estimate is per traveller.
+    flight_usd = None
+    if flight:
+        flight_usd = flight["price_usd"]
+        if flight.get("price_covers") == "party":
+            flight_usd = _round(flight_usd / n, 2)
+        # For comparing columns: the same unit whatever the fare's source
+        flight["per_person_usd"] = flight_usd
+    nightly = hotel["typical_nightly_usd"] if hotel else None
     # A nightly price is per room; split the party's rooms across travellers.
     stay_usd = (
         _round(nightly * nights * _rooms(request) / n, 2)

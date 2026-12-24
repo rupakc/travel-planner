@@ -33,6 +33,7 @@ from pathlib import Path
 
 from ..schemas.request import allocate_city_days
 from ..utils.geo import haversine_km
+from . import carbon_targets
 
 logger = logging.getLogger(__name__)
 
@@ -1174,13 +1175,19 @@ def stay_countries(req: dict) -> list[str]:
     return list(dict.fromkeys(out))
 
 
-def compute(req: dict, live: dict | None = None) -> dict:
+def compute(
+    req: dict, live: dict | None = None, *, check_targets: bool = False
+) -> dict:
     """The footprint of one trip. ``req`` is the validated request body as a
     dict: ``search`` plus either ``selections`` (a plan) or ``results`` (a
     search-result summary), optional ``itinerary``, ``diet``, ``cabin``,
     ``rooms``. ``live`` is the crawler overlay (services/carbon_live.py) or
     None: without it the answer comes from the committed table alone. Pure:
-    the same input (and overlay) always gives the same output."""
+    the same input (and overlay) always gives the same output.
+
+    ``check_targets`` adds ``target_check`` (services/carbon_targets.py) when
+    the request carries ``target_kg``, ``targets`` or ``previous_total_kg``:
+    whether this trip meets the targets it was re-planned for."""
     run = _Run(req, live)
     f = run.f
     n = run.travellers()
@@ -1313,4 +1320,8 @@ def compute(req: dict, live: dict | None = None) -> dict:
         # Only when a crawler number was used: a response without the crawler
         # stays exactly what it was (older clients never see the key).
         out["crawler_sources"] = [{"id": sid, **f["sources"][sid]} for sid in live_used]
+    if check_targets:
+        check = carbon_targets.target_check(out, req)
+        if check is not None:
+            out["target_check"] = check
     return out

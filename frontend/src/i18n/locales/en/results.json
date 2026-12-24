@@ -281,7 +281,13 @@
     "numStops": "Number of Stops",
     "maxPrice": "Max Price (per person)",
     "departureTime": "Departure Time",
-    "arrivalTime": "Arrival Time"
+    "arrivalTime": "Arrival Time",
+    "partyTotal_one": "total for {{count}} traveller",
+    "partyTotal_other": "total for {{count}} travellers",
+    "roundTripPartyTotal_one": "round-trip, total for {{count}} traveller",
+    "roundTripPartyTotal_other": "round-trip, total for {{count}} travellers",
+    "forTravellers_one": "for {{count}} traveller",
+    "forTravellers_other": "for {{count}} travellers"
   },
   "hotels": {
     "none": "No hotels found — try expanding your budget or clearing filters",
@@ -573,6 +579,28 @@
       "activities_unmodelled": "Flight-based activities left out (no factor): {{count}}.",
       "hotel_grid": "No hotel-stay factor for {{city}}: the country's electricity grid ({{g_per_kwh}} g CO₂e/kWh) × {{kwh}} kWh-equivalent per room-night.",
       "factors_newer": "Factors with a newer DESNZ {{year}} value use it (from the Voyager crawler); the others come from the built-in table."
+    },
+    "check": {
+      "met": "Your target was {{target}} kg. This plan comes to {{actual}} kg: target met, by our estimates.",
+      "missed": "Your target was {{target}} kg. This plan comes to {{actual}} kg: {{over}} kg over.",
+      "cannotTell": "We could not measure this plan against your {{target}} kg target.",
+      "catMissed": "{{name}}: {{actual}} kg, {{over}} kg over its {{target}} kg target.",
+      "levers": "The smallest change that would reach it: {{levers}}.",
+      "leverItem": "{{name}} (−{{kg}} kg)",
+      "unreachable": "This target cannot be reached with the changes we can measure. The lowest we can measure is about {{floor}} kg.",
+      "leftOut": "Some parts of the trip are not counted in this figure.",
+      "mixedFlights": "The flights are measured in two different ways, so their total is approximate.",
+      "lever": {
+        "economy_cabin": "Fly economy",
+        "nonstop": "Fly non-stop",
+        "rail": "Take the train instead of flying",
+        "share_rooms": "Share rooms",
+        "public_transport": "Use public transport",
+        "walk_cycle": "Walk or cycle",
+        "intercity_rail": "Go between cities by train",
+        "diet": "Meals: {{diet}}",
+        "skip_motorised": "Skip boat trips, coach tours and drives"
+      }
     }
   },
   "facts": {

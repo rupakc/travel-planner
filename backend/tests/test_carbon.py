@@ -743,3 +743,30 @@ def test_results_mode_picks_the_lowest_price_per_leg():
     out = carbon.compute({"search": TRIP, "results": results})
     (ln,) = lines(out, category="flights")
     assert ln["params"]["route"] == "LHR–CDG"
+
+
+def test_route_answers_whether_a_replan_met_its_targets(client, monkeypatch):
+    body = {
+        "search": TRIP,
+        "selections": {},
+        "target_kg": 1,
+        "targets": {"food": 1, "x": 2},
+    }
+    r = client.post("/api/carbon/trip", json=body)
+    assert r.status_code == 200
+    check = r.json()["target_check"]
+    # an empty plan has no flight and no stay: its total is not the trip's
+    assert check["total"]["state"] == "cannot_tell" and check["total"]["met"] is False
+    assert [c["key"] for c in check["categories"]] == ["food"]
+    assert check["categories"][0]["state"] == "missed" and check["reachable"] is False
+    # nothing asked, nothing added
+    plain = client.post(
+        "/api/carbon/trip", json={"search": TRIP, "selections": {}}
+    ).json()
+    assert "target_check" not in plain
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "trip_ledgers_enabled", False)
+    assert "target_check" not in client.post("/api/carbon/trip", json=body).json()
+    bad = {**body, "previous_total_kg": -1}
+    assert client.post("/api/carbon/trip", json=bad).status_code == 422

@@ -6,11 +6,11 @@ import i18n from '../i18n'
 import { intlLocale } from '../i18n/format'
 import { isEnglish } from './fareCalendar'
 import { formatPrice } from './priceWatch'
+import { defaultRooms } from './tripCost'
 
 const tt = (key, opts) => i18n.t(`alerts:${key}`, opts)
 
 const MAX_ADULTS = 16
-const GUESTS_PER_ROOM = 4
 const DAY_MS = 86400000
 
 
@@ -21,12 +21,13 @@ const nightsBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / DAY
 /**
  * The party as Google Hotels guests. Google Hotels (and our adapter) price
  * adults only, so every traveller — children and seniors too — is a guest;
- * one room for up to 4, then one room per 4.
+ * one room per two guests, rounded up (the one room rule of the app,
+ * utils/tripCost.js defaultRooms).
  */
 export function hotelGuests(sd) {
   const counted = (Number(sd?.adults) || 0) + (Number(sd?.seniors) || 0) + (Number(sd?.children) || 0)
   const guests = Math.min(MAX_ADULTS, Math.max(1, counted || Number(sd?.num_travelers) || 1))
-  return { adults: guests, rooms: guests <= GUESTS_PER_ROOM ? 1 : Math.ceil(guests / GUESTS_PER_ROOM) }
+  return { adults: guests, rooms: defaultRooms(guests) }
 }
 
 /**

@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { budgetCheckSentence, localizeEngineFinding } from '../../utils/budgetCheck'
 import {
   AlertCircle, AlertTriangle, Info, Loader2, RefreshCw, ShieldCheck, Sparkles, Wand2, CheckCircle2, ChevronDown,
 } from 'lucide-react'
@@ -31,7 +32,7 @@ const SEVERITY_STYLES = {
 }
 
 const SEVERITY_RANK = { high: 0, medium: 1, low: 2 }
-const CATEGORY_EMOJI = { pacing: '🏃', timing: '⏰', visa: '🛂', weather: '🌧️', budget: '💸', logistics: '🧭' }
+const CATEGORY_EMOJI = { pacing: '🏃', timing: '⏰', visa: '🛂', weather: '🌧️', budget: '💸', logistics: '🧭', carbon: '🌱' }
 
 const str = (v) => (typeof v === 'string' ? v.trim() : '')
 const severityOf = (f) => (SEVERITY_STYLES[f?.severity] ? f.severity : 'low')
@@ -53,7 +54,7 @@ const findingDetail = (f) => {
 export function optimizableFindings(data) {
   const list = Array.isArray(data?.findings) ? data.findings : []
   return list
-    .map((f, i) => ({ f, key: str(f?.id) || `finding-${i}` }))
+    .map((f, i) => ({ f: localizeEngineFinding(f), key: str(f?.id) || `finding-${i}` }))
     .filter(({ f }) => f && typeof f === 'object' && findingTitle(f))
     .filter(({ f }) => f.severity !== 'high' || f.unresolved === true)
     .sort((a, b) => (SEVERITY_RANK[severityOf(a.f)] - SEVERITY_RANK[severityOf(b.f)]))
@@ -342,13 +343,15 @@ export function StressTestSection({
   const overall = ['green', 'amber', 'red'].includes(data.overall) ? data.overall : 'amber'
   const style = OVERALL_STYLES[overall]
   const classic = optimized ? [] : (Array.isArray(data.findings)
-    ? [...data.findings].filter((f) => f && typeof f === 'object')
+    ? data.findings.map(localizeEngineFinding).filter((f) => f && typeof f === 'object')
       .sort((a, b) => (SEVERITY_RANK[a?.severity] ?? 3) - (SEVERITY_RANK[b?.severity] ?? 3))
     : [])
   const mitigated = optimized
     ? data.mitigated.filter((m) => m && typeof m === 'object' && (str(m.title) || str(m.resolution)))
     : []
   const iterations = Number(data.iterations) || 0
+  // The rule-based budget check (arithmetic on the server, never the agent's)
+  const budgetSentence = budgetCheckSentence(data.budget_check)
   const selectable = optimized && flagOn && typeof onReplan === 'function'
 
   return (
@@ -365,6 +368,7 @@ export function StressTestSection({
             )}
           </div>
           {data.summary && <p className="text-sm text-slate-700 mt-1.5">{data.summary}</p>}
+          {budgetSentence && <p className="text-xs text-slate-700 mt-1.5" data-testid="budget-check">{budgetSentence}</p>}
           <p className="text-[11px] text-gray-400 mt-1">{t('stress.blurb')}</p>
           {layoutMoved && (rechecked ? (
             rechecked.stale

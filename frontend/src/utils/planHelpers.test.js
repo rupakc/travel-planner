@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest'
-import { computePlanCost, computePlanCostBreakdown, countSelections, sameFlight, EMPTY_SELECTIONS } from './planHelpers'
+import { budgetTone, computePlanCost, computePlanCostBreakdown, countSelections, planBudgetStatus, planCostDetail, sameFlight, unknownNames, EMPTY_SELECTIONS } from './planHelpers'
 
 const legFlight = (legIndex, price, airline = 'TestAir', flightNumber = 'TA1') => ({
   leg_index: legIndex,
@@ -94,15 +94,85 @@ describe('computePlanCostBreakdown', () => {
     expect(computePlanCostBreakdown(sel, trip)).toEqual([{ key: 'hotel', label: 'Hotel', amount: 400 }])
   })
 
-  it('assumes 7 nights for a nightly-rate hotel when dates are unknown', () => {
-    const sel = { hotel: { price_per_night_usd: 100 } }
-    expect(computePlanCostBreakdown(sel)[0].amount).toBe(700)
+  it('never assumes seven nights: a nightly rate without dates has no price', () => {
+    const sel = { hotel: { name: 'Lumen', price_per_night_usd: 100 } }
+    expect(computePlanCostBreakdown(sel)).toEqual([])
+    expect(planCostDetail(sel).unknown).toEqual([{ kind: 'hotel', label: 'Lumen', reason: 'no_dates' }])
   })
 
   it('accepts numeric strings and ignores prices that are not numbers', () => {
     const sel = { activities: [{ price_usd: '30' }, { price_usd: 'varies' }], sim: { price_usd: 'n/a' } }
     expect(computePlanCostBreakdown(sel)).toEqual([{ key: 'activities', label: 'Activities', amount: 30 }])
     expect(computePlanCost(sel)).toBe(30)
+  })
+})
+
+describe('plan cost for the whole party', () => {
+  const trip = { departure_date: '2027-04-01', return_date: '2027-04-07', num_travelers: 2, budget_usd: 3000 }
+  const live = { price_usd: 1640, live_fare: true }
+  const hotel = { name: 'Hotel Asakusa', price_per_night_usd: 140, total_price_usd: 840 }
+  const acts = [{ name: 'Sumo morning', price_usd: 95 }, { name: 'Food walk', price_usd: 60 }]
+
+  it('a live fare counts once, an AI fare and activities once per traveller, a hotel per room', () => {
+    const sel = { flight: live, hotel, activities: acts }
+    expect(computePlanCostBreakdown(sel, trip)).toEqual([
+      { key: 'flights', label: 'Flights', amount: 1640 },
+      { key: 'hotel', label: 'Hotel', amount: 840 },
+      { key: 'activities', label: 'Activities', amount: 310 },
+    ])
+    expect(computePlanCost(sel, trip)).toBe(2790)
+    expect(computePlanCost({ flight: { price_usd: 820 } }, trip)).toBe(1640)
+    expect(computePlanCost({ hotel }, { ...trip, num_travelers: 4 })).toBe(1680)
+  })
+
+  it('the detail says who the total is for and what it rests on', () => {
+    const d = planCostDetail({ flight: live, hotel, activities: acts }, trip)
+    expect(d.party).toEqual({ travellers: 2, nights: 6, rooms: 1 })
+    expect(d.perPerson).toBe(1395)
+    expect(d.byEstimates).toBe(true)
+    expect(d.assumptions).toEqual(['rooms_default'])
+    expect(planCostDetail({ flight: live }, trip).byEstimates).toBe(false)
+    expect(planCostDetail({ flight: live }, { ...trip, num_travelers: 1 }).perPerson).toBeNull()
+  })
+
+  it('an item without a price is listed, never counted as $0', () => {
+    const d = planCostDetail({ flight: live, activities: [...acts, { name: 'Tea ceremony' }] }, trip)
+    expect(d.total).toBe(1950)
+    expect(d.unknown).toEqual([{ kind: 'activity', label: 'Tea ceremony', reason: 'no_price' }])
+  })
+})
+
+describe('planBudgetStatus', () => {
+  const trip = { departure_date: '2027-04-01', return_date: '2027-04-07', num_travelers: 2, budget_usd: 3000 }
+
+  it('under budget only when every item has a price, and says "by estimates"', () => {
+    expect(planBudgetStatus({ flight: { price_usd: 1000 } }, trip)).toEqual({ status: 'under', amount: 1000, label: '$1,000 under budget, by estimates' })
+  })
+  it('a missing price means we cannot tell, not "under"', () => {
+    const s = planBudgetStatus({ flight: { price_usd: 1000 }, activities: [{ name: 'Tea ceremony' }] }, trip)
+    expect(s.status).toBe('unknown')
+    expect(s.label).toBe('Budget: cannot tell yet, 1 item has no price')
+  })
+  it('already above the budget is over, whatever is missing', () => {
+    const s = planBudgetStatus({ flight: { price_usd: 1600 }, activities: [{ name: 'Tea ceremony' }] }, trip)
+    expect(s).toEqual({ status: 'over', amount: 200, label: '$200 over budget, by estimates' })
+  })
+  it('a live fare alone is not an estimate', () => {
+    expect(planBudgetStatus({ flight: { price_usd: 3200, live_fare: true } }, trip).label).toBe('$200 over budget')
+  })
+  it('the budget is the party total: the same fare fits for one and not for two', () => {
+    const sel = { flight: { price_usd: 1600 } }
+    expect(planBudgetStatus(sel, { ...trip, num_travelers: 1 }).status).toBe('under')
+    expect(planBudgetStatus(sel, trip).status).toBe('over')
+  })
+  it('null without a budget or without anything to judge', () => {
+    expect(planBudgetStatus({ flight: { price_usd: 100 } }, { num_travelers: 2 })).toBeNull()
+    expect(planBudgetStatus({}, trip)).toBeNull()
+    expect(planBudgetStatus(null, null)).toBeNull()
+  })
+  it('each status has its own tone', () => {
+    expect(new Set(['under', 'over', 'unknown'].map((s) => budgetTone(s))).size).toBe(3)
+    expect(new Set(['under', 'over', 'unknown'].map((s) => budgetTone(s, true))).size).toBe(3)
   })
 })
 
@@ -114,5 +184,27 @@ describe('walking tours selections', () => {
 
   it('EMPTY_SELECTIONS has walking_tours: []', () => {
     expect(EMPTY_SELECTIONS.walking_tours).toEqual([])
+  })
+})
+
+describe('from the independent review', () => {
+  const trip = { departure_date: '2027-04-01', return_date: '2027-04-07', num_travelers: 2, budget_usd: 3000 }
+  const t = (key, opts) => ({ 'cost.cat.flights': 'Flights', 'cost.cat.hotel': 'Hotel', 'cost.cat.activities': 'Activities', 'cost.cat.sim': 'SIM / eSIM' })[key] ?? opts?.defaultValue
+
+  it('"all estimates" only when no live fare is among the prices', () => {
+    expect(planCostDetail({ flight: { price_usd: 800 }, hotel: { price_per_night_usd: 100 } }, trip)).toMatchObject({ byEstimates: true, allEstimates: true })
+    expect(planCostDetail({ flight: { price_usd: 1640, live_fare: true }, hotel: { price_per_night_usd: 100 } }, trip)).toMatchObject({ byEstimates: true, allEstimates: false })
+    expect(planCostDetail({ flight: { price_usd: 1640, live_fare: true } }, trip)).toMatchObject({ byEstimates: false, allEstimates: false })
+  })
+
+  it('names unpriced items once, in the reader\'s words, never the English fallback', () => {
+    const d = planCostDetail({ flights: [{ price_usd: null }, { price_usd: 'x' }], hotel: {}, activities: [{ name: 'Tea ceremony' }] }, trip)
+    expect(unknownNames(d.unknown, t)).toEqual(['Flights', 'Hotel', 'Tea ceremony'])
+    expect(unknownNames(null, t)).toEqual([])
+  })
+
+  it('"cannot tell" has no pill colours', () => {
+    expect(budgetTone('unknown')).not.toMatch(/bg-/)
+    expect(budgetTone('unknown', true)).not.toMatch(/bg-/)
   })
 })

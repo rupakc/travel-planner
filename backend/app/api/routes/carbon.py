@@ -9,6 +9,7 @@ committed-table one. Anonymous calls are fine; its own ``carbon`` rate bucket
 ``CARBON_FOOTPRINT_ENABLED`` is false.
 """
 
+from functools import partial
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException
@@ -41,6 +42,15 @@ class CarbonTripRequest(BaseModel):
         default=None, ge=0, le=1_000_000, allow_inf_nan=False
     )
 
+    # The targets a re-plan was asked to meet (the search request's
+    # ``carbon_targets``) and the footprint before it. With any of these the
+    # answer carries ``target_check``: met, missed or cannot tell, and the
+    # smallest changes that would reach a missed target.
+    targets: dict[str, float] | None = None
+    previous_total_kg: float | None = Field(
+        default=None, ge=0, le=1_000_000, allow_inf_nan=False
+    )
+
     @model_validator(mode="after")
     def _one_input(self):
         if (self.selections is None) == (self.results is None):
@@ -58,4 +68,6 @@ async def carbon_trip(body: CarbonTripRequest) -> dict:
         countries = await run_in_threadpool(carbon.stay_countries, req)
         live = await carbon_live.fetch(carbon.factors(), countries)
     # Local DB lookups (airports, places): off the event loop
-    return await run_in_threadpool(carbon.compute, req, live)
+    return await run_in_threadpool(
+        partial(carbon.compute, req, live, check_targets=settings.trip_ledgers_enabled)
+    )
