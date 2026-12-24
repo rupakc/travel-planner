@@ -5,6 +5,8 @@
 # Reads from instance metadata (set by infrastructure/gcp/bootstrap.sh):
 #   voyager-bundle       base64 tar.gz of deploy/gcp (compose, host scripts, units)
 #   voyager-site-host    e.g. 34-23-1-2.sslip.io (later: your domain)
+#   voyager-old-site-host  the name before a move (optional): browsers are sent
+#                        on, installed apps keep working
 #   voyager-acme-email   Let's Encrypt account email
 #   voyager-bucket       GCS backup bucket name
 #   voyager-alert-email  where governor/deployer emails go
@@ -170,10 +172,11 @@ unpack_bundle() {
 }
 
 write_config() {
-  local site acme bucket alert project
+  local site old_site acme bucket alert project
   # Required, fail closed: an empty BACKUP_BUCKET would silently turn
   # backups off, an empty ALERT_TO would hide the governor's emails
   site="$(need voyager-site-host)"
+  old_site="$(md voyager-old-site-host)"
   acme="$(need voyager-acme-email)"
   bucket="$(need voyager-bucket)"
   alert="$(need voyager-alert-email)"
@@ -182,6 +185,9 @@ write_config() {
     { log "cannot read the project id"; exit 1; }
   [[ -n "$project" ]] || { log "empty project id"; exit 1; }
   printf 'SITE_HOST=%s\nACME_EMAIL=%s\n' "$site" "$acme" >"$OPT/site.env"
+  if [[ -n "$old_site" && "$old_site" != "$site" ]]; then
+    printf 'OLD_SITE_HOST=%s\n' "$old_site" >>"$OPT/site.env"
+  fi
   # app.env is operator-editable; only fill BACKUP_BUCKET / APP_BASE_URL in
   sed -i "s|^BACKUP_BUCKET=.*|BACKUP_BUCKET=$bucket|; s|^APP_BASE_URL=.*|APP_BASE_URL=https://$site|; s|^CORS_ORIGINS=.*|CORS_ORIGINS=[\"https://$site\"]|; s|^GCP_PROJECT=.*|GCP_PROJECT=$project|" "$OPT/app.env"
   install -d -m 0755 /etc/voyager

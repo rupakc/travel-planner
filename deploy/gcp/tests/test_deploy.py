@@ -368,6 +368,18 @@ def test_content_only_update_swaps_the_spa_without_restart(live):
     assert f"RMI {CADDY}@{d(100)}" not in w.calls
 
 
+def test_the_name_before_a_move_reaches_caddys_config(live):
+    w = live
+    site = w.opt / "site.env"
+    w.prod(caddy=w.caddy_image(101, 2, caddyfile=CADDYFILE + "# a\n"))
+    assert w.run() == 0, w.output
+    assert not any("OLD_SITE_HOST" in c for c in w.calls)
+    site.write_text(site.read_text() + "OLD_SITE_HOST=old.example\n")
+    w.prod(caddy=w.caddy_image(102, 3, caddyfile=CADDYFILE + "# b\n"))
+    assert w.run() == 0, w.output
+    assert any(c.endswith(" OLD_SITE_HOST=old.example") for c in w.calls)
+
+
 def test_changed_caddyfile_is_validated_and_hot_reloaded(live):
     w = live
     new = w.caddy_image(101, 2, caddyfile=CADDYFILE + "# header tweak\n")

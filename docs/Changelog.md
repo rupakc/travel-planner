@@ -4,6 +4,13 @@ Changes since the project started on 2026-05-17. From 2026-08-30 on, every chang
 
 ---
 
+## 2026-12-24: ready for an own domain
+
+- After a move to another domain, the old name sends browsers to the new one and keeps working for installed apps (`voyager-old-site-host`).
+- The [domain runbook](Deployment-GCP.md#moving-to-a-custom-domain) covers the registrar, DNS and certificate records, the VM, sign-in providers and the Android app.
+
+---
+
 ## 2026-12-24: production limits and backups
 
 - **Traffic.** Each day may use a share of the free 200 GiB a month. Heavy traffic closes the site until midnight Pacific time at most, not for the rest of the month, and costs nothing. Unusual traffic sends an email long before that.
