@@ -1657,6 +1657,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#2026-12-24-a-photo-on-every-card-never-a-watermarked-one" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2026-12-24: a photo on every card, never a watermarked one
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#2026-12-24-request-limits-and-plan-invitations" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1964,6 +1975,16 @@
 
 <h1 id="changelog">Changelog</h1>
 <p>Changes since the project started on 2026-05-17. From 2026-08-30 on, every change went through a pull request; dates are merge dates (UTC). A "(#N)" inside a PR title refers to a backlog item, not a PR.</p>
+<hr />
+<h2 id="2026-12-24-a-photo-on-every-card-never-a-watermarked-one">2026-12-24: a photo on every card, never a watermarked one</h2>
+<ul>
+<li>Every hotel, activity, place and event card gets a photo. A quick pass (the item's page, Wikipedia, Wikimedia Commons) shows with the section; a second one searches the web for the rest, looks at each candidate with the AI model, and widens the search (local names, venues, main sights) when the obvious one finds nothing.</li>
+<li>When no photo of the item exists, the card shows a photo of its area, labelled "Illustrative photo" with what it shows. A hotel never gets another hotel's photo.</li>
+<li>Stock-library pictures are never used, also not from saved plans: they are refused by site and caption, and every page or search photo is checked for a watermark.</li>
+<li>A photo that doesn't load is replaced, first by the search engine's copy and then by another photo (<code>POST /api/item-images</code>). Filtered hotel and activity results have photos too.</li>
+<li>Names in any script and names made of common words are matched; found photos are kept across deploys.</li>
+</ul>
+<p>Reference: <a href="../Configuration/">Configuration</a>, <a href="../API-Reference/#post-apiitem-images">API Reference</a>.</p>
 <hr />
 <h2 id="2026-12-24-request-limits-and-plan-invitations">2026-12-24: request limits and plan invitations</h2>
 <ul>

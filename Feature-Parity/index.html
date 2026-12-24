@@ -2098,9 +2098,9 @@
 <td>⏳ Phase 7</td>
 </tr>
 <tr>
-<td>Hero images on hotels, activities, places to see and events — real photos with attribution only (og:image, licensed Wikimedia, provider page, or a <strong>keyless DuckDuckGo</strong> / SerpAPI image-search fallback accepted by reputable host / own domain / title match); <strong>no generated art or placeholder</strong> (no image when none is found), and the detail modal is image-free — batch-4 #1 / batch-5 #2</td>
-<td>✅ (backend)</td>
-<td>✅ (backend)</td>
+<td>A photo on every hotel, activity, place and event card: the item's own page, licensed Wikimedia, or a web image search whose results the AI model checks (right item, no watermark); otherwise a photo of the area labelled "Illustrative photo". Stock-library pictures are never shown, a photo that doesn't load is replaced (<code>fallback_url</code>, <code>POST /api/item-images</code>), and there is no generated art or placeholder; the detail modal is image-free</td>
+<td>✅</td>
+<td>✅ photos and credits; ⏳ replacing broken photos, the "Illustrative photo" label and hiding stock pictures of saved plans</td>
 <td>⏳ Phase 7</td>
 </tr>
 <tr>

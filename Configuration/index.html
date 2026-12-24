@@ -2262,7 +2262,7 @@
 <tr>
 <td><code>ITEM_IMAGES_ENABLED</code></td>
 <td><code>true</code></td>
-<td>Background hero images for hotels, activities, places to see and events (<code>services/item_images.py</code>: the item page's og:image or a licensed Wikimedia photo, 24 h cache). Off: no image lookups; clients draw their labelled illustration.</td>
+<td>Photos for hotels, activities, places to see and events (<code>services/item_images.py</code>). A quick pass uses the item's own page, Wikipedia and Wikimedia Commons; a second one searches the web (DuckDuckGo, then SerpAPI with a key), checks each candidate with the agent model (watermark, right item), lets the model widen the search, and ends with a labelled photo of the area. Finds are kept in <code>$DATA_DIR/image_cache.sqlite</code> (30 days; safe to delete, not backed up). Off: no image lookups, and cards have no photo.</td>
 </tr>
 <tr>
 <td><code>ITEM_VERIFICATION_ENABLED</code></td>
@@ -2887,6 +2887,11 @@
 <td><code>RATE_LIMIT_DISCOVER</code></td>
 <td><code>10</code></td>
 <td><code>/api/discover</code></td>
+</tr>
+<tr>
+<td><code>RATE_LIMIT_IMAGES</code></td>
+<td><code>40</code></td>
+<td><code>/api/item-images</code> (photos for cards without one; not counted in the daily AI quota)</td>
 </tr>
 <tr>
 <td><code>RATE_LIMIT_IMPORT</code></td>

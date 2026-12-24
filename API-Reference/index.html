@@ -2101,6 +2101,34 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#item-photos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Item photos
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Item photos">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#post-apiitem-images" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /api/item-images
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#live-web-check" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2654,6 +2682,11 @@
 <td>import</td>
 <td><code>POST /api/import/extract</code>, <code>POST /api/import/booking</code>, <code>POST /api/import/resolve-place</code></td>
 <td>20</td>
+</tr>
+<tr>
+<td>images</td>
+<td><code>POST /api/item-images</code> (not counted in the daily AI quota)</td>
+<td>40</td>
 </tr>
 <tr>
 <td>tripadvisor</td>
@@ -3371,6 +3404,12 @@
 </tr>
 <tr>
 <td>POST</td>
+<td><code>/api/item-images</code></td>
+<td>same as AI routes</td>
+<td>A photo for result cards that have none, or whose photo didn't load</td>
+</tr>
+<tr>
+<td>POST</td>
 <td><code>/api/live-check</code></td>
 <td>user</td>
 <td>"Search the web now" for one of the caller's watches (Google Search grounding; never stored)</td>
@@ -4078,6 +4117,26 @@
 }
 </code></pre>
 <p>The four sections always come in this order and may be empty. The model answers under one heading per group (<code>## See</code>, <code>## Eat</code>, <code>## Shop</code>, <code>## Stay</code>) with one place per line (<code>Name - why</code>; split on the first dash, or on <code>:</code> only when there is none). A heading is a <code>#</code> line, a fully bold line or a bare section word; its section comes from a keyword anywhere in it (see/sight, eat/food/restaurant/drink, shop/market, stay/hotel/sleep — so <code>## Where to eat</code>, <code>### 🍽️ Eat</code>, <code>## 1. See</code> work), and a heading naming no section, or several, stops the current one so its items are dropped rather than misfiled. Each line is matched to a Maps grounding chunk whose title matches the place's name (folded exact, or one containing the other for names of 6+ characters; chunks the line's grounding supports cite are tried first, but never taken on a support alone), and the item takes the chunk's title (without Google's " - Google Maps" suffix), <code>uri</code> (<code>maps_uri</code>) and <code>placeId</code> (<code>place_id</code>, without the <code>places/</code> prefix; may be <code>null</code>). A place without a Maps chunk with a link is dropped, so no item is invented. <code>sources</code> lists every Maps chunk with a link. Each model call has a 45 s request timeout and a 50 s ceiling including the wait for the shared AI concurrency gate, with no SDK-level retries; an answer with text but no Maps chunks is retried once, then returned with empty sections. A <code>Review of …</code> chunk (a link to a review of the place) loses that prefix, the place's own chunk is preferred over it, and a place appears at most once. <strong>Location privacy:</strong> v2 passes the request's <code>lat</code>/<code>lng</code> to Google Maps grounding through Vertex AI (Google's retrieval config) so results are near the user; clients round them to about 100 m first. The backend never stores or logs the coordinates (request logs hold the path only, and the <code>llm_usage</code> line holds counts). Not cached (Google's Maps grounding terms; see <a href="../Trip-Planning-Features/#live-web-check-and-near-me-google-grounding">Live web check and Near me</a>). Errors: <code>404 no_place</code> and <code>502 agent_error</code> (the model call failed) as in v1; <code>422</code> for <code>limit</code> &gt; 10 with <code>sections: true</code>; <code>503 {"detail": {"code": "ai_limit" | "ai_billing" | "grounding_unavailable", "message": "…"}}</code> — <code>grounding_unavailable</code> ("Live web and map results need the Gemini provider.") when the backend runs on the Anthropic provider (v1 is unaffected).</p>
+<hr />
+<h2 id="item-photos">Item photos</h2>
+<h3 id="post-apiitem-images">POST /api/item-images</h3>
+<p>Bucket: images. For cards whose photo is missing (older results) or doesn't load. Clients call it after the search stream has ended, for up to 24 items of one section at a time.</p>
+<pre><code class="language-json">{
+  &quot;section&quot;: &quot;hotels&quot;,
+  &quot;destination&quot;: &quot;Lisbon&quot;,
+  &quot;items&quot;: [{&quot;name&quot;: &quot;Memmo Alfama&quot;, &quot;city&quot;: &quot;Lisbon&quot;, &quot;neighborhood&quot;: &quot;Alfama&quot;}],
+  &quot;failed_urls&quot;: [&quot;https://example.com/gone.jpg&quot;]
+}
+</code></pre>
+<p><code>section</code> is <code>hotels</code>, <code>activities</code>, <code>places_to_see</code> or <code>events</code>. An item has a <code>name</code> and optionally <code>city</code>, <code>location</code>, <code>neighborhood</code> / <code>neighbourhood</code>, <code>venue</code>, <code>category</code>; a link is not accepted. Addresses in <code>failed_urls</code> are never answered again. → <code>200</code> with one entry per item, in order (<code>null</code> only when no source could be reached):</p>
+<pre><code class="language-json">{
+  &quot;images&quot;: [{
+    &quot;url&quot;: &quot;https://…&quot;, &quot;source&quot;: &quot;search&quot;, &quot;alt&quot;: &quot;Memmo Alfama&quot;, &quot;attribution&quot;: &quot;example.com&quot;,
+    &quot;license&quot;: null, &quot;page_url&quot;: &quot;https://…&quot;, &quot;fallback_url&quot;: &quot;https://…&quot;
+  }]
+}
+</code></pre>
+<p>The same object is an item's <code>image</code> in search results. <code>source</code> is <code>og</code>, <code>wikimedia</code>, <code>provider</code>, <code>serp</code> or <code>search</code>. Two fields are there only when they apply: <code>fallback_url</code> (the same photo elsewhere, for when <code>url</code> doesn't load) and <code>depicts</code> (the photo is not of the item itself; this is what it shows, e.g. <code>"Alfama, Lisbon"</code>, and <code>attribution</code> starts with it). Clients label such a photo "Illustrative photo". The answer can take up to about 40 seconds.</p>
 <hr />
 <h2 id="live-web-check">Live web check</h2>
 <h3 id="post-apilive-check">POST /api/live-check</h3>
