@@ -4,12 +4,13 @@ Changes since the project started on 2026-05-17. From 2026-08-30 on, every chang
 
 ---
 
-## 2026-12-24: docs site built in a read-only job
+## 2026-12-24: changes to main go through a pull request with passing checks
 
+- GitHub refuses a merge to `main` before every CI check has passed, here and in the Android repository. A daily workflow fails when that rule is weakened.
 - The docs site is built with locked packages in a read-only job and published by a separate one. Pull requests that touch the docs build them.
 - No app behaviour changes.
 
-Reference: [Testing and CI](Testing-and-CI.md#docsyml).
+Reference: [Testing and CI](Testing-and-CI.md#main-rulesyml).
 
 ---
 

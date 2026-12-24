@@ -81,7 +81,7 @@ Six agents are backed by static lookup tables in `static_results.py` (visa, SIM,
                         layover, link_import, booking_import, chat, chat-itinerary, travel_ease,
                         item_verifier, plan_namer, orchestrator (descriptive only)
 .github/workflows/      ci.yml (also reusable; PRs/branches: build-only image checks, path-filtered),
-                        docs.yml, prod-scan.yml (daily Trivy of both :prod images), deploy.yml (push to
+                        docs.yml, main-rules.yml (daily check of the rules on main), prod-scan.yml (daily Trivy of both :prod images), deploy.yml (push to
                         main + weekly no-cache refresh, also forced by any run when prod's io.voyager.fresh-at is >8 days old: `ci` ∥ `build-app` / `build-caddy` [skip if `prod`'s
                         io.voyager.{app,caddy}-inputs = deploy/ci/image-inputs-id.sh, else build → GHCR
                         → Trivy] → `promote-app` / `promote-caddy`, each only if ci + its build passed:

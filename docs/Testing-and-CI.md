@@ -121,6 +121,12 @@ Building before CI has passed is safe: the image stays unsigned under its `sha-`
 
 Every action in every workflow is pinned to a full commit SHA, with a version comment, because the promote jobs can sign as the identity the VM trusts. Images carry the label `io.voyager.build` (the workflow run number), and the VM refuses an image from an older run than the one it is running.
 
+### main-rules.yml
+
+`main` in this repository and in `travel-planner-android` can only be changed through a pull request whose checks pass (a GitHub ruleset; no approval needed, no bypass). Required here: every job of `ci.yml`; on Android: `build`. Only results from GitHub Actions count. Daily (06:23 UTC) and by hand, this workflow reads the rules in force and fails when one is missing (`deploy/ci/check_main_rules.py`).
+
+Adding or renaming a CI job: change the lists in `main-rules.yml` (a test compares them with `ci.yml`) and the ruleset in Settings → Rules → Rulesets. A required check that no longer runs blocks every merge.
+
 ### prod-scan.yml
 
 Daily (05:41 UTC) and by hand: `deploy/ci/trivy-scan.sh` on `ghcr.io/rupakc/travel-planner-app:prod` and `…-caddy:prod`, with the same policy. A finding makes the run fail (a GitHub notification); it never signs or moves anything. Ship the fix by merging it or by running Deploy by hand.
