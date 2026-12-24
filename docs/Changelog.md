@@ -16,6 +16,13 @@ Reference: [API Reference](API-Reference.md#request-size-limits), [Configuration
 
 ---
 
+## 2026-12-24: verification design, three ledgers (docs only)
+
+- [Verification Architecture](Verification-Architecture.md) now covers money and carbon beside time, lists every signal the Budget planner, Carbon footprint and Trip Optimization already produce, and adds a ready-to-build step 1b.
+- No app behaviour changes. `backend/scripts/verification_prototypes.py` reproduces the prototype figures the page quotes.
+
+---
+
 ## 2026-12-23: honest verification labels
 
 - "Verified" now needs two different websites, or the responsible authority's own dated record ("Official"). AI checks and our own reference tables never count.
