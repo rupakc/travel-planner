@@ -114,7 +114,7 @@ Create `backend/.env`. Every setting has a default, but these matter:
 ```bash
 ANTHROPIC_API_KEY=sk-ant-...       # Claude powers every agent (LLM_PROVIDER=auto)
 # GCP_PROJECT=voyager-prod-ohzkl   # …or Gemini on Vertex AI via ADC (wins when set)
-JWT_SECRET_KEY=<long random string> # signs login tokens; must be set
+JWT_SECRET_KEY=<long random string> # signs login tokens; at least 32 bytes
 ADMIN_PASSWORD=<choose one>        # seeds the admin user (username: admin); empty = no admin
 # Optional
 SERPAPI_KEY=...                    # live Google Flights, fare calendar, price insights
@@ -146,12 +146,16 @@ cd frontend && npm install && npm run dev
 ### Docker
 
 ```bash
-export ANTHROPIC_API_KEY=sk-ant-...   # or put it in a .env file at the repo root
+cat > .env <<EOF
+ANTHROPIC_API_KEY=sk-ant-...
+JWT_SECRET_KEY=$(python3 -c "import secrets; print(secrets.token_hex(32))")
+ADMIN_PASSWORD=<choose one>
+EOF
 docker compose up --build
 open http://localhost:8080
 ```
 
-Compose builds the backend from the repo root, serves the frontend through nginx on port 8080, and keeps the SQLite data in the `backend_data` volume. Set `JWT_SECRET_KEY` and `ADMIN_PASSWORD` too, because the compose defaults are for development only.
+Compose builds the backend from the repo root, serves the frontend through nginx on port 8080, and keeps the SQLite data in the `backend_data` volume. It needs its own `JWT_SECRET_KEY` and `ADMIN_PASSWORD`, and only your computer can reach it unless you set `BIND_ADDRESS`.
 
 More detail: [Setup and Installation](docs/Setup-and-Installation.md).
 

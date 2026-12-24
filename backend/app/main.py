@@ -85,6 +85,7 @@ from .core.errors import ApiError
 from .core.json_guard import clean_text
 from .core.logging_config import configure_logging
 from .core.rate_limit import rate_limit, require_ai_access
+from .core.startup_secrets import problems as secret_problems
 from .db import vm_backup
 from .db.backup import backup_to_gcs, restore_from_gcs, start_periodic_backup
 from .db.database import create_tables
@@ -117,6 +118,12 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     vm_mode = _settings.backup_mode == "vm"
+    # The container's entrypoint checked these already; this covers uvicorn
+    # started by hand (start.sh)
+    if not vm_mode and (
+        found := secret_problems(_settings.jwt_secret_key, _settings.admin_password)
+    ):
+        raise RuntimeError(" ".join(found))
     export_dir = _settings.backup_export_dir or tempfile.gettempdir()
     if vm_mode:
         # The disk is authoritative: guard + restore only if the DB is missing.

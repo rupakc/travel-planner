@@ -53,13 +53,24 @@ def main() -> None:
     )
     print(sh("iptables", "-V").strip())
 
-    cfg = gov.Config(iface="eth0", state_path=Path(tempfile.mkdtemp()) / "s.json")
+    cfg = gov.Config(
+        iface="eth0",
+        crawler=("10.142.0.3", 8443),
+        state_path=Path(tempfile.mkdtemp()) / "s.json",
+    )
     for tier in ("open", "warn", "closed", "open"):
         gov.apply_rules(cfg, tier)
         guard = chain(gov.CHAIN_GUARD)
         check(
-            len(guard) == 2 and "RETURN" in guard[0] and "DROP" in guard[1],
+            "RETURN" in guard[0] and "DROP" in guard[1],
             f"[{tier}] metadata guard: RETURN for the app, then DROP",
+        )
+        check(
+            "10.142.0.3/32" in guard[2]
+            and "RETURN" in guard[2]
+            and len(guard) == 3 + len(gov.PRIVATE_NETS)
+            and all("DROP" in rule for rule in guard[3:]),
+            f"[{tier}] private addresses: RETURN for the crawler, then DROP",
         )
         check(len(chain(gov.CHAIN_EGRESS)) == 5, f"[{tier}] 5 egress rules")
         check(

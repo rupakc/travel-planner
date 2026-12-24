@@ -147,6 +147,98 @@ def test_single_ip_needs_over_60_days_to_reach_the_close():
     assert CFG.close_bytes / CFG.per_ip_daily_bytes > 60
 
 
+# ── Daily share ────────────────────────────────────────────────────────────
+
+
+def on_day(total, today, day="2026-11-10", **kw):
+    s = fresh()
+    s.update(day=day, total=int(total * GiB), day_total=int(today * GiB), **kw)
+    return s
+
+
+def test_a_day_may_use_a_tenth_of_what_is_left():
+    assert gov.day_allowance(on_day(0, 0), CFG) == 20 * GiB
+    # What was already used today doesn't shrink today's share
+    assert gov.day_allowance(on_day(110, 10), CFG) == 10 * GiB
+
+
+def test_the_last_days_share_the_rest_evenly():
+    assert gov.day_allowance(on_day(100, 0, day="2026-11-26"), CFG) == 20 * GiB
+    assert gov.day_allowance(on_day(100, 0, day="2026-11-30"), CFG) == 100 * GiB
+
+
+def test_heavy_traffic_closes_only_until_midnight():
+    s = on_day(20, 20)
+    d = gov.decide(s, CFG)
+    assert d.tier == "closed" and d.notify == "close_day"
+    s = gov.record(s, d)
+    assert gov.decide(s, CFG).notify is None  # one email
+    # 23:59 in Los Angeles is still the same day; 00:00 opens the site again
+    raw = s["last_raw"]
+    s = gov.apply_tick(s, raw=raw, boot_id="b1", now=ts(2026, 11, 11, 7, 59))
+    assert gov.decide(s, CFG).tier == "closed"
+    s = gov.apply_tick(s, raw=raw, boot_id="b1", now=ts(2026, 11, 11, 8, 0))
+    assert gov.decide(s, CFG).tier == "open"
+
+
+@pytest.mark.parametrize("month, days", [(2, 28), (11, 30), (12, 31)])
+def test_a_month_of_attacks_never_closes_the_month_or_costs_money(month, days):
+    s = gov.new_state("x", raw=0, boot_id="b1")
+    raw = 0
+    for day in range(1, days + 1):
+        noon = ts(2026, month, day, 20)
+        s = gov.apply_tick(s, raw=raw, boot_id="b1", now=noon)
+        share = gov.day_allowance(s, CFG)
+        assert share > 2 * GiB, day  # every day the site is open for a while
+        assert gov.decide(s, CFG).tier != "closed", day
+        raw += share
+        s = gov.apply_tick(s, raw=raw, boot_id="b1", now=noon)
+        assert gov.decide(s, CFG).tier == "closed", day
+    assert s["total"] <= CFG.close_bytes
+
+
+def test_unusual_traffic_emails_once_a_day_long_before_the_share_is_used():
+    s = on_day(5, 5)
+    d = gov.decide(s, CFG)
+    assert (d.tier, d.rate_mbit, d.notify) == ("open", 50, "unusual")
+    assert CFG.day_alert_bytes <= gov.day_allowance(s, CFG) / 4
+    s = gov.record(s, d)
+    assert gov.decide(s, CFG).notify is None
+    s = gov.apply_tick(s, raw=6 * GiB, boot_id="b1", now=ts(2026, 11, 11, 9))
+    assert gov.decide(s, CFG).notify == "unusual"
+
+
+def test_the_monthly_warning_and_the_unusual_day_email_are_both_sent():
+    s = on_day(152, 5)  # share: 5.3 GiB
+    d = gov.decide(s, CFG)
+    assert d.notify == "warn"
+    s = gov.record(s, d)
+    d = gov.decide(s, CFG)
+    assert d.notify == "unusual" and d.tier == "warn"
+    assert gov.decide(gov.record(s, d), CFG).notify is None
+
+
+def test_a_state_file_from_before_the_daily_limit_keeps_its_month():
+    old = {k: v for k, v in fresh().items() if not k.startswith("day")}
+    old.update(total=30 * GiB)
+    s = gov.apply_tick(old, raw=100, boot_id="b1", now=ts(2026, 11, 10, 20))
+    assert (s["total"], s["day"], s["day_total"]) == (30 * GiB + 100, "2026-11-10", 100)
+    assert gov.decide(s, CFG).tier == "open"
+    # `status` and `apply` before the first tick
+    assert gov.decide(old, CFG).tier == "open"
+    assert json.loads(gov.status_json(old, CFG))["today_limit_gib"] is None
+
+
+def test_reopen_after_a_daily_close_gives_more_for_today_only():
+    s = gov.reopen(on_day(20, 20, closed=True), extra_bytes=5 * GiB)
+    assert gov.decide(s, CFG).tier == "open"
+    assert s["close_at"] == CFG.close_bytes  # the month's limit is not lowered
+    s["day_total"] = 25 * GiB
+    assert gov.decide(s, CFG).tier == "closed"
+    s = gov.apply_tick(s, raw=0, boot_id="b1", now=ts(2026, 11, 11, 9))
+    assert s["day_limit"] is None and gov.decide(s, CFG).tier == "open"
+
+
 # ── Persistence ────────────────────────────────────────────────────────────
 
 
@@ -219,6 +311,47 @@ def test_tc_command_for_each_rate():
         "tc", "qdisc", "replace", "dev", CFG.iface, "root", "tbf",
         "rate", "20mbit", "burst", "256kb", "latency", "400ms",
     ]  # fmt: skip
+
+
+def private(cfg):
+    return [r for r in gov.rule_lines(cfg, "open") if "ctstate" in r or "8443" in r]
+
+
+def test_containers_cannot_open_connections_to_private_addresses():
+    rules = private(CFG)
+    assert len(rules) == len(gov.PRIVATE_NETS)
+    for net in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"):
+        assert (
+            f"-A VOYAGER-GUARD -i br-voyager -o ens4 -d {net} -m conntrack"
+            " ! --ctstate ESTABLISHED,RELATED -j DROP" in rules
+        )
+
+
+def test_the_app_may_reach_the_crawler_api_and_nothing_else_there():
+    rules = private(gov.Config(crawler=("10.142.0.3", 8443)))
+    assert rules[0] == (
+        f"-A VOYAGER-GUARD -s {CFG.app_ip}/32 -d 10.142.0.3/32 -p tcp"
+        " --dport 8443 -j RETURN"
+    )
+    assert sum("RETURN" in r for r in rules) == 1
+
+
+@pytest.mark.parametrize(
+    "lines, expected",
+    [
+        ("CRAWLER_ENABLED=true\nCRAWLER_API_URL=https://10.142.0.3:8443", True),
+        ("CRAWLER_ENABLED=false\nCRAWLER_API_URL=https://10.142.0.3:8443", False),
+        ("CRAWLER_ENABLED=true\n# CRAWLER_API_URL=https://10.142.0.3:8443", False),
+        ("CRAWLER_ENABLED=true\nCRAWLER_API_URL=https://crawler.internal:8443", False),
+        ("CRAWLER_ENABLED=true\nCRAWLER_API_URL=https://8.8.8.8:8443", False),
+        ("CRAWLER_ENABLED=true\nCRAWLER_API_URL=https://10.142.0.3:x", False),
+    ],
+)
+def test_the_crawler_address_comes_from_app_env(tmp_path, lines, expected):
+    app_env = tmp_path / "app.env"
+    app_env.write_text(lines + "\n")
+    cfg = gov.Config.load(tmp_path / "governor.env", app_env)
+    assert cfg.crawler == (("10.142.0.3", 8443) if expected else None)
 
 
 # ── Top talkers ───────────────────────────────────────────────────────────
@@ -295,7 +428,9 @@ class FakeHost:
 
 
 def test_tick_closes_once_and_persists(monkeypatch, tmp_path, capsys):
-    cfg = gov.Config(state_path=tmp_path / "s.json", warn_bytes=100, close_bytes=200)
+    cfg = gov.Config(
+        state_path=tmp_path / "s.json", warn_bytes=100, close_bytes=200, day_divisor=1
+    )
     host = FakeHost(monkeypatch, raw=0)
     gov.cmd_tick(cfg)  # first tick: baseline only
     host.raw = 150
@@ -362,6 +497,10 @@ def test_unchanged_tier_does_not_rebuild_rules(monkeypatch, tmp_path):
     gov.cmd_tick(cfg)
     gov.cmd_tick(cfg)
     assert len(host.restores) == 1  # no rebuild (and no bucket reset) later
+    cfg.crawler = ("10.142.0.3", 8443)  # app.env changed: applied within a minute
+    gov.cmd_tick(cfg)
+    gov.cmd_tick(cfg)
+    assert len(host.restores) == 2
 
 
 def test_missing_jumps_trigger_a_rebuild(monkeypatch, tmp_path):
