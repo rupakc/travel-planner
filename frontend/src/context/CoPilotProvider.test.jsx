@@ -1,48 +1,97 @@
-import { describe, it, expect } from 'vitest'
+// @vitest-environment jsdom
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { act, useEffect } from 'react'
+import { createRoot } from 'react-dom/client'
+import { MemoryRouter } from 'react-router-dom'
 import { readFileSync } from 'node:fs'
 
-// Source-level contract (like ConsentPrompt's overlay-stacking test): the global Trip co-pilot
-// launcher's vertical offset is conditional. When a page's bottom-right "My Plan" pill is on
-// screen (the Results view) the launcher must sit one slot ABOVE it so the two never overlap, on
-// any screen size; on every other page there is no My Plan pill, so it drops to the (left-corner)
-// Feedback pill's level and the two FABs line up across the bottom of the screen.
-const read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8')
+vi.mock('./AuthContext', () => ({ useAuth: () => ({ token: 't', preferences: null }) }))
+vi.mock('../components/workspace/CoPilotDrawer', () => ({ default: () => null }))
+vi.mock('../pages/ChatPage', () => ({ default: () => null }))
+
+import CoPilotProvider from './CoPilotProvider'
+import { SearchDataProvider, useSearchData } from './SearchDataContext'
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true
+const read = (f) => readFileSync(`${process.cwd()}/src/${f}`, 'utf8')
 const classOf = (src, tid) => (new RegExp(`data-tid="${tid}"[\\s\\S]*?className="([^"]*)"`).exec(src) || [, ''])[1]
-const bottom = (c) => Number((/(?:^|\s)bottom-(\d+)/.exec(c) || [, NaN])[1])
-const smBottom = (c) => Number((/(?:^|\s)sm:bottom-(\d+)/.exec(c) || [, NaN])[1])
-const right = (c) => Number((/(?:^|\s)right-(\d+)/.exec(c) || [, NaN])[1])
+const classes = (c) => c.split(/\s+/)
 
-describe('floating launcher stacking (co-pilot vs My Plan / Feedback)', () => {
-  const provider = read('./CoPilotProvider.jsx')
-  const results = read('../pages/ResultsPage.jsx')
-  const feedback = read('../components/FeedbackWidget.jsx')
-  const myPlan = classOf(results, 'page.my-plan')
-  const feedbackPill = classOf(feedback, 'feedback.toggle')
+// The floating buttons (Feedback, My Plan, Trip co-pilot) line up because they share
+// one height, defined once in index.css. On phones the journey's tab bar used to lift
+// them with a separate rule per button: Feedback had none and the co-pilot's always
+// left room for My Plan, so the two sat 60px apart on every page without My Plan.
+describe('floating button heights', () => {
+  const css = read('index.css').replace(/\/\*[\s\S]*?\*\//g, '')
+  const buttons = {
+    'My Plan': classOf(read('pages/ResultsPage.jsx'), 'page.my-plan'),
+    Feedback: classOf(read('components/FeedbackWidget.jsx'), 'feedback.toggle'),
+  }
 
-  // The launcher offset is a ternary ('bottom-36 sm:bottom-24' when My Plan is
-  // present, else 'bottom-20 sm:bottom-6'). Pull both class strings out of it.
-  const offsets = [...provider.matchAll(/'(bottom-\d+ sm:bottom-\d+)'/g)].map((m) => m[1])
-  const withMyPlan = offsets.find((o) => /\bbottom-36\b/.test(o))
-  const withoutMyPlan = offsets.find((o) => /\bbottom-20\b/.test(o))
-
-  it('stacks above the My Plan pill (Results view), aligned to the same right edge', () => {
-    expect(withMyPlan).toBeTruthy()
-    expect(bottom(withMyPlan)).toBeGreaterThan(bottom(myPlan))
-    // Same right edge: both the launcher and the My Plan pill use right-6.
-    expect(right(myPlan)).toBe(6)
-    expect(provider).toMatch(/right-6/)
+  it.each(Object.entries(buttons))('%s sits on the shared level and sets no height of its own', (_, cls) => {
+    expect(classes(cls)).toContain('fab-level')
+    expect(cls).not.toMatch(/(^|[\s:])-?(bottom|inset|inset-y|top)-/)
   })
 
-  it('drops to the Feedback pill level on pages without a My Plan pill', () => {
-    expect(withoutMyPlan).toBeTruthy()
-    expect(bottom(withoutMyPlan)).toBe(bottom(feedbackPill))     // bottom-20 on mobile
-    expect(smBottom(withoutMyPlan)).toBe(smBottom(feedbackPill)) // sm:bottom-6 on desktop
+  it('no stylesheet rule positions a single button', () => {
+    expect(css).not.toMatch(/data-tid/)
   })
 
-  it('makes the offset conditional on whether the Results view (its pill) is on screen', () => {
-    expect(provider).toMatch(/myPlanPresent/)
-    expect(provider).toMatch(/launcherOffset/)
+  it('the raised level is always measured from the shared one', () => {
+    expect(css).toMatch(/\.fab-level \{ bottom: var\(--fab-bottom\); \}/)
+    expect(css).toMatch(/\.fab-level-raised \{ bottom: calc\(var\(--fab-bottom\) \+ var\(--fab-step\)\); \}/)
   })
+
+  it('the tab bar moves the shared level, safe area included', () => {
+    expect(css).toMatch(/body\[data-bottom-tabs\] \{\s*--fab-bottom: calc\(4\.75rem \+ env\(safe-area-inset-bottom, 0px\)\);/)
+  })
+})
+
+describe('co-pilot launcher level', () => {
+  let container, root
+  beforeEach(() => {
+    container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container)
+  })
+  afterEach(() => { act(() => root.unmount()); container.remove() })
+
+  function Results() {
+    const { showResults } = useSearchData()
+    useEffect(() => { showResults() }, [showResults])
+    return null
+  }
+  const launcher = (searchShown, results, path = '/') => {
+    act(() => root.render(
+      <MemoryRouter initialEntries={[path]}>
+        <SearchDataProvider>
+          <CoPilotProvider searchShown={searchShown}>{results && <Results />}</CoPilotProvider>
+        </SearchDataProvider>
+      </MemoryRouter>))
+    return classes(container.querySelector('[data-tid="page.copilot-open"]').className)
+  }
+
+  it.each([
+    ['the search form (no My Plan)', true, false, '/explore'],
+    ['another page while results are kept', false, true, '/alerts'],
+    ['the Trips hub at / while results are kept', false, true, '/'],
+  ])('is level with Feedback on %s', (_, shown, results, path) => {
+    const cls = launcher(shown, results, path)
+    expect(cls).toContain('fab-level')
+    expect(cls).not.toContain('fab-level-raised')
+    // Same height as the Feedback pill, so equal bottoms mean equal centres.
+    expect(cls).toContain('h-10')
+    expect(classOf(read('components/FeedbackWidget.jsx'), 'feedback.toggle')).toMatch(/\bh-10\b/)
+  })
+
+  it('is one step above My Plan on the Results view', () => {
+    const cls = launcher(true, true, '/explore')
+    expect(cls).toContain('fab-level-raised')
+    expect(cls).not.toContain('fab-level')
+    expect(cls).toContain('right-6')
+  })
+})
+
+describe('co-pilot surfaces', () => {
+  const provider = read('context/CoPilotProvider.jsx')
 
   it('hides the launcher while the drawer or the full co-pilot view is open (each owns its own controls)', () => {
     // Chat is no longer a route; the launcher hides when the drawer (isOpen) or the

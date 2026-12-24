@@ -37,7 +37,10 @@ function pageLabelFor(pathname) {
 // z-[100] so it floats above all app chrome (bottom nav and FABs sit at z-50),
 // never as a navigable route. ChatPage is mounted lazily on the first expand and
 // then kept alive (hidden when collapsed) so an in-flight stream is never lost.
-export default function CoPilotProvider({ children }) {
+//
+// `searchShown`: the search tab (form or results) is the page on screen. The app
+// shell passes it because only the shell knows: `/` can also be the Trips hub.
+export default function CoPilotProvider({ children, searchShown = false }) {
   const { t } = useTranslation('sections')
   const { token, preferences } = useAuth()
   const { hasSearchResults } = useSearchData()
@@ -78,13 +81,10 @@ export default function CoPilotProvider({ children }) {
   }, [])
 
   const page = pageLabelFor(location.pathname)
-  // The bottom-right "My Plan" pill is only on screen on the Results view (the
-  // search tab once results have streamed in, classic `/` or journey `/explore`).
-  // When it is there the launcher sits one slot ABOVE it so the two never
-  // overlap; on every other page there is no My Plan pill, so the launcher drops
-  // to the Feedback pill's level and the two FABs line up across the screen.
-  const myPlanPresent = hasSearchResults && (location.pathname === '/' || location.pathname === '/explore')
-  const launcherOffset = myPlanPresent ? 'bottom-36 sm:bottom-24' : 'bottom-20 sm:bottom-6'
+  // The bottom-right "My Plan" pill is only on screen on the Results view. When it
+  // is there the launcher sits one step ABOVE it so the two never overlap; anywhere
+  // else it is on the Feedback pill's level. Both heights come from index.css.
+  const myPlanPresent = searchShown && hasSearchResults
 
   return (
     <CoPilotContext.Provider value={ask}>
@@ -99,12 +99,12 @@ export default function CoPilotProvider({ children }) {
             onClick={() => setIsOpen(true)}
             aria-label={t('page.copilot.title')}
             // Right edge aligns with both the My Plan pill and (opposite corner) the
-            // Feedback pill (right-6). The vertical offset is `launcherOffset`:
-            // above My Plan on the Results view, at the Feedback level everywhere else.
+            // Feedback pill (right-6). The level is above My Plan on
+            // the Results view, the Feedback pill's everywhere else.
             // h-10 matches the Feedback pill's height so the two launchers sit on exactly the
-            // same level (same bottom offset + same height → aligned centres) at every width,
+            // same level (same .fab-level + same height → aligned centres) at every width,
             // including mobile where Feedback is icon-only.
-            className={`fixed ${launcherOffset} right-6 z-30 flex h-10 items-center gap-2 rounded-full bg-teal-700 px-4 text-white shadow-lg transition-colors hover:bg-teal-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-400`}
+            className={`fixed ${myPlanPresent ? 'fab-level-raised' : 'fab-level'} right-6 z-30 flex h-10 items-center gap-2 rounded-full bg-teal-700 px-4 text-white shadow-lg transition-colors hover:bg-teal-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-400`}
           >
             <Sparkles size={16} aria-hidden="true" />
             <span className="text-sm font-semibold">{t('page.copilot.title')}</span>

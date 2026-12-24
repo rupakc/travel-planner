@@ -4889,7 +4889,7 @@ export default function ResultsPage() {
 
       {/* Floating plan button */}
       <button data-tid="page.my-plan" onClick={() => setIsPlanOpen(true)}
-        className="fixed bottom-20 sm:bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-3 bg-teal-700 text-white font-semibold rounded-full shadow-xl hover:shadow-2xl hover:bg-teal-800 transition-all">
+        className="fixed fab-level right-6 z-50 flex items-center gap-2 px-4 py-3 bg-teal-700 text-white font-semibold rounded-full shadow-xl hover:shadow-2xl hover:bg-teal-800 transition-all">
         <Bookmark size={16} />
         <span className="text-sm">{t('drawer.title')}</span>
         {selectedCount > 0 && (

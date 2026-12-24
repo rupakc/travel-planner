@@ -36,6 +36,9 @@ vi.mock('./pages/TripPage', () => marker('trip'))
 vi.mock('./pages/PlayPage', () => marker('play'))
 vi.mock('./pages/YouPage', () => marker('you'))
 vi.mock('./pages/OnboardingPage', () => marker('onboarding'))
+vi.mock('./context/CoPilotProvider', () => ({
+  default: ({ children, searchShown }) => <div data-copilot data-search-shown={String(searchShown)}>{children}</div>,
+}))
 vi.mock('./components/ui/NavBar', () => blank)
 vi.mock('./components/FeedbackWidget', () => blank)
 vi.mock('./components/ui/AttributionFooter', () => blank)
@@ -164,6 +167,15 @@ describe('App with the journey on', () => {
     await visit('/explore')
     expect(shown('search')).toBe(true)
     expect(shown('trips')).toBe(false)
+  })
+
+  // The co-pilot button makes room for My Plan only while the search tab is shown.
+  it.each([
+    ['/explore', true, true], ['/', false, true], ['/', true, false], ['/trips', true, false],
+  ])('%s (has trips: %s) tells the co-pilot the search is shown: %s', async (path, hasTrips, expected) => {
+    trips.value = { hasTrips, loading: false }
+    await visit(path)
+    expect(container.querySelector('[data-copilot]').getAttribute('data-search-shown')).toBe(String(expected))
   })
 
   it('/trips/3/today renders TripPage with the id and tab', async () => {
