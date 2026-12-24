@@ -365,6 +365,23 @@ class TravelSearchRequest(BaseModel):
         None, description="The link or text the trip was imported from"
     )
 
+    # Server-set from the authenticated user's saved Preferences (never
+    # client input): the spending style, a hint and never an amount. Only
+    # "low" or "high", and only when the request has no budget_usd
+    # (services/party.apply_spending_style).
+    spending_style: Literal["low", "high"] | None = Field(
+        None,
+        description="Saved spending style (a hint, not a budget). Set "
+        "server-side by /search and chat from the caller's Preferences when "
+        "no budget_usd is given (a client's value is overwritten there); any "
+        "value other than low or high is dropped.",
+    )
+
+    @field_validator("spending_style", mode="before")
+    @classmethod
+    def _known_spending_style(cls, v):
+        return v if v in ("low", "high") else None
+
     # Server-set from the authenticated user's Taste Graph (never client input).
     # Included in serialisation so cached search results are per-profile.
     taste_context: str | None = Field(

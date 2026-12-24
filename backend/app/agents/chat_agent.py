@@ -10,6 +10,11 @@ from ..core import ai_quota, llm
 from ..core.errors import ApiError
 from ..core.rate_limit import try_consume
 from ..schemas.request import MAX_TRIP_DAYS, TravelSearchRequest
+from ..services.party import (
+    apply_spending_style,
+    spending_style_label,
+    spending_style_of,
+)
 from ..utils.geo import lookup_coords
 from .base_agent import with_language
 from .chat_itinerary_agent import ChatItineraryAgent
@@ -148,8 +153,6 @@ _ITINERARY_QA_RE = re.compile(
     re.IGNORECASE,
 )
 
-_BUDGET_MAP = {"low": 1000, "medium": 3000, "high": 8000}
-
 _JAILBREAK_PATTERNS = re.compile(
     r"|".join(
         [
@@ -180,6 +183,18 @@ _OFF_TOPIC_PATTERNS = re.compile(
         ]
     ),
     re.IGNORECASE,
+)
+
+# A wish to spend less or more, with no amount in it
+_SPEND_WISH = re.compile(
+    r"\b(cheaper|budget|lower\s+(price|cost|budget|fare)|luxury|upgrade|premium|"
+    r"nicer|higher\s+end)\b",
+    re.IGNORECASE,
+)
+_NO_BUDGET_TO_CHANGE = (
+    "This trip has no budget yet, so I have nothing to raise or lower. Tell me "
+    "a total for the whole trip and everyone travelling (for example "
+    '"keep it under $2,500"), and I will re-plan to it.'
 )
 
 _MODIFICATION_PATTERNS = re.compile(
@@ -459,6 +474,18 @@ class ChatAgent:
                 affected = self._diff_affected(base, modified) | set(
                     self._classify_intent(last_msg)
                 )
+                # "Make it cheaper" with no budget to lower changes nothing: a
+                # re-plan would rebuild the same trip and use up a search. Ask
+                # for the one fact that is missing instead of making it up.
+                if (
+                    not affected
+                    and not self._refinement_needs_itinerary
+                    and base.budget_usd is None
+                    and _SPEND_WISH.search(last_msg)
+                ):
+                    for chunk in self._refusal_events(_NO_BUDGET_TO_CHANGE):
+                        yield chunk
+                    return
                 self._update_session_context(modified)
                 async for chunk in self._run_refinement(
                     modified, affected, preferences, selections
@@ -652,6 +679,8 @@ class ChatAgent:
     ):
         """Re-run only the sections a refinement invalidated."""
         request.taste_context = self._taste_context
+        # The re-run sections hear the saved spending style like a first plan
+        apply_spending_style(request, preferences)
         affected = {a for a in affected if a}
         logger.info(f"_run_refinement: affected={sorted(affected)}")
         if not affected and not self._refinement_needs_itinerary:
@@ -1428,7 +1457,9 @@ class ChatAgent:
             "return_date (YYYY-MM-DD), interests (list), budget_usd (number), num_travelers (int).\n"
             "Examples: 'make it cheaper' -> {\"budget_usd\": <current * 0.7>}, "
             '\'extend by 2 days\' -> {"return_date": "..."}\n'
-            "If budget_usd is null, set to 1500 for cheaper requests, 8000 for luxury.\n"
+            "budget_usd is the total in USD for the whole party and the whole trip.\n"
+            "If the current budget_usd is null, leave it out unless the user states "
+            "an amount: never make up a budget from words like cheaper or luxury.\n"
             "IMPORTANT: Return ONLY valid JSON."
         )
         try:
@@ -1652,10 +1683,10 @@ class ChatAgent:
                 pref_lines.append(
                     f"current_residence: {preferences['current_residence']}"
                 )
-            if preferences.get("budget_category"):
-                pref_lines.append(
-                    f"budget_usd: {_BUDGET_MAP.get(preferences['budget_category'], 3000)}"
-                )
+            # The saved spending style is a hint, never an amount: it is not
+            # given to the extractor at all, so it can never come back as a
+            # budget the traveller did not state (it reaches the planning
+            # agents through request.spending_style instead).
             if preferences.get("residence_permits"):
                 pref_lines.append(
                     f"residence_permits: {json.dumps(preferences['residence_permits'])}"
@@ -1706,12 +1737,21 @@ class ChatAgent:
             "Return JSON with fields: origin (string), destination (string), "
             "departure_date (YYYY-MM-DD), return_date (YYYY-MM-DD or null), "
             "interests (list), nationality (string), residence_permits (list), "
-            "existing_visas (list), budget_usd (number or null), num_travelers (int), "
+            "existing_visas (list), budget_usd (number or null: the total in USD for "
+            "the WHOLE party and the WHOLE trip), num_travelers (int), "
             "destinations (list of strings or null), "
             "destination_nights (list of ints/nulls aligned with destinations when "
             "the user gives per-city days, else null).\n"
             f"Use preferences and previously known context to fill missing fields. Today is {date.today().isoformat()}. "
             'Convert relative dates ("next week", "in June") to actual dates.\n'
+            "IMPORTANT for budget_usd: it is one amount for everyone travelling and "
+            "for the whole trip. If the user gives a per-person amount, multiply it "
+            "by num_travelers; if they give a per-day amount, multiply it by the "
+            "number of days (and by num_travelers when it is also per person). Use "
+            "only an amount the user stated in the conversation or one in the "
+            "previously known trip context; otherwise budget_usd is null. Never "
+            "guess one, and never derive one from words like 'cheap', 'mid-range' "
+            "or 'luxury'.\n"
             "IMPORTANT for origin: If the user has not specified an origin/departure city, "
             "use their current_residence from preferences. If current_residence is also empty, "
             "use the capital city of their nationality's country. Never leave origin empty if "
@@ -1782,7 +1822,7 @@ class ChatAgent:
                 else None
             )
 
-            return TravelSearchRequest(
+            request = TravelSearchRequest(
                 origin=params.get("origin") or "",
                 destination=params["destination"],
                 departure_date=dep_date,
@@ -1797,6 +1837,8 @@ class ChatAgent:
                 destination_nights=nights_list,
                 locale=self._locale,
             )
+            apply_spending_style(request, preferences)
+            return request
         except Exception as e:
             logger.warning(f"Travel param extraction failed: {e}")
             return None
@@ -1820,6 +1862,8 @@ class ChatAgent:
           5. planning_done
         No KnowledgePlanningEngine; no section_result events.
         """
+        # The saved spending style travels as a hint, only without a budget
+        apply_spending_style(request, preferences)
         logger.info(
             f"_run_comprehensive_planning: destination={request.destination!r}, "
             f"destinations={request.destinations}, "
@@ -2216,18 +2260,15 @@ class ChatAgent:
 
         has_nationality = bool(preferences.get("nationality"))
         has_residence = bool(preferences.get("current_residence"))
-        has_budget = bool(preferences.get("budget_category"))
+        # A hint, never an amount; "medium" is also the stored default of a
+        # traveller who never chose, so only low / high are mentioned.
+        style_label = spending_style_label(spending_style_of(preferences))
         has_permits = bool(preferences.get("residence_permits"))
         has_visas = bool(preferences.get("existing_visas"))
         has_interests = bool(preferences.get("interests"))
         has_travelers = preferences.get("num_travelers", 1) > 1
 
         filled_fields = []
-        budget_labels = {
-            "low": "Budget (~$1,000)",
-            "medium": "Mid-range (~$3,000)",
-            "high": "Luxury (~$8,000)",
-        }
 
         parts.append("\n\n## Current User Profile\n")
         parts.append(
@@ -2241,12 +2282,13 @@ class ChatAgent:
         if has_residence:
             parts.append(f"- **Current residence**: {preferences['current_residence']}")
             filled_fields.append("current residence")
-        if has_budget:
-            label = budget_labels.get(
-                preferences["budget_category"], preferences["budget_category"]
+        if style_label:
+            parts.append(
+                f"- **Spending style** (a saved hint, NOT a budget): {style_label}. "
+                "No amount of money comes with it: never turn it into a budget "
+                "figure. A budget, when the user gives one, is for the whole "
+                "party and the whole trip."
             )
-            parts.append(f"- **Budget preference**: {label}")
-            filled_fields.append("budget")
         if has_permits:
             parts.append(
                 f"- **Residence permits**: {', '.join(preferences['residence_permits'])}"

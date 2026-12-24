@@ -271,6 +271,8 @@ Five optional trip-setting fields shape every agent (all additive; at their defa
 - `carbon_targets`: per-category kg targets from the Carbon planner sliders, keys any of `flights`, `stays`, `transport`, `activities`, `food`; unknown keys and non-numeric or negative values are dropped, and an empty object becomes `null`.
 - `optimizations`: Trip Optimization suggestions selected for a re-plan, each `{id, title, detail?, category?}` (strings whitespace-collapsed and cut to 80 / 200 / 600 / 40 characters; at most 12 kept, repeats dropped).
 
+`spending_style` (`low` or `high`, else `null`) is set by the server from the caller's saved Preferences on `/api/search`, `/api/search/sync` and chat plans, only when `budget_usd` is absent; a client's value is overwritten there, and any other value is dropped. It is a hint beside the settings below, never a requirement, and a request without it keeps its prompts and cache key.
+
 The server turns them into agent-specific guidance (`backend/app/agents/trip_context.py`) appended to each agent's system prompt: one-way rules for flights, pricing, itinerary, stress test, visa and packing; low-carbon or flexible ranking for flights, hotels, activities, places, walking tours, events, getting around, itinerary, packing and tips; the carbon targets for the agents of each category; and the selected optimizations, which the itinerary must apply and the stress test checks. No agent is asked to state emissions figures: the app computes CO₂e itself.
 
 Two optional fields carry a trip imported with `POST /api/import/extract`:
@@ -526,7 +528,9 @@ Trips are plans with dates and a phase (Dreaming, Planning, Ready, On the road, 
 
 ### GET, PUT /api/preferences
 
-The caller's preferences: `budget_category`, `nationality`, `current_residence`, `residence_permits`, `existing_visas`, `interests`, `num_travelers`, `adults`, `children`, `seniors`, `infants`, `accessibility_needs`, `trip_type` (`round_trip` or `one_way`, default `round_trip`) and `carbon_appetite` (0–1, default 0.5). They pre-fill the Search form, and the Search form writes back to them. A `PUT` without `trip_type` or `carbon_appetite` keeps their stored values.
+The caller's preferences: `budget_category`, `nationality`, `current_residence`, `residence_permits`, `existing_visas`, `interests`, `num_travelers`, `adults`, `children`, `seniors`, `infants`, `accessibility_needs`, `trip_type` (`round_trip` or `one_way`, default `round_trip`) and `carbon_appetite` (0–1, default 0.5). They pre-fill the Search form, and the Search form writes back to them. A `PUT` without `trip_type`, `carbon_appetite` or `budget_category` keeps their stored values (`budget_category` is `medium` on a first save).
+
+`budget_category` (`low`, `medium`, `high`) is the traveller's usual **spending style**: a hint for the kind of stays, food and activities suggested. It is never an amount of money. No client and no prompt turns it into a budget (it used to become 1000, 3000 or 8000 USD in the Search form and in chat), the Search form's budget is never pre-filled from it, and a search never rewrites it. A budget is only what the traveller types for a trip (`budget_usd`: the whole party, the whole trip). When a signed-in search or chat plan carries no `budget_usd` and the saved style is `low` or `high`, the server sets the request's `spending_style` and the hotels, activities, events, getting-around and itinerary agents are told about it as a hint (`services/party.spending_style_hint`), never as a limit; `medium` is also the stored default of someone who never chose, so it is not passed on. The stress test and the budget check never see it. `GET /api/config` reports `features.spending_style: true`, and the clients name the style on the Search form only then.
 
 ### GET, POST /api/recent-searches; DELETE /api/recent-searches/{id}
 
