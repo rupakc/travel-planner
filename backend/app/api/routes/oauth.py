@@ -33,7 +33,7 @@ from ...services.oauth import flow, registry
 from ...services.oauth.base import OAuthError, pkce_challenge, pkce_verifier
 from ...services.oauth.secrets_box import seal
 from .account import _display_name
-from .auth import MAX_PASSWORD_INPUT, reauthenticate
+from .auth import MAX_PASSWORD_INPUT, notify_new_device, reauthenticate
 
 logger = logging.getLogger(__name__)
 
@@ -418,9 +418,16 @@ def _needs_username(pending: dict, provider: str, return_to: str) -> dict:
     }
 
 
-def _signed_in(user: dict, client: str, device_name: str | None, return_to: str):
+def _signed_in(
+    user: dict,
+    client: str,
+    device_name: str | None,
+    return_to: str,
+    background: BackgroundTasks,
+):
     if not user or not user.get("is_active") or user.get("account_status") != "active":
         return None
+    notify_new_device(user, client, device_name, background)
     return {
         "status": "signed_in",
         "session": issue_session(user, client, device_name),
@@ -436,7 +443,7 @@ class ExchangeRequest(BaseModel):
 
 
 @router.post("/auth/oauth/exchange", dependencies=_oauth_limit)
-def exchange(req: ExchangeRequest, request: Request):
+def exchange(req: ExchangeRequest, request: Request, background: BackgroundTasks):
     from ...db.users_db import get_user_by_id
 
     ticket = oauth_db.take_ticket("handoff", req.code, _now())
@@ -483,7 +490,11 @@ def exchange(req: ExchangeRequest, request: Request):
         }
     else:
         body = _signed_in(
-            get_user_by_id(ticket["user_id"] or ""), client, req.device_name, return_to
+            get_user_by_id(ticket["user_id"] or ""),
+            client,
+            req.device_name,
+            return_to,
+            background,
         )
         if body is None:
             raise _code_invalid()
@@ -666,7 +677,7 @@ _REFUSED_STATUS = {"account_inactive": 403}
 
 
 @router.post("/auth/oauth/{p}/id-token", dependencies=_oauth_limit)
-async def id_token(p: str, req: IdTokenRequest):
+async def id_token(p: str, req: IdTokenRequest, background: BackgroundTasks):
     provider = _provider(p)
     if not _native(p, provider):
         raise ApiError(404, "provider_unknown", "Native sign-in is not available.")
@@ -690,10 +701,18 @@ async def id_token(p: str, req: IdTokenRequest):
     if req.display_name and not profile.display_name:
         profile = dataclasses.replace(profile, display_name=req.display_name)
     # SQLite (and BEGIN IMMEDIATE) runs in a worker thread, off the event loop
-    return await asyncio.to_thread(_id_token_result, p, profile, secret, req)
+    return await asyncio.to_thread(
+        _id_token_result, p, profile, secret, req, background
+    )
 
 
-def _id_token_result(p: str, profile, secret: str | None, req: IdTokenRequest):
+def _id_token_result(
+    p: str,
+    profile,
+    secret: str | None,
+    req: IdTokenRequest,
+    background: BackgroundTasks,
+):
     try:
         result = flow.resolve_identity(profile, p, link_user_id=None, secret=secret)
         if isinstance(result, flow.NeedsUsername):
@@ -709,7 +728,7 @@ def _id_token_result(p: str, profile, secret: str | None, req: IdTokenRequest):
             result.code,
             "This sign-in can't be used for an account right now.",
         )
-    body = _signed_in(result.user, req.client, req.device_name, "/")
+    body = _signed_in(result.user, req.client, req.device_name, "/", background)
     if body is None:
         raise ApiError(403, "account_inactive", "This account is not active.")
     return body

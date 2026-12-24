@@ -437,6 +437,40 @@ def test_a_code_never_goes_to_an_address_any_app_can_claim(c, providers, monkeyp
     assert loc.startswith("voyager://auth/callback?code=")
 
 
+def test_a_social_sign_in_on_a_new_phone_is_emailed(c, providers, monkeypatch):
+    from app.services import account_email
+
+    sent = []
+
+    async def fake(kind, to, **kw):
+        sent.append((kind, to))
+        return True
+
+    monkeypatch.setattr(account_email, "send_account_email", fake)
+    monkeypatch.setattr(account_email, "email_delivery_available", lambda: True)
+    email = _email()
+    providers["github"].profile = _profile(email)
+    verifier = "v" * 43
+    args = {"client": "android", "challenge": pkce_challenge(verifier)}
+
+    def exchange(device):
+        code = _q(_round_trip(c, "github", **args))["code"]
+        c.cookies.clear()
+        body = {"code": code, "verifier": verifier, "device_name": device}
+        return c.post("/api/auth/oauth/exchange", json=body).json()
+
+    token = exchange("Pixel")["signup_token"]
+    name = f"m_{uuid.uuid4().hex[:8]}"
+    c.post(
+        "/api/auth/oauth/complete",
+        json={"signup_token": token, "client": "android", "username": name,
+              "device_name": "Pixel"},
+    )  # fmt: skip
+    assert exchange("Pixel")["status"] == "signed_in" and sent == []
+    assert exchange("Galaxy")["status"] == "signed_in"
+    assert sent == [("new_device", email)]
+
+
 # ── State ────────────────────────────────────────────────────────────────────
 
 

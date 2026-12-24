@@ -19,5 +19,10 @@
   "email_changed.body": "Hallo {{username}}, diese Adresse gehört nicht mehr zu deinem Voyager-Konto. Wenn du das nicht warst, nutze innerhalb von {{days}} Tagen den Button unten: Er stellt diese Adresse wieder her, meldet alle Geräte ab und lässt dich ein neues Passwort wählen.",
   "email_changed.button": "Rückgängig machen und Passwort ändern",
   "email_changed.ignore": "Wenn du das selbst geändert hast, musst du nichts tun.",
+  "new_device.subject": "Neue Anmeldung bei deinem Voyager-Konto",
+  "new_device.heading": "Neue Anmeldung auf einem Handy",
+  "new_device.body": "Hallo {{username}}, gerade hat sich jemand in der Voyager-App auf einem Handy bei deinem Konto angemeldet, das du bisher nicht benutzt hast. Wenn du das nicht warst, setze jetzt dein Passwort zurück: Das meldet alle Geräte ab.",
+  "new_device.button": "Passwort zurücksetzen",
+  "new_device.ignore": "Wenn du das warst, musst du nichts tun.",
   "footer": "Gesendet von Voyager. Bitte antworte nicht auf diese Nachricht."
 }
