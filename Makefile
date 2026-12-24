@@ -1,4 +1,4 @@
-.PHONY: install install-hooks format lint security test ci
+.PHONY: install install-hooks format lint security test ci lock
 
 install:          ## Install backend + frontend dependencies
 	pip install -r backend/requirements.txt -r backend/requirements-dev.txt
@@ -17,11 +17,11 @@ lint:             ## Run all linters (mirrors CI lint jobs)
 
 security:         ## Run security scans (mirrors CI security job)
 	bandit -r backend/app/ -ll --skip B105,B106,B608
-	pip-audit -r backend/requirements.txt --timeout 60 \
-	  --ignore-vuln PYSEC-2023-62 \
-	  --ignore-vuln PYSEC-2025-185 \
-	  --ignore-vuln PYSEC-2025-183
+	bash deploy/ci/python-audit.sh
 	cd frontend && npm audit --audit-level=high
+
+lock:             ## Update the Python locks to releases at least a week old
+	bash deploy/ci/lock-python.sh --upgrade
 
 test:             ## Run backend + frontend tests (mirrors CI test jobs)
 	cd backend && DATA_DIR=/tmp/test-data ADMIN_PASSWORD=test-admin-pw \

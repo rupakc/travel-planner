@@ -1,6 +1,7 @@
 # Daily Trivy scan of what production runs: the two images `prod` points at,
 # with the same policy as the deploy build jobs (deploy/ci/trivy-scan.sh:
-# unfixed-ignored CRITICAL fails). A failure is a red run and a GitHub
+# unfixed-ignored CRITICAL fails), and an audit of the locked Python packages
+# (deploy/ci/python-audit.sh: any known vulnerability not accepted there fails). A failure is a red run and a GitHub
 # notification, nothing else: it never promotes, signs or touches `prod`.
 # To ship fixes: merge them, or run Deploy by hand (force rebuild; the weekly
 # scheduled Deploy run does the same).
@@ -28,3 +29,15 @@ jobs:
           bash deploy/ci/trivy-scan.sh \
             ghcr.io/rupakc/travel-planner-app:prod \
             ghcr.io/rupakc/travel-planner-caddy:prod
+
+  python-packages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read # checkout
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with: { python-version: "3.12" }
+      - run: pip install --require-hashes -r backend/requirements-dev.txt
+      - run: bash deploy/ci/python-audit.sh

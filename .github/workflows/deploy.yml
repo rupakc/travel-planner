@@ -35,10 +35,11 @@
 # a backend-only merge doesn't touch the SPA. A missing/unreadable label or id
 # means build (fail safe). The revision label still changes with every build;
 # it is the skip that keeps the digest.
-# Not in the id: what a RUN step resolves at build time, i.e. pip's version
-# ranges in backend/requirements.txt (npm ci follows package-lock.json).
+# Not in the id: what a RUN step fetches at build time, i.e. apt packages. pip
+# and npm install exactly their locks (backend/requirements.txt with hashes,
+# package-lock.json), which are in the id and change only through pull requests.
 # Refresh: the weekly scheduled run (and workflow_dispatch with force)
-# rebuilds both images WITHOUT CACHE, so base and dependency fixes flow, and a
+# rebuilds both images WITHOUT CACHE, so base image fixes flow, and a
 # new digest also ends a hold on the VM. Each image records its last refresh
 # in io.voyager.fresh-at (carried forward by cached builds); any run, a push
 # included, refreshes an image whose prod copy is missing it or is over 8 days

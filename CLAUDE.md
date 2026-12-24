@@ -101,7 +101,8 @@ deploy/ci/              deploy workflow scripts (not shipped to the VM): image-i
 
 backend/
   Dockerfile            build from the repo root (copies backend/ and .agents/)
-  requirements.txt      runtime deps; requirements-dev.txt for tests/lint
+  requirements.txt      locked runtime deps, requirements-dev.txt for tests/lint: generated from the .in
+                        files by deploy/ci/lock-python.sh, never edited by hand
   scripts/build_place_data.py   offline place-data generator
   scripts/llm_eval.py           offline LLM provider/model eval (run + compare)
   scripts/verification_prototypes.py   manual prototypes quoted by docs/Verification-Architecture.md (never CI)
