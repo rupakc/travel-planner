@@ -45,7 +45,7 @@ _ASSUMPTION_TEXT = {
 
 def default_rooms(travellers: int) -> int:
     """The one room rule of the app: one room per two travellers, rounded up."""
-    n = travellers if _is_int(travellers) and travellers >= 1 else 1
+    n = travellers if _is_int(travellers) and 1 <= travellers <= MAX_COUNT else 1
     return max(1, math.ceil(n / 2))
 
 
@@ -56,7 +56,9 @@ def _is_int(v) -> bool:
     return isinstance(v, int) and not isinstance(v, bool)
 
 
-_PLAIN_DECIMAL = re.compile(r"\d+(\.\d+)?")
+_PLAIN_DECIMAL = re.compile(r"[0-9]+(\.[0-9]+)?")
+_ISO_DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+MAX_COUNT = 1000  # travellers or rooms beyond this are not a real party
 
 
 def _number(v) -> float | None:
@@ -94,8 +96,10 @@ def _dicts(v) -> list[dict]:
 
 
 def _day(v) -> date | None:
+    if not isinstance(v, str) or not _ISO_DAY.fullmatch(v):
+        return None
     try:
-        return date.fromisoformat(v) if isinstance(v, str) else None
+        return date.fromisoformat(v)
     except ValueError:
         return None
 
@@ -122,7 +126,7 @@ class _Ledger:
         self.not_included: list[str] = []
 
         n = search.get("num_travelers")
-        if _is_int(n) and n >= 1:
+        if _is_int(n) and 1 <= n <= MAX_COUNT:
             self.n = n
         else:
             self.n = 1
@@ -134,7 +138,7 @@ class _Ledger:
         dests = search.get("destinations")
         self.multi_city = isinstance(dests, list) and len(dests) >= 2
         rooms = req.get("rooms")
-        self.rooms_given = _is_int(rooms) and rooms >= 1
+        self.rooms_given = _is_int(rooms) and 1 <= rooms <= MAX_COUNT
         self.rooms = rooms if self.rooms_given else default_rooms(self.n)
         self.fares_fresh = req.get("fares_fresh") is True
 
@@ -330,9 +334,16 @@ class _Ledger:
         else:
             self.line("sim", label, Q.exact(_cents(price), "USD/trip", "agent"))
 
-    def itinerary(self, itinerary: dict) -> None:
+    def itinerary(self, itinerary: dict) -> bool:
+        """Adds the itinerary's own estimates; False when it has none. The
+        template fallback's fixed slot costs are placeholders, not estimates
+        of this trip, so they are not counted."""
         total, priced, unpriced = 0, 0, 0
-        days = _dicts(itinerary.get("days"))
+        days = (
+            []
+            if itinerary.get("source") == "template"
+            else _dicts(itinerary.get("days"))
+        )
         for day in days:
             day_sum, day_priced = 0, 0
             for slot in _dicts(day.get("slots")):
@@ -355,14 +366,16 @@ class _Ledger:
                         "code": "sum_mismatch",
                         "params": {
                             "what": "itinerary_day",
-                            "day_number": day.get("day_number"),
+                            "day_number": day.get("day_number")
+                            if _is_int(day.get("day_number"))
+                            else None,
                             "stated": _usd(_cents(stated)),
                             "recomputed": _usd(day_sum),
                         },
                     }
                 )
         if not priced:
-            return
+            return False
         stated = _number(itinerary.get("total_estimated_cost_usd"))
         if stated is not None and abs(_cents(stated) - total) > SUM_TOLERANCE_CENTS:
             self.notes.append(
@@ -386,6 +399,7 @@ class _Ledger:
             travellers=self.n,
             unpriced_slots=unpriced,
         )
+        return True
 
 
 def _section_list(section) -> list[dict] | None:
@@ -443,11 +457,16 @@ def _from_results(led: _Ledger, results: dict) -> None:
             led.hotel_list(hotels)
         else:
             led.miss("hotel", "Hotel", "no_results")
-    itinerary = results.get("itinerary")
-    if isinstance(itinerary, dict) and not itinerary.get("error"):
-        led.itinerary(itinerary)
-        led.notes.append({"code": "activities_in_itinerary", "params": {}})
     led.not_included = ["local_transport"]
+    if "itinerary" in results:
+        itinerary = results["itinerary"]
+        usable = isinstance(itinerary, dict) and not itinerary.get("error")
+        if usable and led.itinerary(itinerary):
+            led.notes.append({"code": "activities_in_itinerary", "params": {}})
+        else:
+            # Activities and meals are part of every trip: with no estimate
+            # for them the trip cannot be called "within" the budget.
+            led.miss("itinerary", "Activities and meals", "no_price")
 
 
 def _budget(
@@ -460,6 +479,8 @@ def _budget(
     if req.get("budget_covers") is None:
         led.assume("budget_covers_default")
     limit_cents = _cents(limit) * (led.n if covers == "person" else 1)
+    if limit_cents <= 0:
+        return None
     verdict = Q.compare(total, unknown, limit_cents, Q.sure_low(led.quantities))
     weak = total is None or Q.BASES.index(total.basis) < Q.BASES.index("published")
     return {
@@ -523,19 +544,23 @@ def _search_fields(request) -> dict:
     return {k: get(k) for k in keys}
 
 
-def search_ledger(request, results: dict, itinerary: dict | None) -> dict:
+def search_ledger(
+    request, results: dict, itinerary: dict | None, *, fares_fresh: bool = True
+) -> dict:
     """The ledger of a search: cheapest to dearest fare and hotel, plus the
-    itinerary's own estimates, against the request's budget."""
+    itinerary's own estimates, against the request's budget. ``fares_fresh``
+    is true only when the live fares were read in this very search; a
+    re-check of a plan sends fares of unknown age, which can never prove
+    "over"."""
     # A search always has a flight and a stay: a part that is missing or
     # failed is an unknown part, never a free one.
     res = {k: results.get(k) or {"results": []} for k in ("flights", "hotels")}
-    if isinstance(itinerary, dict):
-        res["itinerary"] = itinerary
+    res["itinerary"] = itinerary
     return compute(
         {
             "search": _search_fields(request),
             "results": res,
-            "fares_fresh": True,
+            "fares_fresh": fares_fresh,
             "budget_covers": "party",
         }
     )
@@ -556,6 +581,9 @@ def budget_check(ledger: dict) -> dict | None:
         "hi": total["hi"] if total else None,
         "basis": total["basis"] if total else None,
         "unknown": len(ledger.get("unknown") or []),
+        # What the observed (fresh live) prices alone come to: the part of
+        # the total that is not an estimate.
+        "sure_lo": ledger.get("sure_lo", 0.0),
         "travellers": ledger["party"]["travellers"],
         "rooms": ledger["party"]["rooms"],
     }
@@ -595,6 +623,7 @@ def ledger_findings(ledger: dict) -> list[dict]:
                 "limit": limit,
                 "over": round(lo - limit, 2),
                 "basis": check["basis"],
+                "sure_lo": check["sure_lo"],
                 "unknown": check["unknown"],
                 "travellers": check["travellers"],
             },
@@ -602,9 +631,11 @@ def ledger_findings(ledger: dict) -> list[dict]:
     ]
 
 
-def prompt_block(ledger: dict) -> str:
+def prompt_block(ledger: dict, *, app_reports: bool = True) -> str:
     """The ledger as text for the reviewing agent, so it never has to do the
-    arithmetic (or guess the units) itself."""
+    arithmetic (or guess the units) itself. ``app_reports`` says whether the
+    app itself will report an overrun; when it will not (the checks are off,
+    or a part has no price), the agent may still flag a likely one."""
     party = ledger["party"]
     n = party["travellers"]
     out = [
@@ -620,7 +651,11 @@ def prompt_block(ledger: dict) -> str:
         how = (
             "a live fare" if ln["basis"] in ("observed", "published") else "AI estimate"
         )
-        out.append(f"- {ln['label']}: {amount} ({how})")
+        unpriced = ln["params"].get("unpriced_slots")
+        extra = (
+            f"; {unpriced} stop(s) have no cost and are not counted" if unpriced else ""
+        )
+        out.append(f"- {ln['label']}: {amount} ({how}{extra})")
     for u in ledger["unknown"]:
         out.append(f"- {u['label']}: no price known ({u['reason']})")
     total, budget = ledger["total"], ledger["budget"]
@@ -629,17 +664,31 @@ def prompt_block(ledger: dict) -> str:
             f"Total of the known parts: ${total['lo']:,.0f}"
             + ("" if total["lo"] == total["hi"] else f" to ${total['hi']:,.0f}")
         )
-    out.append("Not counted: local transport.")
-    if budget:
-        words = {
-            "over": "over the budget",
-            "may_be_over": "over the budget even with the cheapest options, by estimates",
-            "cannot_tell": "cannot be told, because a part has no price",
-            "within": "within the budget, by estimates",
-            "depends": "within the budget with the cheaper options only",
-        }
+    out.append(
+        "Not counted: " + ", ".join(ledger["not_included"]).replace("_", " ") + "."
+    )
+    if not budget:
+        return "\n".join(out)
+    words = {
+        "over": "over the budget",
+        "may_be_over": "over the budget even with the cheapest options, by estimates",
+        "cannot_tell": "cannot be told, because a part has no price",
+        "within": "within the budget, by estimates",
+        "depends": "within the budget with the cheaper options only",
+    }
+    out.append(
+        f"Stated budget: ${budget['limit']:,.0f} for the whole party. "
+        f"Result: {words[budget['verdict']]}."
+    )
+    if app_reports and budget["verdict"] != "cannot_tell":
         out.append(
-            f"Stated budget: ${budget['limit']:,.0f} for the whole party. "
-            f"Result: {words[budget['verdict']]}."
+            "The app reports this result itself: do NOT add a finding that the "
+            "trip is over budget."
+        )
+    else:
+        out.append(
+            "The app cannot settle this itself: if the figures above make an "
+            "overrun likely, you may report it as a budget finding, quoting "
+            "these figures and saying what is unknown."
         )
     return "\n".join(out)

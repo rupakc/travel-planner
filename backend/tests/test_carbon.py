@@ -755,8 +755,10 @@ def test_route_answers_whether_a_replan_met_its_targets(client, monkeypatch):
     r = client.post("/api/carbon/trip", json=body)
     assert r.status_code == 200
     check = r.json()["target_check"]
-    assert check["total"]["state"] == "missed" and check["reachable"] is False
+    # an empty plan has no flight and no stay: its total is not the trip's
+    assert check["total"]["state"] == "cannot_tell" and check["total"]["met"] is False
     assert [c["key"] for c in check["categories"]] == ["food"]
+    assert check["categories"][0]["state"] == "missed" and check["reachable"] is False
     # nothing asked, nothing added
     plain = client.post(
         "/api/carbon/trip", json={"search": TRIP, "selections": {}}

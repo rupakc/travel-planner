@@ -235,7 +235,7 @@
     "hours": "{{n}} 小时",
     "perNight": "{{amount}}/晚",
     "total": "共 {{amount}}",
-    "totalFlights": "航班总价 {{amount}} / 人",
+    "totalFlights": "航班总价 {{amount}}",
     "dayN": "第 {{n}} 天",
     "alsoFromLink": "你的链接中还有：{{names}}",
     "estCost": "行程预计费用：{{amount}} / 人",

@@ -23,6 +23,8 @@ LEFT_OUT_CODES = (
     "intercity_unknown",
     "activities_unmodelled",
 )
+# With any of these the total is missing a whole part of the trip.
+INCOMPLETE_CODES = ("flights_none", "stays_none", "flight_unknown_airport")
 TARGET_KEYS = ("flights", "stays", "transport", "activities", "food")
 _METHOD_ORDER = ("estimate", "factor", "measured_tim")  # weakest first
 # Which levers together make a category's floor. Food and activities have
@@ -164,9 +166,13 @@ def target_check(answer: dict, req: dict) -> dict | None:
     hint = answer.get("targets_hint") or {}
     actual = answer["total_kg"]
 
+    codes = {a.get("code") for a in answer.get("assumptions") or []}
+    # A total that leaves out the flights or the stay is not the trip's
+    # footprint: it can neither meet a target nor be "not higher".
+    whole = bool(lines) and not (codes & set(INCOMPLETE_CODES))
     total = None
     if target is not None:
-        total = _state(actual, target, TOTAL_TOLERANCE_KG, bool(lines))
+        total = _state(actual, target, TOTAL_TOLERANCE_KG, whole)
 
     by_key = {c["key"]: c for c in hint.get("categories") or []}
     categories, missed = [], []
@@ -193,8 +199,6 @@ def target_check(answer: dict, req: dict) -> dict | None:
         if total is not None or ln.get("category") in judged
     ]
     methods = [m for m in methods if m in _METHOD_ORDER]
-    codes = {a.get("code") for a in answer.get("assumptions") or []}
-
     reachable, levers = True, []
     if total is not None and total["state"] == "missed":
         levers = smallest_levers(hint, total["over_kg"])
@@ -212,7 +216,7 @@ def target_check(answer: dict, req: dict) -> dict | None:
         "total": total,
         "categories": categories,
         "not_higher": None
-        if previous is None
+        if previous is None or not whole
         else actual <= previous + CATEGORY_TOLERANCE_KG,
         "weakest_method": min(methods, key=_METHOD_ORDER.index) if methods else None,
         "flight_methods": sorted(

@@ -4,7 +4,7 @@
 // Everything in a plan comes from AI agents or user input, so every value is
 // HTML-escaped and only http(s) links are kept.
 
-import { planCostDetail } from './planHelpers'
+import { planCostDetail, unknownNames } from './planHelpers'
 import { computePlanTrust } from './planTrust'
 import { planItineraryDays } from './planExport'
 import { timeRange } from './schedule'
@@ -105,12 +105,12 @@ function breakdownTable(selections, searchData) {
   // estimate, what has no price (never shown as $0) and what is left out.
   const notes = []
   if (parts.length) notes.push(tr('cost.party', { count: party.travellers }))
-  if (d.byEstimates) notes.push(tr('cost.byEstimates'))
-  if (unknown.length) {
-    const names = unknown.map((u) => (u.kind === 'flight' ? tr('cost.cat.flights') : u.label)).filter(Boolean)
-    notes.push(tr('cost.unknown', { count: unknown.length, names: names.join(', ') }))
-  }
+  if (d.byEstimates) notes.push(tr(d.allEstimates ? 'cost.byEstimates' : 'cost.someEstimates'))
+  if (unknown.length) notes.push(tr('cost.unknown', { count: unknown.length, names: unknownNames(unknown, tr).join(', ') }))
   if (d.assumptions.includes('rooms_default')) notes.push(tr('cost.assume.rooms', { count: party.rooms }))
+  if (d.assumptions.includes('children_full_price')) notes.push(tr('cost.assume.children'))
+  if (d.assumptions.includes('live_fare_all_adults')) notes.push(tr('cost.assume.liveAdults'))
+  if (d.assumptions.includes('travellers_default')) notes.push(tr('cost.assume.travellers'))
   if (searchData?.budget_usd > 0) notes.push(tr('cost.budget', { amount: usd(searchData.budget_usd) }))
   notes.push(tr('cost.notIncluded'))
   return `${table}${notes.map((n) => `<p class="muted">${esc(n)}</p>`).join('')}`

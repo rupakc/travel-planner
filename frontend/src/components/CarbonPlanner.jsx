@@ -47,9 +47,9 @@ export default function CarbonPlanner({ data, baseAppetite, onReplan, onPendingC
   // button (not just this one) re-plans with these targets.
   useEffect(() => {
     if (onPendingChange && cats.length) {
-      onPendingChange(replanPatch(cats, pos, { suggested: data?.suggested_appetite, base: baseAppetite }))
+      onPendingChange(replanPatch(cats, pos, { base: baseAppetite }))
     }
-  }, [onPendingChange, cats, pos, data, baseAppetite])
+  }, [onPendingChange, cats, pos, baseAppetite])
 
   if (!cats.length) return null
 
@@ -60,7 +60,9 @@ export default function CarbonPlanner({ data, baseAppetite, onReplan, onPendingC
   const reduction = reductionOf(current, target)
   const changed = reduction >= MIN_REDUCTION
   const saved = Math.max(0, current - target)
-  const patch = replanPatch(cats, pos, { suggested: data?.suggested_appetite, base: baseAppetite })
+  // The dial follows the sliders. The answer's `suggested_appetite` belongs to
+  // the target the request carried (the previous re-plan's), not to these.
+  const patch = replanPatch(cats, pos, { base: baseAppetite })
   const catName = (key) => t(`carbon.cat.${key}`)
   const cmp = data?.comparisons || {}
   const totalKg = Number(data?.total_kg) || current

@@ -334,3 +334,17 @@ def test_clean_targets():
         {"food": 5, "x": 1, "stays": True, "flights": float("nan"), "transport": "3"}
     ) == {"food": 5.0}
     assert carbon_targets.clean_targets(None) == {}
+
+
+def test_a_total_missing_the_flights_or_the_stay_is_never_met():
+    """From the independent review: 'met' on a footprint that leaves out a
+    whole part of the trip would present an incomplete sum as a met target."""
+    answer = run()
+    for code in carbon_targets.INCOMPLETE_CODES:
+        partial = dict(answer, assumptions=[*answer["assumptions"], {"code": code}])
+        check = target_check(partial, {"target_kg": 99999, "previous_total_kg": 99999})
+        assert (
+            check["total"]["state"] == "cannot_tell" and check["total"]["met"] is False
+        )
+        assert check["not_higher"] is None and check["left_out"] == [code]
+        assert check["levers"] == []

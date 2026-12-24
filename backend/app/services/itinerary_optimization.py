@@ -197,6 +197,10 @@ def normalize_verdict(verdict):
     :func:`merge_engine`."""
     if not isinstance(verdict, dict) or verdict.get("error"):
         return verdict
+    if not isinstance(verdict.get("findings"), list):
+        # Without a findings list there is nothing to derive a score from;
+        # "no list" must not read as "a flawless plan".
+        return {"error": "Invalid stress-test result"}
     out = {k: v for k, v in verdict.items() if k != "budget_check"}
     findings = normalize_findings(verdict.get("findings"))
     for f in findings:

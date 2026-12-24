@@ -2323,7 +2323,16 @@ The owner asked for the faults of section 4.4 to be fixed at once and delegated 
 - Also fixed, beyond the packages: every agent prompt states the budget the same way
   (`services/party.budget_line`); Travel Ease and Compare divide by the travellers; the live-fare price
   filter is per person.
-- Still open from section 4.4: a multi-city plan's single hotel has no price in the ledger (`multi_city`);
+- After an independent review of the first build: an itinerary with no priced stop (or the template
+  fallback, whose slot costs are placeholders) is an unknown part, so a trip is never "within" on flights and
+  a hotel alone; a re-check treats its fares as of unknown age (`fares_fresh` false), so only a fresh search
+  can say `over`; the carbon total is `cannot_tell`, and `not_higher` null, when the flights or the stay are
+  left out; a verdict without a findings list is an error, not a score of 100; `budget_check` carries
+  `sure_lo`; the agent's prompt says whether the app reports an overrun itself or whether the agent may (the
+  checks are off, or a part has no price); the apps stopped passing the carbon answer's `suggested_appetite`
+  to a re-plan, because it now describes the previous target.
+- Still open from section 4.4: the trip price watch keeps its own arithmetic (AI fares are not multiplied
+  by the travellers there) and can differ from My Plan's total; a multi-city plan's single hotel has no price in the ledger (`multi_city`);
   the Preferences budget is still treated as typed; the pricing chart, "rough cost range" and "fits your
   budget" wording (open decision 12).
 

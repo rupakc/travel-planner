@@ -92,11 +92,30 @@ export function planCostDetail(selections, searchData = null) {
     perPerson: n > 1 && total > 0 ? total / n : null,
     unknown: ledger.unknown,
     byEstimates: !!ledger.total && ledger.total.basis === 'agent',
+    // every counted price is AI-written (false: a live fare is among them)
+    allEstimates: ledger.lines.length > 0 && ledger.lines.every((l) => l.basis === 'agent'),
     party: ledger.party,
     assumptions: ledger.assumptions.map((a) => a.code),
     budget: ledger.budget,
     ledger,
   }
+}
+
+const UNKNOWN_CAT = { flight: 'flights', hotel: 'hotel', activity: 'activities', sim: 'sim' }
+const FALLBACK_LABELS = new Set(['Hotel', 'Activity', 'SIM', 'Flight'])
+
+/**
+ * Names for the items that have no price, in the reader's language: the
+ * item's own name, else its category ("Flights"); each name once.
+ * `t` is the plan namespace's.
+ */
+export function unknownNames(unknown, t) {
+  const names = (unknown || []).map((u) => (
+    u.kind === 'flight' || !u.label || FALLBACK_LABELS.has(u.label)
+      ? t(`cost.cat.${UNKNOWN_CAT[u.kind]}`, { defaultValue: u.label || '' })
+      : u.label
+  ))
+  return [...new Set(names.filter(Boolean))]
 }
 
 // Per-category split of the plan's cost, biggest first. Only categories with
@@ -135,7 +154,8 @@ export function planBudgetStatus(selections, searchData = null) {
 export function budgetTone(status, dark = false) {
   if (status === 'under') return dark ? 'bg-green-500/20 text-green-200' : 'bg-green-100 text-green-700'
   if (status === 'over') return dark ? 'bg-red-500/20 text-red-200' : 'bg-red-100 text-red-700'
-  return dark ? 'bg-white/15 text-white' : 'bg-gray-100 text-gray-700'
+  // "Cannot tell" is a plain sentence, never a coloured pill
+  return dark ? 'text-white' : 'text-gray-700'
 }
 
 // A bare total against a budget, when there is no plan to read (kept for

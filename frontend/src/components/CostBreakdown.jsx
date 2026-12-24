@@ -1,7 +1,7 @@
 import { Info } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { fmtNumber } from '../i18n/format'
-import { planCostDetail } from '../utils/planHelpers'
+import { planCostDetail, unknownNames } from '../utils/planHelpers'
 
 // Literal class names so Tailwind keeps them; hues match the plan drawer cards
 const COLORS = {
@@ -34,11 +34,11 @@ export default function CostBreakdown({ selections, searchData }) {
       if (live === 0) return party.travellers > 1 ? t('cost.how.perPerson', { n: party.travellers }) : null
       return t('cost.how.flightMixed')
     }
-    if (p.key === 'hotel' && party.nights) return t('cost.how.hotel', { nights: party.nights, rooms: party.rooms })
+    if (p.key === 'hotel' && party.nights && p.lines.every((l) => l.params?.nightly !== undefined)) return t('cost.how.hotel', { nights: party.nights, rooms: party.rooms })
     if (p.key === 'activities' && party.travellers > 1) return t('cost.how.perPerson', { n: party.travellers })
     return null
   }
-  const names = unknown.map((u) => (u.kind === 'flight' ? t('cost.cat.flights') : u.label)).filter(Boolean)
+  const names = unknownNames(unknown, t)
 
   return (
     <section className="border border-gray-200 rounded-xl p-3" aria-labelledby="cost-breakdown-heading">
@@ -69,14 +69,14 @@ export default function CostBreakdown({ selections, searchData }) {
         </>
       )}
 
-      <div className="mt-2 space-y-1 text-[11px] text-gray-600" data-testid="cost-notes">
+      <div className="mt-2 space-y-1 text-[11px] text-gray-600" data-testid="cost-notes" role="status">
         {parts.length > 0 && (
           <p>
             {t('cost.party', { count: party.travellers })}
             {detail.perPerson !== null && <> · {t('cost.perPerson', { amount: usd(detail.perPerson) })}</>}
           </p>
         )}
-        {detail.byEstimates && <p>{t('cost.byEstimates')}</p>}
+        {detail.byEstimates && <p>{t(detail.allEstimates ? 'cost.byEstimates' : 'cost.someEstimates')}</p>}
         {unknown.length > 0 && (
           <p className="text-gray-800" data-testid="cost-unknown">
             {t('cost.unknown', { count: unknown.length, names: names.join(', ') })}

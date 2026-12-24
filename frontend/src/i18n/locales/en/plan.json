@@ -113,7 +113,8 @@
       "perPerson": "price per person × {{n}}",
       "flightMixed": "live fares as read; other fares per person × travellers",
       "hotel": "nightly rate × nights ({{nights}}) × rooms ({{rooms}})"
-    }
+    },
+    "someEstimates": "Some of these prices were written by AI and are not live prices."
   },
   "budget": {
     "title": "Budget Planner",
@@ -194,7 +195,8 @@
       "cheaperStay": "Cheaper stay to fit your budget"
     },
     "partyTotal_one": "Total for {{count}} traveller. Prices written by AI are estimates.",
-    "partyTotal_other": "Total for all {{count}} travellers. Prices written by AI are estimates."
+    "partyTotal_other": "Total for all {{count}} travellers. Prices written by AI are estimates.",
+    "rowsNote": "Prices in the list are as listed: per person for flights and activities written by AI, already for everyone for live fares."
   },
   "print": {
     "defaultName": "Trip plan",

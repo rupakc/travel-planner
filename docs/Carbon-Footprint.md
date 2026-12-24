@@ -185,7 +185,7 @@ Every answer also carries `targets_hint`, the ranges the Carbon planner's per-ca
 
 **Did the re-plan meet its target?** Post any of `target_kg`, `targets` (`{flights, stays, transport, activities, food}` in kg, the search request's `carbon_targets`; unknown keys are ignored) or `previous_total_kg`, and the answer carries `target_check` (`services/carbon_targets.py`; off with `TRIP_LEDGERS_ENABLED=false`):
 
-- `total`: `{target_kg, actual_kg, over_kg, state, met}` with `state` `met`, `missed` or `cannot_tell` (nothing could be measured); `null` without `target_kg`. The total is met within 0.5 kg, because the apps send it as a whole number.
+- `total`: `{target_kg, actual_kg, over_kg, state, met}` with `state` `met`, `missed` or `cannot_tell` (nothing could be measured, or the flights or the stay are left out of the total); `null` without `target_kg`. The total is met within 0.5 kg, because the apps send it as a whole number.
 - `categories`: the same for each category that has a target, met within 0.05 kg; `cannot_tell` when that category has no line.
 - `levers`: the **smallest set of changes** whose measured savings reach a missed target, chosen by trying every combination of the levers in `targets_hint` (fewest changes first, then the smallest cut beyond what is needed). `[]` when nothing is missed. `reachable: false` and `levers: null` when no combination is enough; `floor_kg` is the lowest figure the levers can reach.
 - `not_higher`: whether the footprint is no higher than `previous_total_kg`; `weakest_method`; `flight_methods` (two entries mean the flight total mixes two methods); `left_out`: assumption codes for parts that are not counted.

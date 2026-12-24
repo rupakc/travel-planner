@@ -1,6 +1,7 @@
 import json
 from datetime import date
 
+from ..core.config import settings
 from ..schemas.request import TravelSearchRequest
 from ..services import trip_cost
 from ..services.itinerary_optimization import (
@@ -132,7 +133,8 @@ class StressTestAgent(BaseAgent):
             trip_cost.prompt_block(
                 trip_cost.search_ledger(
                     request, {"flights": flights, "hotels": hotels}, itinerary
-                )
+                ),
+                app_reports=settings.trip_ledgers_enabled,
             )
         )
 

@@ -352,6 +352,7 @@ class TestStressTestRoute:
             "hi": low,
             "basis": "agent",
             "unknown": 0,
+            "sure_lo": 0.0,
             "travellers": 2,
             "rooms": 1,
         }
@@ -362,6 +363,41 @@ class TestStressTestRoute:
         assert out["budget_check"]["verdict"] == "cannot_tell"
         assert out["budget_check"]["unknown"] == 1
         assert out["findings"] == [] and out["score"] == 100
+
+    def test_recheck_never_says_a_sure_over_and_bad_verdicts_are_errors(self, client):
+        live = {
+            "results": [
+                {"price_usd": 9000.0, "live_fare": True, "outbound": {"airline": "X"}}
+            ]
+        }
+        hotels = {"results": [{"name": "H", "price_per_night_usd": 200.0}]}
+        out = self._post(
+            client, {"findings": []}, budget_usd=2000, flights=live, hotels=hotels
+        )
+        assert out["budget_check"]["verdict"] == "may_be_over"
+        assert out["findings"][0]["certainty"] == "may_clash"
+        # no findings list: an error, not a flawless 100
+        out = self._post(
+            client, {"score": 100, "overall": "green"}, budget_usd=2000, flights=live
+        )
+        assert out == {"error": "Invalid stress-test result"}
+
+    def test_prompt_lets_the_agent_judge_when_the_checks_are_off(self, monkeypatch):
+        from app.core.config import settings
+
+        flights = {"results": [{"price_usd": 900.0, "outbound": {"airline": "X"}}]}
+        hotels = {"results": [{"name": "H", "price_per_night_usd": 200.0}]}
+        on = StressTestAgent.build_prompt(
+            _request(), _itinerary(), flights, None, None, hotels
+        )
+        monkeypatch.setattr(settings, "trip_ledgers_enabled", False)
+        off = StressTestAgent.build_prompt(
+            _request(), _itinerary(), flights, None, None, hotels
+        )
+        assert "you may report it as a budget finding" in off
+        assert (
+            "you may report it as a budget finding" not in on or "cannot be told" in on
+        )
 
     def test_route_without_budget_or_with_the_switch_off(self, client, monkeypatch):
         out = self._post(client, {"findings": []})

@@ -106,7 +106,8 @@
       "perPerson": "每人价格 × {{n}}",
       "flightMixed": "实时票价按原价；其他票价为每人价格 × 人数",
       "hotel": "每晚价格 × 晚数（{{nights}}）× 房间数（{{rooms}}）"
-    }
+    },
+    "someEstimates": "其中部分价格由 AI 写出，并非实时价格。"
   },
   "budget": {
     "title": "预算规划",
@@ -182,7 +183,8 @@
       "cheapestPlan": "最便宜的套餐",
       "cheaperStay": "更便宜的住宿，符合你的预算"
     },
-    "partyTotal_other": "全部 {{count}} 位旅客的总价。AI 写出的价格为估算。"
+    "partyTotal_other": "全部 {{count}} 位旅客的总价。AI 写出的价格为估算。",
+    "rowsNote": "列表中的价格按原样显示：AI 写出的航班和活动为每人价格，实时票价已含所有人。"
   },
   "print": {
     "defaultName": "旅行计划",

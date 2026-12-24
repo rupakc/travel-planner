@@ -1,5 +1,5 @@
 {
- "about": "Hand-worked cases for the money ledger. Shared by backend/app/services/trip_cost.py, frontend/src/utils/tripCost.js and Android TripCost.kt ('plan' cases). Amounts in dollars. 'expect' lists only what a case is about.",
+ "about": "Hand-worked cases for the money ledger. Shared by backend/app/services/trip_cost.py, frontend/src/utils/tripCost.js and Android TripCost.kt ('plan' cases). Amounts in dollars. 'expect' lists only what a case is about. A case with 'skip' is not run on the platforms it names.",
  "cases": [
   {
    "name": "worked_example",
@@ -527,10 +527,6 @@
       {
        "name": "B",
        "price_usd": 10
-      },
-      {
-       "name": "C",
-       "price_usd": "$45"
       }
      ]
     },
@@ -546,13 +542,51 @@
      {
       "kind": "flight",
       "reason": "no_price"
-     },
+     }
+    ],
+    "verdict": "cannot_tell"
+   }
+  },
+  {
+   "name": "currency_text_is_not_a_price",
+   "mode": "plan",
+   "skip": [
+    "android"
+   ],
+   "why": "Text with a currency sign is not a number. (Android's decoder reads \"$45\" as 45 before the ledger sees it, so this case is for the server and the web.)",
+   "req": {
+    "search": {
+     "departure_date": "2027-04-01",
+     "return_date": "2027-04-07",
+     "num_travelers": 2,
+     "budget_usd": 3000
+    },
+    "selections": {
+     "activities": [
+      {
+       "name": "C",
+       "price_usd": "$45"
+      },
+      {
+       "name": "B",
+       "price_usd": 10
+      }
+     ]
+    },
+    "budget_covers": "party"
+   },
+   "expect": {
+    "total": {
+     "lo": 20,
+     "hi": 20,
+     "basis": "agent"
+    },
+    "unknown": [
      {
       "kind": "activity",
       "reason": "no_price"
      }
-    ],
-    "verdict": "cannot_tell"
+    ]
    }
   },
   {

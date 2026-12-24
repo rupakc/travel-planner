@@ -1258,7 +1258,7 @@ class ChatAgent:
                         f", {ctx['departure_date']} to {ctx.get('return_date', 'TBD')}"
                     )
                 if ctx.get("budget_usd"):
-                    trip_line += f", budget ${ctx['budget_usd']:,}"
+                    trip_line += f", budget ${ctx['budget_usd']:,} for the whole party"
                 if ctx.get("num_travelers", 1) > 1:
                     trip_line += f", {ctx['num_travelers']} travelers"
 
@@ -1596,7 +1596,11 @@ class ChatAgent:
             f"({'round-trip' if request.return_date else 'one-way'}, "
             f"{request.departure_date}"
             + (f" to {request.return_date}" if request.return_date else "")
-            + (f", budget ${int(request.budget_usd):,}" if request.budget_usd else "")
+            + (
+                f", budget ${int(request.budget_usd):,} for the whole party"
+                if request.budget_usd
+                else ""
+            )
             + ").\n\n"
             f"Sections returned: {sections_desc}.\n\n"
             "Generate 4-6 short follow-up suggestion chips the user might want to ask next. "

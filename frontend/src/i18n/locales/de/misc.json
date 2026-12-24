@@ -253,7 +253,7 @@
     "hours": "{{n}} Std.",
     "perNight": "{{amount}}/Nacht",
     "total": "{{amount}} gesamt",
-    "totalFlights": "{{amount}} Flüge gesamt / Person",
+    "totalFlights": "{{amount}} Flüge gesamt",
     "dayN": "Tag {{n}}",
     "alsoFromLink": "Auch aus deinem Link: {{names}}",
     "estCost": "Geschätzte Kosten des Reiseverlaufs: {{amount}} / Person",

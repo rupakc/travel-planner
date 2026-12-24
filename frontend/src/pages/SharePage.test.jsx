@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import SharePage from './SharePage'
+import SharePage, { sharedPlanTotal } from './SharePage'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
@@ -194,5 +194,16 @@ describe('SharePage kinds', () => {
   it('shows the unavailable state on a failed fetch', async () => {
     await show({}, false)
     expect(container.querySelector('[data-tid="share.plan-own-error"]')).toBeTruthy()
+  })
+})
+
+describe('sharedPlanTotal (independent review)', () => {
+  const sel = { flight: { price_usd: 1640, live_fare: true }, hotel: { name: 'H', price_per_night_usd: 140 } }
+  it('gives the party total when every item can be priced', () => {
+    expect(sharedPlanTotal(sel, { departure_date: '2027-04-01', return_date: '2027-04-07', num_travelers: 2 })).toBe(2480)
+  })
+  it('shows no total when the dates are hidden, instead of one silently short of the hotel', () => {
+    expect(sharedPlanTotal(sel, { num_travelers: 2 })).toBe(0)
+    expect(sharedPlanTotal(sel, { departure_date: '2027-04', return_date: '2027-04', num_travelers: 2 })).toBe(0)
   })
 })

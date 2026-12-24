@@ -219,6 +219,8 @@ def _estimate(request, flight, hotel, daily_cost) -> dict:
         flight_usd = flight["price_usd"]
         if flight.get("price_covers") == "party":
             flight_usd = _round(flight_usd / n, 2)
+        # For comparing columns: the same unit whatever the fare's source
+        flight["per_person_usd"] = flight_usd
     nightly = hotel["typical_nightly_usd"] if hotel else None
     # A nightly price is per room; split the party's rooms across travellers.
     stay_usd = (

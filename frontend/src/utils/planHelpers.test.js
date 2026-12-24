@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest'
-import { budgetTone, computePlanCost, computePlanCostBreakdown, countSelections, planBudgetStatus, planCostDetail, sameFlight, EMPTY_SELECTIONS } from './planHelpers'
+import { budgetTone, computePlanCost, computePlanCostBreakdown, countSelections, planBudgetStatus, planCostDetail, sameFlight, unknownNames, EMPTY_SELECTIONS } from './planHelpers'
 
 const legFlight = (legIndex, price, airline = 'TestAir', flightNumber = 'TA1') => ({
   leg_index: legIndex,
@@ -184,5 +184,27 @@ describe('walking tours selections', () => {
 
   it('EMPTY_SELECTIONS has walking_tours: []', () => {
     expect(EMPTY_SELECTIONS.walking_tours).toEqual([])
+  })
+})
+
+describe('from the independent review', () => {
+  const trip = { departure_date: '2027-04-01', return_date: '2027-04-07', num_travelers: 2, budget_usd: 3000 }
+  const t = (key, opts) => ({ 'cost.cat.flights': 'Flights', 'cost.cat.hotel': 'Hotel', 'cost.cat.activities': 'Activities', 'cost.cat.sim': 'SIM / eSIM' })[key] ?? opts?.defaultValue
+
+  it('"all estimates" only when no live fare is among the prices', () => {
+    expect(planCostDetail({ flight: { price_usd: 800 }, hotel: { price_per_night_usd: 100 } }, trip)).toMatchObject({ byEstimates: true, allEstimates: true })
+    expect(planCostDetail({ flight: { price_usd: 1640, live_fare: true }, hotel: { price_per_night_usd: 100 } }, trip)).toMatchObject({ byEstimates: true, allEstimates: false })
+    expect(planCostDetail({ flight: { price_usd: 1640, live_fare: true } }, trip)).toMatchObject({ byEstimates: false, allEstimates: false })
+  })
+
+  it('names unpriced items once, in the reader\'s words, never the English fallback', () => {
+    const d = planCostDetail({ flights: [{ price_usd: null }, { price_usd: 'x' }], hotel: {}, activities: [{ name: 'Tea ceremony' }] }, trip)
+    expect(unknownNames(d.unknown, t)).toEqual(['Flights', 'Hotel', 'Tea ceremony'])
+    expect(unknownNames(null, t)).toEqual([])
+  })
+
+  it('"cannot tell" has no pill colours', () => {
+    expect(budgetTone('unknown')).not.toMatch(/bg-/)
+    expect(budgetTone('unknown', true)).not.toMatch(/bg-/)
   })
 })

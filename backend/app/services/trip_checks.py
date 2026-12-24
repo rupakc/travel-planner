@@ -14,16 +14,17 @@ from ..core.config import settings
 from . import trip_cost
 
 
-def ledger_for(request, results: dict, itinerary: dict | None) -> dict:
-    return trip_cost.search_ledger(request, results, itinerary)
-
-
-def run(request, results: dict, itinerary: dict | None) -> dict | None:
+def run(
+    request, results: dict, itinerary: dict | None, *, fares_fresh: bool = True
+) -> dict | None:
     """``{"findings", "budget_check"}`` for one plan version, or None when
-    the checks are off or the trip has no budget."""
+    the checks are off or the trip has no budget. ``fares_fresh`` is true in
+    a search (the fares were just read) and false for a re-check of a plan."""
     if not settings.trip_ledgers_enabled:
         return None
-    ledger = ledger_for(request, results, itinerary)
+    ledger = trip_cost.search_ledger(
+        request, results, itinerary, fares_fresh=fares_fresh
+    )
     check = trip_cost.budget_check(ledger)
     if check is None:
         return None

@@ -104,6 +104,19 @@ describe('CarbonFootprint', () => {
     expect(box.textContent).toContain('The smallest change that would reach it: Meals: Vegan (−61 kg).')
   })
 
+  it('a re-plan after a re-plan follows the sliders, not the previous target (independent review)', async () => {
+    // The answer now carries suggested_appetite for the target the request sent
+    // (the previous re-plan's). It must not loosen the dial for new sliders.
+    config.current = { features: { carbon: 1, carbon_replan: true } }
+    fetchTripCarbon.mockResolvedValue({ ...ANSWER, suggested_appetite: 1 })
+    const onPendingChange = vi.fn()
+    await render({ onReplan: () => {}, onPendingChange, searchData: { ...SEARCH, carbon_target_kg: 800, carbon_appetite: 0.5 } })
+    const patches = onPendingChange.mock.calls.map((c) => c[0]).filter(Boolean)
+    expect(patches.length).toBeGreaterThan(0)
+    // untouched sliders: no cut, so the dial stays at the traveller's own 0.5, never 1
+    expect(patches.at(-1).carbon_appetite).toBe(0.5)
+  })
+
   it('hides itself when the endpoint answers 404', async () => {
     fetchTripCarbon.mockRejectedValue({ response: { status: 404 } })
     await render()

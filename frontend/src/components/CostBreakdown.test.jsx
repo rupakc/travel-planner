@@ -35,8 +35,11 @@ describe('CostBreakdown', () => {
     expect(text()).toContain('Total for all 2 travellers.')
     expect(text()).toContain('$1,335 per person')
     expect(text()).toContain('We assumed 1 room: one for every two travellers.')
-    expect(text()).toContain('By estimates: these prices were written by AI and are not live prices.')
+    // a live fare is among them, so not "these prices" but "some of these prices"
+    expect(text()).toContain('Some of these prices were written by AI and are not live prices.')
+    expect(text()).not.toContain('By estimates: these prices')
     expect(text()).toContain('Meals and local transport are not included.')
+    expect(container.querySelector('[data-testid="cost-notes"]').getAttribute('role')).toBe('status')
   })
 
   it('lists an item without a price and never shows it as $0', () => {
@@ -59,6 +62,13 @@ describe('CostBreakdown', () => {
     expect(container.innerHTML).toBe('')
     render({ flight: LIVE })
     expect(container.querySelector('[class*="rounded-full"][class*="border"]')).toBeNull()
+  })
+
+  it('says "these prices" only when every price is AI-written, and names each unpriced item once', () => {
+    render({ flight: { price_usd: 500 }, flights: [{ price_usd: null }, { price_usd: null }], hotel: {} })
+    expect(text()).toContain('By estimates: these prices were written by AI and are not live prices.')
+    expect(container.querySelector('[data-testid="cost-unknown"]').textContent)
+      .toBe('3 items have no price and are not counted: Flights, Hotel.')
   })
 
   it('names the assumptions it made about children', () => {

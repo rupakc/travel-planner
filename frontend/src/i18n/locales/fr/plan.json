@@ -120,7 +120,8 @@
       "perPerson": "prix par personne × {{n}}",
       "flightMixed": "tarifs en direct tels quels ; les autres par personne × voyageurs",
       "hotel": "prix par nuit × nuits ({{nights}}) × chambres ({{rooms}})"
-    }
+    },
+    "someEstimates": "Certains de ces prix ont été écrits par l’IA et ne sont pas des prix en direct."
   },
   "budget": {
     "title": "Planificateur de budget",
@@ -206,7 +207,8 @@
     },
     "partyTotal_one": "Total pour {{count}} voyageur. Les prix écrits par l’IA sont des estimations.",
     "partyTotal_many": "Total pour les {{count}} voyageurs. Les prix écrits par l’IA sont des estimations.",
-    "partyTotal_other": "Total pour les {{count}} voyageurs. Les prix écrits par l’IA sont des estimations."
+    "partyTotal_other": "Total pour les {{count}} voyageurs. Les prix écrits par l’IA sont des estimations.",
+    "rowsNote": "Les prix de la liste sont tels qu’indiqués : par personne pour les vols et activités écrits par l’IA, déjà pour tous pour les tarifs en direct."
   },
   "print": {
     "defaultName": "Plan de voyage",

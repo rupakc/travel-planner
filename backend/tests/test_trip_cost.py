@@ -119,11 +119,12 @@ def _request(**kw):
 
 FARE = {"price_usd": 1700, "outbound": {"origin": "JFK", "destination": "HND"}}
 HOTELS = {"results": [{"name": "A", "price_per_night_usd": 100}]}
+ITIN = {"days": [{"day_number": 1, "slots": [{"estimated_cost_usd": 50}]}]}
 
 
 def test_ledger_finding_by_estimates():
     led = trip_cost.search_ledger(
-        _request(), {"flights": {"results": [FARE]}, "hotels": HOTELS}, None
+        _request(), {"flights": {"results": [FARE]}, "hotels": HOTELS}, ITIN
     )
     assert led["budget"]["verdict"] == "may_be_over"
     (f,) = trip_cost.ledger_findings(led)
@@ -137,15 +138,17 @@ def test_ledger_finding_by_estimates():
         "may_clash",
         "over_budget",
     )
+    # 1,700 x 2 + 100 x 6 nights + 50 x 2 = 4,100; nothing of it is observed
     assert f["params"] == {
-        "total": 4000.0,
+        "total": 4100.0,
         "limit": 3000.0,
-        "over": 1000.0,
+        "over": 1100.0,
         "basis": "agent",
+        "sure_lo": 0.0,
         "unknown": 0,
         "travellers": 2,
     }
-    assert "$4,000" in f["detail"] and "$3,000" in f["detail"]
+    assert "$4,100" in f["detail"] and "$3,000" in f["detail"]
 
 
 def test_ledger_finding_by_live_fares():
@@ -160,9 +163,9 @@ def test_ledger_finding_by_live_fares():
 
 def test_no_finding_without_budget_or_within():
     res = {"flights": {"results": [dict(FARE, price_usd=500)]}, "hotels": HOTELS}
-    led = trip_cost.search_ledger(_request(), res, None)
+    led = trip_cost.search_ledger(_request(), res, ITIN)
     assert led["budget"]["verdict"] == "within" and trip_cost.ledger_findings(led) == []
-    led = trip_cost.search_ledger(_request(budget_usd=None), res, None)
+    led = trip_cost.search_ledger(_request(budget_usd=None), res, ITIN)
     assert trip_cost.budget_check(led) is None and trip_cost.ledger_findings(led) == []
 
 
@@ -189,3 +192,145 @@ def test_prompt_block_states_units():
     assert "Hotel: $600 (AI estimate)" in text
     assert "Stated budget: $3,000 for the whole party" in text
     assert "over the budget even with the cheapest options" in text
+
+
+# ── From the independent review ──────────────────────────────────────────
+
+
+def test_a_search_without_itinerary_costs_is_never_within():
+    """Flights and a hotel that fit say nothing about activities and meals."""
+    res = {"flights": {"results": [dict(FARE, price_usd=500)]}, "hotels": HOTELS}
+    unpriced = {"days": [{"day_number": 1, "slots": [{"activity": "walk"}]}]}
+    for itinerary in (None, {}, unpriced, {"error": "x"}):
+        led = trip_cost.search_ledger(_request(), res, itinerary)
+        assert led["budget"]["verdict"] == "cannot_tell"
+        assert {
+            "kind": "itinerary",
+            "label": "Activities and meals",
+            "reason": "no_price",
+        } in led["unknown"]
+        assert all(n["code"] != "activities_in_itinerary" for n in led["notes"])
+        assert "Activities and meals: no price known" in trip_cost.prompt_block(led)
+
+
+def test_template_itinerary_costs_are_placeholders_not_estimates():
+    res = {"flights": {"results": [dict(FARE, price_usd=500)]}, "hotels": HOTELS}
+    led = trip_cost.search_ledger(_request(), res, dict(ITIN, source="template"))
+    assert led["budget"]["verdict"] == "cannot_tell"
+    assert all(ln["kind"] != "itinerary" for ln in led["lines"])
+
+
+def test_a_recheck_never_proves_over_on_fares_of_unknown_age():
+    live = dict(FARE, price_usd=3400, live_fare=True)
+    res = {"flights": {"results": [live]}, "hotels": HOTELS}
+    fresh = trip_cost.search_ledger(_request(), res, ITIN)
+    stale = trip_cost.search_ledger(_request(), res, ITIN, fares_fresh=False)
+    assert fresh["budget"]["verdict"] == "over" and fresh["sure_lo"] == 3400.0
+    assert stale["budget"]["verdict"] == "may_be_over" and stale["sure_lo"] == 0.0
+    (f,) = trip_cost.ledger_findings(stale)
+    assert f["certainty"] == "may_clash"
+    assert trip_cost.budget_check(fresh)["sure_lo"] == 3400.0
+
+
+def test_prompt_says_who_reports_an_overrun():
+    over = trip_cost.search_ledger(
+        _request(), {"flights": {"results": [FARE]}, "hotels": HOTELS}, ITIN
+    )
+    assert (
+        "do NOT add a finding that the trip is over budget"
+        in trip_cost.prompt_block(over)
+    )
+    # the checks are off: the agent may judge, from the app's figures
+    assert "you may report it as a budget finding" in trip_cost.prompt_block(
+        over, app_reports=False
+    )
+    # a part has no price: the app cannot settle it, so the agent may flag it
+    cheap = {"results": [dict(FARE, price_usd=500)]}
+    blind = trip_cost.search_ledger(
+        _request(), {"flights": cheap, "hotels": None}, ITIN
+    )
+    assert "you may report it as a budget finding" in trip_cost.prompt_block(blind)
+    partly = {
+        "days": [
+            {"day_number": 1, "slots": [{"estimated_cost_usd": 50}, {"activity": "x"}]}
+        ]
+    }
+    text = trip_cost.prompt_block(
+        trip_cost.search_ledger(
+            _request(), {"flights": {"results": [FARE]}, "hotels": HOTELS}, partly
+        )
+    )
+    assert "1 stop(s) have no cost and are not counted" in text
+
+
+@pytest.mark.parametrize(
+    "req",
+    [
+        {
+            "search": {"num_travelers": 10**400},
+            "selections": {"flight": {"price_usd": 5}},
+        },
+        {
+            "search": {"num_travelers": 2},
+            "rooms": 10**400,
+            "selections": {"hotel": {"total_price_usd": 5}},
+        },
+        {
+            "search": {},
+            "results": {
+                "itinerary": {
+                    "days": [
+                        {
+                            "day_number": float("nan"),
+                            "daily_estimated_cost_usd": 9,
+                            "slots": [{"estimated_cost_usd": 1}],
+                        }
+                    ]
+                }
+            },
+        },
+    ],
+)
+def test_absurd_counts_never_raise_and_stay_json(req):
+    out = trip_cost.compute(req)
+    json.dumps(out, allow_nan=False)
+    assert out["party"]["travellers"] <= trip_cost.MAX_COUNT
+    assert out["party"]["rooms"] <= trip_cost.MAX_COUNT
+
+
+def test_strict_dates_and_ascii_digits_like_the_apps():
+    """The web and Android read only YYYY-MM-DD and ASCII digits."""
+    hotel = {"selections": {"hotel": {"name": "H", "price_per_night_usd": 100}}}
+    for dep, ret in (
+        ("20270401", "20270407"),
+        ("2027-W01-1", "2027-W02-1"),
+        ("2027-04-01", "2027-4-7"),
+    ):
+        out = trip_cost.compute(
+            {
+                "search": {
+                    "departure_date": dep,
+                    "return_date": ret,
+                    "num_travelers": 1,
+                },
+                **hotel,
+            }
+        )
+        assert out["party"]["nights"] is None
+    out = trip_cost.compute(
+        {
+            "search": {"num_travelers": 1},
+            "selections": {"activities": [{"name": "A", "price_usd": "٤٥"}]},
+        }
+    )
+    assert out["unknown"] and out["total"] is None
+
+
+def test_a_budget_too_small_to_be_one_is_no_budget():
+    out = trip_cost.compute(
+        {
+            "search": {"num_travelers": 1, "budget_usd": 0.001},
+            "selections": {"flight": {"price_usd": 5}},
+        }
+    )
+    assert out["budget"] is None

@@ -69,6 +69,7 @@ class TestSummarize:
             "airline": "ANA",
             "source": "google_flights",
             "price_covers": "person",
+            "per_person_usd": 700,
         }
         assert s["label"] == "Tokyo"
 

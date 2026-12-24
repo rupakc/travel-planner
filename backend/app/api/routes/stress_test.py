@@ -85,7 +85,8 @@ async def stress_test(
     result = merge_engine(
         result,
         safe_check(
-            lambda itin: trip_checks.run(request, results, itin), request.itinerary
+            lambda itin: trip_checks.run(request, results, itin, fares_fresh=False),
+            request.itinerary,
         ),
     )
     if request.plan_id is not None and user:

@@ -84,6 +84,18 @@ describe('BestValuePackage', () => {
     expect(document.body.textContent).not.toContain('per person')
   })
 
+  it('says what the total does not count, and how the rows are priced (independent review)', () => {
+    const multi = { ...searchData, destinations: ['Tokyo', 'Kyoto'], num_travelers: 2 }
+    const pkgMulti = buildBestValuePackage(results, multi)
+    render({ pkg: pkgMulti, searchData: multi })
+    if (pkgMulti.selections.hotel) {
+      expect(document.querySelector('[data-testid="package-unknown"]').textContent).toMatch(/has no price and is not counted|have no price and are not counted/)
+    }
+    expect(document.body.textContent).toContain('Prices in the list are as listed')
+    // "cannot tell" is a sentence, never a pill
+    expect([...document.querySelectorAll('span.rounded-full')].some((el) => /cannot tell/.test(el.textContent))).toBe(false)
+  })
+
   it('calls onApply once on click', () => {
     const onApply = vi.fn()
     render({ onApply })

@@ -3075,12 +3075,12 @@ export function MyPlanDrawer({ isOpen, onClose, selections, planName, onPlanName
                 <>
                   <p className="text-xs text-gray-500 mb-0.5">{t('drawer.outbound')} <span className="font-medium text-gray-700">{selections.flight.outbound.airline}</span>{selections.flight.outbound.flight_number && <span className="text-gray-400 ml-1">{selections.flight.outbound.flight_number}</span>} · {selections.flight.outbound.origin} → {selections.flight.outbound.destination}</p>
                   {selections.flight.return && <p className="text-xs text-gray-500 mb-0.5">{t('drawer.return')} <span className="font-medium text-gray-700">{selections.flight.return.airline}</span>{selections.flight.return.flight_number && <span className="text-gray-400 ml-1">{selections.flight.return.flight_number}</span>} · {selections.flight.return.origin} → {selections.flight.return.destination}</p>}
-                  <p className="text-xs font-semibold text-sky-700 mt-1">{t(selections.flight.trip_type === 'round_trip' ? 'drawer.priceRound' : 'drawer.priceOneWay', { price: `$${fmtNumber(selections.flight.price_usd ?? 0)}` })} <span className="font-normal text-gray-600">· {fareUnitLabel(selections.flight, travellersOf(searchData))}</span></p>
+                  <p className="text-xs font-semibold text-sky-700 mt-1">{t(selections.flight.trip_type === 'round_trip' ? 'drawer.priceRound' : 'drawer.priceOneWay', { price: selections.flight.price_usd > 0 ? `$${fmtNumber(selections.flight.price_usd)}` : '—' })}{selections.flight.price_usd > 0 && <span className="font-normal text-gray-600"> · {fareUnitLabel(selections.flight, travellersOf(searchData))}</span>}</p>
                 </>
               ) : (
                 <>
                   <p className="text-sm font-medium">{selections.flight.airline}{selections.flight.flight_number && <span className="text-xs text-gray-400 ml-1">{selections.flight.flight_number}</span>}</p>
-                  <p className="text-xs text-gray-500">{selections.flight.origin} → {selections.flight.destination} · ${fmtNumber(selections.flight.price_usd ?? 0)} · {fareUnitLabel(selections.flight, travellersOf(searchData))}</p>
+                  <p className="text-xs text-gray-500">{selections.flight.origin} → {selections.flight.destination}{selections.flight.price_usd > 0 && <> · ${fmtNumber(selections.flight.price_usd)} · {fareUnitLabel(selections.flight, travellersOf(searchData))}</>}</p>
                 </>
               )}
               {selections.flight.booking_url && (

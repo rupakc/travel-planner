@@ -113,7 +113,8 @@
       "perPerson": "Preis pro Person × {{n}}",
       "flightMixed": "Live-Tarife wie angezeigt; andere Tarife pro Person × Reisende",
       "hotel": "Preis pro Nacht × Nächte ({{nights}}) × Zimmer ({{rooms}})"
-    }
+    },
+    "someEstimates": "Einige dieser Preise hat die KI geschrieben, es sind keine Live-Preise."
   },
   "budget": {
     "title": "Budgetplaner",
@@ -194,7 +195,8 @@
       "cheaperStay": "Günstigere Unterkunft, die zu deinem Budget passt"
     },
     "partyTotal_one": "Gesamtpreis für {{count}} Reisenden. Von der KI geschriebene Preise sind Schätzungen.",
-    "partyTotal_other": "Gesamtpreis für alle {{count}} Reisenden. Von der KI geschriebene Preise sind Schätzungen."
+    "partyTotal_other": "Gesamtpreis für alle {{count}} Reisenden. Von der KI geschriebene Preise sind Schätzungen.",
+    "rowsNote": "Die Preise in der Liste sind wie angegeben: pro Person bei von der KI geschriebenen Flügen und Aktivitäten, bei Live-Tarifen bereits für alle."
   },
   "print": {
     "defaultName": "Reiseplan",
