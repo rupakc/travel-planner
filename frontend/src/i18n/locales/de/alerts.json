@@ -203,7 +203,7 @@
     "errorFare": "Drei Prüfungen in Folge sind fehlgeschlagen, deshalb sind die Prüfungen pausiert.",
     "errorPrice": "Die Prüfungen sind pausiert.",
     "replan": "Mit diesem Preis neu planen",
-    "leaveSave": "Am {{day}} abreisen und {{amount}} sparen",
+    "leaveSave": "Abflug {{day}}: etwa {{amount}} weniger bei der letzten Prüfung",
     "bookGoogle": "Bei Google Flights buchen",
     "deleteAria": "Beobachtung {{name}} löschen",
     "confirmDelete": "Löschen bestätigen",

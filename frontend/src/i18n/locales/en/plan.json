@@ -196,7 +196,7 @@
       "freeEntry": "Free entry",
       "coversTrip": "Covers your {{days}}-day trip",
       "cheapestPlan": "Cheapest plan",
-      "cheaperStay": "Cheaper stay, picked because the package was over your budget"
+      "cheaperStay": "Cheaper stay, picked because the package was over your budget by estimates"
     },
     "partyTotal_one": "Total for {{count}} traveller. Prices written by AI are estimates.",
     "partyTotal_other": "Total for all {{count}} travellers. Prices written by AI are estimates.",

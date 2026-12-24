@@ -9,7 +9,7 @@ import {
 import TripMap from './TripMap'
 import FromLinkChip from './FromLinkChip'
 import {
-  TIMES, slotKey, slotRanks, arrangeItinerary, moveTargets, restoreSlot, layoutChangeCount,
+  TIMES, slotKey, slotRanks, arrangeItinerary, moveTargets, restoreSlot, layoutChangeCount, hasPlaceholderCosts,
 } from '../utils/itineraryLayout'
 import { allSlots as allPlanSlotsOf, daySlots as dayPlanSlotsOf, allAdded } from '../utils/itineraryPlan'
 import { listedInScheduleOrder, pickedTimes, scheduleDays, timeRange, transitLabel } from '../utils/schedule'
@@ -23,9 +23,6 @@ const SLOT_ICONS = { morning: '🌅', afternoon: '☀️', evening: '🌙' }
 
 const usd = (n) => fmtNumber(n, { style: 'currency', currency: 'USD', minimumFractionDigits: 0, maximumFractionDigits: 2 })
 const FOCUS_UNDO = Symbol('undo')
-// The same rule as the money ledger (trip_cost.itinerary): a template plan,
-// from the browser (source) or the server (price_basis), has placeholder costs.
-const placeholderCosts = (itinerary) => itinerary?.source === 'template' || itinerary?.price_basis === 'placeholder'
 const carriesSlot = (e) => Array.from(e.dataTransfer?.types || []).includes(SLOT_MIME)
 
 // Rows for one arranged day: its slots plus a "Free time" row for every
@@ -312,11 +309,12 @@ export default function ItinerarySection({
       {/* Header row */}
       <div className="flex items-center justify-between gap-2">
         {/* A template plan's slot costs are placeholders (the money ledger does
-            not count them either), so their sum is never shown as a cost. */}
-        {arranged.total_estimated_cost_usd > 0 && !placeholderCosts(data) && (
+            not count them either): arrangeItinerary takes them out, and their
+            sum is never shown as a cost. */}
+        {arranged.total_estimated_cost_usd > 0 && !hasPlaceholderCosts(data) && (
           <div className="flex items-center gap-2 p-2.5 bg-teal-50 rounded-lg border border-teal-200 text-sm min-w-0">
             <DollarSign size={13} className="text-teal-600 shrink-0" />
-            <span className="text-teal-800 font-medium">{t('section.estCost', { cost: usd(arranged.total_estimated_cost_usd) })}</span>
+            <span className="text-teal-800 font-medium">{t(arranged.cost_includes_edits ? 'section.estCostEdited' : 'section.estCost', { cost: usd(arranged.total_estimated_cost_usd) })}</span>
           </div>
         )}
         {data.source === 'template' && (

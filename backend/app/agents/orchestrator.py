@@ -13,6 +13,7 @@ from ..services import (
     trip_checks,
 )
 from ..services.must_include import ensure_must_include
+from ..services.party import party_size
 from ..services.verification import attach_verification
 from .activities_agent import ActivitiesAgent
 from .base_agent import ToolAgent
@@ -26,7 +27,7 @@ from .itinerary_agent import ItineraryAgent
 from .packing_list_agent import PackingListAgent
 from .place_facts_agent import PlaceFactsAgent, crawler_section
 from .places_agent import PlacesAgent
-from .pricing_advisor_agent import PricingAdvisorAgent
+from .pricing_advisor_agent import PricingAdvisorAgent, fares_per_person
 from .sim_agent import SimAgent
 from .stress_test_agent import StressTestAgent
 from .tips_agent import TipsAgent
@@ -648,18 +649,13 @@ class TravelOrchestrator:
                 and "flights" in results
                 and not flights_result.get("error")
                 and len(flights_result.get("results", [])) >= 3
+                # No priced fare, no advisor: it would have nothing to judge.
+                # The agent works out the per-person average itself.
+                and fares_per_person(flights_result, party_size(request))
             ):
-                prices = [
-                    f["price_usd"]
-                    for f in flights_result.get("results", [])
-                    if f.get("price_usd")
-                ]
-                avg_price = sum(prices) / len(prices) if prices else None
                 logger.info("Starting pricing_advisor agent")
                 pricing_advisor_task = asyncio.create_task(
-                    self.pricing_advisor.run(
-                        request, flights=flights_result, avg_price=avg_price
-                    )
+                    self.pricing_advisor.run(request, flights=flights_result)
                 )
 
         # ── Phase 2: Drain remaining enrichments + itinerary + deferred ─────────────
@@ -683,21 +679,12 @@ class TravelOrchestrator:
                 )
             )
 
-        if pricing_advisor_task is None:
-            prices = [
-                f["price_usd"]
-                for f in results.get("flights", {}).get("results", [])
-                if f.get("price_usd")
-            ]
-            if prices:
-                avg_price = sum(prices) / len(prices)
-                pricing_advisor_task = asyncio.create_task(
-                    self.pricing_advisor.run(
-                        request,
-                        flights=results.get("flights"),
-                        avg_price=avg_price,
-                    )
-                )
+        if pricing_advisor_task is None and fares_per_person(
+            results.get("flights"), party_size(request)
+        ):
+            pricing_advisor_task = asyncio.create_task(
+                self.pricing_advisor.run(request, flights=results.get("flights"))
+            )
 
         if travel_ease_task is None:
             travel_ease_task = asyncio.create_task(

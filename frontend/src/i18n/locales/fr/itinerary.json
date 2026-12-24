@@ -34,7 +34,8 @@
     "timesNote": "Les horaires sont des estimations fondées sur les durées et distances habituelles.",
     "tightSchedule": "Programme serré",
     "freeTime": "Temps libre",
-    "dragToMove": "Glisser pour déplacer"
+    "dragToMove": "Glisser pour déplacer",
+    "estCostEdited": "Coût estimé de l’itinéraire : {{cost}} par personne (estimations de l’IA et coûts que vous avez saisis : activités et repas, sans les vols ni l’hôtel)"
   },
   "toolbar": {
     "label": "Modifications de l’itinéraire",

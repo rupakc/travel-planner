@@ -194,7 +194,7 @@
     "travelers_one": "{{count}} voyageur",
     "travelers_many": "{{count}} voyageurs",
     "travelers_other": "{{count}} voyageurs",
-    "estPerPerson": "Estimation de l’IA par personne : activités et repas, sans les vols ni l’hôtel",
+    "estPerPerson": "est. par personne",
     "gettingThere": "Pour s’y rendre",
     "buildFailed": "Impossible de créer l’itinéraire — veuillez réessayer.",
     "daysItinerary": "Itinéraire de {{n}} jours",
@@ -203,6 +203,7 @@
     "travelDay": "✈️ Voyage",
     "perNight": "/nuit",
     "mustSee": "À voir absolument",
-    "dining": "Restauration"
+    "dining": "Restauration",
+    "estCovers": "Estimation de l’IA par personne : activités et repas, sans les vols ni l’hôtel"
   }
 }

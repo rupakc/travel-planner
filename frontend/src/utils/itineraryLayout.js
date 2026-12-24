@@ -192,7 +192,34 @@ function plainArrangement(itinerary) {
   }
 }
 
-export function arrangeItinerary(itinerary, layout, edits = {}) {
+/**
+ * True when the slot costs are a template's fixed fillers, written by this
+ * app (`source`) or by the server (`price_basis`): never a cost of this trip.
+ * The same rule as the money ledger (trip_cost.itinerary).
+ */
+export const hasPlaceholderCosts = (itinerary) => itinerary?.source === 'template' || itinerary?.price_basis === 'placeholder'
+
+/**
+ * The itinerary with a template's filler costs taken out (slot, day and
+ * total), so no screen, share page, print-out or calendar file can show them
+ * as costs. An itinerary with real estimates is returned as it is. A cost
+ * the traveller typed lives in `itinerary_edits` and is not touched.
+ */
+export function withoutPlaceholderCosts(itinerary) {
+  if (!hasPlaceholderCosts(itinerary)) return itinerary
+  return {
+    ...itinerary,
+    total_estimated_cost_usd: null,
+    days: daysOf(itinerary).map((day) => ({
+      ...day,
+      daily_estimated_cost_usd: null,
+      slots: slotsOf(day).map((slot) => ({ ...slot, estimated_cost_usd: null })),
+    })),
+  }
+}
+
+export function arrangeItinerary(source, layout, edits = {}) {
+  const itinerary = withoutPlaceholderCosts(source)
   const active = activeLayout(itinerary, layout)
   if (!active) return plainArrangement(itinerary)
   const model = buildModel(itinerary)
@@ -248,7 +275,10 @@ export function arrangeItinerary(itinerary, layout, edits = {}) {
     total = days.reduce((sum, day) => sum + dayCost(day), 0)
   }
 
-  return { ...itinerary, days, total_estimated_cost_usd: total, removed, changed: true }
+  // The total of a re-arranged plan re-adds the changed days from their slots,
+  // where a cost the traveller typed replaces the estimate: say so when one did.
+  const costIncludesEdits = days.some((day) => changedDays.has(day.day_number) && day.slots.some((s) => isCost(edits?.[s.key]?.cost)))
+  return { ...itinerary, days, total_estimated_cost_usd: total, removed, changed: true, cost_includes_edits: costIncludesEdits }
 }
 
 function daySlotCost(day, edits) {

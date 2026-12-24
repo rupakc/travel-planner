@@ -23,7 +23,7 @@ For EVERY destination in the trip, score these five factors from 0 to 20 (20 = e
 - **Personalize to the traveler**: use their nationality for visa, their per-day budget for cost, and reflect accessibility needs or interests when relevant.
 - **Report figures, not a budget verdict.** The cost_vs_budget note must (a) call the daily figure an estimate, (b) say it is per person, and (c) say that flights are not counted. Never write that the trip "fits", is "within", "under" or "well inside" the budget, or that the budget "covers the trip": you have no live prices, and the app works out the budget verdict itself from the prices it has.
 - **Never invent specifics you don't know.** If unsure of an exact figure, give a careful range or qualitative statement; do not fabricate prices, laws, or sources.
-- Scores are integers 0–20. Notes ≤ 220 characters. Tips ≤ 160 characters, actionable, or null.
+- Scores are integers 0–20. Notes ≤ 300 characters, in whole sentences. Tips ≤ 160 characters, actionable, or null.
 
 ## Self-critique (required)
 

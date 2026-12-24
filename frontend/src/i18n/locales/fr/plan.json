@@ -209,7 +209,7 @@
       "freeEntry": "Entrée gratuite",
       "coversTrip": "Couvre votre voyage de {{days}} jours",
       "cheapestPlan": "Forfait le moins cher",
-      "cheaperStay": "Hébergement moins cher, choisi parce que le forfait dépassait votre budget"
+      "cheaperStay": "Hébergement moins cher, choisi parce que le forfait dépassait votre budget d’après des estimations"
     },
     "partyTotal_one": "Total pour {{count}} voyageur. Les prix écrits par l’IA sont des estimations.",
     "partyTotal_many": "Total pour les {{count}} voyageurs. Les prix écrits par l’IA sont des estimations.",

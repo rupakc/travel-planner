@@ -183,7 +183,7 @@
       "freeEntry": "免费入场",
       "coversTrip": "覆盖你的 {{days}} 天行程",
       "cheapestPlan": "最便宜的套餐",
-      "cheaperStay": "更便宜的住宿：因套餐超出预算而选"
+      "cheaperStay": "更便宜的住宿：按估算套餐超出预算，因此选它"
     },
     "partyTotal_other": "全部 {{count}} 位旅客的总价。AI 写出的价格为估算。",
     "rowsNote": "列表中的价格按原样显示：AI 写出的航班和活动为每人价格，实时票价已含所有人。"

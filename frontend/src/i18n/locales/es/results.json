@@ -226,10 +226,12 @@
   },
   "budget": {
     "overFlight": "Supera tu presupuesto de vuelos",
-    "overStay": "Supera tu presupuesto de alojamiento, según estimaciones",
+    "overStay": "Supera tu presupuesto de alojamiento",
     "hiddenShowAll": "{{count}} ocultos: mostrar todo",
-    "overActivity": "Fuera de tu presupuesto de actividades, según estimaciones",
-    "overFlightEst": "Supera tu presupuesto de vuelos, según estimaciones"
+    "overActivity": "Supera tu presupuesto de actividades",
+    "noteEst": "Según estimaciones: este precio lo escribió la IA y no es un precio en directo.",
+    "noteActivityOver": "Según estimaciones: quedó fuera porque otras actividades más afines agotaron la parte de actividades de tu presupuesto. Los precios los escribió la IA.",
+    "noteActivityFits": "Según estimaciones: dentro de la parte de actividades de tu presupuesto. Los precios los escribió la IA."
   },
   "weather": {
     "estimate": "Estimación climática histórica: las condiciones reales pueden variar",
@@ -323,7 +325,7 @@
     "match": "{{percent}}% de coincidencia",
     "hours": "{{h}} h",
     "bookNow": "Reservar ahora",
-    "fitsBudget": "Cabe en tu presupuesto de actividades, según estimaciones",
+    "fitsBudget": "Se ajusta a tu presupuesto",
     "filterTitle": "Filtros de actividades",
     "interests": "Intereses",
     "maxCost": "Coste máx. (por persona)",
@@ -446,7 +448,7 @@
     "considerWaiting": "Consejo de la IA: quizá convenga esperar",
     "confidence": "Confianza de la propia IA: {{level}}",
     "bestWindow": "Mejor momento: {{window}}",
-    "estimate": "Una estimación de la IA a partir de lo que sabe en general sobre cómo se mueven las tarifas. No es el historial de precios de esta ruta ni un precio en directo. {{disclaimer}}",
+    "estimate": "Una estimación de la IA a partir de lo que sabe en general sobre cómo se mueven las tarifas. No es el historial de precios de esta ruta ni un precio en directo.",
     "chartCaption": "Esbozo de la IA de cómo suelen moverse las tarifas antes de la salida. No es el historial de precios de esta ruta.",
     "chartAria": "Esbozo de la IA del nivel habitual de las tarifas en las semanas previas a la salida, con el día de hoy marcado. No son precios medidos.",
     "status": {

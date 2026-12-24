@@ -166,7 +166,7 @@ describe('budget fit', () => {
     const pkg = build(results(), { ...searchData, budget_usd: 1500 })
     expect(pkg.selections.hotel.name).toBe('Cheap')
     // The reason says why the hotel was swapped, never that the package now fits
-    expect(itemsOf(pkg, 'hotel')[0].reason).toBe('Cheaper stay, picked because the package was over your budget')
+    expect(itemsOf(pkg, 'hotel')[0].reason).toBe('Cheaper stay, picked because the package was over your budget by estimates')
     expect(pkg.total).toBe(computePlanCost(pkg.selections, { ...searchData, budget_usd: 1500 }))
   })
 

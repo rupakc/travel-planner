@@ -209,7 +209,7 @@
     "errorFare": "Trois vérifications de suite ont échoué ; les vérifications sont donc suspendues.",
     "errorPrice": "Les vérifications sont suspendues.",
     "replan": "Replanifier avec ce tarif",
-    "leaveSave": "Partez le {{day}} et économisez {{amount}}",
+    "leaveSave": "Partir {{day}} : environ {{amount}} de moins au dernier relevé",
     "bookGoogle": "Réserver sur Google Flights",
     "deleteAria": "Supprimer la surveillance {{name}}",
     "confirmDelete": "Confirmer la suppression",

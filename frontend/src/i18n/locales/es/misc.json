@@ -138,8 +138,8 @@
     },
     "best": "Mejor",
     "estimate": "estimación",
-    "underBudget": "Dentro del presupuesto, según esta estimación",
-    "overBudget": "Supera el presupuesto, según esta estimación",
+    "underBudget": "Dentro del presupuesto",
+    "overBudget": "Por encima del presupuesto",
     "partial": "parcial: faltan algunos costes",
     "nonstop": "Directo",
     "stops_one": "{{count}} escala",
@@ -166,8 +166,16 @@
     "errorUnavailable": "Servicio no disponible: inténtalo de nuevo",
     "partyTotal_one": "Unos {{amount}} para {{count}} viajero",
     "partyTotal_many": "Unos {{amount}} para los {{count}} viajeros",
-    "estimateNote": "El coste estimado del viaje suma el vuelo más barato encontrado y nuestro gasto diario de referencia (alojamiento incluido) por cada día del viaje. Es una estimación, no un presupuesto en firme; una tarifa marcada «estimación» la escribió la IA. Tu presupuesto se compara con el coste para todos los viajeros.",
-    "partyTotal_other": "Unos {{amount}} para los {{count}} viajeros"
+    "estimateNote": "El coste estimado del viaje es una estimación, no un precio en firme; cada columna indica qué suma. Una tarifa marcada «estimación» la escribió la IA. Tu presupuesto se compara con el coste para todos los viajeros.",
+    "partyTotal_other": "Unos {{amount}} para los {{count}} viajeros",
+    "byEstimate": "Presupuesto comparado según esta estimación, no es un hecho.",
+    "made": {
+      "flightDaily": "Suma el vuelo más barato encontrado y nuestro gasto diario de referencia (alojamiento incluido) por cada día.",
+      "daily": "Solo nuestro gasto diario de referencia (alojamiento incluido) por cada día. No se encontró precio de vuelo, así que el vuelo no está incluido.",
+      "flightStay": "Suma el vuelo más barato encontrado y una tarifa de hotel típica para la estancia. No incluye comida, transporte local ni actividades.",
+      "flight": "Solo el vuelo más barato encontrado. No incluye alojamiento ni gastos diarios.",
+      "stay": "Solo una tarifa de hotel típica para la estancia. No se encontró precio de vuelo; tampoco incluye comida, transporte local ni actividades."
+    }
   },
   "nearby": {
     "title": "Cerca de mí",

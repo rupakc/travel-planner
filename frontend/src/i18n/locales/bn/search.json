@@ -215,7 +215,7 @@
     "visaRequired": "ভিসা লাগবে",
     "visaVerify": "ভিসা যাচাই করুন",
     "costRange": "~${{low}}–${{high}}",
-    "roughEstimate": "AI-এর অনুমান, দরপত্র নয়",
+    "roughEstimate": "AI-এর অনুমান, চূড়ান্ত দাম নয়",
     "planThisTrip": "এই ভ্রমণ প্ল্যান করুন →",
     "covers_one": "{{count}} জন যাত্রীর পুরো ভ্রমণ, ফ্লাইট সহ।",
     "covers_other": "মোট {{count}} জন যাত্রীর একসঙ্গে পুরো ভ্রমণ, ফ্লাইট সহ।"

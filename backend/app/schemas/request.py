@@ -650,7 +650,9 @@ class DiscoveryRequest(BaseModel):
     nationality: PlaceName = Field(..., description="Traveler nationality")
     interests: Tags = Field(default_factory=list)
     locale: Literal["en", "es", "de", "fr", "hi", "zh", "bn"] | None = None
-    adults: int = Field(default=1, ge=1, le=MAX_TRAVELERS)
+    # 0 adults is a valid party (two seniors), as on TravelSearchRequest; the
+    # party as a whole must have someone (checked below).
+    adults: int = Field(default=1, ge=0, le=MAX_TRAVELERS)
     children: int = Field(default=0, ge=0, le=MAX_TRAVELERS)
     seniors: int = Field(default=0, ge=0, le=MAX_TRAVELERS)
     infants: int = Field(default=0, ge=0, le=MAX_TRAVELERS)
@@ -659,10 +661,12 @@ class DiscoveryRequest(BaseModel):
     def num_travelers(self) -> int:
         """Everyone travelling. The budget is for all of them
         (``services.party.budget_line`` reads this name)."""
-        return max(1, self.adults + self.children + self.seniors + self.infants)
+        return self.adults + self.children + self.seniors + self.infants
 
     @model_validator(mode="after")
     def resolve_origin_iata(self) -> "DiscoveryRequest":
+        if self.adults + self.children + self.seniors + self.infants < 1:
+            raise ValueError("At least one traveller is required")
         _check_trip_length(self.departure_date, self.return_date)
         self.origin = _resolve_iata(self.origin)
         return self

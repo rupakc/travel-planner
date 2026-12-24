@@ -34,8 +34,8 @@ You have NO price history for this route and NO live market data. Everything you
 ```
 
 Rules:
-- current_avg_price_usd: the average you were given, unchanged (it is per person when the prompt says so), or null when no fare was given. Never make one up
-- price_status: "above_average" | "below_average" | "average" — your judgement of the given fare against what you would usually expect for this route and season. With no fare given, use "average"
+- current_avg_price_usd: the per-person figure you were given, unchanged, or null when no fare was given. Never make one up (the app overwrites this field with its own figure)
+- price_status: "above_average" | "below_average" | "average" — your judgement of the given fare against what you would usually expect for this route and season. With no fare given you have nothing to judge: price_status and price_status_label MUST be null, never "average"
 - price_status_label: one short phrase in plain words. NEVER a percentage, a dollar amount, or the words "historical average", "90-day average" or "data shows": you have no such measurement
 - recommendation_detail: general tendencies in words ("often", "usually", "tends to"). No invented statistics, no promise of a saving, and no statement about what the traveller's budget allows
 - trend_data is your sketch of the usual SHAPE of fares before departure, relative to a typical fare (1.0). It is not this route's price history

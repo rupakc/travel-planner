@@ -46,7 +46,7 @@ const buildTourSteps = (t) => [
 const TOUR_START_DELAY_MS = 400
 
 
-export function DestinationCard({ dest, onSelect }) {
+export function DestinationCard({ dest, onSelect, travellers = null }) {
   const { t } = useTranslation('search')
   const visaLabel = { 'visa-free': t('discover.visaFree'), 'visa-on-arrival': t('discover.visaOnArrival'), 'e-visa': t('discover.eVisa'), required: t('discover.visaRequired') }[dest.visa_type] || t('discover.visaVerify')
   return (
@@ -81,13 +81,15 @@ export function DestinationCard({ dest, onSelect }) {
       {/* Cost estimate */}
       {/* The range is written by the model: say so, and say what it covers
           when the backend tells us (cost_covers; an older backend does not,
-          and then we claim nothing about the party). */}
+          and then we claim nothing about the party) and only when its count
+          is the party this search was sent for (`travellers`): a count the
+          traveller did not enter is never stated. */}
       {dest.estimated_cost_usd_low && (
         <div>
           <p className="text-sm font-medium text-teal-700">
             {t('discover.costRange', { low: fmtNumber(dest.estimated_cost_usd_low), high: fmtNumber(dest.estimated_cost_usd_high) })} <span className="text-xs font-normal text-gray-500">{t('discover.roughEstimate')}</span>
           </p>
-          {dest.cost_covers === 'party' && Number.isInteger(dest.cost_travelers) && dest.cost_travelers >= 1 && (
+          {dest.cost_covers === 'party' && Number.isInteger(dest.cost_travelers) && dest.cost_travelers >= 1 && dest.cost_travelers === travellers && (
             <p className="text-xs text-gray-500" data-testid="discover-cost-covers">{t('discover.covers', { count: dest.cost_travelers })}</p>
           )}
         </div>
@@ -172,6 +174,8 @@ export default function SearchPage() {
   })
   const [discovering, setDiscovering] = useState(false)
   const [destinations, setDestinations] = useState(null)
+  // The party the shown suggestions were asked for (the form may change afterwards)
+  const [discoveredFor, setDiscoveredFor] = useState(null)
   const [discoverError, setDiscoverError] = useState(null)
 
   const [form, setForm] = useState({
@@ -517,6 +521,7 @@ export default function SearchPage() {
         seniors: discoverForm.seniors,
         infants: discoverForm.infants,
       }, token)
+      setDiscoveredFor(discoverForm.adults + discoverForm.children + discoverForm.seniors + discoverForm.infants)
       setDestinations(result.destinations || [])
     } catch (err) {
       setDiscoverError(axiosErrorDetail(err).detail || t('discover.failed'))
@@ -880,6 +885,7 @@ export default function SearchPage() {
                       <DestinationCard
                         key={i}
                         dest={dest}
+                        travellers={discoveredFor}
                         onSelect={() => {
                           setForm(f => ({ ...f, destination: dest.city + ', ' + dest.country, origin: discoverForm.origin, departure_date: discoverForm.departure_date, return_date: discoverForm.return_date, nationality: discoverForm.nationality, budget_usd: discoverForm.budget_usd, interests: discoverForm.interests }))
                           setMode('known')

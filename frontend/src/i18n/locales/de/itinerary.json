@@ -33,7 +33,8 @@
     "timesNote": "Die Zeiten sind Schätzungen auf Basis üblicher Dauer und Entfernungen.",
     "tightSchedule": "Straffer Zeitplan",
     "freeTime": "Freie Zeit",
-    "dragToMove": "Zum Verschieben ziehen"
+    "dragToMove": "Zum Verschieben ziehen",
+    "estCostEdited": "Geschätzte Kosten des Reiseplans: {{cost}} pro Person (KI-Schätzungen und deine eigenen Kostenangaben: Aktivitäten und Mahlzeiten, ohne Flüge und Hotel)"
   },
   "toolbar": {
     "label": "Änderungen am Reiseverlauf",

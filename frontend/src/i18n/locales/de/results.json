@@ -226,10 +226,12 @@
   },
   "budget": {
     "overFlight": "Über deinem Flugbudget",
-    "overStay": "Über deinem Unterkunftsbudget, laut Schätzungen",
+    "overStay": "Über deinem Unterkunftsbudget",
     "hiddenShowAll": "{{count}} ausgeblendet – alle zeigen",
-    "overActivity": "Außerhalb deines Aktivitätenbudgets, laut Schätzungen",
-    "overFlightEst": "Über deinem Flugbudget, laut Schätzungen"
+    "overActivity": "Über deinem Aktivitätenbudget",
+    "noteEst": "Laut Schätzungen: Diesen Preis hat die KI geschrieben, er ist kein Live-Preis.",
+    "noteActivityOver": "Laut Schätzungen: nicht berücksichtigt, weil besser passende Aktivitäten den Aktivitätenanteil deines Budgets aufgebraucht haben. Die Preise hat die KI geschrieben.",
+    "noteActivityFits": "Laut Schätzungen: innerhalb des Aktivitätenanteils deines Budgets. Die Preise hat die KI geschrieben."
   },
   "weather": {
     "estimate": "Schätzung aus historischen Klimadaten – das tatsächliche Wetter kann abweichen",
@@ -315,7 +317,7 @@
     "match": "{{percent}} % passend",
     "hours": "{{h}} Std.",
     "bookNow": "Jetzt buchen",
-    "fitsBudget": "Passt in dein Aktivitätenbudget, laut Schätzungen",
+    "fitsBudget": "Passt zu deinem Budget",
     "filterTitle": "Aktivitätsfilter",
     "interests": "Interessen",
     "maxCost": "Max. Preis (pro Person)",
@@ -436,7 +438,7 @@
     "considerWaiting": "KI-Tipp: Abwarten erwägen",
     "confidence": "Eigene Einschätzung der KI: {{level}}",
     "bestWindow": "Bester Zeitraum: {{window}}",
-    "estimate": "Eine KI-Schätzung aus allgemeinem Wissen darüber, wie sich Flugpreise entwickeln. Das ist weder der Preisverlauf dieser Strecke noch ein Live-Preis. {{disclaimer}}",
+    "estimate": "Eine KI-Schätzung aus allgemeinem Wissen darüber, wie sich Flugpreise entwickeln. Das ist weder der Preisverlauf dieser Strecke noch ein Live-Preis.",
     "chartCaption": "KI-Skizze, wie sich Flugpreise vor dem Abflug üblicherweise entwickeln. Nicht der Preisverlauf dieser Strecke.",
     "chartAria": "KI-Skizze des üblichen Preisniveaus in den Wochen vor dem Abflug, heute ist markiert. Keine gemessenen Preise.",
     "status": {

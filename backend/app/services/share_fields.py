@@ -113,6 +113,10 @@ SELECTIONS = {
     "tips": [dict.fromkeys(("title", "body", "category"), _SCALAR)],
     "itinerary": {
         "total_estimated_cost_usd": _SCALAR,
+        # "template" / "placeholder": the slot costs are fixed fillers, so
+        # the public page must not show them as the trip's cost
+        "source": _SCALAR,
+        "price_basis": _SCALAR,
         "days": [
             {
                 **dict.fromkeys(

@@ -190,7 +190,7 @@
     "fullDays_other": "{{count}} ganze Tage",
     "travelers_one": "{{count}} Reisender",
     "travelers_other": "{{count}} Reisende",
-    "estPerPerson": "KI-Schätzung pro Person: Aktivitäten und Mahlzeiten, ohne Flüge und Hotel",
+    "estPerPerson": "ca. pro Person",
     "gettingThere": "Anreise",
     "buildFailed": "Reiseverlauf konnte nicht erstellt werden – bitte versuche es erneut.",
     "daysItinerary": "{{n}}-Tage-Reiseverlauf",
@@ -199,6 +199,7 @@
     "travelDay": "✈️ Reisetag",
     "perNight": "/Nacht",
     "mustSee": "Highlights",
-    "dining": "Essen"
+    "dining": "Essen",
+    "estCovers": "KI-Schätzung pro Person: Aktivitäten und Mahlzeiten, ohne Flüge und Hotel"
   }
 }

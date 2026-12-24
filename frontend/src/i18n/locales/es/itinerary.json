@@ -34,7 +34,8 @@
     "timesNote": "Los horarios son estimaciones según duraciones y distancias habituales.",
     "tightSchedule": "Agenda apretada",
     "freeTime": "Tiempo libre",
-    "dragToMove": "Arrastra para mover"
+    "dragToMove": "Arrastra para mover",
+    "estCostEdited": "Coste estimado del itinerario: {{cost}} por persona (estimaciones de la IA y los costes que has introducido: actividades y comidas, sin vuelos ni hotel)"
   },
   "toolbar": {
     "label": "Cambios del itinerario",

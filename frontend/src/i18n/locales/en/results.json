@@ -226,10 +226,12 @@
   },
   "budget": {
     "overFlight": "Over your flight budget",
-    "overStay": "Over your stay budget, by estimates",
+    "overStay": "Over your stay budget",
     "hiddenShowAll": "{{count}} hidden — show all",
-    "overActivity": "Outside your activities budget, by estimates",
-    "overFlightEst": "Over your flight budget, by estimates"
+    "overActivity": "Over your activities budget",
+    "noteEst": "By estimates: this price was written by AI and is not a live price.",
+    "noteActivityOver": "By estimates: left out after better matches used up the activities share of your budget. Prices were written by AI.",
+    "noteActivityFits": "By estimates: within the activities share of your budget. Prices were written by AI."
   },
   "weather": {
     "estimate": "Historical climate estimate — actual conditions may vary",
@@ -315,7 +317,7 @@
     "match": "{{percent}}% match",
     "hours": "{{h}}h",
     "bookNow": "Book Now",
-    "fitsBudget": "Fits your activities budget, by estimates",
+    "fitsBudget": "Fits your budget",
     "filterTitle": "Activity Filters",
     "interests": "Interests",
     "maxCost": "Max Cost (per person)",
@@ -436,7 +438,7 @@
     "considerWaiting": "AI tip: consider waiting",
     "confidence": "AI's own confidence: {{level}}",
     "bestWindow": "Best window: {{window}}",
-    "estimate": "An AI estimate from general knowledge of how fares tend to move. It is not this route's price history and not a live price. {{disclaimer}}",
+    "estimate": "An AI estimate from general knowledge of how fares tend to move. It is not this route's price history and not a live price.",
     "chartCaption": "AI sketch of how fares usually move before departure. Not this route's price history.",
     "chartAria": "AI sketch of the usual fare level over the weeks before departure, with today marked. Not measured prices.",
     "status": {

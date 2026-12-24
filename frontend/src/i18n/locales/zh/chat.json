@@ -186,7 +186,7 @@
     "nights_other": "{{count}} 晚",
     "fullDays_other": "{{count}} 个整天",
     "travelers_other": "{{count}} 位旅客",
-    "estPerPerson": "AI 估算的人均费用：活动和餐饮，不含机票和酒店",
+    "estPerPerson": "人均预估",
     "gettingThere": "前往方式",
     "buildFailed": "无法生成行程，请重试。",
     "daysItinerary": "{{n}} 日行程",
@@ -195,6 +195,7 @@
     "travelDay": "✈️ 出行",
     "perNight": "/晚",
     "mustSee": "必看",
-    "dining": "美食"
+    "dining": "美食",
+    "estCovers": "AI 估算的人均费用：活动和餐饮，不含机票和酒店"
   }
 }

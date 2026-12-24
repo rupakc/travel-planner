@@ -203,7 +203,7 @@
     "errorFare": "Three checks in a row failed, so checks are on hold.",
     "errorPrice": "Checks are on hold.",
     "replan": "Re-plan with this fare",
-    "leaveSave": "Leave {{day}} and save {{amount}}",
+    "leaveSave": "Leave {{day}}: about {{amount}} less at the last check",
     "bookGoogle": "Book on Google Flights",
     "deleteAria": "Delete the {{name}} watch",
     "confirmDelete": "Confirm delete",

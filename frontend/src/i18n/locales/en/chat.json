@@ -190,7 +190,7 @@
     "fullDays_other": "{{count}} full days",
     "travelers_one": "{{count}} traveler",
     "travelers_other": "{{count}} travelers",
-    "estPerPerson": "AI estimate per person: activities and meals, without flights or the hotel",
+    "estPerPerson": "est. per person",
     "gettingThere": "Getting there",
     "buildFailed": "Could not build itinerary — please try again.",
     "daysItinerary": "{{n}}-day itinerary",
@@ -199,6 +199,7 @@
     "travelDay": "✈️ Travel",
     "perNight": "/night",
     "mustSee": "Must See",
-    "dining": "Dining"
+    "dining": "Dining",
+    "estCovers": "AI estimate per person: activities and meals, without flights or the hotel"
   }
 }

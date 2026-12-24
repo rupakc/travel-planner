@@ -133,8 +133,8 @@
     },
     "best": "Beste",
     "estimate": "Schätzung",
-    "underBudget": "Unter dem Budget, laut dieser Schätzung",
-    "overBudget": "Über dem Budget, laut dieser Schätzung",
+    "underBudget": "Unter Budget",
+    "overBudget": "Über Budget",
     "partial": "unvollständig – einige Kosten unbekannt",
     "nonstop": "Nonstop",
     "stops_one": "{{count}} Stopp",
@@ -159,7 +159,15 @@
     "errorUnavailable": "Dienst nicht verfügbar – versuche es erneut",
     "partyTotal_one": "Etwa {{amount}} für {{count}} Reisenden",
     "partyTotal_other": "Etwa {{amount}} für alle {{count}} Reisenden",
-    "estimateNote": "Die geschätzten Reisekosten addieren den günstigsten gefundenen Flug und unsere Referenz-Tagesausgaben (Unterkunft inklusive) für jeden Reisetag. Das ist eine Schätzung, kein Angebot; ein als „Schätzung“ markierter Flugpreis wurde von der KI geschrieben. Dein Budget wird mit den Kosten für alle Reisenden verglichen."
+    "estimateNote": "Die geschätzten Reisekosten sind eine Schätzung, kein Angebot; jede Spalte sagt, was sie addiert. Ein als „Schätzung“ markierter Flugpreis wurde von der KI geschrieben. Dein Budget wird mit den Kosten für alle Reisenden verglichen.",
+    "byEstimate": "Budgetvergleich laut dieser Schätzung, keine Tatsache.",
+    "made": {
+      "flightDaily": "Addiert den günstigsten gefundenen Flug und unsere Referenz-Tagesausgaben (Unterkunft inklusive) für jeden Tag.",
+      "daily": "Nur unsere Referenz-Tagesausgaben (Unterkunft inklusive) für jeden Tag. Es wurde kein Flugpreis gefunden, der Flug ist also nicht enthalten.",
+      "flightStay": "Addiert den günstigsten gefundenen Flug und einen typischen Hotelpreis für den Aufenthalt. Essen, Nahverkehr und Aktivitäten sind nicht enthalten.",
+      "flight": "Nur der günstigste gefundene Flug. Unterkunft und Tagesausgaben sind nicht enthalten.",
+      "stay": "Nur ein typischer Hotelpreis für den Aufenthalt. Es wurde kein Flugpreis gefunden; Essen, Nahverkehr und Aktivitäten sind ebenfalls nicht enthalten."
+    }
   },
   "nearby": {
     "title": "In der Nähe",

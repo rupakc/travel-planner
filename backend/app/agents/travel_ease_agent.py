@@ -17,6 +17,7 @@ orchestrator keeps the Phase-0 static score.
 from __future__ import annotations
 
 import logging
+import re
 
 from ..schemas.request import TravelSearchRequest
 from ..services.party import budget_line as party_budget_line
@@ -48,6 +49,12 @@ _VISA_BANDS: dict[str, tuple[int, int]] = {
     "evisa": (11, 13),
     "visa-required": (5, 8),
 }
+
+
+# A cost note must name an estimate, say "per person" and say that flights are
+# not counted: that needs more room than the old 220 characters.
+NOTE_LIMIT = 320
+TIP_LIMIT = 160
 
 
 def _clamp_score(value, default: int = 10) -> int:
@@ -84,12 +91,24 @@ def _normalize_visa_type(visa_type: str | None) -> str | None:
 
 
 def _clean_text(value, limit: int) -> str | None:
+    """The model's text, at most ``limit`` characters. A longer text is cut at
+    the end of its last whole sentence, never mid-sentence: half a sentence
+    ("…your budget pays for") can say the opposite of the whole. With no
+    sentence end inside the limit it is cut at a word and marked with "…"."""
     if not isinstance(value, str):
         return None
     text = value.strip()
     if not text or text.lower() in {"null", "none", "n/a"}:
         return None
-    return text[:limit]
+    if len(text) <= limit:
+        return text
+    head = text[:limit]
+    ends = [m.end() for m in re.finditer(r"[.!?。！？](?=\s|$)", head + " ")]
+    ends = [e for e in ends if e <= limit]
+    if ends and ends[-1] >= limit // 3:
+        return head[: ends[-1]].strip()
+    cut = head[: limit - 1].rsplit(" ", 1)[0].rstrip(" ,;:—-")
+    return (cut or head[: limit - 1]) + "…"
 
 
 def _per_day_budget(request: TravelSearchRequest, days: int) -> float | None:
@@ -218,8 +237,8 @@ class TravelEaseAgent(BaseAgent):
                 "max": _SUB_MAX,
                 "weight": _CONFIDENCE_WEIGHTS[key],
                 "label": _CONFIDENCE_LABELS[key],
-                "note": _clean_text(s.get("note"), 220),
-                "tip": _clean_text(s.get("tip"), 160),
+                "note": _clean_text(s.get("note"), NOTE_LIMIT),
+                "tip": _clean_text(s.get("tip"), TIP_LIMIT),
                 "why": _CONFIDENCE_WHY[key],
             }
         total = _weighted_total(raw)

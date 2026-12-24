@@ -2,7 +2,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import CompareTable from './CompareTable'
+import CompareTable, { madeOf } from './CompareTable'
 
 vi.mock('../utils/analytics', () => ({ track: vi.fn() }))
 import { track } from '../utils/analytics'
@@ -54,39 +54,73 @@ describe('CompareTable', () => {
     expect(text).toContain('AI — check official site')
     expect(text).toContain('climate estimate')
     expect(text).toContain('partial')
-    expect(text).toContain('Under budget, by this estimate')
+    expect(text).toContain('Under budget')
     expect(text).toContain('2 of 7 days poor')
   })
 
-  it('words the budget verdict as an estimate, never as a fact', () => {
+  it('keeps the short pill and says in a sentence that the verdict is by this estimate', () => {
     const badges = () => [...table().querySelectorAll('span')].map((el) => el.textContent)
+    const basis = () => container.querySelector('table [data-testid="compare-verdict-basis"]')
     render([{ destination: 'A', status: 'done', summary: summary({ estimate: { total_usd: 2200, partial: false, budget_status: 'under' } }) }])
-    // The total is a reference daily spend plus (here) an AI-written fare: "Under budget" alone claimed too much
-    expect(badges()).toContain('Under budget, by this estimate')
-    expect(badges()).not.toContain('Under budget')
+    // The total is a reference daily spend plus (here) an AI-written fare: the pill alone claimed too much
+    expect(badges()).toContain('Under budget')
+    expect(basis().textContent).toBe('Budget compared by this estimate, not a fact.')
     render([{ destination: 'A', status: 'done', summary: summary({ estimate: { total_usd: 2200, partial: false, budget_status: 'over' } }) }])
-    expect(badges()).toContain('Over budget, by this estimate')
-    expect(badges()).not.toContain('Over budget')
+    expect(badges()).toContain('Over budget')
+    expect(basis().textContent).toBe('Budget compared by this estimate, not a fact.')
+    // no verdict, no sentence
+    render([{ destination: 'A', status: 'done', summary: summary({ estimate: { total_usd: 2200, partial: true, budget_status: null } }) }])
+    expect(basis()).toBeNull()
   })
 
   it('shows the amount the budget was compared with: the whole party\'s', () => {
-    const party = () => container.querySelector('table [data-testid="compare-party-total"]')
+    const basis = () => container.querySelector('table [data-testid="compare-verdict-basis"]')
     render([{ destination: 'A', status: 'done', summary: summary({ estimate: { total_usd: 2200, partial: false, budget_status: 'over', travelers: 2, party_total_usd: 4400 } }) }])
     // $2,200 a head looked "under" a $3,000 budget; the budget is for both travellers
-    expect(party().textContent).toBe('About $4,400 for all 2 travellers')
+    expect(basis().textContent).toBe('Budget compared by this estimate, not a fact. About $4,400 for all 2 travellers.')
     // One traveller: the per-person figure already is the party's
     render([{ destination: 'A', status: 'done', summary: summary({ estimate: { total_usd: 2200, partial: false, budget_status: 'under', travelers: 1, party_total_usd: 2200 } }) }])
-    expect(party()).toBeNull()
-    // An older backend sends neither field
-    render([{ destination: 'A', status: 'done', summary: summary() }])
-    expect(party()).toBeNull()
+    expect(basis().textContent).toBe('Budget compared by this estimate, not a fact.')
   })
 
-  it('says in one sentence what the cost row is made of', () => {
+  it('says per column what the cost adds up, and never "daily spend" where there is none', () => {
+    const made = () => container.querySelector('table [data-testid="compare-made-of"]')
+    const est = (o) => summary({ estimate: { total_usd: 1000, partial: false, budget_status: null, ...o } })
+    // inside our daily-spend table: flight + daily (stay included)
+    render([{ destination: 'A', status: 'done', summary: est({ flight_usd: 600, daily_usd: 700, stay_usd: 385, included_in_daily: true }) }])
+    expect(made().textContent).toBe('Adds the cheapest flight found and our reference daily spend (stay included) for each day.')
+    // outside it: flight + the hotel agent's rate, with no food or transport. The old note still said "daily spend (stay included)"
+    render([{ destination: 'A', status: 'done', summary: est({ flight_usd: 600, daily_usd: null, stay_usd: 385, included_in_daily: false, partial: true }) }])
+    expect(made().textContent).toBe('Adds the cheapest flight found and a typical hotel rate for the stay. Food, local transport and activities are not in it.')
+    expect(made().textContent).not.toContain('daily spend')
+    // no flight price
+    render([{ destination: 'A', status: 'done', summary: est({ flight_usd: null, daily_usd: 700, included_in_daily: true, partial: true }) }])
+    expect(made().textContent).toContain('No flight price was found, so the flight is not in it.')
+    render([{ destination: 'A', status: 'done', summary: est({ flight_usd: null, daily_usd: null, stay_usd: 385, included_in_daily: false, partial: true }) }])
+    expect(made().textContent).toContain('A typical hotel rate for the stay only.')
+    render([{ destination: 'A', status: 'done', summary: est({ flight_usd: 600, daily_usd: null, stay_usd: null, included_in_daily: false, partial: true }) }])
+    expect(made().textContent).toBe('The cheapest flight found only. No stay or daily costs are in it.')
+    // a summary that does not say (not from this API): nothing is claimed
+    render([{ destination: 'A', status: 'done', summary: est({}) }])
+    expect(made()).toBeNull()
+  })
+
+  it('madeOf picks the sentence from what the server summed', () => {
+    expect(madeOf({ flight_usd: 1, included_in_daily: true })).toBe('flightDaily')
+    expect(madeOf({ flight_usd: null, included_in_daily: true })).toBe('daily')
+    expect(madeOf({ flight_usd: 1, stay_usd: 2, included_in_daily: false })).toBe('flightStay')
+    expect(madeOf({ flight_usd: 1, stay_usd: null, included_in_daily: false })).toBe('flight')
+    expect(madeOf({ flight_usd: null, stay_usd: 2, included_in_daily: false })).toBe('stay')
+    expect(madeOf({ flight_usd: null, stay_usd: null, included_in_daily: false })).toBeNull()
+    expect(madeOf({})).toBeNull()
+    expect(madeOf(null)).toBeNull()
+  })
+
+  it('the note under the table makes no claim about what a column adds up', () => {
     render([{ destination: 'A', status: 'done', summary: summary() }])
     const note = container.querySelector('[data-testid="compare-estimate-note"]').textContent
-    expect(note).toContain('cheapest flight found')
-    expect(note).toContain('reference daily spend (stay included)')
+    expect(note).toContain('each column says what it adds up')
+    expect(note).not.toContain('daily spend')
     expect(note).toContain('not a quote')
     expect(note).toContain('for all travellers')
   })

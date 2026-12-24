@@ -203,7 +203,7 @@
     "errorFare": "টানা তিনটি চেক ব্যর্থ হয়েছে, তাই চেক বন্ধ আছে।",
     "errorPrice": "চেক বন্ধ আছে।",
     "replan": "এই ভাড়ায় আবার প্ল্যান করুন",
-    "leaveSave": "{{day}} রওনা দিন, {{amount}} বাঁচান",
+    "leaveSave": "{{day}} রওনা: শেষ যাচাইয়ে প্রায় {{amount}} কম",
     "bookGoogle": "Google Flights-এ বুক করুন",
     "deleteAria": "{{name}}-এর ট্র্যাকিং মুছুন",
     "confirmDelete": "মোছা নিশ্চিত করুন",

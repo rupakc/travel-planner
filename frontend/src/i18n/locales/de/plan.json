@@ -196,7 +196,7 @@
       "freeEntry": "Freier Eintritt",
       "coversTrip": "Deckt deine {{days}}-tägige Reise ab",
       "cheapestPlan": "Günstigster Tarif",
-      "cheaperStay": "Günstigere Unterkunft, gewählt, weil das Paket über deinem Budget lag"
+      "cheaperStay": "Günstigere Unterkunft, gewählt, weil das Paket laut Schätzungen über deinem Budget lag"
     },
     "partyTotal_one": "Gesamtpreis für {{count}} Reisenden. Von der KI geschriebene Preise sind Schätzungen.",
     "partyTotal_other": "Gesamtpreis für alle {{count}} Reisenden. Von der KI geschriebene Preise sind Schätzungen.",
