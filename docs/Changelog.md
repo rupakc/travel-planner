@@ -4,6 +4,18 @@ Changes since the project started on 2026-05-17. From 2026-08-30 on, every chang
 
 ---
 
+## 2026-12-24: daily limits by use, and room for saved plans
+
+- AI use is also limited by its size per person and day, not only by the number of requests. When the whole site is busy, everybody's allowance shrinks, so the heaviest users stop first.
+- Searches have a daily budget of paid flight lookups, with a share per person; half of it is kept for fares. Chat answers that look up flights count as a search.
+- Deleting an account and signing up again doesn't reset the day's usage.
+- Saved plans have a size limit and a maximum number per person, and the app says which one was reached.
+- The health check reports a nearly full disk.
+
+Reference: [Configuration](Configuration.md#daily-ai-quota-and-game), [API Reference](API-Reference.md).
+
+---
+
 ## 2026-12-24: what a shared plan shows, and view-only collaborators
 
 - Public links show a fixed list of fields. Notes, itinerary edits, packing lists and quotes from imported links are never part of one, also for links made earlier.

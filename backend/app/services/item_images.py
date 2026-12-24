@@ -97,6 +97,7 @@ import httpx
 from bs4 import BeautifulSoup
 from cachetools import TTLCache
 
+from ..core import paid_usage
 from ..core.config import settings
 from . import image_cache, image_review, link_fetch, serp_flights
 from .image_review import Candidate, Expansion, Photo, Unreachable, Unusable, Verdict
@@ -909,6 +910,8 @@ async def _serp_google_images(query: str) -> list[dict]:
     key = _str(getattr(settings, "serpapi_key", ""))
     if not key:
         return []
+    if not await paid_usage.take_searches(extra=True):
+        raise _Transient("daily paid-search budget used")
     params = {
         "engine": "google_images",
         "q": query,

@@ -21,6 +21,7 @@ import { SelectedFact } from './PlaceFactsSection'
 import { arrangeItinerary, slotKey } from '../utils/itineraryLayout'
 import { scheduleDays, timeRange } from '../utils/schedule'
 import PlanCollaborators from './PlanCollaborators'
+import { saveFailure, isPlanLimit } from '../utils/planSave'
 
 const SECTION_COLORS = {
   sky:    'bg-sky-50 border-b border-sky-100 text-sky-800',
@@ -143,7 +144,7 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
         onSaved?.(updated)
         setTimeout(() => setMsg(''), 2000)
       } else {
-        setMsg('saveFailed')
+        setMsg(await saveFailure(res, 'saveFailed'))
       }
     } catch { setMsg('saveFailed') }
     finally { setSaving(false) }
@@ -646,7 +647,7 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
             {deleting ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />} {t('modal.delete')}
           </button>}
           <div className="flex flex-wrap items-center gap-2 flex-1 justify-end min-w-0">
-            {msg && <span className={`text-sm font-medium ${/Failed$/.test(msg) ? 'text-red-600' : 'text-green-600'}`}>{t(`modal.msg.${msg}`)}</span>}
+            {msg && <span className={`text-sm font-medium ${/Failed$/.test(msg) || isPlanLimit(msg) ? 'text-red-600' : 'text-green-600'}`}>{isPlanLimit(msg) ? t(`errors:${msg}`) : t(`modal.msg.${msg}`)}</span>}
             {isOwner && <button onClick={sharePlan} disabled={sharing} data-tid="plan.share"
               title={t('modal.shareTitle')}
               className="flex items-center gap-1.5 px-3 py-2 text-violet-700 border border-violet-300 rounded-lg text-sm font-medium hover:bg-violet-50 transition-colors disabled:opacity-50">

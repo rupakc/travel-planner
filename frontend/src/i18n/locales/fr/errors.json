@@ -76,5 +76,8 @@
   "reauth_required": "Saisissez votre mot de passe pour effectuer cette modification.",
   "fresh_login_required": "Pour votre sécurité, déconnectez-vous, reconnectez-vous, puis effectuez cette modification.",
   "confirm_password_required": "Saisissez votre mot de passe Voyager pour confirmer cette adresse e-mail.",
-  "confirm_sign_in_required": "Connectez-vous à votre compte, puis ouvrez de nouveau ce lien."
+  "confirm_sign_in_required": "Connectez-vous à votre compte, puis ouvrez de nouveau ce lien.",
+  "plan_too_large": "Ce plan est trop volumineux pour être enregistré. Retirez quelques éléments et réessayez.",
+  "plan_limit": "Vous avez atteint la limite de plans enregistrés. Supprimez-en un pour en enregistrer un autre.",
+  "plan_storage_full": "Vos plans enregistrés occupent tout l’espace disponible. Supprimez-en un pour en enregistrer un autre."
 }

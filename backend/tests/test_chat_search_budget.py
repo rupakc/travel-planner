@@ -135,7 +135,8 @@ def test_full_plan_over_limit_streams_friendly_message_and_runs_nothing(
     events = _chat(client, admin_headers, _PLAN_MSG)
     assert [e["type"] for e in events] == ["delta", "done"]
     assert events[0]["text"] == (
-        "You've reached the limit for full trip plans for now (it's shared "
+        "You've reached the limit for full trip plans and flight searches "
+        "for now (it's shared "
         "with the Search page) — try again in about 9 minutes, or ask me a "
         "quick question meanwhile."
     )

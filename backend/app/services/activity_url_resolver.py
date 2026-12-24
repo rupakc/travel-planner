@@ -17,6 +17,7 @@ from urllib.parse import urlparse
 
 import httpx
 
+from ..core import paid_usage
 from ..core.cache import get_cache
 from .name_match import name_matches_title
 
@@ -140,6 +141,8 @@ class SerpAPIActivityResolver:
         self._key = api_key
 
     async def resolve(self, name: str, destination: str) -> tuple[str, str] | None:
+        if not await paid_usage.take_searches(extra=True):
+            return None
         try:
             resp = await _get_client().get(
                 _SERPAPI_URL,

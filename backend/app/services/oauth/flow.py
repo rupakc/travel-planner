@@ -18,6 +18,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
+from ...core import paid_usage
 from ...db import account_tokens_db, invites_db, oauth_db, sessions_db, users_db
 from ...db.database import get_connection
 from ...db.reserved_usernames import RESERVED_USERNAMES
@@ -353,6 +354,11 @@ def create_oauth_user(
              pending.get("picture_url"), pending.get("secret_enc"),
              oauth_db.iso(now), oauth_db.iso(now)),
         )  # fmt: skip
+        who = [paid_usage.identity_of(pending["provider"], pending["subject"])]
+        if stored_email:
+            who.append(paid_usage.identity_of("email", stored_email))
+        for identity in who:
+            paid_usage.restore_for_identity(conn, uid, identity)
     return users_db.get_user_by_id(uid)
 
 

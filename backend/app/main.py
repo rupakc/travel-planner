@@ -90,14 +90,21 @@ from .db.backup import backup_to_gcs, restore_from_gcs, start_periodic_backup
 from .db.database import create_tables
 from .db.plan_collaborators_db import create_plan_collaborators_table
 from .db.plan_invites_db import create_plan_invites_table
-from .db.plans_db import create_plans_table
+from .db.plans_db import MAX_PLANS, PlanLimitError, create_plans_table
 from .db.preferences_db import create_preferences_table
 from .db.recent_searches_db import create_recent_searches_table
 from .db.seed_airports import seed as seed_airports
 from .db.seed_nationalities import seed as seed_nationalities
 from .middleware.analytics import AnalyticsMiddleware
 from .middleware.request_id import RequestIdMiddleware
-from .services import alert_delivery, crawler_client, fare_watch, price_watch, push
+from .services import (
+    alert_delivery,
+    crawler_client,
+    disk_space,
+    fare_watch,
+    price_watch,
+    push,
+)
 from .services.account_maintenance import account_maintenance
 from .services.activity_url_resolver import close_client as _close_activity_client
 from .services.serp_flights import close_client as _close_serp_client
@@ -293,6 +300,25 @@ app.add_middleware(
 )
 
 app.add_middleware(RequestIdMiddleware)
+
+
+_PLAN_LIMITS = {
+    "plan_too_large": (422, "That plan is too big to save."),
+    "plan_limit": (
+        409,
+        f"You can keep up to {MAX_PLANS} saved plans. Delete one to save another.",
+    ),
+    "plan_storage_full": (
+        409,
+        "Your saved plans use all the space they can. Delete one to save another.",
+    ),
+}
+
+
+@app.exception_handler(PlanLimitError)
+async def _plan_limit(_request, exc: PlanLimitError) -> JSONResponse:
+    status, detail = _PLAN_LIMITS[exc.code]
+    return JSONResponse(ApiError(status, exc.code, detail).body(), status_code=status)
 
 
 @app.exception_handler(ApiError)
@@ -626,10 +652,13 @@ async def health():
         # Crawler read API (docs/Crawler-Data.md): configured + answering
         "crawler": await crawler_client.health(),
     }
-    # VM backups: the uptime check content-matches "backup_ok":true
+    disk_ok = disk_space.ok()
+    body["disk_ok"] = disk_ok
+    # VM backups: the uptime check content-matches "backup_ok":true. A disk
+    # that is nearly full alerts through it too: the next copy may not fit.
     backup = vm_backup.status()
     if backup is not None:
-        body["backup_ok"] = backup["ok"]
+        body["backup_ok"] = backup["ok"] and disk_ok
         # The kind of error only; its text (names, paths) is in the server log
         error = backup["error"]
         body["backup"] = {**backup, "error": error and error.split(":")[0]}

@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 
 import bcrypt
 
+from ..core import paid_usage
 from ..core.config import settings
 from .database import get_connection
 
@@ -463,7 +464,12 @@ def confirm_email(user_id: str, email: str) -> bool:
         row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
         if row is None or not awaits_email(dict(row), email):
             return False
-        return _take_email(conn, user_id, email)
+        if not _take_email(conn, user_id, email):
+            return False
+        paid_usage.restore_for_identity(
+            conn, user_id, paid_usage.identity_of("email", email)
+        )
+        return True
 
 
 def restore_email(user_id: str, email: str) -> bool:

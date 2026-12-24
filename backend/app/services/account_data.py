@@ -16,6 +16,7 @@ import sqlite3
 from datetime import UTC, datetime
 from typing import Literal
 
+from ..core import paid_usage
 from ..core.session_payload import user_payload
 from ..db import fare_watch_db, game_db, price_watch_db, telemetry_db, users_db
 from ..db import user_settings_db as sdb
@@ -317,6 +318,7 @@ def delete_rows(user: dict) -> list[tuple[str, str]]:
                 (uid,),
             )
         ]
+        paid_usage.keep_for_identities(conn, uid)
         for table, where in {**CHILD_TABLES, **KEYED_TABLES}.items():
             conn.execute(f"DELETE FROM {table} WHERE {where}", (uid,))  # nosec B608
         for table, (col, key) in USER_TABLES.items():

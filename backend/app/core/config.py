@@ -260,6 +260,13 @@ class Settings(BaseSettings):
     ai_daily_quota_discover: int = 20
     ai_daily_quota_light_ai: int = 200
     ai_daily_quota_import: int = 20
+    # Daily AI use by weight (core/paid_usage.py), 0 = unlimited: per caller,
+    # and for the site, from half of which every caller's allowance shrinks
+    ai_daily_units_user: int = 3_000_000
+    ai_daily_units_site: int = 6_000_000
+    # SerpAPI calls per UTC day for searches (watches have their own budget)
+    serpapi_daily_call_budget: int = 100
+    serpapi_user_daily_calls: int = 25
     game_enabled: bool = True
     journey_ui_enabled: bool = True
     # Workspace v2 (4-tab results UI): groups the result sections into Discover /

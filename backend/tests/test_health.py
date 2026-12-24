@@ -33,13 +33,24 @@ def test_health_has_no_backup_fields_outside_vm_mode(client):
 def test_health_reports_vm_backup_status(client, monkeypatch):
     """The uptime check content-matches "backup_ok":true."""
     import time
+    from types import SimpleNamespace
 
     from app.db import vm_backup
 
     state = vm_backup.BackupState(started_at=time.time())
     monkeypatch.setattr(vm_backup, "_state", state)
+    free = {"now": 50}
+    monkeypatch.setattr(
+        "app.services.disk_space.shutil.disk_usage",
+        lambda _p: SimpleNamespace(total=100, free=free["now"]),
+    )
     r = client.get("/health")
-    assert '"backup_ok":true' in r.text
+    assert '"backup_ok":true' in r.text and r.json()["disk_ok"] is True
+    # a nearly full disk alerts through the same check
+    free["now"] = 5
+    body = client.get("/health").json()
+    assert (body["disk_ok"], body["backup_ok"]) == (False, False)
+    free["now"] = 50
     state.last_error = "ConnectionError: gcs down gs://private-bucket"
     body = client.get("/health").json()
     assert body["backup_ok"] is False

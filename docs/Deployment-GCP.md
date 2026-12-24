@@ -257,7 +257,7 @@ The disk is authoritative (`BACKUP_MODE=vm`):
 
 - The app restores from GCS **only** when `airports.db` is missing and the data-disk marker is present. It never merges.
 - Every 5 minutes it exports the user tables to tmpfs and uploads them only when their SHA-256 changed. It flushes once more on a clean shutdown.
-- `/health` reports `backup_ok`. The uptime check alerts you when that is false, or when the site is down, for 10 minutes.
+- `/health` reports `backup_ok`, and `disk_ok` (at least a tenth of the disk is free). `backup_ok` is also false when `disk_ok` is. The uptime check alerts you when it is false, or when the site is down, for 10 minutes.
 - Daily disk snapshots (kept 7 days, stored in us-east1) are crash-consistent copies of the whole disk.
 
 **Which copy to restore from.** GCS holds the user tables at most about 5 minutes old; a disk snapshot can be up to 24 hours old.
@@ -365,7 +365,7 @@ Providers are config-gated: add the credentials, restart the app, and the provid
 - **Budgets** (pre-tax, in INR): "Voyager total (alerts)" at ₹2,300 sends email at 50/90/100 % and on forecast; "Voyager Gemini spend cap" at ₹1,800 pauses Gemini when reached. Billing data can lag a day; the on-box governor doesn't.
 - **Monthly check:** in Billing → Reports, filter on the project. Expect about $3.65 for the IP, cents for snapshots, $0 for egress and Gemini as used. Also check `governor.py status`, and in GCS that the bucket holds a few MB with no soft-deleted bytes.
 - **Never add:** a load balancer, Cloud NAT, Cloud Run, Artifact Registry (image scanning), a logging agent, external IPv6, or a second VM.
-- **SerpAPI** (free plan, 250 searches/month): `FARE_WATCH_DAILY_CALL_BUDGET=6` in `app.env`.
+- **SerpAPI** (free plan, 250 searches/month): `FARE_WATCH_DAILY_CALL_BUDGET=6`, `SERPAPI_DAILY_CALL_BUDGET=12` and `SERPAPI_USER_DAILY_CALLS=8` in `app.env`.
 
 ## 11. Troubleshooting
 
