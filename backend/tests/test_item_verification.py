@@ -599,6 +599,35 @@ def test_cache_hit_skips_all_network():
     assert first["results"][0]["verification"] == second["results"][0]["verification"]
 
 
+def test_another_link_is_checked_again():
+    first, second = "https://senso-ji.example/", "https://copy.example/senso-ji"
+    page = {"ok": True, "title": "Senso-ji Temple", "text": "Senso-ji"}
+    stub = Stub(pages={first: page})
+    place = {"name": "Senso-ji Temple", "info_url": first}
+    _run("places_to_see", {"results": [place]}, stub)
+    out = _run("places_to_see", {"results": [{**place, "info_url": second}]}, stub)
+    assert stub.fetches == [first, second]
+    links = [
+        v for v in out["results"][0]["verification"]["verifiers"] if v["id"] == "link"
+    ]
+    assert links[0]["status"] == "fail" and links[0]["url"] == second
+
+
+def test_a_site_another_item_links_to_is_not_a_known_source():
+    stub = Stub(
+        hits={"Senso-ji": [_hit("Senso-ji Temple Tokyo", "https://unknown.example/s")]}
+    )
+    data = {
+        "results": [
+            {"name": "Senso-ji Temple"},
+            {"name": "Tokyo Tower", "info_url": "https://unknown.example/t"},
+        ]
+    }
+    out = _run("places_to_see", data, stub)
+    temple = next(i for i in out["results"] if i["name"] == "Senso-ji Temple")
+    assert temple["verification"]["status"] == "unverified"
+
+
 def test_incomplete_checks_are_not_cached():
     stub = Stub(hits={"Senso-ji": RuntimeError("search down")})
     data = {"results": [{"name": "Senso-ji Temple"}]}
@@ -621,7 +650,7 @@ def test_budget_timeout_returns_quickly_and_safely():
     assert out["results"][0]["verification"]["status"] == "unverified"
     assert out["verification"]["pending"] is False
     assert out["item_verification"]["complete"] is False
-    assert iv._cache.get(("places_to_see", "senso-ji temple", "tokyo")) is None
+    assert not iv._cache
 
 
 def test_crosscheck_failure_and_errors_never_raise():

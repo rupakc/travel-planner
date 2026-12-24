@@ -572,7 +572,7 @@ def test_admin_queue_decide_restrict(client):
     )
     assert client.get(f"/api/social/ideas/{pub}", headers=a["h"]).status_code == 404
     # reported queue: a published item with open reports
-    c = _idea(client, a, plan=_plan(a))["id"]
+    c = _idea(client, _mk(client))["id"]
     _report(client, b, "idea", c)
     q = client.get("/api/admin/social/queue?status=reported", headers=adm["h"]).json()
     assert any(x["id"] == c for x in q["items"])
@@ -715,3 +715,107 @@ def test_snapshot_size_measures_utf8_json(client, monkeypatch):
     monkeypatch.setattr(idea_snapshot, "SNAPSHOT_MAX_BYTES", size - 1)
     r = _post(client, u, plan)
     assert r.status_code == 422 and r.json()["error_code"] == "snapshot_too_large"
+
+
+# ── after a takedown ──────────────────────────────────────────────────────────
+
+
+def _admin(client):
+    return _mk(client, is_admin=True)["h"]
+
+
+def _decide(client, admin, idea_id, action):
+    r = client.post(
+        f"/api/admin/social/idea/{idea_id}/decide",
+        json={"action": action},
+        headers=admin,
+    )
+    assert r.status_code == 200, r.text
+
+
+def _delete(client, u, idea_id):
+    r = client.delete(f"/api/social/ideas/{idea_id}", headers=u["h"])
+    assert r.status_code == 204, r.text
+
+
+def test_deleting_a_held_idea_does_not_end_the_review(client):
+    a, admin = _mk(client), _admin(client)
+    plan = _plan(a)
+    held = _post(client, a, plan, title="casino night").json()
+    assert held["status"] == "held"
+    _delete(client, a, held["id"])
+    again = _post(client, a, plan).json()
+    assert again["status"] == "held"
+    # an approval settles it; another plan was never affected
+    _decide(client, admin, again["id"], "approve")
+    assert _post(client, a, plan, title="New title").json()["status"] == "published"
+    _delete(client, a, again["id"])
+    assert _post(client, a, plan).json()["status"] == "published"
+    assert _idea(client, a)["status"] == "published"
+
+
+def test_a_removed_idea_cannot_be_published_again(client):
+    a, admin = _mk(client), _admin(client)
+    plan = _plan(a)
+    idea = _post(client, a, plan).json()
+    _decide(client, admin, idea["id"], "remove")
+    _delete(client, a, idea["id"])
+    r = _post(client, a, plan)
+    assert r.status_code == 403 and r.json()["error_code"] == "idea_unavailable"
+
+
+def test_new_posts_are_held_for_a_while_after_a_takedown(client):
+    a, b = _mk(client), _mk(client)
+    target = _idea(client, b)["id"]
+    idea = _idea(client, a)
+    social_ideas_db.set_status("ideas", idea["id"], "hidden")
+    for deleted in (False, True):
+        if deleted:
+            _delete(client, a, idea["id"])
+        assert _idea(client, a)["status"] == "held"
+        r = client.post(
+            f"/api/social/ideas/{target}/comments", json={"text": "Hi"}, headers=a["h"]
+        )
+        assert r.json()["status"] == "held"
+    assert _idea(client, b)["status"] == "published"
+    with social_db.get_connection() as c:
+        c.execute(
+            "UPDATE takedowns SET created_at = '2020-01-01T00:00:00Z' WHERE user_id = ?",
+            (a["id"],),
+        )
+    assert _idea(client, a)["status"] == "published"
+
+
+def test_a_reported_idea_is_reviewed_when_published_again(client):
+    a = _mk(client)
+    plan = _plan(a)
+    idea = _post(client, a, plan).json()
+    _report(client, _mk(client), "idea", idea["id"])
+    _delete(client, a, idea["id"])
+    assert _post(client, a, plan).json()["status"] == "held"
+    # the record names neither the text nor who reported it
+    with social_db.get_connection() as c:
+        row = dict(
+            c.execute(
+                "SELECT * FROM takedowns WHERE user_id = ?", (a["id"],)
+            ).fetchone()
+        )
+    assert row["reports"] == 1 and "Lisbon bites" not in str(row)
+
+
+@pytest.mark.parametrize(
+    "over",
+    [
+        {"sel": {"activities": [{"name": "Tour at www.example.test"}]}},
+        {"sel": {"hotels": [{"name": "Casino Azul"}]}},
+        {"search": {"destination": "casino town"}},
+        {"search": {"interests": ["casino"]}},
+    ],
+)
+def test_every_text_of_a_snapshot_is_screened(client, over):
+    a, admin = _mk(client), _admin(client)
+    idea = _post(client, a, _plan(a, **over)).json()
+    assert idea["status"] == "held"
+    items = client.get("/api/admin/social/queue?status=held&limit=100", headers=admin)
+    row = next(i for i in items.json()["items"] if i["id"] == idea["id"])
+    assert row["excerpt"].startswith("Lisbon bites · ")
