@@ -1810,8 +1810,8 @@ the sense of a postcondition in software design [72]. Carbon tests return a thre
 test adds a fourth state, "removed"; the budget test returns the five verdicts of F19.
 
 ```
-carbon_total      new.total_kg ≤ target_kg + 0.05              figures are rounded to 0.1 kg
-carbon_category   new.kg[c] ≤ targets[c] + 0.05                for each category c that was sent
+carbon_total      new.total_kg ≤ target_kg + 0.5               the clients send the total as a whole number
+carbon_category   new.kg[c] ≤ targets[c] + 0.05                figures are rounded to 0.1 kg
 budget            compare(total, unknown, limit, sure_lo)      F19
 not_higher        new.total_kg ≤ old.total_kg + 0.05           whenever the old figure was sent
 fix(id)           the first match, in this order:
