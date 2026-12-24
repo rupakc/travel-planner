@@ -13,6 +13,7 @@ import {
 import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from 'react-leaflet'
 import { useMapTiles } from '../hooks/useMapTiles'
 import { tileLayerKey, tileLayerProps } from '../utils/mapTiles'
+import { withoutPlaceholderCosts } from '../utils/itineraryLayout'
 import { saveFailure, isPlanLimit } from '../utils/planSave'
 import '../components/mapLook.css'
 import L from 'leaflet'
@@ -483,9 +484,11 @@ function ChatItinerarySection({ data, selections, onSelect }) {
   const { t } = useTranslation('chat')
   if (!data?.days?.length) return <p className="text-xs text-gray-500">{t('itinerary.none')}</p>
   const selectedSlots = selections?.itinerary_slots || []
+  // A template plan's filler costs are never shown or added to My Plan as costs
+  const shown = withoutPlaceholderCosts(data)
   return (
     <div className="space-y-2">
-      {data.days.map(day => (
+      {shown.days.map(day => (
         <div key={day.day_number} className="border border-gray-200 rounded-lg overflow-hidden">
           <div className={`${day.city ? 'bg-indigo-700' : 'bg-teal-700'} text-white px-3 py-1.5 text-xs font-semibold flex justify-between`}>
             <span>
@@ -1879,6 +1882,12 @@ function DayCardSkeleton() {
   )
 }
 
+// The label under a chat plan's total. The server stamps a plan written under
+// the cost definition of chat-itinerary.md (per person, activities and meals
+// only); a plan from before it, restored from this browser or saved in a plan,
+// has no stamp and keeps the short label: we do not know what it covers.
+export const chatCostLabelKey = (summary) => (summary?.cost_covers === 'person_activities_meals' ? 'trip.estCovers' : 'trip.estPerPerson')
+
 function TripPlanView({ tripMap, itinerary, generating }) {
   const { t } = useTranslation('chat')
   const { tiles: mapTiles, ready: mapTilesReady } = useMapTiles()
@@ -2017,9 +2026,11 @@ function TripPlanView({ tripMap, itinerary, generating }) {
             </p>
           </div>
           {summary?.total_cost_usd > 0 && (
-            <div className="text-right shrink-0">
+            <div className="text-right shrink-0 max-w-[45%] sm:max-w-[14rem]">
               <p className="font-extrabold text-teal-300 text-xl">${fmtNumber(summary.total_cost_usd)}</p>
-              <p className="text-slate-400 text-[10px] mt-0.5">{t('trip.estPerPerson')}</p>
+              {/* What the figure covers is said only for a plan the server stamped as
+                  written under that definition; an older or restored plan keeps the short label */}
+              <p className="text-slate-400 text-[10px] leading-snug mt-0.5">{t(chatCostLabelKey(summary))}</p>
             </div>
           )}
         </div>

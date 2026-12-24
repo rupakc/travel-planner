@@ -1834,9 +1834,13 @@ def _cost_sub(request: TravelSearchRequest, dest_key: str, days: int) -> dict:
         cost_ratio = per_person / (days * daily_cost)
         score = max(0, min(20, int(cost_ratio * 10)))
         days_covered = int(per_person / daily_cost)
+        # The daily figure is our own reference estimate, and the budget must
+        # also pay for the flights, which this comparison leaves out: say both,
+        # so "covers N days" is never read as "the trip fits the budget".
         note = (
-            f"~${daily_cost}/day typical all-in spend per person; your budget "
-            f"covers ~{days_covered} day{'s' if days_covered != 1 else ''} here"
+            f"Our estimate of a typical all-in day here is about ${daily_cost} "
+            "per person (not a quote). Before flights, your budget would pay for "
+            f"about {days_covered} such day{'s' if days_covered != 1 else ''}"
             + (
                 f" for {request.num_travelers} travellers."
                 if request.num_travelers > 1
@@ -1844,18 +1848,19 @@ def _cost_sub(request: TravelSearchRequest, dest_key: str, days: int) -> dict:
             )
         )
         tip = (
-            "Your budget is tight for this trip length — consider fewer days, "
-            "cheaper lodging, or a lower-cost destination."
+            "By this estimate your budget does not stretch to every day of the "
+            "trip, even before flights — consider fewer days, cheaper lodging, "
+            "or a lower-cost destination."
             if days_covered < days
             else None
         )
     else:
         score = 12
         note = (
-            f"~${daily_cost}/day typical all-in spend; add a budget for a "
-            "personalised cost score."
+            f"Our estimate of a typical all-in day here is about ${daily_cost} "
+            "per person (not a quote); add a budget for a personalised cost score."
         )
-        tip = "Set a trip budget to see how many days it comfortably covers here."
+        tip = "Set a trip budget to see how far it goes here, by our estimate."
     return {"score": score, "note": note, "tip": tip}
 
 

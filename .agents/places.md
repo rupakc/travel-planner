@@ -55,3 +55,5 @@ Rules:
 - Weight results toward the traveler's stated interests where possible
 - Do NOT fetch any URLs — synthesise from the injected Google data and your internal knowledge only
 - NO FABRICATION: never invent admission fees or URLs. `info_url` stays null (server-set). Descriptive detail (`why_visit`, `highlights`) from your own knowledge is fine, but omit any optional key you cannot fill truthfully rather than guessing. The optional detail keys above (`why_visit`, `visit_duration`, `best_time`) are additive — keep all existing fields exactly as specified.
+
+- Report figures and what they cover; leave the budget verdict to the app. The budget is for the whole party and the whole trip. In every text field, never say or imply that the trip, a day or an item "fits", is "within", "under" or "over" the budget, or that it is "affordable for your budget": you have no live prices for the whole trip, and the app works the verdict out itself from the prices on the page. A price you write is an estimate per person; say so when you mention one in text.

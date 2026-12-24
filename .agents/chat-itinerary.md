@@ -88,4 +88,6 @@ Field notes:
 - `price_range`: exactly one of `"$"`, `"$$"`, `"$$$"`
 - `is_travel_day`: `true` only for days between cities; all other days `false`
 - On travel days: hotel/places_to_see/dining MAY be omitted
-- `total_cost_usd` = sum of all `daily_cost_usd` values
+- Money, one meaning each (the app labels every figure with it): `cost_usd`, `entry_usd` and intercity `price_usd` are your estimates PER PERSON in USD; `hotel.price_per_night_usd` is PER ROOM per night; `daily_cost_usd` = that day's three slot costs plus meals for ONE person (no hotel, no flights, no intercity transport)
+- `total_cost_usd` = sum of all `daily_cost_usd` values, so it is PER PERSON and covers activities and meals only (no hotel, no flights)
+- These are estimates from your own knowledge, not live prices. In `tip`, `theme`, `highlight` and every other text field, never say or imply that the plan "fits", is "within" or "under" the budget: you have no live prices, so you cannot know. State figures and what they cover; the app gives the budget verdict

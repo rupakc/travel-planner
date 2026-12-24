@@ -196,7 +196,7 @@
     "errorFare": "连续三次检查失败，因此已暂停检查。",
     "errorPrice": "检查已暂停。",
     "replan": "按此票价重新规划",
-    "leaveSave": "{{day}}出发，省 {{amount}}",
+    "leaveSave": "{{day}} 出发：上次查询时约便宜 {{amount}}",
     "bookGoogle": "在 Google Flights 预订",
     "deleteAria": "删除 {{name}} 的关注",
     "confirmDelete": "确认删除",
