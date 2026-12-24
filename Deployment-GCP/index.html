@@ -2182,7 +2182,7 @@ cat /tmp/voyager-migration/migration-report.md     # per-table counts must match
 <ul>
 <li>The app restores from GCS <strong>only</strong> when <code>airports.db</code> is missing and the data-disk marker is present. It never merges.</li>
 <li>Every 5 minutes it exports the user tables to tmpfs and uploads them only when their SHA-256 changed. It flushes once more on a clean shutdown.</li>
-<li><code>/health</code> reports <code>backup_ok</code>. The uptime check alerts you when that is false, or when the site is down, for 10 minutes.</li>
+<li><code>/health</code> reports <code>backup_ok</code>, and <code>disk_ok</code> (at least a tenth of the disk is free). <code>backup_ok</code> is also false when <code>disk_ok</code> is. The uptime check alerts you when it is false, or when the site is down, for 10 minutes.</li>
 <li>Daily disk snapshots (kept 7 days, stored in us-east1) are crash-consistent copies of the whole disk.</li>
 </ul>
 <p><strong>Which copy to restore from.</strong> GCS holds the user tables at most about 5 minutes old; a disk snapshot can be up to 24 hours old.</p>
@@ -2288,7 +2288,7 @@ sudo /opt/voyager/governor.py close             # close now (by hand)
 <li><strong>Budgets</strong> (pre-tax, in INR): "Voyager total (alerts)" at ₹2,300 sends email at 50/90/100 % and on forecast; "Voyager Gemini spend cap" at ₹1,800 pauses Gemini when reached. Billing data can lag a day; the on-box governor doesn't.</li>
 <li><strong>Monthly check:</strong> in Billing → Reports, filter on the project. Expect about $3.65 for the IP, cents for snapshots, $0 for egress and Gemini as used. Also check <code>governor.py status</code>, and in GCS that the bucket holds a few MB with no soft-deleted bytes.</li>
 <li><strong>Never add:</strong> a load balancer, Cloud NAT, Cloud Run, Artifact Registry (image scanning), a logging agent, external IPv6, or a second VM.</li>
-<li><strong>SerpAPI</strong> (free plan, 250 searches/month): <code>FARE_WATCH_DAILY_CALL_BUDGET=6</code> in <code>app.env</code>.</li>
+<li><strong>SerpAPI</strong> (free plan, 250 searches/month): <code>FARE_WATCH_DAILY_CALL_BUDGET=6</code>, <code>SERPAPI_DAILY_CALL_BUDGET=12</code> and <code>SERPAPI_USER_DAILY_CALLS=8</code> in <code>app.env</code>.</li>
 </ul>
 <h2 id="11-troubleshooting">11. Troubleshooting</h2>
 <h3 id="site-down-app-stuck-starting-netipv4ip_forward-is-0">Site down, app stuck starting: <code>net.ipv4.ip_forward</code> is 0</h3>

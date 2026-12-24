@@ -2932,7 +2932,7 @@
 <td>GET, POST</td>
 <td><code>/api/plans</code></td>
 <td>user</td>
-<td>List own plans; save a plan</td>
+<td>List own plans; save a plan. A plan holds at most 1,000,000 characters of JSON (<code>422 plan_too_large</code>), a person at most 300 plans (<code>409 plan_limit</code>) and 60 million characters (<code>409 plan_storage_full</code>); updates are checked too, and a plan may always shrink</td>
 </tr>
 <tr>
 <td>GET, PUT, DELETE</td>

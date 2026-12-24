@@ -2280,7 +2280,7 @@
 <td><code>DELETE /account</code></td>
 <td>yes</td>
 <td><code>{"password"}</code> when <code>has_password</code>, else <code>{"confirm_username"}</code></td>
-<td><code>204</code>. Deletes everything the export lists, the avatar file and the user's telemetry rows, and revokes Apple tokens</td>
+<td><code>204</code>. Deletes everything the export lists, the avatar file and the user's telemetry rows, and revokes Apple tokens. The day's AI usage counts stay until the next daily clean-up under a keyed hash of the sign-in identities and email, so a new account with one of them doesn't start the day at zero</td>
 <td><code>403 password_incorrect</code>, <code>400 confirmation_mismatch</code>, <code>403 fresh_login_required</code> (no password), <code>409 last_admin</code></td>
 </tr>
 <tr>

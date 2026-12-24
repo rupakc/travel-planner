@@ -2417,7 +2417,7 @@
 <tr>
 <td><code>FARE_WATCH_DAILY_CALL_BUDGET</code></td>
 <td><code>200</code></td>
-<td>SerpAPI calls per UTC day that all watches (fare, hotel, activity and trip) may spend together (scheduled checks, baselines and "Check now"). A fare check costs 1 call for exact dates or up to 7 with nearby dates; a hotel or activity check 1, a trip check up to 8; creating a price watch holds its worst case (hotel 2, activity 2, trip 10) and gives back what it didn't spend. Answers cached in the last 30 min cost nothing. When spent, remaining checks move to the next day and "Check now" answers <code>429</code>. Searches and the fare calendar are not counted.</td>
+<td>SerpAPI calls per UTC day that all watches (fare, hotel, activity and trip) may spend together (scheduled checks, baselines and "Check now"). A fare check costs 1 call for exact dates or up to 7 with nearby dates; a hotel or activity check 1, a trip check up to 8; creating a price watch holds its worst case (hotel 2, activity 2, trip 10) and gives back what it didn't spend. Answers cached in the last 30 min cost nothing. When spent, remaining checks move to the next day and "Check now" answers <code>429</code>. Searches and the fare calendar have their own budget (<code>SERPAPI_DAILY_CALL_BUDGET</code>).</td>
 </tr>
 <tr>
 <td><code>FARE_WATCH_MAX_ACTIVE_PER_USER</code></td>
@@ -2765,7 +2765,7 @@
 <tr>
 <td><code>AI_DAILY_QUOTA_SEARCH</code></td>
 <td><code>20</code></td>
-<td>Per day: <code>/api/search</code>, <code>/api/search/sync</code> and chat full plans.</td>
+<td>Per day: <code>/api/search</code>, <code>/api/search/sync</code>, and chat answers that make a full plan or search flights.</td>
 </tr>
 <tr>
 <td><code>AI_DAILY_QUOTA_CHAT</code></td>
@@ -2791,6 +2791,26 @@
 <td><code>AI_DAILY_QUOTA_IMPORT</code></td>
 <td><code>20</code></td>
 <td>Per day: <code>/api/import/extract</code>.</td>
+</tr>
+<tr>
+<td><code>AI_DAILY_UNITS_USER</code></td>
+<td><code>3000000</code></td>
+<td>Per day and caller: AI use by weight, whatever the route. A token read counts 1, a token generated 6 and a grounded web search 30,000. Over it, new AI requests answer the same <code>429 ai_daily_quota</code>.</td>
+</tr>
+<tr>
+<td><code>AI_DAILY_UNITS_SITE</code></td>
+<td><code>6000000</code></td>
+<td>The site's daily AI use by weight. From half of it on, every caller's allowance shrinks, down to a tenth, so the heaviest callers stop first. The site itself is never cut off here; the spend cap does that.</td>
+</tr>
+<tr>
+<td><code>SERPAPI_DAILY_CALL_BUDGET</code></td>
+<td><code>100</code></td>
+<td>SerpAPI calls per day for searches, the fare calendar, photos and booking links together. Photos and links stop at half, the rest is kept for fares. Over it, flights fall back to AI estimates. Watches have their own budget (<code>FARE_WATCH_DAILY_CALL_BUDGET</code>). A round trip reserves 4 calls.</td>
+</tr>
+<tr>
+<td><code>SERPAPI_USER_DAILY_CALLS</code></td>
+<td><code>25</code></td>
+<td>One caller's share of it.</td>
 </tr>
 <tr>
 <td><code>GAME_ENABLED</code></td>
@@ -2876,7 +2896,7 @@
 <tr>
 <td><code>RATE_LIMIT_SEARCH</code></td>
 <td><code>10</code></td>
-<td><code>/api/search</code>, <code>/api/search/sync</code>, and full trip plans started from chat (<code>/api/chat</code> also charges its own bucket)</td>
+<td><code>/api/search</code>, <code>/api/search/sync</code>, and full trip plans and flight searches started from chat (<code>/api/chat</code> also charges its own bucket)</td>
 </tr>
 <tr>
 <td><code>RATE_LIMIT_CHAT</code></td>
