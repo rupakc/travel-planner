@@ -64,5 +64,10 @@
     "added": "Ajouté — retirer",
     "book": "Réserver",
     "close": "Fermer"
+  },
+  "passwordPrompt": {
+    "label": "Votre mot de passe Voyager",
+    "confirm": "Confirmer",
+    "cancel": "Annuler"
   }
 }

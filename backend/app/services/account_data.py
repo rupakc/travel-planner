@@ -51,6 +51,7 @@ USER_TABLES: dict[str, tuple[str, Literal["id", "username"]]] = {
     "notify_prefs": ("user_id", "id"),
     "notify_log": ("user_id", "id"),
     "account_tokens": ("user_id", "id"),
+    "email_undo_tokens": ("user_id", "id"),
     "refresh_tokens": ("user_id", "id"),
     "user_identities": ("user_id", "id"),
     "oauth_tickets": ("user_id", "id"),

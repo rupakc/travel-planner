@@ -46,7 +46,7 @@ describe('VerifyEmailPage', () => {
     let release
     verifyEmail.mockImplementation(() => new Promise((res) => { seenUrl = window.location.search; release = res }))
     await render()
-    expect(verifyEmail).toHaveBeenCalledWith('abc123')
+    expect(verifyEmail).toHaveBeenCalledWith('abc123', { password: undefined, session: undefined })
     expect(seenUrl).toBe('')
     expect(window.location.href).not.toContain('abc123')
     await act(async () => release({ status: 'verified', session: null, game: null }))
@@ -56,6 +56,34 @@ describe('VerifyEmailPage', () => {
     verifyEmail.mockResolvedValue({ status: 'verified', session: null, game: null })
     await render(true)
     expect(verifyEmail).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks for the password when the link is opened in another browser', async () => {
+    const session = { access_token: 't' }
+    verifyEmail.mockRejectedValueOnce({ code: 'confirm_password_required', detail: 'x' })
+      .mockRejectedValueOnce({ code: 'password_incorrect', detail: 'x' })
+      .mockResolvedValueOnce({ status: 'verified', session, game: null })
+    await render()
+    expect(emit).not.toHaveBeenCalled()
+    for (const value of ['wrong', 'right']) {
+      const input = tid('password-prompt.input')
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value)
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      await act(async () => tid('password-prompt.confirm').click())
+      if (value === 'wrong') expect(tid('password-prompt.error').textContent).toBe('That password is incorrect.')
+    }
+    expect(verifyEmail).toHaveBeenLastCalledWith('abc123', { password: 'right', session: undefined })
+    expect(auth.applySession).toHaveBeenCalledWith(session)
+    expect(where.pathname).toBe('/')
+  })
+
+  it('says to sign in when the account has no password', async () => {
+    verifyEmail.mockRejectedValue({ code: 'confirm_sign_in_required', detail: 'x' })
+    await render()
+    expect(tid('verify-error').textContent).toBe('Sign in to your account, then open this link again.')
+    expect(tid('verify-login-link')).toBeTruthy()
   })
 
   it('does not call the API without a token', async () => {

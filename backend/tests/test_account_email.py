@@ -31,7 +31,7 @@ async def test_verify_email_contains_link_and_30_minutes(mail):
 
 
 async def test_html_has_no_remote_images(mail):
-    for kind in ("verify", "reset", "already_registered"):
+    for kind in ("verify", "reset", "already_registered", "email_changed"):
         await account_email.send_account_email(
             kind, "a@b.co", link=None, locale=None, username="ann"
         )

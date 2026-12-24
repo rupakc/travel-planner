@@ -52,7 +52,7 @@ Ruff 0.15.13 is pinned and selects E, W, F, I and UP (ignoring E501 and UP007). 
 
 **Pre-commit** (`.pre-commit-config.yaml`, install with `make install-hooks`): ruff lint (`--fix`) and format on `backend/`, trailing whitespace, end-of-file, merge-conflict markers, YAML/JSON checks and mixed line endings.
 
-**Makefile** targets (run from the repo root): `install` (backend requirements plus `npm ci`), `install-hooks`, `format`, `lint` (ruff and ESLint), `security` (bandit, pip-audit, npm audit), `test` (both suites with coverage), and `ci` (lint + security + test). Note that `make security` still ignores PYSEC-2025-185 and PYSEC-2025-183, which CI no longer ignores.
+**Makefile** targets (run from the repo root): `install` (backend requirements plus `npm ci`), `install-hooks`, `format`, `lint` (ruff and ESLint), `security` (bandit, pip-audit, npm audit), `test` (both suites with coverage), and `ci` (lint + security + test). `make lock` updates the [Python locks](#python-packages).
 
 ---
 
@@ -68,7 +68,7 @@ Runs on every push to any branch and on pull requests to `main`.
 |---|---|
 | `lint-backend` | ruff check and ruff format --check |
 | `lint-frontend` | eslint with `--max-warnings 0` |
-| `security` | bandit `-ll --skip B105,B106,B608`; pip-audit (ignoring PYSEC-2023-62); `npm audit --audit-level=high` |
+| `security` | bandit `-ll --skip B105,B106,B608`; pip-audit of the locks (`deploy/ci/python-audit.sh`); `npm audit --audit-level=high` |
 | `test-backend` | Python 3.12, pytest with coverage ≥ 70% |
 | `test-frontend` | Node 20, `npm run test:coverage` |
 | `test-deploy-kit` | `pytest deploy/gcp/tests deploy/ci/tests infrastructure/gcp/tests` (governor, deployer with fakes, the deploy workflow's scripts, old-prod migration, `bootstrap.sh`). Its own job so it runs in parallel with `test-backend` (together they took 4–6 min) |
@@ -77,14 +77,30 @@ Runs on every push to any branch and on pull requests to `main`.
 
 ### docs.yml
 
-Runs on push to `main` and by hand. Installs `mkdocs`, `mkdocstrings[python]`, `mkdocs-material` and `ghp-import`, runs `mkdocs build` from `mkdocs.yml`, **copies `docs_homepage/index.html` over `site/index.html`**, and publishes `site/` to the `gh-pages` branch, served at https://rupakc.github.io/travel-planner/. The custom homepage therefore replaces `docs/index.md` at the site root; the docs pages live under it (for example `/Home/`, `/Architecture/`).
+Runs on push to `main` and by hand; a pull request that touches the docs runs the build only. Two jobs:
+
+- **`build`** (read-only) installs the packages locked in `requirements-docs.txt` (exact versions and hashes), runs `mkdocs build` from `mkdocs.yml` and **copies `docs_homepage/index.html` over `site/index.html`**. The custom homepage therefore replaces `docs/index.md` at the site root; the docs pages live under it (for example `/Home/`, `/Architecture/`).
+- **`publish`** (may write, installs nothing) puts the built site on the `gh-pages` branch with `deploy/ci/publish-site.sh`, served at https://rupakc.github.io/travel-planner/.
+
+To add or update a package, see [Python packages](#python-packages).
 
 To check the docs locally:
 
 ```bash
-pip install mkdocs mkdocs-material "mkdocstrings[python]"
+pip install -r requirements-docs.txt
 mkdocs build --strict      # or: mkdocs serve
 ```
+
+### Python packages
+
+The packages wanted are listed in `backend/requirements.in`, `backend/requirements-dev.in` and `requirements-docs.in`; what is installed, everywhere, is the lock next to each (`.txt`: exact versions with hashes, for every platform). pip refuses anything else, so a new release never ships without a pull request.
+
+```bash
+deploy/ci/lock-python.sh             # after editing a .in file (needs uv)
+deploy/ci/lock-python.sh --upgrade   # update everything (make lock)
+```
+
+It only takes releases at least a week old; for an urgent security fix, set `LOCK_BEFORE` to a later time. CI and a daily job report known vulnerabilities in what is locked.
 
 ### deploy.yml
 
@@ -112,13 +128,13 @@ build-caddy ────┘
 
 Building before CI has passed is safe: the image stays unsigned under its `sha-` tag, the VM refuses unsigned images, and it only ever deploys the digest the `prod` tag points at. `deploy.sh` compares each image's `io.voyager.build` only with its own predecessor (the running app; the live SPA release), so promoting one image while the other keeps an older run number is not a downgrade.
 
-**Not in the inputs id:** what a `RUN` step resolves at build time, i.e. pip resolving the version ranges in `backend/requirements.txt` (npm follows `package-lock.json`). The weekly **refresh** picks up those and any new base image: forced builds run with `no-cache`, and their new digests also end a hold on the VM. It restarts the app once a week (after draining open streams). Each image carries `io.voyager.fresh-at` (the time of its last refresh, carried forward by cached builds), and `build-decision.sh` refreshes an image on *any* run when `prod`'s value is missing or over 8 days old, so a dropped scheduled run (replaced by a queued push) or a schedule GitHub disabled after 60 days of repository inactivity (`gh workflow enable deploy.yml` / `prod-scan.yml` re-enables them) doesn't stop refreshes.
+**Not in the inputs id:** what a `RUN` step fetches at build time, i.e. apt packages (pip and npm install exactly their locks). The weekly **refresh** picks up those and any new base image: forced builds run with `no-cache`, and their new digests also end a hold on the VM. It restarts the app once a week (after draining open streams). Each image carries `io.voyager.fresh-at` (the time of its last refresh, carried forward by cached builds), and `build-decision.sh` refreshes an image on *any* run when `prod`'s value is missing or over 8 days old, so a dropped scheduled run (replaced by a queued push) or a schedule GitHub disabled after 60 days of repository inactivity (`gh workflow enable deploy.yml` / `prod-scan.yml` re-enables them) doesn't stop refreshes.
 
 Every action in every workflow is pinned to a full commit SHA, with a version comment, because the promote jobs can sign as the identity the VM trusts. Images carry the label `io.voyager.build` (the workflow run number), and the VM refuses an image from an older run than the one it is running.
 
 ### prod-scan.yml
 
-Daily (05:41 UTC) and by hand: `deploy/ci/trivy-scan.sh` on `ghcr.io/rupakc/travel-planner-app:prod` and `…-caddy:prod`, with the same policy. A finding makes the run fail (a GitHub notification); it never signs or moves anything. Ship the fix by merging it or by running Deploy by hand.
+Daily (05:41 UTC) and by hand: `deploy/ci/trivy-scan.sh` on `ghcr.io/rupakc/travel-planner-app:prod` and `…-caddy:prod`, with the same policy. A second job audits the locked Python packages for known vulnerabilities. A finding makes the run fail (a GitHub notification); it never signs or moves anything. Ship the fix by merging it or by running Deploy by hand.
 
 It has no GCP or VM credentials: the VM pulls and verifies by itself (see [Deployment on GCP](Deployment-GCP.md#6-day-to-day-deploys-and-rollback)).
 

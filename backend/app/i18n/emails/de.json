@@ -14,5 +14,10 @@
   "already_registered.body": "Hallo {{username}}, jemand hat versucht, sich mit dieser E-Mail-Adresse bei Voyager zu registrieren, aber du hast schon ein Konto. Du kannst dich anmelden oder dein Passwort zurücksetzen, falls du es vergessen hast.",
   "already_registered.button": "Zu Voyager",
   "already_registered.ignore": "Wenn du das nicht warst, ignoriere diese E-Mail; es hat sich nichts geändert.",
+  "email_changed.subject": "Deine Voyager-E-Mail-Adresse wurde geändert",
+  "email_changed.heading": "Deine E-Mail-Adresse wurde geändert",
+  "email_changed.body": "Hallo {{username}}, diese Adresse gehört nicht mehr zu deinem Voyager-Konto. Wenn du das nicht warst, nutze innerhalb von {{days}} Tagen den Button unten: Er stellt diese Adresse wieder her, meldet alle Geräte ab und lässt dich ein neues Passwort wählen.",
+  "email_changed.button": "Rückgängig machen und Passwort ändern",
+  "email_changed.ignore": "Wenn du das selbst geändert hast, musst du nichts tun.",
   "footer": "Gesendet von Voyager. Bitte antworte nicht auf diese Nachricht."
 }

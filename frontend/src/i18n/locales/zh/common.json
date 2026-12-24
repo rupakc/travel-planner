@@ -60,5 +60,10 @@
     "added": "已加入 — 移除",
     "book": "预订",
     "close": "关闭"
+  },
+  "passwordPrompt": {
+    "label": "你的 Voyager 密码",
+    "confirm": "确认",
+    "cancel": "取消"
   }
 }

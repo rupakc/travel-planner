@@ -1,10 +1,10 @@
 """Single-use email tokens: verify an email address, reset a password.
 
 Only the SHA-256 hex of a token is stored. Each token expires
-``account_token_ttl_minutes`` after issue. Issuing a token deletes the
-user's earlier unused tokens of the same purpose, so an older link then
-reads as ``invalid``; used tokens are kept (until the hourly purge) so a
-second click reads as ``used``.
+``account_token_ttl_minutes`` after issue. The last ``KEEP_LINKS`` links sent
+to an address keep working, so asking for another one doesn't break an email
+that is already on its way; using one uses the others up too. Used tokens are
+kept (until the hourly purge) so a second click reads as ``used``.
 """
 
 import hashlib
@@ -17,6 +17,7 @@ from ..core.config import settings
 from .database import get_connection
 
 Purpose = Literal["verify_email", "reset_password"]
+KEEP_LINKS = 3
 
 
 @dataclass(frozen=True)
@@ -44,19 +45,25 @@ def issue_token(
     now = now or datetime.now(UTC)
     token = secrets.token_urlsafe(32)
     expires = now + timedelta(minutes=settings.account_token_ttl_minutes)
+    email = email.strip().lower()
     with get_connection() as conn:
         conn.execute("BEGIN IMMEDIATE")
+        # links to another address, and all but the newest to this one
         conn.execute(
-            "DELETE FROM account_tokens WHERE user_id = ? AND purpose = ?"
-            " AND used_at IS NULL",
-            (user_id, purpose),
+            """DELETE FROM account_tokens
+               WHERE user_id = ? AND purpose = ? AND used_at IS NULL
+                 AND (email != ? OR id NOT IN (
+                     SELECT id FROM account_tokens
+                     WHERE user_id = ? AND purpose = ? AND used_at IS NULL
+                       AND email = ?
+                     ORDER BY created_at DESC, id DESC LIMIT ?))""",
+            (user_id, purpose, email, user_id, purpose, email, KEEP_LINKS - 1),
         )
         conn.execute(
             """INSERT INTO account_tokens
                (user_id, purpose, token_hash, email, created_at, expires_at)
                VALUES (?, ?, ?, ?, ?, ?)""",
-            (user_id, purpose, _hash(token), email.strip().lower(), _iso(now),
-             _iso(expires)),
+            (user_id, purpose, _hash(token), email, _iso(now), _iso(expires)),
         )  # fmt: skip
     return token
 
@@ -98,6 +105,12 @@ def redeem_token(token: str, purpose: Purpose, now: datetime) -> dict | TokenErr
             " AND purpose = ? AND used_at IS NULL",
             (_iso(now), _hash(token), purpose),
         )
+        if cur.rowcount == 1:  # the other links sent for the same thing
+            conn.execute(
+                "UPDATE account_tokens SET used_at = ? WHERE user_id = ?"
+                " AND purpose = ? AND used_at IS NULL",
+                (_iso(now), found["user_id"], purpose),
+            )
     return found if cur.rowcount == 1 else TokenError("used")
 
 

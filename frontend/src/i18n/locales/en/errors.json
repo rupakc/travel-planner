@@ -72,5 +72,9 @@
   "checkin_day_invalid": "Check-in is only for today. Check your device's date.",
   "recap_not_ready": "The recap opens once the trip is over.",
   "network": "You're offline. Check your connection and try again.",
-  "generic": "Something went wrong. Please try again."
+  "generic": "Something went wrong. Please try again.",
+  "reauth_required": "Enter your password to make this change.",
+  "fresh_login_required": "For your security, sign out and sign in again, then make this change.",
+  "confirm_password_required": "Enter your Voyager password to confirm this email address.",
+  "confirm_sign_in_required": "Sign in to your account, then open this link again."
 }
