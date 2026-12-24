@@ -15,6 +15,16 @@ Reference: [Accounts API](Accounts-API.md#whose-address-it-is).
 
 ---
 
+## 2026-12-24: community review and link checks
+
+- An idea that was held, hidden or removed keeps that status when it is deleted and published again. New posts are held for review for 30 days after one was hidden or removed.
+- Place names, destinations and interests in a published idea are screened like its title and caption.
+- An activity, place or event with a different link is checked again instead of reusing the earlier result, and a site no longer counts as a known source because another item links to it.
+
+Reference: [Social API](Social-API.md).
+
+---
+
 ## 2026-12-24: locked Python packages
 
 - The backend and its tests install exact package versions, each checked against its hash. Updates come through a pull request, with releases at least a week old, instead of arriving with the weekly rebuild.

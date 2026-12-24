@@ -71,6 +71,7 @@ USER_TABLES: dict[str, tuple[str, Literal["id", "username"]]] = {
     "comments": ("author_id", "id"),
     "reports": ("reporter_id", "id"),
     "restrictions": ("user_id", "id"),
+    "takedowns": ("user_id", "id"),
 }
 
 # child table → WHERE clause over its parent; the one parameter is the user id

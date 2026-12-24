@@ -370,10 +370,10 @@ def is_official(host: str) -> bool:
     )
 
 
-def _is_reputable(host: str, own_hosts: set[str], table=_REPUTABLE) -> bool:
+def _is_reputable(host: str, table=_REPUTABLE) -> bool:
     if not host or is_unreliable(host):
         return False
-    if host in own_hosts or is_official(host):
+    if is_official(host):
         return True
     return any(lab in table for lab in _labels(host))
 
@@ -474,7 +474,9 @@ def _listing_unit(section: str, item: dict, request) -> _Unit | None:
         return None
     city = _item_city(item, request)
     details = f"City: {city}"
-    key: tuple = (section, fold_place(name), fold_place(city))
+    url = _item_url(section, item)
+    # The link is part of what was checked: another link is checked again
+    key: tuple = (section, fold_place(name), fold_place(city), url)
     query = f"{name} {city}".strip()
     if section == "events":
         start, end = _str(item.get("start_date")), _str(item.get("end_date"))
@@ -495,7 +497,7 @@ def _listing_unit(section: str, item: dict, request) -> _Unit | None:
         section=section,
         name=name,
         city=city,
-        url=_item_url(section, item),
+        url=url,
         query=query,
         details=details,
     )
@@ -715,7 +717,7 @@ def _airline_host(unit: _Unit, host: str) -> bool:
     return any(len(w) >= 4 and w in flat for w in distinctive_words(unit.airline))
 
 
-async def _search_check(unit: _Unit, deps: Deps, own_hosts: set[str]) -> dict:
+async def _search_check(unit: _Unit, deps: Deps) -> dict:
     try:
         hits = await deps.search(unit.query)
     except Exception as exc:
@@ -739,7 +741,7 @@ async def _search_check(unit: _Unit, deps: Deps, own_hosts: set[str]) -> dict:
     first_url = None
     for hit in related:
         host = host_of(hit.get("url"))
-        if not (_is_reputable(host, own_hosts, table) or _airline_host(unit, host)):
+        if not (_is_reputable(host, table) or _airline_host(unit, host)):
             continue
         # Flights: title + snippet already name the airline and both airports
         if unit.section != "flights":
@@ -780,12 +782,10 @@ async def _search_check(unit: _Unit, deps: Deps, own_hosts: set[str]) -> dict:
     return _v("web_search", "info", "No search result clearly names it")
 
 
-async def _check_unit(
-    unit: _Unit, deps: Deps, sem: asyncio.Semaphore, own_hosts: set[str]
-) -> None:
+async def _check_unit(unit: _Unit, deps: Deps, sem: asyncio.Semaphore) -> None:
     async with sem:
         link, search = await asyncio.gather(
-            _link_check(unit, deps), _search_check(unit, deps, own_hosts)
+            _link_check(unit, deps), _search_check(unit, deps)
         )
     if link is not None:
         unit.verifiers["link"] = link
@@ -996,10 +996,6 @@ async def _run(section: str, data: dict, request, deps: Deps, budget_s: float) -
                 mine.append(units.get(u.key))
             item_units.append((item, mine))
 
-    own_hosts = {
-        host_of(u.url) for u in units.values() if u.url and not is_search_url(u.url)
-    }
-    own_hosts.discard("")
     todo = []
     for u in units.values():
         hit = _cache.get(u.key)
@@ -1011,9 +1007,7 @@ async def _run(section: str, data: dict, request, deps: Deps, budget_s: float) -
 
     if todo:
         sem = asyncio.Semaphore(CONCURRENCY)
-        tasks = [
-            asyncio.create_task(_check_unit(u, deps, sem, own_hosts)) for u in todo
-        ]
+        tasks = [asyncio.create_task(_check_unit(u, deps, sem)) for u in todo]
         _done, pending = await asyncio.wait(tasks, timeout=budget_s * _SEARCH_SHARE)
         for t in pending:
             t.cancel()
