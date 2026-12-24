@@ -1,6 +1,8 @@
 {
   "detailAbout": {
-    "summary": "Por qué lo elegimos"
+    "summary": "Por qué lo elegimos",
+    "aiNote": "Escrito por IA a partir de los datos de arriba; compruébalo en la página del proveedor.",
+    "partialNote": "Esto es solo el comienzo de la descripción del proveedor. El resto está en su página."
   },
   "weatherForecast": {
     "tempUnit": "Temperaturas en °C",

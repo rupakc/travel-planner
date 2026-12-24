@@ -237,6 +237,12 @@ class TravelOrchestrator:
         places_to_see = safe(phase1_results[8], {"results": []})
         events = safe(phase1_results[9], {"results": []})
         walking_tours = safe(phase1_results[10], {"results": []})
+        # The streaming path re-streams `about_ai` from `enrich`; the sync path
+        # has no re-stream, so fill it inline (the orchestrator agent is per
+        # request, so `run` already stashed the locale on it).
+        walking_tours = (
+            await self.walking_tours.enrich(walking_tours)
+        ) or walking_tours
         facts = phase1_results[11]
 
         # Phase 2: Itinerary uses activities + hotels

@@ -180,6 +180,24 @@ describe('BestValuePackage', () => {
     expect(onSelect).toHaveBeenCalledWith(pkg.items[0].type, pkg.items[0].item)
   })
 
+  it('a walking tour in the package shows the same complete About as its section', () => {
+    const full = 'The whole provider text from the tour page. It has several sentences. THE-END'
+    const withTour = {
+      ...results,
+      walking_tours: { results: [{ ...results.walking_tours.results[0], description: 'Teaser', about: full, about_truncated: true, about_ai: 'A fuller AI text.' }] },
+    }
+    const p2 = buildBestValuePackage(withTour, searchData)
+    render({ pkg: p2 })
+    const i = p2.items.findIndex((e) => e.type === 'walking_tours')
+    expect(i).toBeGreaterThanOrEqual(0)
+    act(() => document.body.querySelectorAll('[data-tid="plan.best-details"]')[i].click())
+    const dialog = document.body.querySelector('[role="dialog"]')
+    expect(dialog.textContent).toContain(full)
+    expect(dialog.textContent).toContain('A fuller AI text.')
+    expect(dialog.querySelector('[data-testid="item-modal-note"]').textContent)
+      .toBe("Written by AI from the details above; check the provider's page.")
+  })
+
   it('keeps the live region mounted', () => {
     render()
     const live = document.body.querySelector('[aria-live]')

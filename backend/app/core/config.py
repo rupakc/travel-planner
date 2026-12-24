@@ -88,6 +88,19 @@ class Settings(BaseSettings):
     # switches only: both on by default.
     item_images_enabled: bool = True
     item_verification_enabled: bool = True
+    # Free walking tours: when a provider's description reached us cut off and
+    # the tour's own page did not give the rest, one batched model call writes
+    # a fuller text from the tour's own record into the separate `about_ai`
+    # field (clients label it as "Written by AI"). OPT-IN, OFF BY DEFAULT: a
+    # content gate (`walking_tour_about_guard`) catches enumerated invented
+    # facts and multi-word proper nouns, but an LLM can still introduce
+    # open-ended specifics (a stop, a history claim, a distance) that are not
+    # in the record — which would break never-invent-data even behind the "AI"
+    # label — so the owner must enable it explicitly once the gate is proven.
+    # The PRIMARY fix (full provider text, trimmed only at a complete sentence,
+    # with the provider link and the "rest on their page" note) does NOT depend
+    # on this flag and is always on.
+    walking_tour_about_ai_enabled: bool = False
     # Map tiles for every client map (`map` block of /api/config;
     # services/map_tiles.py, docs/Map-Tiles.md). auto = Esri ArcGIS Static
     # Basemap Tiles (arcgis/navigation, English labels) when MAP_TILE_API_KEY

@@ -1,6 +1,8 @@
 {
   "detailAbout": {
-    "summary": "Why we picked it"
+    "summary": "Why we picked it",
+    "aiNote": "Written by AI from the details above; check the provider's page.",
+    "partialNote": "This is only the beginning of the provider's description. The rest is on their page."
   },
   "weatherForecast": {
     "tempUnit": "Temperatures in °C",
