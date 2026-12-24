@@ -742,3 +742,68 @@ def prompt_block(ledger: dict, *, app_reports: bool = True) -> str:
             "these figures and saying what is unknown."
         )
     return "\n".join(out)
+
+
+# ── One item against the whole budget (services/budget_fit.py) ───────────
+
+
+def search_fields(request) -> dict:
+    """The fields of a search request the ledger reads, as a plain dict."""
+    return _search_fields(request)
+
+
+def trip_nights(search: dict) -> int | None:
+    """Whole nights from departure to return (at least 1), or None."""
+    return _nights(search if isinstance(search, dict) else {})
+
+
+def positive(v) -> float | None:
+    """A finite amount above 0 (a plain decimal written as text counts)."""
+    return _positive(v)
+
+
+def cents(v: float) -> int:
+    """Dollars as whole cents, rounding half up on the number as written."""
+    return _cents(v)
+
+
+def hotel_nights(hotel: dict, search: dict) -> int | None:
+    """The nights the party would spend in this hotel, or None when that
+    cannot be told. A multi-city trip splits its nights between the cities,
+    and one hotel is never the whole trip's stay there."""
+    led = _Ledger({"search": search if isinstance(search, dict) else {}})
+    return None if led.multi_city else led.nights
+
+
+def item_party_cost(
+    kind: str, item: dict, search: dict, *, price: float | None = None
+) -> float | None:
+    """What ONE item costs the whole party in USD, by the ledger's own
+    arithmetic, or None when it has no usable price (unknown, never $0).
+
+    ``kind``: ``flight`` (a live fare is the party's total, an AI-written
+    one is per person), ``hotel`` (nightly rate x its nights x the party's
+    rooms), ``activity`` / ``place`` / ``event`` (per person x travellers;
+    a place's price is its ``admission_fee_usd``, an event's is the
+    ``price`` the caller read from its text).
+    """
+    if not isinstance(item, dict):
+        return None
+    search = search if isinstance(search, dict) else {}
+    led = _Ledger({"search": search})
+    q: Quantity | None = None
+    if kind == "flight":
+        q = led.fare(item)
+    elif kind == "hotel":
+        if hotel_nights(item, search) is not None:
+            q = led.stay(item)[0]
+    elif kind in ("activity", "place", "event"):
+        if kind == "activity":
+            price = _number(item.get("price_usd"))
+        elif kind == "place":
+            price = _number(item.get("admission_fee_usd"))
+        else:
+            price = _number(price)
+        if price is not None:
+            q = led.per_person(price)
+    return None if q is None else _usd(q.lo)

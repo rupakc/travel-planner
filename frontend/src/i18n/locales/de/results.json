@@ -700,5 +700,36 @@
     "note": {
       "hotel_country_average": "Hotelfaktoren sind Landesdurchschnitte, daher senkt ein anderes Hotel diese Schätzung nicht."
     }
+  },
+  "budgetFit": {
+    "hidden": {
+      "flights_one": "{{count}} Flug kostet für deine Gruppe mehr als das gesamte Reisebudget von {{budget}} und ist ausgeblendet.",
+      "flights_other": "{{count}} Flüge kosten für deine Gruppe mehr als das gesamte Reisebudget von {{budget}} und sind ausgeblendet.",
+      "hotels_one": "{{count}} Hotel kostet für den ganzen Aufenthalt mehr als das gesamte Reisebudget von {{budget}} und ist ausgeblendet.",
+      "hotels_other": "{{count}} Hotels kosten für den ganzen Aufenthalt mehr als das gesamte Reisebudget von {{budget}} und sind ausgeblendet.",
+      "activities_one": "{{count}} Aktivität kostet für deine Gruppe mehr als das gesamte Reisebudget von {{budget}} und ist ausgeblendet.",
+      "activities_other": "{{count}} Aktivitäten kosten für deine Gruppe mehr als das gesamte Reisebudget von {{budget}} und sind ausgeblendet.",
+      "places_to_see_one": "Der Eintritt zu {{count}} Ort kostet für deine Gruppe mehr als das gesamte Reisebudget von {{budget}}; er ist ausgeblendet.",
+      "places_to_see_other": "Der Eintritt zu {{count}} Orten kostet für deine Gruppe mehr als das gesamte Reisebudget von {{budget}}; sie sind ausgeblendet.",
+      "events_one": "{{count}} Veranstaltung kostet für deine Gruppe mehr als das gesamte Reisebudget von {{budget}} und ist ausgeblendet.",
+      "events_other": "{{count}} Veranstaltungen kosten für deine Gruppe mehr als das gesamte Reisebudget von {{budget}} und sind ausgeblendet."
+    },
+    "shown": {
+      "flights_one": "{{count}} Flug in dieser Liste kostet für deine Gruppe mehr als das gesamte Reisebudget von {{budget}}.",
+      "flights_other": "{{count}} Flüge in dieser Liste kosten für deine Gruppe mehr als das gesamte Reisebudget von {{budget}}.",
+      "hotels_one": "{{count}} Hotel in dieser Liste kostet für den ganzen Aufenthalt mehr als das gesamte Reisebudget von {{budget}}.",
+      "hotels_other": "{{count}} Hotels in dieser Liste kosten für den ganzen Aufenthalt mehr als das gesamte Reisebudget von {{budget}}.",
+      "activities_one": "{{count}} Aktivität in dieser Liste kostet für deine Gruppe mehr als das gesamte Reisebudget von {{budget}}.",
+      "activities_other": "{{count}} Aktivitäten in dieser Liste kosten für deine Gruppe mehr als das gesamte Reisebudget von {{budget}}.",
+      "places_to_see_one": "Der Eintritt zu {{count}} Ort in dieser Liste kostet für deine Gruppe mehr als das gesamte Reisebudget von {{budget}}.",
+      "places_to_see_other": "Der Eintritt zu {{count}} Orten in dieser Liste kostet für deine Gruppe mehr als das gesamte Reisebudget von {{budget}}.",
+      "events_one": "{{count}} Veranstaltung in dieser Liste kostet für deine Gruppe mehr als das gesamte Reisebudget von {{budget}}.",
+      "events_other": "{{count}} Veranstaltungen in dieser Liste kosten für deine Gruppe mehr als das gesamte Reisebudget von {{budget}}."
+    },
+    "noneFitsCheapest": "Nichts von dem, was hier gefunden wurde, passt in das gesamte Reisebudget von {{budget}}. Das sind die günstigsten Optionen.",
+    "noneFits": "Nichts von dem, was hier gefunden wurde, passt in das gesamte Reisebudget von {{budget}}.",
+    "showThem": "Anzeigen",
+    "showAll": "Alle anzeigen",
+    "hideThem": "Ausblenden"
   }
 }

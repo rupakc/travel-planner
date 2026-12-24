@@ -319,6 +319,16 @@ The three end states a client shows: **clean** (`resolved: true`, no finding wit
 
 Every non-error section carries `data.verification` (see [Agent System](Agent-System.md#source-verification)). An agent that fails sends `{"error": "..."}` as its data (except the static-backed ones), so the UI can show "not available" instead of waiting. When the monthly AI spend cap has tripped, the data is `{"error": "AI limit reached for this month — try again on the 1st.", "error_code": "ai_limit"}`; single-agent routes return the same object.
 
+**Results within the budget.** When the request carries `budget_usd`, every item of `flights` (each leg of a multi-city search too), `hotels`, `activities`, `places_to_see` and `events` carries `budget_fit`, written by the server after the agent answered (`services/budget_fit.py`; a value a model wrote is discarded):
+
+| `budget_fit` | Meaning |
+|---|---|
+| `over` | This item ALONE costs the party more than the whole trip budget. `budget_fit_cost` is the amount in USD it was judged on |
+| `within` | It does not. `budget_fit_cost` as above (`0` for a free item) |
+| `unknown` | The item has no usable price. It is never `over`; there is no `budget_fit_cost` |
+
+The cost is the money ledger's ([Trip Planning Features](Trip-Planning-Features.md#results-within-the-budget)): a live fare as read, an AI-written fare, an activity price, a place's `admission_fee_usd` and an event's cheapest ticket × travellers, a hotel's nightly rate × nights × rooms (one room per two travellers). An event's `price` is text: only "Free…" and a figure in US dollars at its start ("$30", "$30-80", "from $30") are read, anything else is `unknown`. On a multi-city trip a hotel is `unknown` (its own nights are not known). Without a budget neither field is sent. The apps hide `over` items by default behind one sentence; a client that receives no `budget_fit` (an older server) works the same verdict out itself. `hotels` may also carry `budget_retry: true`: no hotel of the first answer was within the budget, so the hotels agent was asked once more with the ceiling as a hard limit. The same fields are on the single-agent routes (`/flights`, `/hotels`, `/activities`, their `/filtered` forms, `/events`) and in chat's `section_result` events.
+
 ### POST /api/search/sync
 
 Same request and agents, run sequentially; returns a single JSON object. For testing only.
@@ -606,7 +616,7 @@ Each takes the `TravelSearchRequest` body of `/api/search` unless noted. **Auth:
 |---|---|
 | `POST /api/flights` | Flight options; multi-city returns ordered `legs`. Live single-city results may carry `price_insights` |
 | `POST /api/flights/filtered` | Flights with `max_stops`, `max_price_usd`, `departure_time_earliest/latest`, `arrival_time_earliest/latest`; enriched and verification-labelled |
-| `POST /api/hotels` | Hotels across budget tiers |
+| `POST /api/hotels` | Hotels across budget tiers (with a `budget_usd`: only the tiers that fit it) |
 | `POST /api/hotels/filtered` | Hotels with `num_beds`, `max_price_per_night_usd`, `wifi_quality`, `max_distance_from_center_km`, `private_washroom` |
 | `POST /api/activities` | Interest-ranked activities |
 | `POST /api/activities/filtered` | Activities with `filter_interests`, `max_price_usd`, `available_from/to`, `min_rating` |

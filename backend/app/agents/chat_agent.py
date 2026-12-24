@@ -10,6 +10,7 @@ from ..core import ai_quota, llm
 from ..core.errors import ApiError
 from ..core.rate_limit import try_consume
 from ..schemas.request import MAX_TRIP_DAYS, TravelSearchRequest
+from ..services import budget_fit
 from ..services.party import (
     apply_spending_style,
     spending_style_label,
@@ -631,8 +632,10 @@ class ChatAgent:
     _FIELD_AGENTS = {
         "departure_date": {"flights", "hotels", "activities"},
         "return_date": {"flights", "hotels", "activities"},
-        "budget_usd": {"flights", "hotels"},
-        "num_travelers": {"flights", "hotels"},
+        # The budget and the party size set each list's price ceiling
+        # (services/budget_fit.py), so activities follow them too
+        "budget_usd": {"flights", "hotels", "activities"},
+        "num_travelers": {"flights", "hotels", "activities"},
         "interests": {"activities"},
         "origin": {"flights", "visa"},
         "destination": {
@@ -804,7 +807,7 @@ class ChatAgent:
         # Best flight: cheapest
         flights = results.get("flights", {}).get("results", [])
         if flights:
-            valid = [f for f in flights if not f.get("error")]
+            valid = budget_fit.affordable([f for f in flights if not f.get("error")])
             if valid:
                 cheapest = min(
                     valid,
@@ -817,7 +820,8 @@ class ChatAgent:
         # Best hotel: mid-range, highest rated
         hotels = results.get("hotels", {}).get("results", [])
         if hotels:
-            valid = [h for h in hotels if not h.get("error")]
+            # Never a hotel that alone costs more than the whole budget
+            valid = budget_fit.affordable([h for h in hotels if not h.get("error")])
             if valid:
                 mid = [h for h in valid if h.get("tier") in ("mid-range", "premium")]
                 pool = mid if mid else valid
@@ -827,7 +831,7 @@ class ChatAgent:
         # Top 5 activities by similarity score
         activities = results.get("activities", {}).get("results", [])
         if activities:
-            valid = [a for a in activities if not a.get("error")]
+            valid = budget_fit.affordable([a for a in activities if not a.get("error")])
             top = sorted(
                 valid, key=lambda a: a.get("similarity_score", 0), reverse=True
             )[:5]
@@ -1523,7 +1527,7 @@ class ChatAgent:
             )
 
         hotels = results.get("hotels", {}).get("results", [])
-        valid_hotels = [h for h in hotels if not h.get("error")]
+        valid_hotels = budget_fit.affordable([h for h in hotels if not h.get("error")])
         if valid_hotels:
             best = max(valid_hotels, key=lambda h: h.get("review_score") or 0)
             facts.append(

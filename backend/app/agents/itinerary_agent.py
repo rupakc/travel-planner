@@ -1,7 +1,7 @@
 import json
 
 from ..schemas.request import TravelSearchRequest
-from ..services import crawler_client, crawler_facts
+from ..services import budget_fit, crawler_client, crawler_facts
 from ..services.itinerary_optimization import selected_optimizations
 from ..services.must_include import ensure_must_include, itinerary_prompt_block
 from .base_agent import BaseAgent, locale_kw
@@ -149,7 +149,10 @@ class ItineraryAgent(BaseAgent):
 
         activities_summary = ""
         if activities and activities.get("results"):
-            top = activities["results"][: 12 + len(request.must_include or [])]
+            # An activity that alone costs more than the whole budget is
+            # never offered to the planner (no-op without a budget)
+            usable = budget_fit.affordable(activities["results"])
+            top = usable[: 12 + len(request.must_include or [])]
             brief = [
                 {
                     "name": a.get("name"),
@@ -164,7 +167,12 @@ class ItineraryAgent(BaseAgent):
 
         hotel_name = "your hotel"
         if hotels and hotels.get("results"):
-            hotel_name = hotels["results"][0].get("name", "your hotel")
+            # The first hotel that does not cost more than the whole budget
+            # (the list leads with the dearest tier); without a budget, the
+            # first hotel as before
+            hotel_name = budget_fit.cheapest_first_if_all_over(hotels["results"])[
+                0
+            ].get("name", "your hotel")
 
         is_multi = bool(destinations and len(destinations) > 1)
 
@@ -240,6 +248,7 @@ class ItineraryAgent(BaseAgent):
                 f"\n{request.taste_context}\n"
                 "Lean the day plans toward this profile where it fits the destination."
             )
+        prompt += budget_fit.itinerary_rule(request)
         prompt += itinerary_prompt_block(request)
         prompt += optimizations_block(request)
         prompt += revision_block(must_fix, previous_itinerary)

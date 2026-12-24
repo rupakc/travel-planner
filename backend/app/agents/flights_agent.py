@@ -4,7 +4,7 @@ from urllib.parse import urlparse
 
 from ..core.config import settings
 from ..schemas.request import TravelSearchRequest
-from ..services import flight_links, travel_impact
+from ..services import budget_fit, flight_links, travel_impact
 from ..services.party import budget_line
 from ..services.serp_flights import SerpAPIError, flight_return_date
 from ..services.serp_flights import search as serp_search
@@ -189,7 +189,15 @@ class FlightsAgent(ToolAgent, _URLSearchMixin):
     async def run(
         self, request: TravelSearchRequest, filters: dict | None = None
     ) -> dict:
-        return attach_booking_links(await self._run(request, filters), request)
+        # Every fare, live or AI-written, is judged against the budget by
+        # the server (``budget_fit``); a live fare is never filtered away
+        # here, because "no flight fits your budget" is true information
+        # and an AI-written fare in its place would not be.
+        return budget_fit.mark_section(
+            "flights",
+            attach_booking_links(await self._run(request, filters), request),
+            request,
+        )
 
     async def _run(
         self, request: TravelSearchRequest, filters: dict | None = None
@@ -256,6 +264,7 @@ class FlightsAgent(ToolAgent, _URLSearchMixin):
                 "return leg; price_usd is the ONE-WAY price per person.\n"
                 "Find 8-12 one-way flight options (aim for 10 or more) sorted by price."
             )
+        prompt += budget_fit.flights_rule(request)
         prompt += accessibility_clause(request)
 
         if request.taste_context:
@@ -357,6 +366,7 @@ class FlightsAgent(ToolAgent, _URLSearchMixin):
             "IMPORTANT: identify the country for each city and use full "
             "locations in origin/destination fields (e.g. 'Rome, Italy')."
         )
+        prompt += budget_fit.flights_rule(request, per_leg=True)
         prompt += accessibility_clause(request)
         if request.taste_context:
             prompt += (
@@ -394,6 +404,7 @@ class FlightsAgent(ToolAgent, _URLSearchMixin):
             "price_usd is a realistic current one-way price per person. "
             "Use full 'City, Country' locations in origin/destination fields."
         )
+        prompt += budget_fit.flights_rule(request, per_leg=True)
         prompt += accessibility_clause(request)
         self._origin = request.origin
         self._destination = request.destination

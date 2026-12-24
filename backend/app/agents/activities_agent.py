@@ -5,6 +5,7 @@ from urllib.parse import quote_plus, urlparse
 
 from ..core.config import settings
 from ..schemas.request import TravelSearchRequest
+from ..services import budget_fit
 from ..services.item_images import strip_model_images
 from ..services.must_include import merge_into_activities
 from .base_agent import ToolAgent, _URLSearchMixin, locale_kw, strip_link_verified
@@ -117,6 +118,7 @@ class ActivitiesAgent(ToolAgent, _URLSearchMixin):
                 "Bias activity choices and similarity scores toward this profile, "
                 "but still include variety."
             )
+        prompt += budget_fit.activities_rule(request)
 
         if filters:
             lines = ["\n\n--- MANDATORY ACTIVITY FILTERS (strictly enforce these) ---"]
@@ -159,7 +161,7 @@ class ActivitiesAgent(ToolAgent, _URLSearchMixin):
         result = merge_into_activities(result, request)
         if request.must_include:
             result["_destination"] = destination
-        return result
+        return budget_fit.mark_section("activities", result, request)
 
     async def enrich(self, data: dict) -> dict:
         """Override ToolAgent.enrich() — extract destination metadata then run Tier 2 resolver."""
