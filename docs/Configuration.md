@@ -14,6 +14,9 @@ Settings are read from the process environment and from a `.env` file in the **w
 | `CORS_ORIGINS` | `["http://localhost:5174","http://localhost:5173"]` | Allowed browser origins, as a JSON list. |
 | `AGENTS_DIR` | `<repo>/.agents` | Directory of the agent definition files. A relative path that does not exist falls back to `<repo>/.agents`. |
 | `AGENT_MAX_CONCURRENCY` | `6` | Global cap on concurrent model calls across all agents. |
+| `ITINERARY_MAX_REVISIONS` | `5` | The itinerary review loop ([Agent System](Agent-System.md#the-itinerary-review-loop)): at most this many revision rounds after the first audit, each one itinerary call and one audit call. The loop stops earlier when no high finding that the plan can fix is left, after two rounds running that fix nothing, or at the time budget. `0` audits only and never revises. Kept within 0–12. A plan whose first audit is clean costs one model call whatever the value. |
+| `ITINERARY_REVIEW_BUDGET_S` | `300` | Wall-clock budget of the whole review, in seconds (kept within 30–900). No round starts with less than 8 s left; single calls keep their own ceilings (audit 90 s, revision 60 s). The search stream stays open for it, with a keepalive every `SSE_KEEPALIVE_SECONDS` and one `agent_status` event per model call of a round. The stream gives the review up 50 s after the budget (40 s for the audit of a rule-based fix, 10 s of margin). |
+| `ITINERARY_FALLBACK_FIXES_ENABLED` | `true` | When a plan fault survives the last round and the auditor named the slot and the change, make that change by rule (`services/itinerary_fixes.py`: move, swap or drop one slot; never a place the traveller required, never travel or hotel logistics) and audit once more. Off: the fault is reported as an open issue straight away. |
 | `CACHE_TTL_SECONDS` | `1800` | TTL of the in-memory result cache. |
 | `CACHE_MAXSIZE` | `500` | Maximum entries in that cache. |
 

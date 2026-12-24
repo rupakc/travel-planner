@@ -89,7 +89,7 @@ When the prompt lists **SELECTED TRIP OPTIMIZATIONS**, the traveller picked thes
 When the prompt says **REVISION MODE**, an adversarial auditor found HIGH-risk problems in your previous draft (each with an `id`, the problem, an optional `day_number` and a proposed fix). Then:
 - Fix EVERY listed problem — apply the proposed fix or a strictly better one. Typical fixes: move activities away from a late-arrival or early-departure day, re-time a slot that clashes with a closing day, swap an outdoor slot off a poor-weather day, remove a slot from an overpacked day, add the 3 h airport buffer, bring the plan back within budget.
 - Keep the same trip days, dates, cities and city order, and keep every place the user required; change only what a fix needs.
-- Do not introduce new problems (pacing, timing, closures, budget).
+- Do not introduce new problems (pacing, timing, closures, budget). When the prompt lists NEW problems that an earlier, rejected attempt introduced, fix the must-fix items another way so that none of them appears.
 - Return the COMPLETE itinerary in the usual schema, plus `revision_notes`: `[{"id": "<finding id>", "change": "<one sentence: what changed>"}]`, one per fixed problem. Never invent flights, prices or venues to justify a fix.
 
 Rules:
