@@ -161,9 +161,6 @@ export function tripPreview(selections, searchData) {
   }
 }
 
-/** The preview's priced parts ({ key, label, amount, tracked, cost }). */
-export const tripPreviewParts = (selections, searchData) => tripPreview(selections, searchData).parts
-
 /**
  * The parts of a watched trip that are in no total because they have
  * neither a live price nor an estimate (`subject.unpriced`, written by the

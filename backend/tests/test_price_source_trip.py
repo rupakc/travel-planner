@@ -624,6 +624,167 @@ def test_an_unpriced_flight_and_a_hotel_without_dates_are_named(stubs):
     assert [c["id"] for c in created.subject["components"]] == ["activity-0"]
 
 
+@pytest.mark.parametrize(
+    "party",
+    [
+        {"adults": 2, "children": 2},  # no num_travelers at all
+        {"num_travelers": "3", "adults": 3},  # a string is not a usable count
+        {"num_travelers": 2.5, "adults": 2},  # nor is a fraction
+        {"num_travelers": 0, "adults": 2, "children": 1},
+        {"num_travelers": None, "seniors": 2},
+    ],
+)
+def test_without_a_usable_traveller_count_the_estimate_is_still_my_plans(stubs, party):
+    """The ledger then assumes one traveller (and My Plan says so): one $89
+    AI fare is $89 in the watch too, never $356 for the age groups. The live
+    looks still ask the providers for the party the age groups give."""
+    stubs.hotel_offers = []
+    user = _user()
+    search = {k: v for k, v in SEARCH.items() if k != "num_travelers"}
+    search = {**search, **party, "origin": "Qqqzzx Nowhere"}
+    sel = {
+        "flight": {"price_usd": 89.0},
+        "hotel": {"name": "Lumen Hotel", "price_per_night_usd": 110.0},
+        "activities": _acts("Jeronimos Monastery"),
+    }
+    created = _create(user, _plan(user, sel, search)["id"])
+    comps = _by_id(created.subject["components"])
+    ledger = _ledger(sel, search)
+    assert ledger["party"]["travellers"] == 1
+    assert "travellers_default" in [a["code"] for a in ledger["assumptions"]]
+    assert comps["flight"]["price"] == ledger["lines"][0]["lo"] == 89.0
+    assert comps["flight"]["detail"] == "$89 per person × 1 (estimate)"
+    assert comps["hotel"]["price"] == ledger["lines"][1]["lo"] == 440.0  # 1 room
+    assert comps["hotel"]["detail"] == (
+        "4 nights · 1 room · $110 per room per night (estimate)"
+    )
+    # the providers are asked for the people the age groups name, not for one
+    asked = trip._travellers(search)
+    assert asked == created.subject["travellers"] and asked >= 2
+    find = next(c for c in stubs.calls if c[0] == "hotel_find")
+    assert find[5] == asked
+    assert comps["activity-0"]["live"] is True
+    assert comps["activity-0"]["price"] == pytest.approx(22.87 * asked)
+
+
+def test_dates_saved_with_a_time_part_still_give_the_hotel_its_nights(stubs):
+    stubs.hotel_offers = []
+    user = _user()
+    search = {
+        **SEARCH,
+        "departure_date": "2026-12-10T00:00:00",
+        "return_date": "2026-12-14T00:00:00",
+    }
+    sel = {**SELECTIONS, "hotel": {"name": "Lumen Hotel", "price_per_night_usd": 110}}
+    created = _create(user, _plan(user, sel, search)["id"])
+    hotel = _by_id(created.subject["components"])["hotel"]
+    assert (hotel["live"], hotel["price"]) == (False, 440.0)  # 110 × 4 nights × 1 room
+    assert created.subject["unpriced"] == []
+    # … which is the ledger's figure for the same days written plainly
+    assert hotel["price"] == _ledger(sel, SEARCH)["lines"][1]["lo"]
+
+
+def test_an_unpriced_sim_keeps_the_ledgers_own_label(stubs):
+    user = _user()
+    named = {**SELECTIONS, "sim": {"plan_name": "Airalo Europe 5 GB"}}
+    created = _create(user, _plan(user, named)["id"])
+    assert created.subject["unpriced"] == [
+        {
+            "id": "sim",
+            "type": "other",
+            "group": "other",
+            "label": "Airalo Europe 5 GB",
+            "reason": "no_price",
+        }
+    ]
+    assert _ledger(named, SEARCH)["unknown"][0]["label"] == "Airalo Europe 5 GB"
+    bare = {**SELECTIONS, "sim": {"provider": "Airalo"}}
+    created = _create(user, _plan(user, bare)["id"])
+    # the ledger's plain word, which the apps put in the reader's language
+    assert [u["label"] for u in created.subject["unpriced"]] == ["SIM"]
+
+
+def test_unpriced_flight_legs_have_their_own_ids(stubs):
+    """Legs with a price are the "flight" component; each leg without one
+    is named on its own, with an id that says which leg."""
+    user = _user()
+    search = {**SEARCH, "destinations": ["Paris", "Lisbon"]}
+    sel = {
+        "flights": [
+            {"price_usd": 100.0},
+            {"outbound": {"origin": "CDG", "destination": "LIS"}},
+            {"airline": "TAP"},
+        ],
+        "activities": [{"name": "Jeronimos Monastery", "city": "Lisbon"}],
+    }
+    created = _create(user, _plan(user, sel, search)["id"])
+    comps = _by_id(created.subject["components"])
+    assert comps["flight"]["price"] == 200.0  # the priced leg, × 2 travellers
+    assert [(u["id"], u["label"]) for u in created.subject["unpriced"]] == [
+        ("flight-1", "Flight CDG–LIS"),
+        ("flight-2", "Flight"),
+    ]
+    ids = [u["id"] for u in created.subject["unpriced"]] + list(comps)
+    assert len(ids) == len(set(ids))
+
+
+def test_random_plans_price_the_same_through_the_watch_and_the_ledger():
+    """Many generated plans, with every kind of traveller count (usable,
+    missing, a string, a fraction, zero) and price (a number, a numeric
+    string, missing, "varies", zero): the watch's estimates add up to the
+    ledger's total to the cent, and name exactly the items it leaves out."""
+    import random
+
+    from app.services import trip_cost
+
+    rng = random.Random(20261224)
+    counts = [1, 2, 3, 4, 7, 20, None, "3", 2.5, 0, True]
+    prices = [0, 19.99, 30, 89, "45", "12.50", None, "varies", -5, 1640.0]
+
+    def price():
+        return rng.choice(prices)
+
+    for _ in range(400):
+        search = {
+            "origin": "Berlin",
+            "destination": "Lisbon",
+            "departure_date": "2099-12-10",
+            "return_date": rng.choice(["2099-12-14", "2099-12-10", None, "x"]),
+            "num_travelers": rng.choice(counts),
+            "adults": rng.randint(0, 3),
+            "children": rng.randint(0, 2),
+            "infants": rng.randint(0, 1),
+        }
+        if rng.random() < 0.15:
+            del search["num_travelers"]
+        if rng.random() < 0.15:
+            search["destinations"] = ["Paris", "Lisbon"]
+        sel: dict = {}
+        if rng.random() < 0.7:
+            sel["flight"] = {"price_usd": price(), "live_fare": rng.random() < 0.3}
+        if rng.random() < 0.3:
+            sel["flights"] = [{"price_usd": price()} for _ in range(rng.randint(1, 3))]
+        if rng.random() < 0.8:
+            sel["hotel"] = {
+                "name": "Lumen Hotel",
+                "price_per_night_usd": price(),
+                "total_price_usd": price(),
+            }
+        sel["activities"] = [
+            {"name": f"Activity {i}", "price_usd": price()}
+            for i in range(rng.randint(0, 4))
+        ]
+        if rng.random() < 0.5:
+            sel["sim"] = {"price_usd": price()}
+        plan = {"id": 1, "search_data": search, "selections": sel}
+        drafts = trip._drafts(plan, trip._trip_context(plan))
+        ledger = trip_cost.compute({"search": search, "selections": sel})
+        total = round(sum(d["price"] for d in drafts), 2)
+        assert total == (ledger["total"]["lo"] if ledger["total"] else 0.0), plan
+        named = [(u["label"], u["reason"]) for u in trip._unpriced(drafts)]
+        assert named == [(u["label"], u["reason"]) for u in ledger["unknown"]], plan
+
+
 def test_a_watch_made_before_the_ledger_keeps_its_estimates(piped):
     """A stored watch whose estimates were counted the older way (an AI fare
     once, a hotel for one room) is never recomputed: its estimates stay as

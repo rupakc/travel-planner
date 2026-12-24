@@ -63,7 +63,7 @@ export default function TripDialogBody({ preview = {}, watch = null }) {
             )}
             {cost.byEstimates && <p>{tp(cost.allEstimates ? 'cost.byEstimates' : 'cost.someEstimates')}</p>}
             {unknown.length > 0 && (
-              <p className="text-slate-800" data-testid="trip-preview-unknown">
+              <p className="break-words text-slate-800" data-testid="trip-preview-unknown">
                 {tp('cost.unknown', { count: unknown.length, names: unknownNames(unknown, tp).join(', ') })}
               </p>
             )}
@@ -122,7 +122,7 @@ export default function TripDialogBody({ preview = {}, watch = null }) {
         </table>
       </div>
       {unpriced.length > 0 && (
-        <p data-testid="trip-unpriced" className="mt-2 text-xs text-slate-800">
+        <p data-testid="trip-unpriced" className="mt-2 text-xs text-slate-800 break-words">
           {tp('cost.unknown', { count: unpriced.length, names: unknownNames(unpriced, tp).join(', ') })}
         </p>
       )}

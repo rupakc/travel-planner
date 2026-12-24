@@ -153,6 +153,17 @@ describe('TripDialogBody', () => {
     expect(container.querySelector('[data-testid="trip-unpriced"]').textContent).toContain('Fado night, Flights')
     await render(<TripDialogBody kind="trip" spec={{ plan_id: 3 }} watch={TRIP} />)
     expect(container.querySelector('[data-testid="trip-unpriced"]')).toBeNull()
+    // the ledger's plain words are put in the reader's language; a plan's own name is kept; legs are named once
+    const plain = [
+      { id: 'sim', type: 'other', group: 'other', label: 'SIM', reason: 'no_price' },
+      { id: 'hotel', type: 'hotel', group: 'stay', label: 'Hotel', reason: 'no_dates' },
+      { id: 'flight-1', type: 'flight', group: 'flights', label: 'Flight CDG–LIS', reason: 'no_price' },
+      { id: 'flight-2', type: 'flight', group: 'flights', label: 'Flight', reason: 'no_price' },
+    ]
+    await render(<TripDialogBody kind="trip" spec={{ plan_id: 3 }} watch={{ ...TRIP, subject: { ...TRIP.subject, unpriced: plain } }} />)
+    const said = container.querySelector('[data-testid="trip-unpriced"]')
+    expect(said.textContent).toBe('4 items have no price and are not counted: SIM / eSIM, Hotel, Flights.')
+    expect(said.className).toContain('break-words')
   })
 
   it('once watched: each part says what its price is, and how it differs from My Plan', async () => {

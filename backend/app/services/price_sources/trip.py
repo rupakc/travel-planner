@@ -4,10 +4,15 @@ activities and the other priced parts — as one total.
 The spec is just ``{plan_id}``: the server loads the traveller's own saved
 plan (anyone else's, or a missing one, is the same 404 "Plan not found")
 and turns its selections into **components**. Every estimate is the money
-ledger's (``services/trip_cost.plan_parts``, the arithmetic of My Plan), so
-the same plan reads the same in the watch and in the plan drawer: one party
-(every traveller, infants too), one room rule (one room per two
-travellers), one meaning per price:
+ledger's (``services/trip_cost.plan_parts``, the arithmetic of My Plan), fed
+the plan's own search (its ``num_travelers`` as saved, its dates as plain
+days), so the same plan reads the same in the watch and in the plan drawer:
+one party (every traveller, infants too; a plan without a usable whole
+``num_travelers`` is priced for one traveller, as My Plan prices it and
+says), one room rule (one room per two travellers), one meaning per price.
+The live looks ask the providers for the same party, capped at 20; only a
+plan without a usable count asks for the party its age groups give, since a
+fare for one would be wrong for a family:
 
 - the selected flight → **live** via the fare-watch path. This is Google
   Flights' *cheapest fare* for the plan's route, dates and travellers (as a
@@ -31,9 +36,11 @@ travellers), one meaning per price:
 
 A part with neither a live price nor an estimate is **not counted as 0**: it
 is left out of the components and named in ``subject.unpriced`` (``{id,
-type, group, label, reason}``; reasons are the ledger's: ``no_price``,
-``no_dates``, ``multi_city``), so the apps can say which parts the total
-does not cover. ``subject.ledger`` (1) marks a watch whose estimates were
+type, group, label, reason}``; the label and the reason are the ledger's own:
+``no_price``, ``no_dates``, ``multi_city``; the id is the component's, or
+``flight-<n>`` for the n-th leg of ``selections.flights``, from 0, since
+priced and unpriced legs share the one ``flight`` component), so the apps
+can say which parts the total does not cover. ``subject.ledger`` (1) marks a watch whose estimates were
 priced this way; older watches keep the estimates they were created with
 (a check never recomputes an estimate, so they cannot move or alert).
 
@@ -146,10 +153,13 @@ def _city(destination) -> str:
 
 
 def _travellers(sd: dict) -> int:
-    """The party the watch prices, 1–20: ``num_travelers``, which is every
-    traveller (infants too), as the money ledger counts the party, so the
-    rooms are the ledger's as well. Only a plan saved without it falls back
-    to the age groups."""
+    """The party the live looks ask the providers for, 1–20: the plan's
+    ``num_travelers`` (every traveller, infants too), else the age groups
+    added up. With a usable whole ``num_travelers`` up to 20 it is the
+    ledger's party, so the rooms asked for are the ledger's as well. Without
+    one the ledger assumes one traveller (and the estimates follow it,
+    ``_ledger_search``), but a provider is still asked for the party the age
+    groups give: a fare for one would be wrong for a family of four."""
     n = sd.get("num_travelers")
     if not n:
         n = sum(int(sd.get(k) or 0) for k in ("adults", "children", "seniors"))
@@ -354,24 +364,45 @@ def _fare_subject(ctx: dict) -> dict | None:
     }
 
 
-def _ledger_parts(sel: dict, ctx: dict) -> dict[str, list[dict]]:
+def _ledger_search(ctx: dict) -> dict:
+    """The plan's own search for the ledger: its ``num_travelers`` exactly as
+    saved (so the estimates are My Plan's even when the count is missing or
+    unusable and the ledger assumes one traveller), with the trip dates as
+    plain days: a saved "2027-01-07T00:00:00" would otherwise give the
+    ledger no nights and the hotel no price."""
+    sd = ctx["sd"]
+    search = dict(sd)
+    for key in ("departure_date", "return_date"):
+        day = _iso(sd.get(key))
+        if day:
+            search[key] = day
+    return search
+
+
+def _ledger_parts(sel: dict, ctx: dict) -> tuple[dict[str, list[dict]], int]:
     """Each selected item as the money ledger prices it (``trip_cost``, the
-    arithmetic of My Plan), by kind, for the party the watch prices."""
-    search = {**ctx["sd"], "num_travelers": ctx["n"]}
-    ledger = trip_cost.plan_parts({"search": search, "selections": sel})
+    arithmetic of My Plan), by kind, and the party the ledger priced them
+    for."""
+    ledger = trip_cost.plan_parts({"search": _ledger_search(ctx), "selections": sel})
     by_kind: dict[str, list[dict]] = {}
     for part in ledger["parts"]:
         by_kind.setdefault(part["kind"], []).append(part)
-    return by_kind
+    return by_kind, ledger["party"]["travellers"]
 
 
-def _unknown(parts: list[dict]) -> list[dict]:
-    """The items the ledger could not price: said so, never counted as 0."""
-    return [
-        {"label": p["unknown"]["label"], "reason": p["unknown"]["reason"]}
-        for p in parts
-        if p["line"] is None
-    ]
+def _unknown(parts: list[dict], ids: dict[int, str] | None = None) -> list[dict]:
+    """The items the ledger could not price: said so, never counted as 0.
+    ``ids`` gives an item its own id (by identity) where one component
+    holds several items (flight legs)."""
+    out = []
+    for p in parts:
+        if p["line"] is not None:
+            continue
+        entry = {"label": p["unknown"]["label"], "reason": p["unknown"]["reason"]}
+        if ids and id(p["item"]) in ids:
+            entry["id"] = ids[id(p["item"])]
+        out.append(entry)
+    return out
 
 
 def _lines_total(parts: list[dict]) -> float:
@@ -422,21 +453,27 @@ def _drafts(plan: dict, ctx: dict) -> list[dict]:
     ``_unknown`` and adds nothing; it is never counted as 0."""
     sel = plan.get("selections") or {}
     sel = sel if isinstance(sel, dict) else {}
-    n, city, dep, ret = ctx["n"], ctx["city"], ctx["dep"], ctx["ret"]
-    ledger = _ledger_parts(sel, ctx)
+    city, dep, ret = ctx["city"], ctx["dep"], ctx["ret"]
+    # ``n``: the party the ledger priced the estimates for. It is the plan's
+    # ``num_travelers``; a plan saved without a usable one is priced for one
+    # traveller, as My Plan prices it (and says so), while the live looks
+    # still ask for the party the age groups give (``ctx["n"]``).
+    ledger, n = _ledger_parts(sel, ctx)
     out: list[dict] = []
 
     flight = sel.get("flight") if isinstance(sel.get("flight"), dict) else None
     legs = [f for f in sel.get("flights") or [] if isinstance(f, dict)]
     if flight or legs:
         fares = ledger.get("flight", [])
+        # an unpriced leg keeps its own id; the one picked flight is "flight"
+        leg_ids = {id(f): f"flight-{i}" for i, f in enumerate(legs)}
         d = _draft(
             "flight",
             "flight",
             "Flights",
             _lines_total(fares),
             detail=_fare_detail(fares, n, len(legs)),
-            _unknown=_unknown(fares),
+            _unknown=_unknown(fares, leg_ids),
         )
         fare = _fare_subject(ctx) if flight and not legs else None
         if fare:
@@ -505,10 +542,13 @@ def _unpriced(drafts: list[dict]) -> list[dict]:
     say so (``subject.unpriced``)."""
     return [
         {
-            "id": d["id"],
+            "id": u.get("id", d["id"]),
             "type": d["type"],
             "group": d["group"],
-            "label": u["label"] if d["type"] == "flight" else d["label"],
+            # the ledger's own label, as My Plan names the item ("Flight
+            # BER–LIS", the hotel's or the SIM plan's name, else the plain
+            # "Flight" / "Hotel" / "Activity" / "SIM" clients localise)
+            "label": u["label"],
             "reason": u["reason"],
         }
         for d in drafts

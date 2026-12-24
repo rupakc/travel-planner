@@ -26,6 +26,17 @@ describe('hotelGuests', () => {
       expect(hotelGuests(sd)).toEqual({ adults: ledger.party.travellers, rooms: ledger.party.rooms })
     }
   })
+  it('stops at 16 guests in 8 rooms, and then says so rather than claim My Plan’s figure', () => {
+    // 18 travellers: My Plan prices 9 rooms (100 × 4 × 9 = 3,600); the watch is for 16 guests in 8 rooms
+    const sd = { ...SEARCH, num_travelers: 18, adults: 18 }
+    const hotel = { name: 'Lumen Hotel', price_per_night_usd: 100 }
+    const spec = hotelWatchSpec(hotel, sd, TODAY)
+    expect([spec.adults, spec.rooms, spec.estimate_total]).toEqual([16, 8, 3200])
+    expect(computeTripCost({ search: sd, selections: { hotel } }).total.lo).toBe(3600)
+    const p = hotelPreview(hotel, spec)
+    expect(p.subtitle).toBe('10–14 Dec · 4 nights · 16 guests · 8 rooms')
+    expect(p.estimateLabel).toBe('AI estimate: 8 rooms × $400, whole stay')
+  })
   it('scales the estimate to those rooms, as My Plan’s hotel line', () => {
     const sd = { ...SEARCH, num_travelers: 3, adults: 2, infants: 1 }
     const hotel = { name: 'Lumen Hotel', price_per_night_usd: 110 }

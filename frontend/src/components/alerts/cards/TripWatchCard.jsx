@@ -78,7 +78,7 @@ function TripDetails({ watch }) {
         <p className="mt-1.5 text-[11px] text-slate-500">{t('trip.estimatesNote')}</p>
       )}
       {unpriced.length > 0 && (
-        <p data-testid="trip-unpriced" className="mt-1.5 text-[11px] text-slate-700">
+        <p data-testid="trip-unpriced" className="mt-1.5 text-[11px] text-slate-700 break-words">
           {tp('cost.unknown', { count: unpriced.length, names: unknownNames(unpriced, tp).join(', ') })}
         </p>
       )}

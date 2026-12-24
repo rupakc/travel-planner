@@ -27,6 +27,12 @@ const nightsBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / DAY
  * adapter) price adults only, so each traveller is a guest; a whole-trip
  * watch and the server's own suggestions send the same party. Only a search
  * saved without `num_travelers` falls back to adults + seniors + children.
+ *
+ * A hotel watch stops at 16 guests (8 rooms), the server's limit; My Plan
+ * goes on to 20 travellers (10 rooms). So for 17–20 travellers the watch is
+ * for 16 guests in 8 rooms and its estimate is for those 8 rooms, not My
+ * Plan's hotel line; the preview's subtitle and estimate text say the
+ * guests and rooms it covers (hotelPreview).
  */
 export function hotelGuests(sd) {
   const n = Number(sd?.num_travelers)
@@ -69,14 +75,15 @@ export function hotelStay(hotel, sd, now = new Date()) {
 /**
  * The hotel's AI price for one room and the whole stay, or null: the money
  * ledger's own reading (utils/tripCost.js stayForParty: the nightly rate ×
- * nights, else the stated total), so a watch's estimate is My Plan's hotel
- * line for the same stay.
+ * nights, else the stated total), so a watch's estimate is counted as My
+ * Plan counts a stay.
  */
 const perRoomEstimate = (hotel, nights) => stayForParty(hotel, nights, 1)
 
 /** POST /price-watches `hotel` spec for a hotel card, or null if it can't be
  * watched. `estimate_total` is the AI estimate for the rooms watched: the
- * rate × nights × rooms, as My Plan counts the stay. */
+ * rate × nights × rooms, which is My Plan's hotel line up to 16 travellers
+ * (see hotelGuests for larger parties). */
 export function hotelWatchSpec(hotel, sd, now = new Date()) {
   const name = String(hotel?.name || '').trim()
   const stay = name && hotelStay(hotel, sd, now)

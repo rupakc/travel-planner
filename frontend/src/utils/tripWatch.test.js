@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import {
-  groupTotals, totalDifference, tripPreview, tripPreviewParts, tripUnpriced, isWatchablePlan, percent, rowBadge, rowPrice, tripReplanFare, tripRows,
+  groupTotals, totalDifference, tripPreview, tripUnpriced, isWatchablePlan, percent, rowBadge, rowPrice, tripReplanFare, tripRows,
   tripWatchingLabel, whatChanged,
 } from './tripWatch'
 import { computePlanCost, planCostDetail } from './planHelpers'
@@ -127,7 +127,7 @@ describe('tripPreview', () => {
   it('names an item without a price; it is never counted as $0', () => {
     const preview = tripPreview(FAMILY_PLAN, FAMILY)
     expect(preview.unknown).toEqual([{ kind: 'activity', label: 'Fado night', reason: 'no_price' }])
-    expect(tripPreviewParts({ activities: [{ name: 'Free walk' }] }, FAMILY)).toEqual([])
+    expect(tripPreview({ activities: [{ name: 'Free walk' }] }, FAMILY).parts).toEqual([])
     expect(tripPreview({ activities: [{ name: 'Free walk' }] }, FAMILY).unknown).toHaveLength(1)
   })
   it('a live fare is already for everyone; an AI-written fare is per person', () => {
@@ -136,7 +136,7 @@ describe('tripPreview', () => {
     expect(tripPreview({ flight: { price_usd: 1640 } }, FAMILY).parts[0].amount).toBe(4920)
   })
   it('multi-city legs are not said to be tracked as the cheapest fare', () => {
-    const parts = tripPreviewParts({ flights: [{ price_usd: 100 }, { price_usd: 150 }] }, { ...FAMILY, num_travelers: 2 })
+    const parts = tripPreview({ flights: [{ price_usd: 100 }, { price_usd: 150 }] }, { ...FAMILY, num_travelers: 2 }).parts
     expect(parts.map(p => [p.amount, p.tracked])).toEqual([[500, false]])
   })
 })

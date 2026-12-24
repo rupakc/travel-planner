@@ -49,7 +49,7 @@ export default function WatchTripButton({ plan, showHint = false, variant = 'inl
 }
 
 function ActiveTripButton({ plan, variant, source = 'saved_plan', label: labelProp = null, savedNote = false }) {
-  const { t } = useTranslation('alerts')
+  const { t, i18n } = useTranslation('alerts')
   const label = labelProp || t('btn.watchWhole')
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
@@ -61,7 +61,8 @@ function ActiveTripButton({ plan, variant, source = 'saved_plan', label: labelPr
   const name = useAirportCities([sd.destination])
   const city = String(sd.destination || '').split(',')[0]
 
-  const cost = useMemo(() => tripPreview(plan.selections, sd), [plan.selections, sd])
+  // The preview's labels are written in the reader's language: built again when it changes
+  const cost = useMemo(() => tripPreview(plan.selections, sd), [plan.selections, sd, i18n.resolvedLanguage])
   const preview = {
     title: plan.name,
     subtitle: [name ? name(city) : city, sd.departure_date && rangeLabel(sd.departure_date, sd.return_date)]
