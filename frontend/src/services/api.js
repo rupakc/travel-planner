@@ -55,7 +55,9 @@ export function streamSearch(searchData, onResult, onDone, onError, token = null
       onDone()
       worker.terminate()
     } else {
-      onResult(data.type, data.data, data.source)
+      // `agent_status` carries its fields on the event itself (agent, status
+      // and, for the itinerary review, phase/round/max_rounds/high)
+      onResult(data.type, data.type === 'agent_status' ? data : data.data, data.source)
     }
   }
 

@@ -12,7 +12,7 @@ from ...db import plans_db, trip_prep_db
 from ...game import trip_hooks
 from ...schemas.request import TravelSearchRequest
 from ...services import trip_checks, trip_prep
-from ...services.itinerary_optimization import merge_engine, safe_check
+from ...services.itinerary_optimization import optimize
 
 logger = logging.getLogger(__name__)
 
@@ -71,25 +71,36 @@ async def stress_test(
     request: StressTestRequest, user: dict | None = Depends(get_optional_user)
 ):
     agent = StressTestAgent(settings.agents_dir)
-    result = await agent.run(
-        request,
-        itinerary=request.itinerary,
-        flights=request.flights,
-        visa=request.visa,
-        weather=request.weather,
-        hotels=request.hotels,
-        fares_fresh=False,
-    )
-    # The same rule-based checks as a full search (the budget check); the
-    # score is derived from the findings, never the agent's own.
     results = {"flights": request.flights, "hotels": request.hotels}
-    result = merge_engine(
-        result,
-        safe_check(
-            lambda itin: trip_checks.run(request, results, itin, fares_fresh=False),
-            request.itinerary,
-        ),
+
+    async def run_stress(itinerary: dict, _prior):
+        return await agent.run(
+            request,
+            itinerary=itinerary,
+            flights=request.flights,
+            visa=request.visa,
+            weather=request.weather,
+            hotels=request.hotels,
+            fares_fresh=False,
+        )
+
+    async def no_revision(itinerary: dict, _must_fix):
+        return None
+
+    # The review loop of a full search, with the same rule-based checks (the
+    # budget check), the same classes of finding and the same final shape,
+    # but with no revision round: this plan is the traveller's own edit, and
+    # we do not rewrite it behind their back. A fault found here is reported
+    # as an open issue; "Re-plan" runs the full loop.
+    outcome = await optimize(
+        request.itinerary,
+        run_stress,
+        no_revision,
+        max_rounds=0,
+        fallback=False,
+        check=lambda itin: trip_checks.run(request, results, itin, fares_fresh=False),
     )
+    result = outcome.stress
     if request.plan_id is not None and user:
         _record_progress(request.plan_id, user, result)
     return result

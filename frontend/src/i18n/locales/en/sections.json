@@ -38,6 +38,27 @@
         "titleMaybe": "The trip may cost more than your budget",
         "detail": "Even the cheapest options come to about {{total}} for the whole party; your budget is {{limit}}."
       }
+    },
+    "review": {
+      "progress": {
+        "start": "Reviewing your itinerary for risks…",
+        "revising_one": "Review round {{round}} of up to {{max}}: fixing {{count}} high risk",
+        "revising_other": "Review round {{round}} of up to {{max}}: fixing {{count}} high risks",
+        "checking": "Review round {{round}} of up to {{max}}: checking the revised plan",
+        "fallback": "Last step of the review: making a direct fix and checking the plan once more"
+      },
+      "open_one": "{{count}} issue is still open: our review could not fix it in the plan. It is listed first below.",
+      "open_other": "{{count}} issues are still open: our review could not fix them in the plan. They are listed first below.",
+      "openNote": "Our review could not fix this one. Select it and re-plan, or change this part of the plan yourself and re-check.",
+      "advisoryTitle": "Only you can act on these",
+      "advisoryBlurb": "No change to the day plan fixes these, so our review left the plan as it is. Please deal with them before you book.",
+      "advisoryDo": "What to do:",
+      "planClear": "Nothing left to fix in the plan itself.",
+      "fix": {
+        "moved": "Moved “{{activity}}” from Day {{from}} to Day {{to}}.",
+        "swapped": "Swapped “{{activity}}” (Day {{from}}) with “{{other}}” (Day {{to}}).",
+        "removed": "Removed “{{activity}}” from Day {{from}}."
+      }
     }
   },
   "clientItinerary": {

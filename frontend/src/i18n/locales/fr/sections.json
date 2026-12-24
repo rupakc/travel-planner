@@ -42,6 +42,29 @@
         "titleMaybe": "Le voyage pourrait coûter plus que votre budget",
         "detail": "Même les options les moins chères reviennent à environ {{total}} pour tout le groupe ; votre budget est de {{limit}}."
       }
+    },
+    "review": {
+      "progress": {
+        "start": "Examen des risques de votre itinéraire…",
+        "revising_one": "Tour de revue {{round}} sur {{max}} au plus : correction de {{count}} risque élevé",
+        "revising_many": "Tour de revue {{round}} sur {{max}} au plus : correction de {{count}} risques élevés",
+        "revising_other": "Tour de revue {{round}} sur {{max}} au plus : correction de {{count}} risques élevés",
+        "checking": "Tour de revue {{round}} sur {{max}} au plus : vérification du plan révisé",
+        "fallback": "Dernière étape de la revue : correction directe, puis nouvelle vérification du plan"
+      },
+      "open_one": "{{count}} problème reste ouvert : notre revue n'a pas pu le corriger dans le plan. Il figure en premier ci-dessous.",
+      "open_many": "{{count}} problèmes restent ouverts : notre revue n'a pas pu les corriger dans le plan. Ils figurent en premier ci-dessous.",
+      "open_other": "{{count}} problèmes restent ouverts : notre revue n'a pas pu les corriger dans le plan. Ils figurent en premier ci-dessous.",
+      "openNote": "Notre revue n'a pas pu corriger ce point. Sélectionnez-le et replanifiez, ou modifiez vous-même cette partie du plan puis revérifiez.",
+      "advisoryTitle": "Vous seul pouvez agir sur ces points",
+      "advisoryBlurb": "Aucun changement du plan quotidien ne les règle ; notre revue a donc laissé le plan tel quel. Occupez-vous-en avant de réserver.",
+      "advisoryDo": "Que faire :",
+      "planClear": "Plus rien à corriger dans le plan lui-même.",
+      "fix": {
+        "moved": "« {{activity}} » déplacé du jour {{from}} au jour {{to}}.",
+        "swapped": "« {{activity}} » (jour {{from}}) échangé avec « {{other}} » (jour {{to}}).",
+        "removed": "« {{activity}} » retiré du jour {{from}}."
+      }
     }
   },
   "clientItinerary": {
