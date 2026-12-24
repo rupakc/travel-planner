@@ -101,7 +101,7 @@ Any authenticated route answers `401 {"error_code": "session_revoked"}` when the
 | `POST /auth/oauth/<p>/id-token` (apple, google) | — | `{"id_token", "nonce"?, "authorization_code"? (apple), "display_name"?, "client": "ios"\|"android", "device_name"?}` | the same results as exchange | `404` when native is not configured for `<p>`, `400 id_token_invalid` |
 | `DELETE /account/identities/<p>` | yes | — | `204` | `404 identity_not_found`, `409 last_sign_in_method` |
 
-`<final>` is `<base>/auth/callback` for web, or the client's `redirect_uri` for mobile. `redirect_uri` must exactly match one entry of `OAUTH_MOBILE_REDIRECTS` (default `["voyager://auth/callback", "<base>/auth/callback"]`). Callback error codes: `cancelled`, `state_invalid`, `provider_error`, `provider_unavailable`, `email_in_use_unverified`, `identity_in_use`, `account_inactive`, `bad_request`. The handoff code lasts 120 s and is single use. Web exchange needs the `tp_oauth` cookie whose hash was stored at start. Mobile exchange needs `verifier`, with `b64url(sha256(verifier)) == challenge`.
+`<final>` is `<base>/auth/callback` for web and `<base>/auth/app` for the apps, which send `redirect_uri=<base>/auth/app` or `voyager://auth/callback`: both end at `<base>/auth/app`, because any app on a phone can claim a `voyager://` address. Any other `redirect_uri` is refused (`OAUTH_MOBILE_REDIRECTS` adds some for development builds). Callback error codes: `cancelled`, `state_invalid`, `provider_error`, `provider_unavailable`, `email_in_use_unverified`, `identity_in_use`, `account_inactive`, `bad_request`. The handoff code lasts 120 s and is single use. Web exchange needs the `tp_oauth` cookie whose hash was stored at start. Mobile exchange needs `verifier`, with `b64url(sha256(verifier)) == challenge`.
 
 Exchange / id-token results:
 ```json
@@ -195,8 +195,8 @@ Use `ASWebAuthenticationSession` on iOS and Custom Tabs on Android.
 1. Generate a random `verifier` (43 to 128 URL-safe characters, per RFC 7636) and keep it in memory. Compute `challenge = base64url(sha256(verifier))` without padding.
 2. Open the system browser at:
    `<base>/api/auth/oauth/github/start?client=ios&challenge=<challenge>&redirect_uri=voyager%3A%2F%2Fauth%2Fcallback`
-   `redirect_uri` must exactly match an allow-listed entry (default `voyager://auth/callback` or `<base>/auth/callback`).
-3. The provider flow ends with a redirect to `voyager://auth/callback?code=<handoff>` (or `?error=<code>`, for example `cancelled`). The handoff code lasts 120 s and is single use.
+   `redirect_uri` must be this one or `<base>/auth/app`.
+3. The provider flow ends at `<base>/auth/app?code=<handoff>` (or `?error=<code>`, for example `cancelled`). Android opens that address in the app directly, because `<base>/.well-known/assetlinks.json` names the app's package and signing certificate. Where that doesn't happen, the page shows **Open the Voyager app**, which opens `voyager://auth/callback?code=…` in that package only. The app accepts both forms, and only while a sign-in it started is pending. The handoff code lasts 120 s and is single use.
 4. Exchange it:
 
 ```http

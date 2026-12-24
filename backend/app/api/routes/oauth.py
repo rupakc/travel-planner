@@ -39,6 +39,7 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
+APP_SCHEME_REDIRECT = "voyager://auth/callback"
 COOKIE = "tp_oauth"
 LINK_COOKIE = "tp_oauth_link"
 COOKIE_PATH = "/api/auth/oauth"
@@ -97,8 +98,19 @@ def _web_final() -> str:
     return public_url("/auth/callback")
 
 
-def _allowed_redirects() -> list[str]:
-    return [*settings.oauth_mobile_redirects, _web_final()]
+def _app_final() -> str:
+    """Android opens this address in our app only, because the site vouches for
+    it (/.well-known/assetlinks.json); in a browser the page hands over to it."""
+    return public_url("/auth/app")
+
+
+def _mobile_final(redirect_uri: str) -> str | None:
+    """Where a mobile sign-in ends, or None when the address isn't allowed."""
+    if redirect_uri in (*settings.oauth_mobile_redirects, _web_final(), _app_final()):
+        return redirect_uri
+    # What installed apps send. A code never goes to this address itself: any
+    # app on the phone could have claimed it.
+    return _app_final() if redirect_uri == APP_SCHEME_REDIRECT else None
 
 
 def _redirect(final: str, **params: str) -> RedirectResponse:
@@ -215,9 +227,9 @@ def start(
     mobile = client in MOBILE_CLIENTS
     final = web_final
     if mobile and redirect_uri:
-        if redirect_uri not in _allowed_redirects():
+        final = _mobile_final(redirect_uri)
+        if final is None:
             return _redirect(web_final, error="bad_request")
-        final = redirect_uri
     provider = _provider(p)
     if not _configured(provider):
         return _redirect(final, error="provider_unavailable")
