@@ -26,6 +26,7 @@ import { fmtNumber } from '../i18n/format'
 import TripTypeToggle from '../components/search/TripTypeToggle'
 import CarbonAppetiteSlider from '../components/search/CarbonAppetiteSlider'
 import { useClientConfig, featureOn } from '../hooks/useClientConfig'
+import { spendingStyleHint, spendingStylePayload } from '../utils/spendingStyle'
 import { DEFAULT_CARBON_APPETITE, DEFAULT_TRIP_TYPE, normalizeCarbonAppetite, normalizeTripType, tripOptionsPayload } from '../utils/tripOptions'
 
 const INTEREST_IDS = ['food', 'history', 'adventure', 'culture', 'nature', 'shopping', 'nightlife', 'wellness', 'art', 'family']
@@ -44,14 +45,6 @@ const buildTourSteps = (t) => [
 // A short pause after the page is ready so preference pre-fill settles
 const TOUR_START_DELAY_MS = 400
 
-const BUDGET_TO_USD = { low: 1000, medium: 3000, high: 8000 }
-const USD_TO_BUDGET = (usd) => {
-  if (!usd) return 'medium'
-  const n = parseFloat(usd)
-  if (n <= 1500) return 'low'
-  if (n <= 5000) return 'medium'
-  return 'high'
-}
 
 function DestinationCard({ dest, onSelect }) {
   const { t } = useTranslation('search')
@@ -142,6 +135,8 @@ export default function SearchPage() {
   // promise "no return flight" to a server that would still price a round trip.
   const tripOptionsOn = featureOn(config, 'trip_type')
   const carbonDialOn = featureOn(config, 'carbon_appetite')
+  // Only a backend that passes the saved spending style on as a hint
+  const spendingStyleOn = featureOn(config, 'spending_style')
   const location = useLocation()
   const navigate = useNavigate()
 
@@ -258,7 +253,8 @@ export default function SearchPage() {
       existing_visas: preferences.existing_visas?.length ? preferences.existing_visas : f.existing_visas,
       interests: preferences.interests?.length ? preferences.interests : f.interests,
       num_travelers: preferences.num_travelers || f.num_travelers,
-      budget_usd: preferences.budget_category ? (BUDGET_TO_USD[preferences.budget_category] || '') : f.budget_usd,
+      // The budget is never pre-filled: the saved spending style is a hint,
+      // not an amount (see utils/spendingStyle.js)
       adults: preferences.adults ?? f.adults,
       children: preferences.children ?? f.children,
       seniors: preferences.seniors ?? f.seniors,
@@ -283,7 +279,6 @@ export default function SearchPage() {
       residence_permits: preferences.residence_permits?.length ? preferences.residence_permits : c.residence_permits,
       existing_visas: preferences.existing_visas?.length ? preferences.existing_visas : c.existing_visas,
       interests: preferences.interests?.length ? preferences.interests : c.interests,
-      budget_usd: preferences.budget_category ? (BUDGET_TO_USD[preferences.budget_category] || '') : c.budget_usd,
       adults: preferences.adults ?? c.adults,
       children: preferences.children ?? c.children,
       seniors: preferences.seniors ?? c.seniors,
@@ -328,7 +323,9 @@ export default function SearchPage() {
       existing_visas: form.existing_visas,
       interests: preferenceInterests,
       num_travelers: totalTravelers,
-      budget_category: USD_TO_BUDGET(form.budget_usd),
+      // The spending style is chosen in Preferences only: a budget typed for
+      // one trip says nothing about it, so the search never rewrites it
+      ...spendingStylePayload(preferences),
       adults: form.adults,
       children: form.children,
       seniors: form.seniors,
@@ -519,6 +516,10 @@ export default function SearchPage() {
       setDiscovering(false)
     }
   }
+
+  // "No budget set: your saved style is used as a hint" (known form only:
+  // the backend adds it to /search, not to compare or discover)
+  const styleHint = spendingStyleHint({ preferences, budget: form.budget_usd, enabled: spendingStyleOn })
 
   const inputClass = "w-full px-3 py-2.5 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-400 focus:border-teal-400 transition-colors text-sm bg-white"
   const labelClass = "block text-sm font-medium text-gray-700 mb-1"
@@ -722,7 +723,12 @@ export default function SearchPage() {
                 <label className={labelClass}><span className="inline-flex items-center gap-1.5"><DollarSign size={13} /> {t('form.budget')}</span></label>
                 <input data-tid="search.budget" type="number" value={form.budget_usd} min="0" step="100"
                   onChange={e => setForm(f => ({ ...f, budget_usd: e.target.value }))}
+                  aria-describedby="search-budget-help"
                   placeholder={t('form.optional')} className={inputClass} />
+                <p id="search-budget-help" data-tid="search.budget-help" className="mt-1 text-xs text-slate-500 dark:text-slate-400 break-words">
+                  {t('form.budgetHelp')}
+                  {styleHint && <> {t('form.budgetStyleHint', { style: t(styleHint === 'low' ? 'form.styleLow' : 'form.styleHigh') })}</>}
+                </p>
               </div>
               <div>
                 <label className={labelClass}><span className="inline-flex items-center gap-1.5"><Users size={13} /> {t('form.travelers')}</span></label>
@@ -820,7 +826,9 @@ export default function SearchPage() {
                   <label className={labelClass}><span className="inline-flex items-center gap-1.5"><DollarSign size={13} /> {t('form.budgetOptional')}</span></label>
                   <input data-tid="search.discover-budget" type="number" value={discoverForm.budget_usd} min="0" step="100"
                     onChange={e => setDiscoverForm(f => ({ ...f, budget_usd: e.target.value }))}
+                    aria-describedby="discover-budget-help"
                     placeholder={t('form.totalBudget')} className={inputClass} />
+                  <p id="discover-budget-help" className="mt-1 text-xs text-slate-500 dark:text-slate-400 break-words">{t('form.budgetHelp')}</p>
                 </div>
               </div>
 
@@ -955,7 +963,9 @@ export default function SearchPage() {
                     <label className={labelClass}><span className="inline-flex items-center gap-1.5"><DollarSign size={13} /> {t('form.budget')}</span></label>
                     <input data-tid="search.compare-budget" type="number" value={compareForm.budget_usd} min="0" step="100"
                       onChange={e => setCompareForm(c => ({ ...c, budget_usd: e.target.value }))}
+                      aria-describedby="compare-budget-help"
                       placeholder={t('form.optional')} className={inputClass} />
+                    <p id="compare-budget-help" className="mt-1 text-xs text-slate-500 dark:text-slate-400 break-words">{t('form.budgetHelp')}</p>
                   </div>
                   <div>
                     <label className={labelClass}><span className="inline-flex items-center gap-1.5"><Users size={13} /> {t('form.travelers')}</span></label>
