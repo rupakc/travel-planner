@@ -1126,6 +1126,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="The specialists">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-itinerary-review-loop" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The itinerary review loop
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1932,7 +1949,28 @@ You are a flight search specialist...
 <p><strong>Packing List</strong> (deferred). Starts when activities and weather are both in; a template list is used after 120 s or on error.</p>
 <p><strong>Pricing Advisor</strong> (deferred). Starts once flights have at least 3 results; gives booking-timing advice and the data for the sparkline in the Flights section. Skipped after 120 s or on error.</p>
 <p><strong>Itinerary.</strong> Day-by-day plan with morning, afternoon and evening slots, each with <code>duration_hours</code> and <code>lat</code>/<code>lng</code>, which the frontend uses to derive estimated times. Template fallback after 60 s.</p>
-<p><strong>Stress Test.</strong> Audits the final itinerary against flights, visa and weather: pacing, timings, visa deadlines, weather clashes. Its score and colour are derived from its findings (100 − 20/8/3 per high/medium/low; <code>services/itinerary_optimization.py</code>), never the agent's own number. It does no budget arithmetic: the prompt carries the app's cost check (<code>services/trip_cost.py</code>, every amount for the whole party), and the rule-based budget check joins the verdict as <code>budget_check</code> and an <code>origin: "engine"</code> finding (<code>services/trip_checks.py</code>). Also callable with an edited itinerary through <code>POST /api/stress-test</code> (the "Re-check" button).</p>
+<p><strong>Stress Test.</strong> Audits the final itinerary against flights, visa and weather: pacing, timings, visa deadlines, weather clashes. Its score and colour are derived from its findings (100 − 20/8/3 per high/medium/low; <code>services/itinerary_optimization.py</code>), never the agent's own number. It does no budget arithmetic: the prompt carries the app's cost check (<code>services/trip_cost.py</code>, every amount for the whole party), and the rule-based budget check joins the verdict as <code>budget_check</code> and an <code>origin: "engine"</code> finding (<code>services/trip_checks.py</code>). Also callable with an edited itinerary through <code>POST /api/stress-test</code> (the "Re-check" button). In a search it is one half of the review loop below.</p>
+<h3 id="the-itinerary-review-loop">The itinerary review loop</h3>
+<p><code>services/itinerary_optimization.py</code> (<code>optimize</code>), run by the orchestrator after the itinerary is written. The goal: no high finding that the plan itself can fix reaches the traveller.</p>
+<ol>
+<li><strong>Audit.</strong> The stress-test agent audits the plan; the rule-based checks (<code>services/trip_checks.py</code>) are merged in. A plan with no high finding the itinerary can fix ends here: <strong>one model call</strong>, as before.</li>
+<li>
+<p><strong>Classify every high finding</strong> (<code>actionable</code>), on the server:</p>
+<ul>
+<li>a <strong>plan fault</strong> can be removed by changing the day plan (a tour before the flight lands, a museum on its closing day, an outdoor day on a forecast storm day, an overloaded day). The loop must clear it;</li>
+<li>an <strong>advisory</strong> cannot (a visa that takes longer than the days left, passport validity, a vaccination, a storm season over fixed dates). No revision is spent on it and it is never dropped: it stays in <code>findings</code> with <code>advisory: true</code>, and the apps show it as a sentence with what to do.</li>
+</ul>
+<p>A rule-based (engine) finding goes by its code (<code>ENGINE_ACTIONABLE_CODES</code>, empty today: <code>over_budget</code> is never a plan fault, and it is <code>medium</code>). An agent finding goes by its category where the category settles it (<code>visa</code> is never a plan fault, <code>pacing</code> always is) and by the agent's <code>actionable_in_itinerary</code> flag otherwise; a missing flag means "plan fault", the careful reading. A finding keeps the class its id first had in a review, so the auditor cannot end the loop by calling a plan fault an advisory in a later round.
+3. <strong>Revise and re-audit, round after round.</strong> The itinerary agent gets every plan fault still open (id, problem, day, the auditor's concrete fix) as must-fix constraints, plus the new problems a rejected attempt introduced. The auditor then gets the previous audit's findings: the targeted ones to confirm fixed (<code>resolved</code>) or report again under the same id, the others to keep their ids, and it is told to raise a new high finding only for a fault the revision introduced or the last audit plainly missed.
+4. <strong>Kept only if no worse.</strong> A revision replaces the plan only when its audit has fewer plan faults, or as many with a score at least as good. Otherwise the plan stays and the next round tries again. An unaudited revision is never shown.
+5. <strong>The loop stops</strong> when no plan fault is left (<code>stop_reason: "clean"</code>); after <code>ITINERARY_MAX_REVISIONS</code> rounds (<code>cap</code>, default 5); when two rounds running leave the same plan faults (<code>no_progress</code>); when less than 8 s of <code>ITINERARY_REVIEW_BUDGET_S</code> is left (<code>time</code>, default 300 s); or at once when a call answers with the AI spend cap (<code>ai_limit</code>).
+6. <strong>Last resort, by rule.</strong> If plan faults survive and the auditor gave a <code>fix</code> hint (<code>{action: "move" | "remove", activity, to_day, to_time_of_day}</code>), <code>services/itinerary_fixes.py</code> makes that one change without a model: it moves the slot to a free part of the named day, swaps it with the slot there when the day is full, or takes it out when the auditor said the activity cannot happen on any day. It never invents anything, never touches a place the traveller required (<code>from_link</code>) or travel and hotel logistics, and does nothing when the hint does not name exactly one slot. The result is audited once and kept only if no worse, like any revision.
+7. <strong>What is left is said honestly.</strong> A plan fault that survived everything is an open issue: <code>unresolved: true</code> in <code>findings</code>, <code>resolved: false</code> on the verdict. A plan is never reported clean when it is not.</p>
+</li>
+</ol>
+<p><strong>Cost.</strong> A round is two model calls (one revision, one audit), each behind the global semaphore (<code>AGENT_MAX_CONCURRENCY</code>) with its own ceiling (60 s and 90 s). The worst case with the defaults is 1 + 2 × 5 + 1 = 12 calls; a clean plan is 1; a plan with one fixable fault is typically 3. The loop adds no call for an advisory. The search counts once against the <code>search</code> rate bucket whatever the number of rounds, and every call is logged as <code>llm_usage</code>.</p>
+<p><strong>Score.</strong> <code>score</code> and <code>overall</code> are derived from the final plan's findings as before (100 − 20/8/3 per high/medium/low). An advisory is a high finding and costs 20 like any other: it is a real risk to the trip, and showing it calmly does not make the trip safer. A fixed fault costs nothing, because it is gone.</p>
+<p><strong>Where it runs.</strong> <code>POST /api/search</code> and <code>/api/search/sync</code> (so every re-plan: Trip Optimization, Carbon planner, Budget planner, the fare calendar) run the full loop. <code>POST /api/stress-test</code> (Re-check) runs the same function with zero revision rounds: the same checks, classes, score and wire shape, but the plan it audits is the traveller's own edit, which we do not rewrite behind their back; a fault found there is an open issue, and Re-plan fixes it. Chat-built itineraries (the chat-itinerary agent) are not audited at all today.</p>
 <p><strong>Discovery.</strong> Powers <em>Surprise me</em> (<code>POST /api/discover</code>): five destinations with cost range, weather, visa type, flight time and match reasons. The visa type is replaced by the static visa table when it has an entry; otherwise it is shown as unverified. 30 s timeout (504), cached.</p>
 <p><strong>Layover.</strong> A mini-plan for a long connection (<code>POST /api/layover</code>, up to 48 h).</p>
 <p><strong>Chat and Chat-Itinerary.</strong> See <a href="../Chat-Assistant/">Chat Assistant</a>.</p>

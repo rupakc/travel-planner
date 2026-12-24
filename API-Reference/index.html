@@ -1417,6 +1417,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="POST /api/search">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-trip-health-check-stress_test" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The Trip Health Check (stress_test)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -3553,7 +3570,7 @@
 <td><code>agent_status</code></td>
 <td>—</td>
 <td>—</td>
-<td><code>{agent, status: "searching" \| "done"}</code> for the 15 agents at start (16 with <code>facts</code> when <code>PLACE_FACTS_ENABLED</code>), and for <code>stress_test</code></td>
+<td><code>{agent, status: "searching" \| "done"}</code> for the 15 agents at start (16 with <code>facts</code> when <code>PLACE_FACTS_ENABLED</code>), and for <code>stress_test</code>. While the itinerary review loop runs, one more <code>stress_test</code> event per model call of a round, with <code>phase</code> (<code>revising</code> | <code>checking</code> | <code>fallback</code>), <code>round</code>, <code>max_rounds</code> and <code>high</code> (the high findings being fixed)</td>
 </tr>
 <tr>
 <td><code>facts</code></td>
@@ -3587,9 +3604,9 @@
 </tr>
 <tr>
 <td><code>stress_test</code></td>
-<td>after the itinerary</td>
+<td>after the itinerary and its review loop</td>
 <td><code>ai</code></td>
-<td>90 s timeout; on error an error section is sent</td>
+<td>The final audit (<a href="#the-trip-health-check-stress_test">shape below</a>). A revised plan is sent as <code>itinerary</code> right before it. The loop is bounded by <code>ITINERARY_MAX_REVISIONS</code> and <code>ITINERARY_REVIEW_BUDGET_S</code>; on error or at the outer deadline an error section is sent</td>
 </tr>
 <tr>
 <td><code>done</code></td>
@@ -3599,6 +3616,59 @@
 </tr>
 </tbody>
 </table>
+<h4 id="the-trip-health-check-stress_test">The Trip Health Check (<code>stress_test</code>)</h4>
+<p>The final verdict of the itinerary review loop (<a href="../Agent-System/#the-itinerary-review-loop">Agent System</a>). Every field below the first row is additive: a client that does not know it keeps working.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>overall</code>, <code>score</code>, <code>summary</code>, <code>budget_check</code></td>
+<td>As before. <code>score</code> and <code>overall</code> are derived from <code>findings</code> (100 − 20/8/3 per high/medium/low); an advisory counts as the high finding it is</td>
+</tr>
+<tr>
+<td><code>findings[]</code></td>
+<td>Every finding of the final plan, high first: <code>id</code>, <code>severity</code>, <code>category</code>, <code>day_number</code>, <code>title</code>, <code>detail</code>, <code>issue</code> (legacy, same text), <code>suggestion</code>, <code>origin</code> (<code>agent</code> | <code>engine</code>), <code>actionable_in_itinerary</code> (can a change to the day plan fix it; decided by the server)</td>
+</tr>
+<tr>
+<td><code>findings[].unresolved</code></td>
+<td><code>true</code> on every high finding that is left. A client that knows nothing else shows these as findings that were not fixed automatically</td>
+</tr>
+<tr>
+<td><code>findings[].advisory</code></td>
+<td><code>true</code> on a high finding that no change to the itinerary can fix (a visa deadline, passport validity, a storm season). It is not a fault of the plan: show it as a sentence with the <code>suggestion</code> (what the traveller should do), not as a risk card, and do not offer it for a re-plan. Absent on every other finding</td>
+</tr>
+<tr>
+<td><code>mitigated[]</code></td>
+<td>The high findings the loop fixed: <code>id</code>, <code>title</code>, <code>severity: "high"</code>, <code>resolution</code> (one sentence). <code>fix</code> is present when a rule, not the model, made the change: <code>{code: "moved" \| "swapped" \| "removed", activity, from_day, to_day?, with_activity?}</code>, so that a client can say it in the reader's language</td>
+</tr>
+<tr>
+<td><code>iterations</code>, <code>revisions</code></td>
+<td>Plan versions audited (1 = no revision); revisions kept</td>
+</tr>
+<tr>
+<td><code>rounds</code>, <code>max_rounds</code></td>
+<td>Revision rounds run; rounds allowed (<code>ITINERARY_MAX_REVISIONS</code>, or 0 for a re-check)</td>
+</tr>
+<tr>
+<td><code>resolved</code></td>
+<td><code>true</code> when no high finding that the plan can fix is left (advisories may remain); <code>false</code> when at least one is still open. Never <code>true</code> for a plan with an open fault</td>
+</tr>
+<tr>
+<td><code>stop_reason</code></td>
+<td>Why the loop ended: <code>clean</code>, <code>cap</code> (all rounds used), <code>no_progress</code> (two rounds running fixed nothing), <code>time</code>, <code>ai_limit</code> (the AI spend cap), <code>audit_only</code> (no revision allowed)</td>
+</tr>
+<tr>
+<td><code>fallback</code></td>
+<td><code>true</code> when a rule-based fix was kept</td>
+</tr>
+</tbody>
+</table>
+<p>The three end states a client shows: <strong>clean</strong> (<code>resolved: true</code>, no finding with <code>advisory</code>), <strong>advisory only</strong> (<code>resolved: true</code>, at least one <code>advisory</code>), <strong>open issue</strong> (<code>resolved: false</code>: the high findings without <code>advisory</code> are the open ones). An older client reads all three correctly as "findings that could not be fixed automatically", because both kinds of high finding carry <code>unresolved: true</code>; it misses only the calmer wording.</p>
 <p>Every non-error section carries <code>data.verification</code> (see <a href="../Agent-System/#source-verification">Agent System</a>). An agent that fails sends <code>{"error": "..."}</code> as its data (except the static-backed ones), so the UI can show "not available" instead of waiting. When the monthly AI spend cap has tripped, the data is <code>{"error": "AI limit reached for this month — try again on the 1st.", "error_code": "ai_limit"}</code>; single-agent routes return the same object.</p>
 <h3 id="post-apisearchsync">POST /api/search/sync</h3>
 <p>Same request and agents, run sequentially; returns a single JSON object. For testing only.</p>
@@ -3876,7 +3946,7 @@
 </tr>
 <tr>
 <td><code>POST /api/stress-test</code></td>
-<td>Audit of an itinerary. Body: the search request plus <code>itinerary</code> (required) and optional <code>flights</code>, <code>hotels</code> (prices are enough: <code>name</code>, <code>price_per_night_usd</code>, <code>total_price_usd</code>), <code>visa</code> and <code>weather</code>. <code>score</code> and <code>overall</code> are derived from the findings (100 − 20/8/3 per high/medium/low), never the agent's own. Every finding has <code>origin</code> (<code>agent</code> or <code>engine</code>). With a budget on the request the answer carries <code>budget_check</code> (<code>verdict</code> <code>over</code> / <code>may_be_over</code> / <code>cannot_tell</code> / <code>within</code> / <code>depends</code>, <code>limit</code>, <code>lo</code>, <code>hi</code>, <code>basis</code>, <code>unknown</code>, <code>sure_lo</code>, <code>travellers</code>, <code>rooms</code>, <code>by_estimates</code>; all amounts for the whole party; a re-check never answers <code>over</code>, because its fares are of unknown age) and, for <code>over</code> and <code>may_be_over</code>, a <code>medium</code> finding <code>budget-over-budget-ledger</code> with <code>code: "over_budget"</code>, <code>certainty</code> and <code>params</code>. Without <code>hotels</code> the stay is an unknown part and the verdict is <code>cannot_tell</code></td>
+<td>Audit of an itinerary. Body: the search request plus <code>itinerary</code> (required) and optional <code>flights</code>, <code>hotels</code> (prices are enough: <code>name</code>, <code>price_per_night_usd</code>, <code>total_price_usd</code>), <code>visa</code> and <code>weather</code>. <code>score</code> and <code>overall</code> are derived from the findings (100 − 20/8/3 per high/medium/low), never the agent's own. Every finding has <code>origin</code> (<code>agent</code> or <code>engine</code>). With a budget on the request the answer carries <code>budget_check</code> (<code>verdict</code> <code>over</code> / <code>may_be_over</code> / <code>cannot_tell</code> / <code>within</code> / <code>depends</code>, <code>limit</code>, <code>lo</code>, <code>hi</code>, <code>basis</code>, <code>unknown</code>, <code>sure_lo</code>, <code>travellers</code>, <code>rooms</code>, <code>by_estimates</code>; all amounts for the whole party; a re-check never answers <code>over</code>, because its fares are of unknown age) and, for <code>over</code> and <code>may_be_over</code>, a <code>medium</code> finding <code>budget-over-budget-ledger</code> with <code>code: "over_budget"</code>, <code>certainty</code> and <code>params</code>. Without <code>hotels</code> the stay is an unknown part and the verdict is <code>cannot_tell</code>. The answer has the <a href="#the-trip-health-check-stress_test">same shape as a search's final <code>stress_test</code></a>, with <code>rounds: 0</code>: a re-check audits the traveller's edited plan and never rewrites it, so a high finding the plan could fix comes back as an open issue (<code>unresolved: true</code>, <code>resolved: false</code>, <code>stop_reason: "audit_only"</code>)</td>
 </tr>
 </tbody>
 </table>
