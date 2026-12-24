@@ -276,8 +276,17 @@
       "text": "{{user}} vous invite à modifier « {{plan}} » ensemble.",
       "accept": "Accepter",
       "decline": "Refuser",
-      "failed": "Impossible de répondre à l'invitation. Elle a peut-être été retirée."
-    }
+      "failed": "Impossible de répondre à l'invitation. Elle a peut-être été retirée.",
+      "textView": "{{user}} vous invite à consulter « {{plan}} »."
+    },
+    "role": {
+      "label": "Ce que la personne peut faire",
+      "for": "Ce que {{user}} peut faire",
+      "editor": "Peut modifier",
+      "viewer": "Peut consulter"
+    },
+    "roleFailed": "Modification impossible. Veuillez réessayer.",
+    "linkReplaced": "Le lien public de ce plan a été remplacé. L’ancien lien ne fonctionne plus."
   },
   "trust": {
     "heading": "Confiance et vérification",

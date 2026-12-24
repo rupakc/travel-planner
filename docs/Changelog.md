@@ -4,6 +4,16 @@ Changes since the project started on 2026-05-17. From 2026-08-30 on, every chang
 
 ---
 
+## 2026-12-24: what a shared plan shows, and view-only collaborators
+
+- Public links show a fixed list of fields. Notes, itinerary edits, packing lists and quotes from imported links are never part of one, also for links made earlier.
+- A plan can be shared to view only. The owner picks "Can edit" or "Can view" when inviting and can change it later.
+- Only the owner sees the plan's public link. Removing a collaborator replaces it, and the app says so.
+
+Reference: [API Reference](API-Reference.md), [Sharing API](Sharing-API.md).
+
+---
+
 ## 2026-12-24: one meaning for the budget, and honest totals
 
 Six faults found while writing the [verification design](Verification-Architecture.md) are fixed. No badge was added: everything new is a plain sentence.

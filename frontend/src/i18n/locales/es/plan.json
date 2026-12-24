@@ -276,8 +276,17 @@
       "text": "{{user}} te ha invitado a editar «{{plan}}» en común.",
       "accept": "Aceptar",
       "decline": "Rechazar",
-      "failed": "No se pudo responder a la invitación. Puede que la hayan retirado."
-    }
+      "failed": "No se pudo responder a la invitación. Puede que la hayan retirado.",
+      "textView": "{{user}} te ha invitado a ver «{{plan}}»."
+    },
+    "role": {
+      "label": "Qué puede hacer",
+      "for": "Qué puede hacer {{user}}",
+      "editor": "Puede editar",
+      "viewer": "Puede ver"
+    },
+    "roleFailed": "No se pudo cambiar. Inténtalo de nuevo.",
+    "linkReplaced": "El enlace público de este plan se ha sustituido. El enlace anterior ya no funciona."
   },
   "trust": {
     "heading": "Confianza y verificación",

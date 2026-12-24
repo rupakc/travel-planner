@@ -88,10 +88,11 @@ Fields have limits too (`422`): place names 200 characters, 20 stops, trips up t
 | POST | `/api/import/resolve-place` | user | Place one unplaced spot in a typed town |
 | POST | `/api/chat` | user | SSE chat with plan commands and planning |
 | GET, POST | `/api/plans` | user | List own plans; save a plan |
-| GET, PUT, DELETE | `/api/plans/{id}` | user | Get, rename/update, delete a plan you own or collaborate on (collaborators can read/edit; only the owner deletes) |
-| GET, POST | `/api/plans/{id}/collaborators` | user | List collaborators (owner or collaborator); invite a user by username to co-edit (owner only; ≤10 with pending ones, `editor` role; `collaborate` bucket). Each entry has `status`: `accepted`, or `pending` until the person accepts (only the owner sees pending ones). An invitation is answered the same way whether or not the username exists |
-| DELETE | `/api/plans/{id}/collaborators/{username}` | user | Remove a collaborator or withdraw an invitation (owner removes anyone; a collaborator can remove themselves) |
-| GET | `/api/plan-invites` | user | Invitations waiting for the caller: `{invites: [{plan_id, plan_name, invited_by, created_at}]}` |
+| GET, PUT, DELETE | `/api/plans/{id}` | user | Get, rename/update, delete a plan you own or collaborate on (`access` in the reply: `owner`, `editor` or `viewer`; a viewer can't update, `403`; only the owner deletes). `share_token` is `null` for everyone but the owner |
+| GET, POST | `/api/plans/{id}/collaborators` | user | List collaborators (owner or collaborator); invite a user by username (owner only; ≤10 with pending ones; `role`: `editor`, the default, or `viewer`; `collaborate` bucket). Each entry has `status`: `accepted`, or `pending` until the person accepts (only the owner sees pending ones). An invitation is answered the same way whether or not the username exists |
+| PUT | `/api/plans/{id}/collaborators/{username}` | user | `{"role": "editor"\|"viewer"}`: change what a collaborator, or a waiting invitation, may do (owner only) |
+| DELETE | `/api/plans/{id}/collaborators/{username}` | user | Remove a collaborator or withdraw an invitation (owner removes anyone; a collaborator can remove themselves). When a collaborator goes, an existing link from `POST /api/plans/{id}/share` is replaced; the owner's reply says so (`share_link_replaced`) |
+| GET | `/api/plan-invites` | user | Invitations waiting for the caller: `{invites: [{plan_id, plan_name, invited_by, role, created_at}]}` |
 | POST, DELETE | `/api/plan-invites/{plan_id}/accept`, `/api/plan-invites/{plan_id}` | user | Accept (the plan then appears in `GET /api/plans`) or decline an invitation; `404` if there is none. The owner is not told about a decline |
 | POST | `/api/plans/{id}/share` | user | Create (or return) the public share token |
 | any | `/api/trips*` | user | Trips: phases, prep checklist, offline snapshot and pack, expenses, journal, place ratings and visits, check-ins, recap, stats. Specified in [Trips API](Trips-API.md) |
@@ -513,7 +514,7 @@ Get, update (name and/or selections) or delete one of the caller's plans; `404` 
 
 ### POST /api/plans/{id}/share and GET /api/share/{token}
 
-`POST` returns `{"share_token": "..."}` (the existing token if there is one). `GET /api/share/{token}` needs no auth and returns the plan's name, timestamps, selections and only these search fields: origin, destination, destinations, dates, interests, traveller counts and pace. `DELETE /api/plans/{id}/share` revokes the token. See [Sharing and Plans](Sharing-and-Plans.md). Share links 2.0 (options for dates, origin and name; card PNG; Open Graph page; list and revoke) is specified in the frozen [Sharing API](Sharing-API.md); these legacy routes are unchanged.
+`POST` returns `{"share_token": "..."}` (the existing token if there is one). `GET /api/share/{token}` needs no auth and returns the plan's name, timestamps and the search and selection fields listed in `services/share_fields.py`; notes, edits, packing lists and any unlisted field are left out. `DELETE /api/plans/{id}/share` revokes the token. See [Sharing and Plans](Sharing-and-Plans.md). Share links 2.0 (options for dates, origin and name; card PNG; Open Graph page; list and revoke) is specified in the frozen [Sharing API](Sharing-API.md); these legacy routes are unchanged.
 
 ---
 

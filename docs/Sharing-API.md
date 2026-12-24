@@ -121,7 +121,7 @@ Rendered cards sit in a small in-process TTL cache (64 entries, 10 minutes) keye
 
 ## Legacy links
 
-`POST /plans/{id}/share` (no body, `{"share_token"}`), `DELETE /plans/{id}/share` and the legacy tokens keep their request and response shapes, and `GET /share/{token}` answers them byte for byte as before; they ignore the options above (dates and origin are as the legacy whitelist). New clients should use `POST /shares` when `features.sharing >= 1`.
+`POST /plans/{id}/share` (no body, `{"share_token"}`), `DELETE /plans/{id}/share` and the legacy tokens keep their request and response shapes, and `GET /share/{token}` answers them in the same shape; they ignore the options above (dates and origin are always shown). Both kinds of link return only the fields listed in `backend/app/services/share_fields.py`: a new field is private until it is added there. New clients should use `POST /shares` when `features.sharing >= 1`.
 
 ## Quiz and status shares (Phase 5)
 

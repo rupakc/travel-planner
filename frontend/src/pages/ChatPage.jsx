@@ -1293,7 +1293,8 @@ export default function ChatPage({ embedded = false, seed = null } = {}) {
   const handleLoadPlan = (plan) => {
     setSelections({ ...EMPTY_SELECTIONS, ...(plan.selections || {}) })
     setPlanName(plan.name)
-    setLoadedPlanId(plan.id)
+    // a plan shared to view only is saved as a copy of one's own
+    setLoadedPlanId(plan.access === 'viewer' ? null : plan.id)
     setLoadedPlanSearchData(plan.search_data || null)
   }
 

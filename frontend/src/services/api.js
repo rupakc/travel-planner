@@ -223,15 +223,23 @@ export async function getPlanCollaborators(planId, token) {
   return res.data
 }
 
-/** Invite a user (by username) to co-edit a plan (owner only). They join once they accept. */
-export async function addPlanCollaborator(planId, username, token) {
-  const res = await api.post(`/plans/${encodeURIComponent(planId)}/collaborators`, { username }, authHeaders(token))
+/** Invite a user (by username) to edit or only view a plan (owner only). They join once they accept. */
+export async function addPlanCollaborator(planId, username, token, role = 'editor') {
+  const res = await api.post(`/plans/${encodeURIComponent(planId)}/collaborators`, { username, role }, authHeaders(token))
   return res.data
 }
 
-/** Remove a collaborator (owner removes anyone; a collaborator can remove themselves). */
+/** Let a collaborator edit (`editor`) or only view (`viewer`). Owner only. */
+export async function setPlanCollaboratorRole(planId, username, role, token) {
+  const res = await api.put(`/plans/${encodeURIComponent(planId)}/collaborators/${encodeURIComponent(username)}`, { role }, authHeaders(token))
+  return res.data
+}
+
+/** Remove a collaborator (owner removes anyone; a collaborator can remove themselves).
+ *  `share_link_replaced`: the plan's public link changed, the old one stopped working. */
 export async function removePlanCollaborator(planId, username, token) {
-  await api.delete(`/plans/${encodeURIComponent(planId)}/collaborators/${encodeURIComponent(username)}`, authHeaders(token))
+  const res = await api.delete(`/plans/${encodeURIComponent(planId)}/collaborators/${encodeURIComponent(username)}`, authHeaders(token))
+  return res?.data || {}
 }
 
 /** Plans other people asked the caller to co-edit → { invites: [{plan_id, plan_name, invited_by, created_at}] }. */

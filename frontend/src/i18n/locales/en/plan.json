@@ -262,8 +262,17 @@
       "text": "{{user}} invited you to edit “{{plan}}” together.",
       "accept": "Accept",
       "decline": "Decline",
-      "failed": "That invitation couldn't be answered. It may have been withdrawn."
-    }
+      "failed": "That invitation couldn't be answered. It may have been withdrawn.",
+      "textView": "{{user}} invited you to view “{{plan}}”."
+    },
+    "role": {
+      "label": "What they can do",
+      "for": "What {{user}} can do",
+      "editor": "Can edit",
+      "viewer": "Can view"
+    },
+    "roleFailed": "Couldn't change that. Please try again.",
+    "linkReplaced": "This plan’s public link was replaced. The old link no longer works."
   },
   "trust": {
     "heading": "Trust & verification",
