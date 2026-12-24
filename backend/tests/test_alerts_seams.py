@@ -125,6 +125,54 @@ def test_start_loop_none_when_flag_off(monkeypatch):
     assert alert_delivery.start_loop() is None
 
 
+@pytest.mark.parametrize("v2", [True, False])
+def test_the_loop_keeps_passing_after_a_failure(monkeypatch, delivery_loop, v2):
+    from app.services import (
+        alert_digest,
+        notify_center,
+        quiz_pushes,
+        trip_pushes,
+        weather_push,
+    )
+
+    calls = []
+
+    def step(name, fails=False):
+        def run(*_):
+            calls.append(name)
+            if fails:
+                raise RuntimeError(name)
+
+        return run
+
+    for module, name, label in [
+        (alert_delivery, "flush", "alerts"),
+        (notify_center, "flush_due", "notify"),
+        (trip_pushes, "run_due", "trips"),
+        (trip_pushes, "prune_log", "trips"),
+        (quiz_pushes, "run_due", "quiz"),
+        (weather_push, "run_due", "weather"),
+        (alerts_db, "prune", "prune"),
+        (alert_digest, "run_due", "digest"),
+    ]:
+        monkeypatch.setattr(module, name, step(label, fails=True))
+    monkeypatch.setattr(settings, "notifications_v2_enabled", v2)
+
+    async def run():
+        task = asyncio.create_task(delivery_loop(0))
+        async with asyncio.timeout(10):
+            while calls.count("alerts") < 3:
+                await asyncio.sleep(0.01)
+        await alert_delivery.stop_loop(task)
+
+    asyncio.run(run())
+    assert ("notify" in calls) is v2
+    # the five-minute, hourly and daily passes don't run every time (the last two
+    # count from the machine's start, so a fresh one may not have reached them)
+    assert calls.count("quiz") == calls.count("trips") == int(v2)
+    assert calls.count("digest") <= 1 and calls.count("prune") <= 1
+
+
 @pytest.mark.parametrize("module", [fare_watch, price_watch])
 def test_after_insert_raising_falls_back_to_legacy(monkeypatch, users, module):
     monkeypatch.setattr(settings, "price_alerts_v2_enabled", True)
