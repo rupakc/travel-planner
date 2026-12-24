@@ -4,7 +4,7 @@
 // Everything in a plan comes from AI agents or user input, so every value is
 // HTML-escaped and only http(s) links are kept.
 
-import { planCostDetail, unknownNames } from './planHelpers'
+import { planCostDetail, unknownNames, unplacedHotels } from './planHelpers'
 import { computePlanTrust } from './planTrust'
 import { planItineraryDays } from './planExport'
 import { timeRange } from './schedule'
@@ -107,6 +107,7 @@ function breakdownTable(selections, searchData) {
   if (parts.length) notes.push(tr('cost.party', { count: party.travellers }))
   if (d.byEstimates) notes.push(tr(d.allEstimates ? 'cost.byEstimates' : 'cost.someEstimates'))
   if (unknown.length) notes.push(tr('cost.unknown', { count: unknown.length, names: unknownNames(unknown, tr).join(', ') }))
+  for (const name of unplacedHotels(unknown, tr)) notes.push(tr('cost.hotelCity', { name }))
   if (d.assumptions.includes('rooms_default')) notes.push(tr('cost.assume.rooms', { count: party.rooms }))
   if (d.assumptions.includes('children_full_price')) notes.push(tr('cost.assume.children'))
   if (d.assumptions.includes('live_fare_all_adults')) notes.push(tr('cost.assume.liveAdults'))

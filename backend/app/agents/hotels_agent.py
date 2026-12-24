@@ -4,6 +4,7 @@ from urllib.parse import urlparse
 from ..schemas.request import TravelSearchRequest
 from ..services.item_images import strip_model_images
 from ..services.party import budget_line
+from ..services.trip_cost import stamp_hotel_stops
 from .base_agent import ToolAgent, _URLSearchMixin, locale_kw, strip_link_verified
 from .loader import load_agent_definition
 
@@ -77,6 +78,19 @@ class HotelsAgent(ToolAgent, _URLSearchMixin):
                 "still covering multiple budget tiers per city. Order the "
                 "results city by city in trip order."
             )
+            # Each city's own stay: a hotel there is booked for these nights
+            # only, never for the whole trip.
+            stays = "; ".join(
+                f"{s['city']}: {s['nights']} night(s), "
+                f"{s['start_date']} to {s['end_date']}"
+                for s in request.city_stays or []
+            )
+            prompt += (
+                f"\nSTAY PER CITY: {stays}. Price each hotel for the nights "
+                "in ITS OWN city only: total_price_usd = price_per_night_usd "
+                "x that city's nights. Write each hotel's 'city' exactly as "
+                "the city is named in this list."
+            )
         if request.taste_context:
             prompt += (
                 f"\n{request.taste_context}\n"
@@ -117,9 +131,17 @@ class HotelsAgent(ToolAgent, _URLSearchMixin):
 
         self._destination = request.destination
         self._destinations = tuple(request.destinations or ())
-        return strip_link_verified(
+        data = strip_link_verified(
             strip_model_images(await self.execute(prompt, **locale_kw(request)))
         )
+        # Multi-city: which stop each hotel is in (for the money ledger), and
+        # its total for that stop's nights. Without a return date the split
+        # of the trip is only a guess, so no total is worked out.
+        stays = request.city_stays if request.return_date else None
+        stamp_hotel_stops(
+            data, request.destinations, [s["nights"] for s in stays] if stays else None
+        )
+        return data
 
     _MAX_ENRICH = 12
 

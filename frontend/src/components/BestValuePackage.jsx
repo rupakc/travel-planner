@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { fmtNumber } from '../i18n/format'
 import { Package, Plane, Hotel, MapPin, Smartphone, Footprints, Landmark, Check, Undo2, Info } from 'lucide-react'
+import { useAirportCities } from '../hooks/useAirportCities'
 import { safeUrl } from '../utils/planPrint'
 import { computePlanCost, planCostDetail, sameFlight, unknownNames } from '../utils/planHelpers'
 import { partySize } from '../utils/tripCost'
@@ -191,6 +192,8 @@ export default function BestValuePackage({ pkg, selections, searchData, onApply,
   const { t } = useTranslation('plan')
   const { t: tr } = useTranslation('results')
   const [detail, setDetail] = useState(null)
+  // Stops are kept as airport codes: a city without a hotel is named as a city
+  const cityOf = useAirportCities(searchData?.destinations || [])
   if (!pkg) return null
   const applied = isPackageApplied(selections, pkg)
   const conflicts = applied ? [] : packageConflicts(selections, pkg)
@@ -261,7 +264,7 @@ export default function BestValuePackage({ pkg, selections, searchData, onApply,
       <p className="text-xs text-gray-600 mt-1">{t('best.partyTotal', { count: travellers })}</p>
       {uncounted.length > 0 && (
         <p className="text-xs text-gray-800 mt-1" data-testid="package-unknown">
-          {t('cost.unknown', { count: uncounted.length, names: unknownNames(uncounted, t).join(', ') })}
+          {t('cost.unknown', { count: uncounted.length, names: unknownNames(uncounted, t, cityOf).join(', ') })}
         </p>
       )}
       {travellers > 1 && <p className="text-xs text-gray-600 mt-1">{t('best.rowsNote')}</p>}

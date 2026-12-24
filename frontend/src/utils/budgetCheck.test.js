@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { budgetCheckSentence, localizeEngineFinding } from './budgetCheck'
+import { budgetCheckSentence, localizeEngineFinding, unknownPartNames } from './budgetCheck'
 
 const check = (over = {}) => ({ verdict: 'within', limit: 3000, covers: 'party', by_estimates: true, lo: 2500, hi: 2900, basis: 'agent', unknown: 0, travellers: 2, rooms: 1, ...over })
 
@@ -29,6 +29,23 @@ describe('budgetCheckSentence', () => {
   })
   it('cannot tell needs no figures', () => {
     expect(budgetCheckSentence(check({ verdict: 'cannot_tell', lo: null, hi: null, unknown: 1 }))).toMatch(/cannot tell/)
+  })
+  it('cannot tell names the part that has no price when the server says which', () => {
+    const one = check({ verdict: 'cannot_tell', lo: 900, hi: 1200, unknown: 1, unknown_parts: [{ kind: 'hotel', reason: 'no_hotel', city: 'Rome, Italy' }] })
+    expect(budgetCheckSentence(one)).toBe('Budget check: we cannot tell whether this fits your $3,000 budget, because this part of the trip has no price: the stay in Rome.')
+    const many = check({ verdict: 'cannot_tell', lo: null, hi: null, unknown: 4, unknown_parts: [
+      { kind: 'flight', reason: 'no_results' }, { kind: 'hotel', reason: 'no_price' },
+      { kind: 'hotel', reason: 'no_dates', city: 'Paris' }, { kind: 'itinerary', reason: 'no_price' }, { kind: 'flight', reason: 'unpriced_option' },
+    ] })
+    expect(budgetCheckSentence(many)).toBe('Budget check: we cannot tell whether this fits your $3,000 budget, because these parts of the trip have no price: the flights, the hotel, the stay in Paris, activities and meals.')
+  })
+  it('an older server, or a part we cannot name, gets the general sentence', () => {
+    const general = 'Budget check: we cannot tell whether this fits your $3,000 budget, because part of the trip has no price.'
+    expect(budgetCheckSentence(check({ verdict: 'cannot_tell', lo: null, hi: null, unknown: 1 }))).toBe(general)
+    expect(budgetCheckSentence(check({ verdict: 'cannot_tell', lo: null, hi: null, unknown_parts: [{ kind: 'spaceship' }, { kind: 'hotel' }] }))).toBe(general)
+    for (const bad of [null, {}, { unknown_parts: 'x' }, { unknown_parts: [null] }]) expect(unknownPartNames(bad)).toEqual([])
+    // a verdict that can be told never lists parts
+    expect(budgetCheckSentence(check({ unknown_parts: [{ kind: 'hotel' }] }))).toMatch(/within your/)
   })
   it('says nothing on anything it does not understand', () => {
     for (const bad of [null, undefined, 'x', {}, check({ verdict: 'great' }), check({ limit: '3000' }), check({ lo: null })]) {

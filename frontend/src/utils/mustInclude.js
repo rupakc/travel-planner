@@ -88,7 +88,14 @@ export function isLogisticsSlot(slot, stopCities = []) {
   return namesTwoStops(text, stopCities)
 }
 
-// Days per stop, mirroring TravelSearchRequest._allocate_days on the server
+// Python's round(): a half goes to the even neighbour (2.5 → 2, 3.5 → 4),
+// where Math.round takes it up. The server splits a trip with it.
+function roundHalfEven(x) {
+  const r = Math.round(x)
+  return Math.abs(x - Math.trunc(x)) === 0.5 && r % 2 !== 0 ? r - 1 : r
+}
+
+// Days per stop, mirroring allocate_city_days on the server (schemas/request.py)
 export function allocateDays(n, totalDays, nights) {
   const requested = Array.from({ length: n }, (_, i) => (Number.isInteger(nights?.[i]) && nights[i] > 0 ? nights[i] : null))
   const fixed = requested.reduce((t, d) => t + (d || 0), 0)
@@ -96,11 +103,11 @@ export function allocateDays(n, totalDays, nights) {
   const remaining = totalDays - fixed
   if (requested.some(Boolean) && remaining >= free && (free || remaining === 0)) {
     if (!free) return requested
-    const bounds = Array.from({ length: free + 1 }, (_, i) => Math.round((i * remaining) / free))
+    const bounds = Array.from({ length: free + 1 }, (_, i) => roundHalfEven((i * remaining) / free))
     let k = 0
     return requested.map((d) => (d != null ? d : bounds[k + 1] - bounds[k++]))
   }
-  const bounds = Array.from({ length: n + 1 }, (_, i) => Math.round((i * totalDays) / n))
+  const bounds = Array.from({ length: n + 1 }, (_, i) => roundHalfEven((i * totalDays) / n))
   return Array.from({ length: n }, (_, i) => bounds[i + 1] - bounds[i])
 }
 

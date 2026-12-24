@@ -100,6 +100,9 @@
     "byEstimates": "Nach Schätzungen: Diese Preise hat die KI geschrieben, es sind keine Live-Preise.",
     "unknown_one": "{{count}} Posten hat keinen Preis und wird nicht mitgezählt: {{names}}.",
     "unknown_other": "{{count}} Posten haben keinen Preis und werden nicht mitgezählt: {{names}}.",
+    "stayIn": "Unterkunft in {{city}} (kein Hotel gewählt)",
+    "stayNoHotel": "eine Unterkunft ohne gewähltes Hotel",
+    "hotelCity": "Wir können nicht sagen, in welcher Stadt dieser Reise {{name}} liegt, und wissen daher nicht, wie viele Nächte zu zählen sind.",
     "assume": {
       "rooms_one": "Wir haben {{count}} Zimmer angenommen: eines für je zwei Reisende.",
       "rooms_other": "Wir haben {{count}} Zimmer angenommen: eines für je zwei Reisende.",
@@ -112,7 +115,8 @@
       "flightParty": "Live-Tarif, bereits für alle Reisenden",
       "perPerson": "Preis pro Person × {{n}}",
       "flightMixed": "Live-Tarife wie angezeigt; andere Tarife pro Person × Reisende",
-      "hotel": "Preis pro Nacht × Nächte ({{nights}}) × Zimmer ({{rooms}})"
+      "hotel": "Preis pro Nacht × Nächte ({{nights}}) × Zimmer ({{rooms}})",
+      "hotelCity": "Preis pro Nacht × Nächte in {{city}} ({{nights}}) × Zimmer ({{rooms}})"
     },
     "someEstimates": "Einige dieser Preise hat die KI geschrieben, es sind keine Live-Preise."
   },

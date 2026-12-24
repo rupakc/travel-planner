@@ -1,6 +1,6 @@
 import i18n from '../i18n'
 import { fmtNumber } from '../i18n/format'
-import { planLedger } from './tripCost'
+import { cityName, planLedger } from './tripCost'
 
 const usd0 = (n) => fmtNumber(Math.round(n), { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
 
@@ -106,16 +106,37 @@ const FALLBACK_LABELS = new Set(['Hotel', 'Activity', 'SIM', 'Flight'])
 
 /**
  * Names for the items that have no price, in the reader's language: the
- * item's own name, else its category ("Flights"); each name once.
- * `t` is the plan namespace's.
+ * item's own name, else its category ("Flights"); each name once. A city of
+ * a multi-city trip with no hotel picked reads "stay in Rome (no hotel
+ * picked)". `t` is the plan namespace's; `name` (optional, from
+ * useAirportCities) turns an airport code into its city.
  */
-export function unknownNames(unknown, t) {
-  const names = (unknown || []).map((u) => (
-    u.kind === 'flight' || !u.label || FALLBACK_LABELS.has(u.label)
+export function unknownNames(unknown, t, name = null) {
+  const names = (unknown || []).map((u) => {
+    if (u.kind === 'hotel' && u.reason === 'no_hotel') {
+      const city = stopName(u.city, name)
+      return city ? t('cost.stayIn', { city }) : t('cost.stayNoHotel')
+    }
+    return u.kind === 'flight' || !u.label || FALLBACK_LABELS.has(u.label)
       ? t(`cost.cat.${UNKNOWN_CAT[u.kind]}`, { defaultValue: u.label || '' })
       : u.label
-  ))
+  })
   return [...new Set(names.filter(Boolean))]
+}
+
+/** A stop of the trip as people say it ("Rome"), an airport code named by `name` when it can. */
+export function stopName(city, name = null) {
+  return cityName((name && name(city)) || city)
+}
+
+/**
+ * The hotels left out because nobody can say which city of a multi-city
+ * trip they are in (so there are no nights to price them for), by name.
+ */
+export function unplacedHotels(unknown, t) {
+  return (unknown || [])
+    .filter((u) => u.kind === 'hotel' && (u.reason === 'no_city' || u.reason === 'city_not_in_trip'))
+    .map((u) => (!u.label || FALLBACK_LABELS.has(u.label) ? t('cost.cat.hotel') : u.label))
 }
 
 // Per-category split of the plan's cost, biggest first. Only categories with

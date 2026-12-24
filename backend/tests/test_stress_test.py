@@ -367,10 +367,39 @@ class TestStressTestRoute:
             "hi": low,
             "basis": "agent",
             "unknown": 0,
+            "unknown_parts": [],
             "sure_lo": 0.0,
             "travellers": 2,
             "rooms": 1,
         }
+
+    def test_route_prices_each_citys_stay_on_a_multi_city_trip(self, client):
+        """5 nights over Tokyo and Kyoto split 2 + 3. A hotel is priced for
+        its own city's nights: by its city's name, else by the stop the
+        search wrote on it. A city with no hotel is named as the missing part."""
+        flights = {"results": [{"price_usd": 900.0, "outbound": {"airline": "X"}}]}
+        tokyo = {"name": "T", "city": "Tokyo", "price_per_night_usd": 200.0}
+        kyoto = {
+            "name": "K",
+            "city": "Kioto",
+            "stop_index": 1,
+            "price_per_night_usd": 100,
+        }
+        trip = dict(budget_usd=5000, flights=flights, destinations=["Tokyo", "Kyoto"])
+        out = self._post(
+            client, {"findings": []}, hotels={"results": [tokyo, kyoto]}, **trip
+        )
+        # fare x 2 + 200 x 2 nights + 100 x 3 nights (1 room) + one $30 slot x 2
+        total = 900 * 2 + 200 * 2 + 100 * 3 + 30 * 2
+        check = out["budget_check"]
+        assert (check["verdict"], check["lo"], check["hi"]) == ("within", total, total)
+        assert check["unknown"] == 0 and check["unknown_parts"] == []
+        out = self._post(client, {"findings": []}, hotels={"results": [tokyo]}, **trip)
+        check = out["budget_check"]
+        assert check["verdict"] == "cannot_tell" and check["lo"] == total - 300
+        assert check["unknown_parts"] == [
+            {"kind": "hotel", "reason": "no_hotel", "city": "Kyoto"}
+        ]
 
     def test_route_without_hotels_cannot_tell(self, client):
         flights = {"results": [{"price_usd": 100.0, "outbound": {"airline": "X"}}]}

@@ -13,7 +13,10 @@ Units, fixed here once for the whole app:
   travellers (the live search asks for ``adults = num_travelers``);
 - an **AI-written fare** and an **activity price** are per person;
 - a **hotel rate** is per room and night; rooms default to one per two
-  travellers (:func:`default_rooms`, the one room rule of the app).
+  travellers (:func:`default_rooms`, the one room rule of the app);
+- on a **multi-city trip** a hotel is priced for the nights of its own city
+  only (the server's split of the trip, ``allocate_city_days``); a city
+  with no hotel is listed as a stay without a price, never left out.
 
 The web (``frontend/src/utils/tripCost.js``) and Android (``TripCost.kt``)
 mirror the My Plan half and run the same cases
@@ -25,9 +28,11 @@ from __future__ import annotations
 
 import math
 import re
+import unicodedata
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
+from ..schemas.request import allocate_city_days
 from . import quantity as Q
 from .quantity import Quantity
 
@@ -104,6 +109,90 @@ def _day(v) -> date | None:
         return None
 
 
+def city_key(v) -> str:
+    """The first part of a place name, folded for matching: "Rome, Italy" and
+    "rome" are the same city, and so are "Kraków" and "Krakow". The same rule
+    as the web's ``cityKey`` and Android's."""
+    if not isinstance(v, str):
+        return ""
+    head = v.split(",")[0].lower().replace("ß", "ss")
+    folded = unicodedata.normalize("NFKD", head)
+    return "".join(c for c in folded if not "\u0300" <= c <= "\u036f").strip()
+
+
+def city_name(v) -> str:
+    """A stop as people say it: "Rome" for "Rome, Italy"."""
+    return v.split(",")[0].strip() if isinstance(v, str) else ""
+
+
+def _stops(search: dict) -> list[str] | None:
+    """The cities of a multi-city trip in order, or None for one city."""
+    dests = search.get("destinations")
+    if not isinstance(dests, list) or len(dests) < 2:
+        return None
+    return [_text(d) for d in dests]
+
+
+def _stop_nights(
+    search: dict, stops: list[str], nights: int | None
+) -> list[int] | None:
+    """Nights in each city, as the server split the trip when it planned it
+    (``TravelSearchRequest.city_stays``); None without usable dates."""
+    if nights is None:
+        return None
+    asked = search.get("destination_nights")
+    asked = (
+        [v if _is_int(v) and v > 0 else None for v in asked]
+        if isinstance(asked, list)
+        else None
+    )
+    n = len(stops)
+    return allocate_city_days(n, max(nights, n), asked)
+
+
+def stop_of(hotel: dict, stops: list[str]) -> int | str:
+    """Which city of the trip a hotel is in: the index of the first stop its
+    ``city`` names, else the ``stop_index`` the server wrote on it (the apps
+    keep stops as airport codes, which a city name cannot be matched to).
+    When neither says, the reason: ``no_city`` (the hotel names no city) or
+    ``city_not_in_trip``."""
+    key = city_key(hotel.get("city"))
+    if key:
+        for i, stop in enumerate(stops):
+            if city_key(stop) == key:
+                return i
+    at = hotel.get("stop_index")
+    if _is_int(at) and 0 <= at < len(stops):
+        return at
+    return "city_not_in_trip" if key else "no_city"
+
+
+def stamp_hotel_stops(data, destinations, nights: list[int] | None = None) -> None:
+    """Writes ``stop_index`` on every hotel of a multi-city search whose
+    ``city`` names one of the trip's cities, so a client that holds the stops
+    as airport codes can still tell which city's nights a hotel is for.
+    Never guesses: a hotel in no listed city gets no index.
+
+    With the ``nights`` of each stop, a placed hotel's ``total_price_usd``
+    becomes its nightly rate x its own city's nights (one room, as the agent
+    prices it): the model's own multiplication is often by the whole trip."""
+    if not isinstance(data, dict) or not isinstance(destinations, list):
+        return
+    stops = [_text(d) for d in destinations]
+    if len(stops) < 2:
+        return
+    for hotel in _dicts(data.get("results")):
+        hotel.pop("stop_index", None)  # never the model's own
+        at = stop_of(hotel, stops)
+        if not _is_int(at):
+            continue
+        hotel["stop_index"] = at
+        nightly = _positive(hotel.get("price_per_night_usd"))
+        stay = nights[at] if nights and at < len(nights) else None
+        if nightly is not None and _is_int(stay) and stay >= 1:
+            hotel["total_price_usd"] = _usd(_cents(nightly) * stay)
+
+
 def _nights(search: dict) -> int | None:
     dep, ret = _day(search.get("departure_date")), _day(search.get("return_date"))
     if dep is None or ret is None or ret < dep:
@@ -135,8 +224,11 @@ class _Ledger:
             _is_int(search.get(k)) and search[k] >= 1 for k in ("children", "infants")
         )
         self.nights = _nights(search)
-        dests = search.get("destinations")
-        self.multi_city = isinstance(dests, list) and len(dests) >= 2
+        # A multi-city trip: its cities in order and the nights in each
+        self.stops = _stops(search)
+        self.stop_nights = (
+            _stop_nights(search, self.stops, self.nights) if self.stops else None
+        )
         rooms = req.get("rooms")
         self.rooms_given = _is_int(rooms) and 1 <= rooms <= MAX_COUNT
         self.rooms = rooms if self.rooms_given else default_rooms(self.n)
@@ -163,9 +255,9 @@ class _Ledger:
             }
         )
 
-    def miss(self, kind: str, label: str, reason: str) -> None:
+    def miss(self, kind: str, label: str, reason: str, **where) -> None:
         self.quantities.append(None)
-        self.unknown.append({"kind": kind, "label": label, "reason": reason})
+        self.unknown.append({"kind": kind, "label": label, "reason": reason, **where})
 
     # flights ----------------------------------------------------------------
 
@@ -230,22 +322,34 @@ class _Ledger:
 
     # hotels -----------------------------------------------------------------
 
-    def stay(self, h: dict) -> tuple[Quantity | None, dict | str]:
+    def stay(
+        self, h: dict, at: int | None = None
+    ) -> tuple[Quantity | None, dict | str]:
         """A hotel's cost for the party's rooms: (amount, params) or
-        (None, reason)."""
+        (None, reason). ``at`` is the hotel's city on a multi-city trip: the
+        stay is then that city's nights, not the whole trip's."""
         nightly = _positive(h.get("price_per_night_usd"))
         stated = _positive(h.get("total_price_usd"))
         assumed = not self.rooms_given
-        if nightly is not None and self.nights is not None:
+        if at is None:
+            nights = self.nights
+        else:
+            nights = self.stop_nights[at] if self.stop_nights else None
+            nights = nights if nights and nights >= 1 else None
+        if nightly is not None and nights is not None:
             q = Q.per_trip(
                 Q.exact(_cents(nightly), "USD/room-night", "agent"),
-                nights=self.nights,
+                nights=nights,
                 rooms=self.rooms,
                 assumed=assumed,
             )
-            recomputed = _cents(nightly) * self.nights
-            if stated is not None and (
-                abs(_cents(stated) - recomputed) > SUM_TOLERANCE_CENTS
+            recomputed = _cents(nightly) * nights
+            # On a multi-city trip a stated total may be for the whole trip
+            # (the agent was long told the trip's nights), so it is no check.
+            if (
+                at is None
+                and stated is not None
+                and (abs(_cents(stated) - recomputed) > SUM_TOLERANCE_CENTS)
             ):
                 self.notes.append(
                     {
@@ -257,9 +361,12 @@ class _Ledger:
                         },
                     }
                 )
-            params = {"nightly": nightly, "nights": self.nights, "rooms": self.rooms}
+            params = {"nightly": nightly, "nights": nights, "rooms": self.rooms}
             return q, params
-        if stated is not None:
+        # A stated total stands in when there are no dates to multiply by. On
+        # a multi-city trip it does so only without a nightly rate: with one,
+        # the total may cover other nights than this city's.
+        if stated is not None and (at is None or nightly is None):
             q = Q.per_trip(
                 Q.exact(_cents(stated), "USD/room-stay", "agent"),
                 rooms=self.rooms,
@@ -274,21 +381,43 @@ class _Ledger:
 
     def selected_hotel(self, h: dict) -> None:
         label = _text(h.get("name")) or "Hotel"
-        if self.multi_city:
-            self.miss("hotel", label, "multi_city")
+        if self.stops is None:
+            q, info = self.stay(h)
+            if q is None:
+                self.miss("hotel", label, info)
+                return
+            self.rooms_used()
+            self.line("hotel", label, q, **info)
             return
-        q, info = self.stay(h)
+        # Multi-city: the hotel is for its own city's nights, and every
+        # other city is a stay nobody has priced yet.
+        at = stop_of(h, self.stops)
+        if not _is_int(at):
+            self.miss("hotel", label, at)
+            return
+        q, info = self.stay(h, at)
         if q is None:
-            self.miss("hotel", label, info)
-            return
-        self.rooms_used()
-        self.line("hotel", label, q, **info)
+            self.miss("hotel", label, info, city=self.stops[at], stop=at)
+        else:
+            self.rooms_used()
+            self.line("hotel", label, q, **info, city=self.stops[at], stop=at)
+        for i in range(len(self.stops)):
+            if i != at:
+                self.no_stay(i, "no_hotel")
+
+    def no_stay(self, at: int, reason: str) -> None:
+        """A city of the trip whose stay has no price."""
+        city = self.stops[at]
+        name = city_name(city)
+        self.miss(
+            "hotel", f"Stay in {name}" if name else "Stay", reason, city=city, stop=at
+        )
 
     def hotel_list(self, hotels: list[dict]) -> None:
         if not hotels:
             return
-        if self.multi_city:
-            self.miss("hotel", "Hotel", "multi_city")
+        if self.stops is not None:
+            self.hotel_list_by_city(hotels)
             return
         priced = [q for q, _ in (self.stay(h) for h in hotels) if q is not None]
         # notes from the list are about options, not about a choice
@@ -306,6 +435,41 @@ class _Ledger:
             nights=self.nights,
             rooms=self.rooms,
         )
+
+    def hotel_list_by_city(self, hotels: list[dict]) -> None:
+        """Multi-city: one line per city, from its cheapest to its dearest
+        hotel for that city's nights. A city with no hotel that can be
+        priced is a stay without a price. A hotel that is in none of the
+        trip's cities is not an option for any of them."""
+        by_stop: dict[int, list[dict]] = {}
+        for h in hotels:
+            at = stop_of(h, self.stops)
+            if _is_int(at):
+                by_stop.setdefault(at, []).append(h)
+        for at, city in enumerate(self.stops):
+            options = by_stop.get(at, [])
+            if not options:
+                self.no_stay(at, "no_hotel")
+                continue
+            stays = [self.stay(h, at) for h in options]
+            priced = [q for q, _ in stays if q is not None]
+            if not priced:
+                dated = any(info == "no_dates" for _, info in stays)
+                self.no_stay(at, "no_dates" if dated else "no_price")
+                continue
+            self.rooms_used()
+            lo, hi = min(q.lo for q in priced), max(q.hi for q in priced)
+            name = city_name(city)
+            self.line(
+                "hotel",
+                f"Hotel in {name}" if name else "Hotel",
+                Quantity(lo, hi, "USD/trip", "agent"),
+                options=len(options),
+                nights=self.stop_nights[at] if self.stop_nights else None,
+                rooms=self.rooms,
+                city=city,
+                stop=at,
+            )
 
     # per-person items -------------------------------------------------------
 
@@ -539,6 +703,7 @@ def _search_fields(request) -> dict:
         "num_travelers",
         "budget_usd",
         "destinations",
+        "destination_nights",
         "children",
         "infants",
     )
@@ -582,6 +747,12 @@ def budget_check(ledger: dict) -> dict | None:
         "hi": total["hi"] if total else None,
         "basis": total["basis"] if total else None,
         "unknown": len(ledger.get("unknown") or []),
+        # Which parts have no price, so the apps can name them ("the stay in
+        # Rome") instead of saying only that something is missing.
+        "unknown_parts": [
+            {k: u[k] for k in ("kind", "reason", "city") if k in u}
+            for u in ledger.get("unknown") or []
+        ],
         # What the observed (fresh live) prices alone come to: the part of
         # the total that is not an estimate.
         "sure_lo": ledger.get("sure_lo", 0.0),

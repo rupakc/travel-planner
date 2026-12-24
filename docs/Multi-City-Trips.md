@@ -66,6 +66,17 @@ Specialist prompts carry a **mandatory coverage** block with per-city quotas so 
 
 Every result carries a `city` field, rendered as a 📍 city chip on each card so items are easy to attribute at a glance.
 
+## What the stays cost
+
+A hotel on a multi-city trip is for one city, so the money ledger (`backend/app/services/trip_cost.py`, web `utils/tripCost.js`, Android `TripCost.kt`; shared cases in `backend/tests/fixtures/trip_cost/cases.json`) prices it for **the nights of its own city only**: nightly rate × that city's nights from `city_stays` × rooms (one room per two travellers). It is never multiplied by the whole trip.
+
+- **Which city a hotel is in.** By its `city` when that names one of `destinations` (first part of the name, case and accents ignored: "rome, italy" is "Rome, Italy"). The apps keep stops as airport codes, which a city name cannot be matched to, so the hotels agent's results also carry `stop_index` (0-based, written by the server after the model answers; a hotel in none of the trip's cities gets none). The server also sets such a hotel's `total_price_usd` to its nightly rate × its own city's nights, and the agent is told each city's nights.
+- **A search** (the Trip Health Check's budget check) gets one stay line per city, from the cheapest to the dearest hotel there. A city with no hotel that can be priced is an unknown part (`no_hotel`, `no_price` or `no_dates`), named in the sentence ("…because this part of the trip has no price: the stay in Rome").
+- **My Plan** holds one hotel. It is priced for its own city, and every other city is listed as "stay in Rome (no hotel picked)": an item without a price, never counted as $0. The budget line therefore reads "cannot tell" until every city's stay has a price. Picking one hotel per city is not possible yet.
+- **A hotel that cannot be placed** (no `city`, or a city that is not on the trip) has no price, with reason `no_city` or `city_not_in_trip`; the other stays are then not guessed.
+- **Without a return date** the split of the trip is not known, so a nightly rate cannot be multiplied (`no_dates`).
+- The split rounds a half to the even number, like Python's `round` on the server: 5 nights over two cities is 2 + 3. The web and Android mirrors (`allocateDays`) do the same.
+
 ## Journey order is guaranteed, twice
 
 LLM output order is not trusted:

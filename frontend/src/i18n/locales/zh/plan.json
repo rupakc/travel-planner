@@ -94,6 +94,9 @@
     "perPerson": "每人 {{amount}}",
     "byEstimates": "按估算：这些价格由 AI 写出，并非实时价格。",
     "unknown_other": "{{count}} 项没有价格，未计入：{{names}}。",
+    "stayIn": "{{city}}的住宿（未选酒店）",
+    "stayNoHotel": "住宿（未选酒店）",
+    "hotelCity": "无法判断{{name}}位于本次行程的哪座城市，因此不知道该按几晚计算。",
     "assume": {
       "rooms_other": "我们按 {{count}} 间房计算：每两位旅客一间。",
       "children": "儿童按全价计算。",
@@ -105,7 +108,8 @@
       "flightParty": "实时票价，已含全部旅客",
       "perPerson": "每人价格 × {{n}}",
       "flightMixed": "实时票价按原价；其他票价为每人价格 × 人数",
-      "hotel": "每晚价格 × 晚数（{{nights}}）× 房间数（{{rooms}}）"
+      "hotel": "每晚价格 × 晚数（{{nights}}）× 房间数（{{rooms}}）",
+      "hotelCity": "每晚价格 × 在{{city}}的晚数（{{nights}}）× 房间数（{{rooms}}）"
     },
     "someEstimates": "其中部分价格由 AI 写出，并非实时价格。"
   },

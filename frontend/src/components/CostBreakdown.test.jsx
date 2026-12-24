@@ -71,6 +71,28 @@ describe('CostBreakdown', () => {
       .toBe('3 items have no price and are not counted: Flights, Hotel.')
   })
 
+  it('multi-city: the hotel is for its own city\'s nights, and the city without a hotel is named', () => {
+    const multi = { ...TRIP, return_date: '2027-04-08', destinations: ['Paris, France', 'Rome, Italy'], destination_nights: [3, null] }
+    render({ flight: { price_usd: 400 }, hotel: { name: 'Lumen', city: 'Paris', price_per_night_usd: 150, total_price_usd: 1050 } }, multi)
+    // 150 × 3 nights in Paris × 1 room, never the whole trip's 7 nights
+    expect(text()).toContain('$450')
+    expect(text()).not.toContain('$1,050')
+    expect(text()).toContain('nightly rate × nights in Paris (3) × rooms (1)')
+    expect(container.querySelector('[data-testid="cost-unknown"]').textContent)
+      .toBe('1 item has no price and is not counted: stay in Rome (no hotel picked).')
+    expect(container.querySelector('[data-testid="cost-hotel-city"]')).toBeNull()
+    expect(text()).not.toContain('$0')
+    expect(container.querySelector('[class*="rounded-full"][class*="border"]')).toBeNull()
+  })
+
+  it('multi-city: a hotel that is in no city of the trip is not priced, and we say why', () => {
+    const multi = { ...TRIP, destinations: ['Tokyo', 'Kyoto'] }
+    render({ flight: { price_usd: 400 }, hotel: { name: 'Namba', city: 'Osaka', price_per_night_usd: 100 } }, multi)
+    expect(container.querySelector('[data-testid="cost-unknown"]').textContent).toBe('1 item has no price and is not counted: Namba.')
+    expect(container.querySelector('[data-testid="cost-hotel-city"]').textContent)
+      .toBe('We cannot tell which city of this trip Namba is in, so we do not know how many nights to count.')
+  })
+
   it('names the assumptions it made about children', () => {
     render({ flight: { price_usd: 500 } }, { ...TRIP, children: 1 })
     expect(text()).toContain('Children are counted at the full price.')

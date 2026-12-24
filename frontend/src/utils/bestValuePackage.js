@@ -300,12 +300,16 @@ export function buildBestValuePackage(results, searchData, { caps } = {}) {
 
   // Budget fit: only the hotel is ever swapped
   const budget = num(searchData?.budget_usd)
-  // The stay as the ledger prices it; on a multi-city trip the ledger cannot
-  // (one hotel, several cities), so hotels are compared by their own stay price.
+  // The stay as the ledger prices it. On a multi-city trip the plan holds one
+  // hotel, priced for its own city's nights only, and the other cities' stays
+  // have no price. So that the package still leaves room for them, the swap
+  // below reckons every night of the trip at this hotel's rate; that figure
+  // only decides the swap and is never shown.
   const party = partySize(searchData).travellers
-  const cost = (h) => computePlanCost({ hotel: h }, searchData)
-    || stayForParty(h, tripNights(searchData), defaultRooms(party)) || 0
-  const uncounted = hotel && !computePlanCost({ hotel: hotel.item }, searchData) ? cost(hotel.item) : 0
+  const counted = (h) => computePlanCost({ hotel: h }, searchData)
+  const allNights = (h) => stayForParty(h, tripNights(searchData), defaultRooms(party)) || 0
+  const cost = (h) => counted(h) || allNights(h)
+  const uncounted = hotel ? Math.max(0, allNights(hotel.item) - counted(hotel.item)) : 0
   if (hotel && budget > 0 && total + uncounted > budget) {
     const cheaper = sortBy(
       hotelCands.filter((h) => review(h) === null || review(h) >= MIN_CHEAP_HOTEL_REVIEW),

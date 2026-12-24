@@ -30,7 +30,15 @@
       "depends": "Budget check: {{amount}} for the whole party, depending on the flight and hotel you pick. Your budget is {{limit}}. These are estimates.",
       "mayBeOver": "Budget check: even the cheapest options come to about {{amount}} for the whole party. Your budget is {{limit}}. These are estimates.",
       "over": "Budget check: the live fares alone come to more than your {{limit}} budget. The cheapest options cost {{amount}} for the whole party.",
-      "cannotTell": "Budget check: we cannot tell whether this fits your {{limit}} budget, because part of the trip has no price."
+      "cannotTell": "Budget check: we cannot tell whether this fits your {{limit}} budget, because part of the trip has no price.",
+      "cannotTellParts_one": "Budget check: we cannot tell whether this fits your {{limit}} budget, because this part of the trip has no price: {{parts}}.",
+      "cannotTellParts_other": "Budget check: we cannot tell whether this fits your {{limit}} budget, because these parts of the trip have no price: {{parts}}.",
+      "part": {
+        "flights": "the flights",
+        "hotel": "the hotel",
+        "stayIn": "the stay in {{city}}",
+        "activities": "activities and meals"
+      }
     },
     "engine": {
       "overBudget": {

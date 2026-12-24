@@ -268,3 +268,49 @@ def test_ipv6_clients_share_a_64_bucket():
         req("2001:db8:1:2:ffff::9"), None
     )
     assert caller_key(req("1.2.3.4"), None) == "ip:1.2.3.4"
+
+
+def test_a_shared_multi_city_plan_can_price_its_hotel_like_my_plan():
+    """The hotel's stop and the nights asked per city travel with exact
+    dates, so the share page prices the stay for the same nights as My Plan;
+    without exact dates the nights per city are not shown."""
+    plan = {
+        "name": "Two cities",
+        "search_data": {
+            "destination": "FCO",
+            "destinations": ["CDG", "FCO"],
+            "destination_nights": [3, None],
+            "departure_date": "2027-04-01",
+            "return_date": "2027-04-08",
+            "num_travelers": 2,
+        },
+        "selections": {
+            "hotel": {
+                "name": "Albergo Sole",
+                "city": "Rome",
+                "stop_index": 1,
+                "price_per_night_usd": 120,
+            }
+        },
+    }
+    exact = sp.sanitize_plan(plan, {"dates": "exact"}, None)
+    assert exact["search_data"]["destination_nights"] == [3, None]
+    assert exact["selections"]["hotel"]["stop_index"] == 1
+    from app.services import trip_cost
+
+    cost = trip_cost.compute(
+        {"search": exact["search_data"], "selections": exact["selections"]}
+    )
+    # 7 nights, 3 asked for the first city: Rome gets 4; 120 x 4 x 1 room
+    assert cost["total"]["lo"] == 480.0
+    assert [u["reason"] for u in cost["unknown"]] == ["no_hotel"]
+    for mode in ("hidden", "month"):
+        public = sp.sanitize_plan(plan, {"dates": mode}, None)
+        assert "destination_nights" not in public["search_data"]
+        assert public["selections"]["hotel"]["stop_index"] == 1
+    legacy = sp.sanitize_legacy_plan(plan)
+    assert legacy["search_data"]["destination_nights"] == [3, None]
+    # whole nights or null, whatever was saved
+    plan["search_data"]["destination_nights"] = [True, "3", 2.5, -1, 4]
+    odd = sp.sanitize_plan(plan, {"dates": "exact"}, None)["search_data"]
+    assert odd["destination_nights"] == [None, None, None, None, 4]

@@ -81,6 +81,9 @@ SELECTIONS = {
                 "total_price_usd",
                 "check_in",
                 "check_out",
+                # which city of a multi-city trip the hotel is in, so a
+                # shared plan prices it for that city's nights like My Plan
+                "stop_index",
             ),
             _SCALAR,
         ),
@@ -153,6 +156,9 @@ SEARCH = {
         _SCALAR,
     ),
     "destinations": [_SCALAR],
+    # nights asked per city (with the dates they size each city's stay);
+    # removed again unless the share shows exact dates
+    "destination_nights": [_SCALAR],
     "interests": [_SCALAR],
 }
 
@@ -209,4 +215,11 @@ def public_selections(selections) -> dict:
 
 
 def public_search(search) -> dict:
-    return _pick(search if isinstance(search, dict) else {}, SEARCH)
+    out = _pick(search if isinstance(search, dict) else {}, SEARCH)
+    if "destination_nights" in out:
+        # whole nights or null, nothing else: clients read it as numbers
+        out["destination_nights"] = [
+            v if isinstance(v, int) and not isinstance(v, bool) and v > 0 else None
+            for v in out["destination_nights"]
+        ]
+    return out
