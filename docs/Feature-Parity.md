@@ -51,8 +51,8 @@ Legend: ✅ shipped · ⏳ Phase N planned · — not offered · ? not stated in
 | Estimates labelled as such | ✅ | ✅ | ⏳ Phase 7 |
 | Individual sections (flights, weather, hotels, activities, places, walking tours, events, visa, SIM, tips, emergency card, getting around, forex, packing list, pricing advice) | ✅ | ? | ⏳ Phase 7 |
 | Day-by-day itinerary, drag and drop, stress-test Re-check | ✅ | ? | ⏳ Phase 7 |
-| Best-value package | ✅ | ? | ⏳ Phase 7 |
-| Budget planner | ✅ | ? | ⏳ Phase 7 |
+| Best-value package (total for the whole party) | ✅ | ✅ | ⏳ Phase 7 |
+| Budget planner (the budget and every share are for the whole party) | ✅ | ✅ | ⏳ Phase 7 |
 | Fare calendar and price insights | ✅ | ? | ⏳ Phase 7 |
 | Trip Remix | ✅ | ? | ⏳ Phase 7 |
 | Trip map | ✅ | ? | ⏳ Phase 7 |
@@ -90,7 +90,10 @@ Legend: ✅ shipped · ⏳ Phase N planned · — not offered · ? not stated in
 | Share a trip recap or savings card as a link | ✅ | ✅ | ✅ savings and plan entries; ⏳ recap entry not yet (no Recap screen on iOS) |
 | Link previews (Open Graph page and card.png for crawlers) | ✅ server-side, all clients | ✅ same links | ✅ same links |
 | Export to calendar (.ics) and print/PDF | ✅ | ✅ | ⏳ Phase 7 |
-| Cost breakdown | ✅ | ? | ⏳ Phase 7 |
+| Cost breakdown (party totals; items without a price are listed, never $0; "by estimates") | ✅ | ✅ | ⏳ Phase 7 |
+| Fare label says what the price covers ("total for 2 travellers" for a live fare, else "per person") | ✅ | ✅ | ⏳ Phase 7 |
+| Carbon target verdict after a re-plan (met / missed / smallest change) | ✅ | ✅ | ⏳ Phase 7 |
+| Rule-based budget check sentence in Trip Optimization; derived Trip Health score | ✅ | ✅ | ⏳ Phase 7 |
 
 ## Trips and the journey
 

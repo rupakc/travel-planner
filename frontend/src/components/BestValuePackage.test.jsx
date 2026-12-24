@@ -70,17 +70,18 @@ describe('BestValuePackage', () => {
     expect(text).toContain('Free')
   })
 
-  it('shows the total, budget chip and per-person flight note', () => {
+  it('shows the total, budget chip and who the total is for', () => {
     render()
     expect(document.body.textContent).toContain(`$${pkg.total.toLocaleString(undefined, { maximumFractionDigits: 0 })}`)
     expect(document.body.textContent).toContain(pkg.budget.label)
-    expect(document.body.textContent).toContain('Flight prices are per person')
+    expect(document.body.textContent).toContain('Prices written by AI are estimates')
   })
 
-  it('omits the flight note when there is no flight', () => {
+  it('says who the total is for with or without a flight, never "per person"', () => {
     const noFlight = buildBestValuePackage({ hotels: results.hotels }, searchData)
     render({ pkg: noFlight })
-    expect(document.body.textContent).not.toContain('Flight prices are per person')
+    expect(document.body.textContent).toContain('Prices written by AI are estimates')
+    expect(document.body.textContent).not.toContain('per person')
   })
 
   it('calls onApply once on click', () => {

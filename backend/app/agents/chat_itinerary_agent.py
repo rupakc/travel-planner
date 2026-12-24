@@ -3,6 +3,7 @@ import logging
 
 from ..core import llm
 from ..schemas.request import TravelSearchRequest
+from ..services.party import budget_line
 from .base_agent import (
     _MAX_RETRIES,
     BaseAgent,
@@ -139,11 +140,7 @@ class ChatItineraryAgent(BaseAgent):
                 f"Dates: {request.departure_date} → {request.return_date}\n"
                 f"Travelers: {request.num_travelers}\n"
                 f"Interests: {interests_str}\n"
-                + (
-                    f"Budget: ${request.budget_usd}/person\n"
-                    if request.budget_usd
-                    else ""
-                )
+                + (f"Budget: {budget_line(request)}\n" if request.budget_usd else "")
                 + "\nCITY PLAN (TSP-optimized order — follow exactly):\n"
                 + "\n".join(city_lines)
                 + "\n\nMANDATORY RULES:\n"
@@ -167,11 +164,7 @@ class ChatItineraryAgent(BaseAgent):
                 f"Dates: {request.departure_date} → {request.return_date} ({nights} nights)\n"
                 f"Travelers: {request.num_travelers}\n"
                 f"Interests: {interests_str}\n"
-                + (
-                    f"Budget: ${request.budget_usd}/person\n"
-                    if request.budget_usd
-                    else ""
-                )
+                + (f"Budget: {budget_line(request)}\n" if request.budget_usd else "")
                 + "\nMANDATORY RULES:\n"
                 "1. Day 1: arrival, check-in, gentle intro. Last day: departure.\n"
                 "2. Include hotel on Day 1 only.\n"

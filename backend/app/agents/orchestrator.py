@@ -10,6 +10,7 @@ from ..services import (
     item_images,
     item_verification,
     itinerary_optimization,
+    trip_checks,
 )
 from ..services.must_include import ensure_must_include
 from ..services.verification import attach_verification
@@ -296,6 +297,7 @@ class TravelOrchestrator:
                 "flights": results.get("flights"),
                 "visa": results.get("visa"),
                 "weather": results.get("weather"),
+                "hotels": results.get("hotels"),
             }
             if prior:
                 kw["prior_findings"] = prior
@@ -312,7 +314,10 @@ class TravelOrchestrator:
             )
 
         return await itinerary_optimization.optimize(
-            itinerary, run_stress, run_revision
+            itinerary,
+            run_stress,
+            run_revision,
+            check=trip_checks.for_search(request, results),
         )
 
     async def stream_run(self, request: TravelSearchRequest):

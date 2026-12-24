@@ -22,12 +22,12 @@ const activity = (name, price, score, over = {}) => ({ name, price_usd: price, s
 const sum = (a) => a.flights + a.stay + a.activities + a.other
 
 describe('tripNights', () => {
-  it('counts nights from dates, minimum 1, default 7', () => {
+  it('counts nights from dates, minimum 1; seven nights are never assumed', () => {
     expect(tripNights(sd())).toBe(7)
     expect(tripNights(sd({ return_date: '2026-04-01' }))).toBe(1)
-    expect(tripNights({})).toBe(7)
-    expect(tripNights(null)).toBe(7)
-    expect(tripNights(sd({ return_date: 'nope' }))).toBe(7)
+    expect(tripNights({})).toBeNull()
+    expect(tripNights(null)).toBeNull()
+    expect(tripNights(sd({ return_date: 'nope' }))).toBeNull()
   })
 })
 
@@ -285,7 +285,8 @@ describe('fitResults', () => {
     expect(fit.hotels).toMatchObject({ count: 0, total: 0 })
     expect(fit.flights).toMatchObject({ count: 0, total: 0 })
     expect(fit.activities.spent).toBe(0)
-    expect(fit.nights).toBe(7)
+    expect(fit.nights).toBeNull()
+    expect(fit).toMatchObject({ travellers: 1, rooms: 1 })
   })
 })
 

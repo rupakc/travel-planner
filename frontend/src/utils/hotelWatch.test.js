@@ -7,14 +7,14 @@ const SEARCH = { destination: 'Lisbon, Portugal', departure_date: '2026-12-10', 
 const HOTEL = { name: 'Lumen Hotel', price_per_night_usd: 100, total_price_usd: 410 }
 
 describe('hotelGuests', () => {
-  it('counts every traveller as a guest (Google Hotels takes adults only), one room up to 4', () => {
+  it('counts every traveller as a guest (Google Hotels takes adults only), one room per two', () => {
     expect(hotelGuests({ adults: 2 })).toEqual({ adults: 2, rooms: 1 })
-    expect(hotelGuests({ adults: 2, children: 2, seniors: 0 })).toEqual({ adults: 4, rooms: 1 })
+    expect(hotelGuests({ adults: 2, children: 2, seniors: 0 })).toEqual({ adults: 4, rooms: 2 })
     expect(hotelGuests({ adults: 0, seniors: 1 })).toEqual({ adults: 1, rooms: 1 })
-    expect(hotelGuests({ num_travelers: 5 })).toEqual({ adults: 5, rooms: 2 })
-    expect(hotelGuests({ adults: 9 })).toEqual({ adults: 9, rooms: 3 })
+    expect(hotelGuests({ num_travelers: 5 })).toEqual({ adults: 5, rooms: 3 })
+    expect(hotelGuests({ adults: 9 })).toEqual({ adults: 9, rooms: 5 })
     expect(hotelGuests({})).toEqual({ adults: 1, rooms: 1 })
-    expect(hotelGuests({ adults: 30 })).toEqual({ adults: 16, rooms: 4 })
+    expect(hotelGuests({ adults: 30 })).toEqual({ adults: 16, rooms: 8 })
   })
 })
 
@@ -60,7 +60,7 @@ describe('hotelWatchSpec', () => {
     expect('estimate_total' in hotelWatchSpec({ name: 'X' }, SEARCH, TODAY)).toBe(false)
   })
   it('scales the one-room AI estimate to the rooms watched', () => {
-    expect(hotelWatchSpec(HOTEL, { ...SEARCH, adults: 6 }, TODAY)).toMatchObject({ adults: 6, rooms: 2, estimate_total: 820 })
+    expect(hotelWatchSpec(HOTEL, { ...SEARCH, adults: 6 }, TODAY)).toMatchObject({ adults: 6, rooms: 3, estimate_total: 1230 })
   })
   it('is null without a name or dates', () => {
     expect(hotelWatchSpec({ ...HOTEL, name: ' ' }, SEARCH, TODAY)).toBeNull()
@@ -81,9 +81,9 @@ describe('hotelPreview', () => {
   it('names the per-room basis when more than one room is watched', () => {
     const spec = hotelWatchSpec(HOTEL, { ...SEARCH, adults: 6 }, TODAY)
     const p = hotelPreview(HOTEL, spec)
-    expect(p.subtitle).toBe('10–14 Dec · 4 nights · 6 guests · 2 rooms')
-    expect(p.estimate).toBe(820)
-    expect(p.estimateLabel).toBe('AI estimate: 2 rooms × $410, whole stay')
+    expect(p.subtitle).toBe('10–14 Dec · 4 nights · 6 guests · 3 rooms')
+    expect(p.estimate).toBe(1230)
+    expect(p.estimateLabel).toBe('AI estimate: 3 rooms × $410, whole stay')
   })
 })
 

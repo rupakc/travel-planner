@@ -68,7 +68,8 @@ describe('BudgetPlanner', () => {
     expect(text()).toContain('Everything else')
     expect(text()).toContain('food, transport, extras')
     expect(text()).toContain('$850')
-    expect(text()).toContain('per person')
+    // the budget is the party's: said in words, never "per person"
+    expect(container.querySelector('[data-testid="budget-covers"]').textContent).toMatch(/^for /)
     expect(slider('other')).toBeNull()
   })
 

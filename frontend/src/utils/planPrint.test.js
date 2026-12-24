@@ -83,11 +83,17 @@ describe('buildPlanPrintHtml', () => {
   it('includes the cost breakdown with a total that matches its parts', () => {
     const html = build()
     expect(html).toContain('Where the money goes')
+    // for the party of 2: hotel 620 × 3 nights × 1 room, flight 900 × 2,
+    // activity 120 × 2, one SIM plan 25
     expect(html).toContain('$1,860')
-    expect(html).toContain('$900')
-    // 1860 + 900 + 120 + 25
-    expect(html).toContain('$2,905')
+    expect(html).toContain('$1,800')
+    expect(html).toContain('$240')
+    expect(html).toContain('$3,925')
     expect(html).toContain('Budget: $3,000')
+    expect(html).toContain('Total for all 2 travellers.')
+    expect(html).toContain('By estimates: these prices were written by AI')
+    expect(html).toContain('We assumed 1 room')
+    expect(html).toContain('Meals and local transport are not included.')
   })
 
   it('lists every selected section', () => {

@@ -1823,18 +1823,25 @@ def _visa_sub(request: TravelSearchRequest, dest_key: str) -> dict:
 def _cost_sub(request: TravelSearchRequest, dest_key: str, days: int) -> dict:
     """cost_vs_budget ``score``, personalised ``note`` and a deterministic ``tip``.
 
-    The per-day budget (total budget ÷ trip days) is compared against the
-    destination's typical all-in daily spend, so multi-city destinations are
-    judged on the same per-day budget while single-city behaviour is unchanged.
+    The budget is for the whole party; the destination's typical all-in daily
+    spend is per person. So the budget per person and day (total ÷ travellers
+    ÷ trip days) is what is compared, and multi-city destinations are judged
+    on the same per-day figure.
     """
     daily_cost = _DESTINATION_SCORES[dest_key]["avg_daily_cost_usd"]
     if request.budget_usd:
-        cost_ratio = request.budget_usd / (days * daily_cost)
+        per_person = request.budget_usd / max(1, request.num_travelers)
+        cost_ratio = per_person / (days * daily_cost)
         score = max(0, min(20, int(cost_ratio * 10)))
-        days_covered = int(request.budget_usd / daily_cost)
+        days_covered = int(per_person / daily_cost)
         note = (
-            f"~${daily_cost}/day typical all-in spend; your budget covers "
-            f"~{days_covered} day{'s' if days_covered != 1 else ''} here."
+            f"~${daily_cost}/day typical all-in spend per person; your budget "
+            f"covers ~{days_covered} day{'s' if days_covered != 1 else ''} here"
+            + (
+                f" for {request.num_travelers} travellers."
+                if request.num_travelers > 1
+                else "."
+            )
         )
         tip = (
             "Your budget is tight for this trip length — consider fewer days, "

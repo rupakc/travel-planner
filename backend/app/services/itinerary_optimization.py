@@ -10,6 +10,14 @@ as before.
 The final stress-test verdict always describes the itinerary that is shown:
 a revision is only kept when its own audit is in and is no worse than the
 previous one (fewer high findings, or as many with a score at least as good).
+
+The score and the overall colour are never the agent's own: they are derived
+from the findings (:func:`_derived_score`), so the same findings always give
+the same score and a revision is kept or dropped for reasons that can be
+repeated. Rule-based findings (the budget check of ``services/trip_cost.py``)
+join the agent's through :func:`merge_engine`; an agent cannot pose as the
+engine, because :func:`normalize_verdict` removes the engine's fields from
+whatever the agent sent.
 Anything else (timeout, error, empty plan, worse audit) keeps the last audited
 plan and marks its remaining high findings ``unresolved: true``.
 
@@ -177,14 +185,62 @@ def _resolved_map(verdict: dict) -> dict[str, str] | None:
     return out
 
 
+# What only the rule-based checks may say about a finding.
+ENGINE_FIELDS = ("engine_check", "certainty", "code", "params", "facts_used")
+
+
 def normalize_verdict(verdict):
-    """A copy of an agent verdict with normalised findings; errors and
-    non-dicts are returned unchanged."""
+    """A copy of an AGENT verdict with normalised findings, every finding
+    marked ``origin: "agent"`` (engine-only fields removed), and the score
+    and colour derived from the findings. Errors and non-dicts are returned
+    unchanged. Apply it to an agent's answer only, before
+    :func:`merge_engine`."""
     if not isinstance(verdict, dict) or verdict.get("error"):
         return verdict
+    out = {k: v for k, v in verdict.items() if k != "budget_check"}
+    findings = normalize_findings(verdict.get("findings"))
+    for f in findings:
+        for key in ENGINE_FIELDS:
+            f.pop(key, None)
+        f["origin"] = "agent"
+    out["findings"] = findings
+    return _with_derived_score(out)
+
+
+def _with_derived_score(verdict: dict) -> dict:
+    verdict["score"] = _derived_score(verdict["findings"])
+    verdict["overall"] = _derived_overall(verdict["findings"])
+    return verdict
+
+
+def merge_engine(verdict, engine: dict | None):
+    """``verdict`` (already normalised) with the rule-based checks' results:
+    ``engine["findings"]`` are added (an agent finding with the same id gives
+    way) and ``engine["budget_check"]`` is attached. The score is derived
+    again. ``engine`` None (checks off, or failed) changes nothing."""
+    if not isinstance(verdict, dict) or verdict.get("error") or not engine:
+        return verdict
     out = dict(verdict)
-    out["findings"] = normalize_findings(verdict.get("findings"))
-    return out
+    extra = [dict(f, origin="engine") for f in engine.get("findings") or []]
+    taken = {f["id"] for f in extra}
+    out["findings"] = [
+        f for f in out.get("findings") or [] if f.get("id") not in taken
+    ] + extra
+    if engine.get("budget_check"):
+        out["budget_check"] = engine["budget_check"]
+    return _with_derived_score(out)
+
+
+def safe_check(check: Callable[[dict | None], dict | None] | None, itinerary):
+    """The rule-based checks for ``itinerary``; None when there are none or
+    they failed (a failure of ours must never cost the traveller the audit)."""
+    if check is None:
+        return None
+    try:
+        return check(itinerary)
+    except Exception:  # noqa: BLE001
+        logger.exception("Rule-based trip checks failed; audit continues without")
+        return None
 
 
 def high_findings(verdict) -> list[dict]:
@@ -297,7 +353,7 @@ def finalize(
 ) -> dict:
     """The verdict as streamed: medium/low findings (+ unresolved highs),
     ``mitigated``, ``iterations``, ``revisions``; score/overall of the final
-    plan (the agent's own, derived only when missing or invalid)."""
+    plan, always derived from its findings."""
     if not isinstance(verdict, dict) or verdict.get("error"):
         return verdict
     findings = normalize_findings(verdict.get("findings"))
@@ -311,11 +367,7 @@ def finalize(
     out["mitigated"] = [m for mid, m in mitigated.items() if mid not in final_high]
     out["iterations"] = iterations
     out["revisions"] = revisions
-    if _score(out) is None:
-        out["score"] = _derived_score(findings)
-    if out.get("overall") not in ("green", "amber", "red"):
-        out["overall"] = _derived_overall(findings)
-    return out
+    return _with_derived_score(out)
 
 
 # ── The loop ─────────────────────────────────────────────────────────────
@@ -344,11 +396,14 @@ async def optimize(
     revision_timeout: float = REVISION_TIMEOUT,
     total_budget: float = TOTAL_BUDGET,
     min_round_seconds: float = MIN_ROUND_SECONDS,
+    check: Callable[[dict | None], dict | None] | None = None,
 ) -> OptimizationOutcome:
     """Audit ``itinerary``; revise while high findings remain (bounded).
 
     ``run_stress(itinerary, prior_high_findings_or_None)`` and
     ``run_revision(itinerary, must_fix_findings)`` are the agent calls.
+    ``check(itinerary)`` runs the rule-based checks (pure, instant) for a
+    plan version: ``{"findings": [...], "budget_check": {...}}`` or None.
     """
     loop = asyncio.get_running_loop()
     deadline = loop.time() + total_budget
@@ -367,7 +422,8 @@ async def optimize(
     if first.get("error"):
         return OptimizationOutcome(itinerary, first)
 
-    current, audit = itinerary, normalize_verdict(first)
+    current = itinerary
+    audit = merge_engine(normalize_verdict(first), safe_check(check, itinerary))
     mitigated: dict[str, dict] = {}
     changes: list[str] = []
     iterations, revisions = 1, 0
@@ -396,7 +452,7 @@ async def optimize(
             logger.warning("Re-check %d failed; keeping the audited plan", round_no)
             break
         iterations += 1
-        recheck = normalize_verdict(recheck)
+        recheck = merge_engine(normalize_verdict(recheck), safe_check(check, revised))
         if not is_better(recheck, audit):
             logger.info("Revision %d not better than its predecessor", round_no)
             break

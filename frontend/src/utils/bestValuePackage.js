@@ -1,6 +1,7 @@
 import i18n from '../i18n'
 import { fmtNumber } from '../i18n/format'
-import { computePlanCost, getBudgetStatus, sameFlight } from './planHelpers'
+import { computePlanCost, planBudgetStatus, sameFlight } from './planHelpers'
+import { defaultRooms, partySize, stayForParty, tripNights } from './tripCost'
 
 const tt = (key, opts) => i18n.t(`plan:${key}`, opts)
 
@@ -299,8 +300,13 @@ export function buildBestValuePackage(results, searchData, { caps } = {}) {
 
   // Budget fit: only the hotel is ever swapped
   const budget = num(searchData?.budget_usd)
-  if (hotel && budget > 0 && total > budget) {
-    const cost = (h) => computePlanCost({ hotel: h }, searchData)
+  // The stay as the ledger prices it; on a multi-city trip the ledger cannot
+  // (one hotel, several cities), so hotels are compared by their own stay price.
+  const party = partySize(searchData).travellers
+  const cost = (h) => computePlanCost({ hotel: h }, searchData)
+    || stayForParty(h, tripNights(searchData), defaultRooms(party)) || 0
+  const uncounted = hotel && !computePlanCost({ hotel: hotel.item }, searchData) ? cost(hotel.item) : 0
+  if (hotel && budget > 0 && total + uncounted > budget) {
     const cheaper = sortBy(
       hotelCands.filter((h) => review(h) === null || review(h) >= MIN_CHEAP_HOTEL_REVIEW),
       byAsc(cost),
@@ -321,7 +327,7 @@ export function buildBestValuePackage(results, searchData, { caps } = {}) {
   places.forEach((p) => items.push({ type: 'places_to_see', ...p, city: p.item.city }))
   if (sim) items.push({ type: 'sim', ...sim })
 
-  return { items, selections, total, budget: getBudgetStatus(total, searchData?.budget_usd) }
+  return { items, selections, total, budget: planBudgetStatus(selections, searchData) }
 }
 
 // ---- apply / compare ----

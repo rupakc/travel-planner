@@ -209,7 +209,9 @@ class TravelSearchRequest(BaseModel):
         description="Any existing visas held (e.g. US, Japan, Canada)",
     )
     budget_usd: float | None = Field(
-        None, allow_inf_nan=False, description="Total trip budget in USD"
+        None,
+        allow_inf_nan=False,
+        description="Trip budget in USD for the whole party (all travellers)",
     )
     num_travelers: int = Field(1, ge=1, le=20, description="Number of travelers")
     adults: int = Field(
@@ -621,7 +623,10 @@ class DiscoveryRequest(BaseModel):
 
     origin: PlaceName = Field(..., description="Departure city or airport")
     budget_usd: float | None = Field(
-        None, ge=0, allow_inf_nan=False, description="Total budget in USD"
+        None,
+        ge=0,
+        allow_inf_nan=False,
+        description="Budget in USD for the whole party (all travellers)",
     )
     departure_date: date = Field(..., description="Departure date")
     return_date: date | None = Field(None, description="Return date")

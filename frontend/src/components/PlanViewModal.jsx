@@ -13,7 +13,7 @@ import WatchTripButton from './alerts/WatchTripButton'
 import { tripFromPlan } from '../utils/fareWatch'
 import { QuickWatchHotel, QuickWatchActivity, QuickWatchFare, QuickWatchTrip } from './alerts2/QuickWatchFor'
 import { ActivityTripContext } from './alerts/activityTripContext'
-import { computePlanCost, getBudgetStatus } from '../utils/planHelpers'
+import { computePlanCost, planBudgetStatus, budgetTone } from '../utils/planHelpers'
 import { enumLabel } from '../utils/enumLabel'
 import PlanExport from './PlanExport'
 import { safeUrl } from '../utils/planPrint'
@@ -81,7 +81,7 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
 
   const sd = plan.search_data || {}
   const totalCost = computePlanCost(sel, sd)
-  const budget = getBudgetStatus(totalCost, sd.budget_usd)
+  const budget = planBudgetStatus(sel, sd)
 
   // Edit affordances. `canEdit` controls the Remove buttons and Save; `showName`
   // the name input; `editItinerary` the per-slot note/activity fields.
@@ -202,7 +202,7 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
               <div className="flex items-center gap-2 mt-1.5">
                 <span className="text-white font-bold text-sm">{usd0(totalCost)}</span>
                 {budget && (
-                  <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${budget.status === 'under' ? 'bg-green-500/25 text-green-200' : 'bg-red-500/25 text-red-200'}`}>
+                  <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${budgetTone(budget.status, true)}`}>
                     <DollarSign size={9} className="inline -mt-0.5" /> {budget.label}
                   </span>
                 )}

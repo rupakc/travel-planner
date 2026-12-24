@@ -1,5 +1,6 @@
 import i18n from '../i18n'
 import { fmtNumber } from '../i18n/format'
+import { planLedger } from './tripCost'
 
 const usd0 = (n) => fmtNumber(Math.round(n), { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
 
@@ -53,47 +54,92 @@ export function generatePlanName(destination, interests = [], departureDate = nu
   return `The ${adj} ${dest} ${noun}`
 }
 
-// Prices arrive from AI agents and may be strings or junk like "varies"
-const price = (v) => {
-  const n = Number(v)
-  return Number.isFinite(n) && n > 0 ? n : 0
-}
+// ── Plan cost ────────────────────────────────────────────────────────────
+// One arithmetic for every screen that shows what a plan costs: the money
+// ledger (utils/tripCost.js, the mirror of backend services/trip_cost.py).
+// Everything is for the whole party: a live fare as read, an AI-written
+// fare and an activity price × travellers, a hotel rate × nights × rooms.
+// A price we do not have is listed as unknown, never counted as 0.
 
-function hotelCost(hotel, searchData) {
-  if (!hotel) return 0
-  if (price(hotel.total_price_usd)) return price(hotel.total_price_usd)
-  const nights =
-    searchData?.return_date && searchData?.departure_date
-      ? Math.max(1, (new Date(searchData.return_date) - new Date(searchData.departure_date)) / 86400000)
-      : 7
-  return price(hotel.price_per_night_usd) * nights
+const PART_OF = { flight: 'flights', hotel: 'hotel', activity: 'activities', sim: 'sim' }
+const PART_LABEL = { flights: 'Flights', hotel: 'Hotel', activities: 'Activities', sim: 'SIM / eSIM' }
+
+/**
+ * Everything the cost views need, from one ledger:
+ * { parts: [{key, label, amount, lines}], total, perPerson, unknown,
+ *   byEstimates, party: {travellers, nights, rooms}, assumptions, budget,
+ *   ledger }.
+ * `parts` are the priced categories, biggest first. `byEstimates` is true
+ * when any counted price is AI-written (not a live fare).
+ */
+export function planCostDetail(selections, searchData = null) {
+  const ledger = planLedger(selections, searchData)
+  const byKey = new Map()
+  for (const ln of ledger.lines) {
+    const key = PART_OF[ln.kind]
+    if (!key) continue
+    const part = byKey.get(key) || { key, label: PART_LABEL[key], amount: 0, lines: [] }
+    part.amount = Math.round((part.amount + ln.lo) * 100) / 100
+    part.lines.push(ln)
+    byKey.set(key, part)
+  }
+  const parts = [...byKey.values()].filter((p) => p.amount > 0).sort((a, b) => b.amount - a.amount)
+  const total = ledger.total ? ledger.total.lo : 0
+  const n = ledger.party.travellers
+  return {
+    parts,
+    total,
+    perPerson: n > 1 && total > 0 ? total / n : null,
+    unknown: ledger.unknown,
+    byEstimates: !!ledger.total && ledger.total.basis === 'agent',
+    party: ledger.party,
+    assumptions: ledger.assumptions.map((a) => a.code),
+    budget: ledger.budget,
+    ledger,
+  }
 }
 
 // Per-category split of the plan's cost, biggest first. Only categories with
-// a numeric price are included — local transport has free-text fares only.
+// a known price are included — local transport has free-text fares only.
 export function computePlanCostBreakdown(selections, searchData = null) {
-  const parts = [
-    {
-      key: 'flights',
-      label: 'Flights',
-      amount: price(selections?.flight?.price_usd) +
-        (selections?.flights || []).reduce((t, f) => t + price(f.price_usd), 0),
-    },
-    { key: 'hotel', label: 'Hotel', amount: hotelCost(selections?.hotel, searchData) },
-    {
-      key: 'activities',
-      label: 'Activities',
-      amount: (selections?.activities || []).reduce((t, a) => t + price(a.price_usd), 0),
-    },
-    { key: 'sim', label: 'SIM / eSIM', amount: price(selections?.sim?.price_usd) },
-  ]
-  return parts.filter((p) => p.amount > 0).sort((a, b) => b.amount - a.amount)
+  return planCostDetail(selections, searchData).parts.map(({ key, label, amount }) => ({ key, label, amount }))
 }
 
 export function computePlanCost(selections, searchData = null) {
-  return computePlanCostBreakdown(selections, searchData).reduce((t, p) => t + p.amount, 0)
+  return planCostDetail(selections, searchData).total
 }
 
+/**
+ * How a plan stands against the budget, for the whole party:
+ * { status: 'under' | 'over' | 'unknown', amount, label } or null (no
+ * budget, or nothing priced and nothing unknown). 'unknown' means an item
+ * has no price, so "under budget" cannot be claimed; a plan already above
+ * the budget is 'over' whatever is missing.
+ */
+export function planBudgetStatus(selections, searchData = null) {
+  const d = planCostDetail(selections, searchData)
+  if (!d.budget || (d.total <= 0 && !d.unknown.length)) return null
+  const { verdict, limit, by_estimates: est } = d.budget
+  const diff = Math.abs(limit - d.total)
+  const amount = Math.round(diff)
+  if (verdict === 'over' || verdict === 'may_be_over') {
+    return { status: 'over', amount, label: i18n.t(est ? 'plan:util.budgetOverEst' : 'plan:util.budgetOver', { amount: usd0(diff) }) }
+  }
+  if (verdict === 'cannot_tell') {
+    return { status: 'unknown', amount, label: i18n.t('plan:util.budgetUnknown', { count: d.unknown.length }) }
+  }
+  return { status: 'under', amount, label: i18n.t(est ? 'plan:util.budgetUnderEst' : 'plan:util.budgetUnder', { amount: usd0(diff) }) }
+}
+
+/** Tailwind classes for a budget status on a light or a dark surface. */
+export function budgetTone(status, dark = false) {
+  if (status === 'under') return dark ? 'bg-green-500/20 text-green-200' : 'bg-green-100 text-green-700'
+  if (status === 'over') return dark ? 'bg-red-500/20 text-red-200' : 'bg-red-100 text-red-700'
+  return dark ? 'bg-white/15 text-white' : 'bg-gray-100 text-gray-700'
+}
+
+// A bare total against a budget, when there is no plan to read (kept for
+// callers that only have two numbers). Prefer planBudgetStatus.
 export function getBudgetStatus(cost, budgetUsd) {
   if (!budgetUsd || cost <= 0) return null
   const diff = budgetUsd - cost

@@ -19,6 +19,7 @@ from __future__ import annotations
 import logging
 
 from ..schemas.request import TravelSearchRequest
+from ..services.party import budget_per_person_per_day, party_size
 from .base_agent import BaseAgent, locale_kw
 from .loader import load_agent_definition
 from .static_results import (
@@ -91,9 +92,9 @@ def _clean_text(value, limit: int) -> str | None:
 
 
 def _per_day_budget(request: TravelSearchRequest, days: int) -> float | None:
-    if not request.budget_usd:
-        return None
-    return round(request.budget_usd / max(1, days), 2)
+    """The budget per person and day: the destination's typical daily spend
+    it is compared with is per person too."""
+    return budget_per_person_per_day(request, days)
 
 
 def _requested_destinations(request: TravelSearchRequest) -> list[str]:
@@ -142,7 +143,8 @@ class TravelEaseAgent(BaseAgent):
     ) -> str:
         per_day = _per_day_budget(request, days)
         budget_line = (
-            f"Per-day budget: ~${per_day:.0f}/day (total ${request.budget_usd:.0f} "
+            f"Per-day budget: ~${per_day:.0f} per person per day (total "
+            f"${request.budget_usd:.0f} for {party_size(request)} traveller(s) "
             f"over {days} days)."
             if per_day
             else "Per-day budget: not provided (score cost_vs_budget 12)."

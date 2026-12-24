@@ -3,6 +3,7 @@ from urllib.parse import urlparse
 
 from ..schemas.request import TravelSearchRequest
 from ..services.item_images import strip_model_images
+from ..services.party import budget_line
 from .base_agent import ToolAgent, _URLSearchMixin, locale_kw, strip_link_verified
 from .loader import load_agent_definition
 
@@ -64,7 +65,7 @@ class HotelsAgent(ToolAgent, _URLSearchMixin):
             f"Check-out: {request.return_date or 'N/A'}\n"
             f"Number of nights: {nights}\n"
             f"Number of travelers: {request.num_travelers}\n"
-            f"Budget: {'$' + str(int(request.budget_usd)) + ' total' if request.budget_usd else 'flexible'}\n"
+            f"Budget: {budget_line(request)}\n"
             f"Return 12 hotels across all four budget tiers (luxury, premium, mid-range, budget). Include source and source_snippet for each.\n"
             f"Traveler profile: {request.traveler_context}"
         )

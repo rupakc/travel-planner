@@ -4,6 +4,7 @@ import { fmtNumber } from '../i18n/format'
 import { Package, Plane, Hotel, MapPin, Smartphone, Footprints, Landmark, Check, Undo2, Info } from 'lucide-react'
 import { safeUrl } from '../utils/planPrint'
 import { computePlanCost, sameFlight } from '../utils/planHelpers'
+import { partySize } from '../utils/tripCost'
 import { isPackageApplied, packageConflicts } from '../utils/bestValuePackage'
 import ItemDetailModal from './ItemDetailModal'
 
@@ -193,7 +194,6 @@ export default function BestValuePackage({ pkg, selections, searchData, onApply,
   if (!pkg) return null
   const applied = isPackageApplied(selections, pkg)
   const conflicts = applied ? [] : packageConflicts(selections, pkg)
-  const hasFlight = pkg.items.some((i) => i.type === 'flight' || i.type === 'flights')
   const disabled = applied || !!disabledReason
   const planTotal = applied ? computePlanCost(selections, searchData) : null
   const showPlanTotal = planTotal !== null && Math.round(planTotal) !== Math.round(pkg.total)
@@ -246,7 +246,9 @@ export default function BestValuePackage({ pkg, selections, searchData, onApply,
         {pkg.budget && (
           <span
             className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${
-              over ? 'bg-red-50 text-red-700 border-red-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+              over ? 'bg-red-50 text-red-700 border-red-200'
+                : pkg.budget.status === 'unknown' ? 'bg-gray-50 text-gray-700 border-gray-200'
+                  : 'bg-emerald-50 text-emerald-700 border-emerald-200'
             }`}
           >
             {pkg.budget.label}
@@ -254,7 +256,7 @@ export default function BestValuePackage({ pkg, selections, searchData, onApply,
         )}
       </div>
       {showPlanTotal && <p className="text-xs text-gray-600 mt-1">{t('best.myPlanTotal', { amount: usd(planTotal) })}</p>}
-      {hasFlight && <p className="text-xs text-gray-500 mt-1">{t('best.perPerson')}</p>}
+      <p className="text-xs text-gray-500 mt-1">{t('best.partyTotal', { count: partySize(searchData).travellers })}</p>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <button

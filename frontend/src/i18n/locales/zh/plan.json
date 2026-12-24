@@ -89,13 +89,29 @@
     },
     "transportNote": "未包含当地交通——费用因行程而异。",
     "total": "合计",
-    "budget": "预算：{{amount}}"
+    "budget": "预算：{{amount}}",
+    "party_other": "全部 {{count}} 位旅客的总价。",
+    "perPerson": "每人 {{amount}}",
+    "byEstimates": "按估算：这些价格由 AI 写出，并非实时价格。",
+    "unknown_other": "{{count}} 项没有价格，未计入：{{names}}。",
+    "assume": {
+      "rooms_other": "我们按 {{count}} 间房计算：每两位旅客一间。",
+      "children": "儿童按全价计算。",
+      "liveAdults": "实时票价把每位旅客都按成人计算。",
+      "travellers": "我们不知道出行人数，因此价格按一位旅客计算。"
+    },
+    "notIncluded": "不含餐饮和当地交通。",
+    "how": {
+      "flightParty": "实时票价，已含全部旅客",
+      "perPerson": "每人价格 × {{n}}",
+      "flightMixed": "实时票价按原价；其他票价为每人价格 × 人数",
+      "hotel": "每晚价格 × 晚数（{{nights}}）× 房间数（{{rooms}}）"
+    }
   },
   "budget": {
     "title": "预算规划",
     "subtitle": "分配预算，看看哪些选项合适",
     "total": "总预算",
-    "perPerson": "每人",
     "reset": "重置",
     "resetDone": "预算分配已重置为建议比例",
     "totalSet": "总预算 {{amount}}",
@@ -127,14 +143,15 @@
       "activities_other": "可安排 {{count}} 项活动（{{spent}}）"
     },
     "replan": "重新规划行程",
-    "replanHint": "使用您调整后的预算重新搜索"
+    "replanHint": "使用您调整后的预算重新搜索",
+    "forParty_other": "全部 {{count}} 位旅客合计",
+    "eachPerson": "每人 {{amount}}"
   },
   "best": {
     "title": "超值套餐",
     "subtitle": "从你的结果中挑选的性价比最佳组合",
     "total": "套餐总价",
     "myPlanTotal": "我的计划合计：{{amount}}",
-    "perPerson": "航班价格均为每人价格",
     "add": "全部加入我的计划",
     "added": "已加入我的计划",
     "undo": "撤销",
@@ -164,7 +181,8 @@
       "coversTrip": "覆盖你的 {{days}} 天行程",
       "cheapestPlan": "最便宜的套餐",
       "cheaperStay": "更便宜的住宿，符合你的预算"
-    }
+    },
+    "partyTotal_other": "全部 {{count}} 位旅客的总价。AI 写出的价格为估算。"
   },
   "print": {
     "defaultName": "旅行计划",
@@ -206,7 +224,10 @@
     "budgetUnder": "低于预算 {{amount}}",
     "budgetOver": "超出预算 {{amount}}",
     "hours": "{{n}} 小时",
-    "minutes": "{{n}} 分钟"
+    "minutes": "{{n}} 分钟",
+    "budgetUnderEst": "按估算低于预算 {{amount}}",
+    "budgetOverEst": "按估算超出预算 {{amount}}",
+    "budgetUnknown_other": "预算：尚无法判断，有 {{count}} 项没有价格"
   },
   "collab": {
     "title": "协作者",

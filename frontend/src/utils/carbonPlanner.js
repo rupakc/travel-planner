@@ -58,7 +58,7 @@ export function plannerCategories(data) {
     const hinted = floor != null && floor >= 0 ? clamp(floor, 0, current) : null
     const levers = (Array.isArray(h?.levers) ? h.levers : [])
       .filter((l) => l && typeof l === 'object' && typeof l.label === 'string' && l.label.trim())
-      .map((l) => ({ code: String(l.code || ''), label: l.label.trim(), saving_kg: finite(l.saving_kg), kg_after: finite(l.kg_after) }))
+      .map((l) => ({ code: String(l.code || ''), label: l.label.trim(), saving_kg: finite(l.saving_kg), kg_after: finite(l.kg_after), params: l.params && typeof l.params === 'object' ? l.params : {} }))
     out.push({
       key,
       targetKey: typeof h?.target_key === 'string' && h.target_key ? h.target_key : TARGET_KEY[key],

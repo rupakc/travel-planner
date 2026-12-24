@@ -28,7 +28,21 @@
     "iterations_many": "Refinado en {{count}} rondas de revisión adversarial",
     "iterations_one": "Refinado en {{count}} ronda de revisión adversarial",
     "iterations_other": "Refinado en {{count}} rondas de revisión adversarial",
-    "allClear": "No queda nada por ajustar: todos los problemas de alto riesgo ya están corregidos."
+    "allClear": "No queda nada por ajustar: todos los problemas de alto riesgo ya están corregidos.",
+    "budget": {
+      "within": "Control de presupuesto: unos {{amount}} para todo el grupo, dentro de tu presupuesto de {{limit}}. Son estimaciones.",
+      "depends": "Control de presupuesto: {{amount}} para todo el grupo, según el vuelo y el hotel que elijas. Tu presupuesto es {{limit}}. Son estimaciones.",
+      "mayBeOver": "Control de presupuesto: incluso las opciones más baratas suman unos {{amount}} para todo el grupo. Tu presupuesto es {{limit}}. Son estimaciones.",
+      "over": "Control de presupuesto: solo las tarifas en vivo ya superan tu presupuesto de {{limit}}. Las opciones más baratas cuestan {{amount}} para todo el grupo.",
+      "cannotTell": "Control de presupuesto: no podemos saber si esto cabe en tu presupuesto de {{limit}}, porque una parte del viaje no tiene precio."
+    },
+    "engine": {
+      "overBudget": {
+        "titleSure": "El viaje cuesta más que tu presupuesto",
+        "titleMaybe": "El viaje puede costar más que tu presupuesto",
+        "detail": "Incluso las opciones más baratas suman unos {{total}} para todo el grupo; tu presupuesto es {{limit}}."
+      }
+    }
   },
   "clientItinerary": {
     "airport": "Aeropuerto",

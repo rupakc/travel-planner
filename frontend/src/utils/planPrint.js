@@ -4,7 +4,7 @@
 // Everything in a plan comes from AI agents or user input, so every value is
 // HTML-escaped and only http(s) links are kept.
 
-import { computePlanCostBreakdown } from './planHelpers'
+import { planCostDetail } from './planHelpers'
 import { computePlanTrust } from './planTrust'
 import { planItineraryDays } from './planExport'
 import { timeRange } from './schedule'
@@ -92,15 +92,28 @@ function flightLine(f) {
 }
 
 function breakdownTable(selections, searchData) {
-  const parts = computePlanCostBreakdown(selections, searchData)
-  if (!parts.length) return ''
-  const total = parts.reduce((t, p) => t + p.amount, 0)
+  const d = planCostDetail(selections, searchData)
+  const { parts, total, unknown, party } = d
+  if (!parts.length && !unknown.length) return ''
   const rows = parts
     .map((p) => `<tr><td>${esc(tr(`cost.cat.${p.key}`, { defaultValue: p.label }))}</td><td class="amt">${usd(p.amount)}</td><td class="pct">${Math.round((p.amount / total) * 100)}%</td></tr>`)
     .join('')
-  const budget = searchData?.budget_usd > 0 ? `<p class="muted">${esc(tr('cost.budget', { amount: usd(searchData.budget_usd) }))}</p>` : ''
-  const transport = selections?.getting_around?.length ? `<p class="muted">${esc(tr('cost.transportNote'))}</p>` : ''
-  return `<table class="costs">${rows}<tr class="total"><td>${esc(tr('cost.total'))}</td><td class="amt">${usd(total)}</td><td></td></tr></table>${budget}${transport}`
+  const table = parts.length
+    ? `<table class="costs">${rows}<tr class="total"><td>${esc(tr('cost.total'))}</td><td class="amt">${usd(total)}</td><td></td></tr></table>`
+    : ''
+  // The same plain sentences as the drawer: who the total is for, what is an
+  // estimate, what has no price (never shown as $0) and what is left out.
+  const notes = []
+  if (parts.length) notes.push(tr('cost.party', { count: party.travellers }))
+  if (d.byEstimates) notes.push(tr('cost.byEstimates'))
+  if (unknown.length) {
+    const names = unknown.map((u) => (u.kind === 'flight' ? tr('cost.cat.flights') : u.label)).filter(Boolean)
+    notes.push(tr('cost.unknown', { count: unknown.length, names: names.join(', ') }))
+  }
+  if (d.assumptions.includes('rooms_default')) notes.push(tr('cost.assume.rooms', { count: party.rooms }))
+  if (searchData?.budget_usd > 0) notes.push(tr('cost.budget', { amount: usd(searchData.budget_usd) }))
+  notes.push(tr('cost.notIncluded'))
+  return `${table}${notes.map((n) => `<p class="muted">${esc(n)}</p>`).join('')}`
 }
 
 function itineraryHtml(days, selections) {

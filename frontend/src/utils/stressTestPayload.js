@@ -10,6 +10,16 @@ const withoutVerification = (section) => {
   return rest
 }
 
+// Just the prices: the budget check reads nothing else from a hotel.
+function hotelPrices(section) {
+  if (!section || typeof section !== 'object' || section.error || !Array.isArray(section.results)) return null
+  return {
+    results: section.results
+      .filter((h) => h && typeof h === 'object')
+      .map(({ name, price_per_night_usd, total_price_usd }) => ({ name, price_per_night_usd, total_price_usd })),
+  }
+}
+
 /**
  * The itinerary as the user now sees it: arranged by their layout, with
  * removed activities left out, their edits (activity/location/cost) applied
@@ -50,6 +60,8 @@ export function buildStressTestPayload(searchData, results, selections) {
     return_date: apiReturnDate(searchData?.return_date),
     itinerary: editedItinerary(results.itinerary, selections),
     flights: withoutVerification(results.flights),
+    // So the server's budget check can price the stay (services/trip_cost.py)
+    hotels: hotelPrices(results.hotels),
     visa: withoutVerification(results.visa),
     weather: withoutVerification(results.weather),
   }

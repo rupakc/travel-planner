@@ -285,7 +285,16 @@
     "numStops": "Nombre d’escales",
     "maxPrice": "Prix max. (par personne)",
     "departureTime": "Heure de départ",
-    "arrivalTime": "Heure d’arrivée"
+    "arrivalTime": "Heure d’arrivée",
+    "partyTotal_one": "total pour {{count}} voyageur",
+    "partyTotal_many": "total pour {{count}} voyageurs",
+    "partyTotal_other": "total pour {{count}} voyageurs",
+    "roundTripPartyTotal_one": "aller-retour, total pour {{count}} voyageur",
+    "roundTripPartyTotal_many": "aller-retour, total pour {{count}} voyageurs",
+    "roundTripPartyTotal_other": "aller-retour, total pour {{count}} voyageurs",
+    "forTravellers_one": "pour {{count}} voyageur",
+    "forTravellers_many": "pour {{count}} voyageurs",
+    "forTravellers_other": "pour {{count}} voyageurs"
   },
   "hotels": {
     "none": "Aucun hôtel trouvé — élargissez votre budget ou retirez les filtres",
@@ -580,6 +589,28 @@
       "activities_unmodelled": "Activités en avion ou hélicoptère non comptées (pas de facteur) : {{count}}.",
       "hotel_grid": "Pas de facteur hôtelier pour {{city}} : le réseau électrique du pays ({{g_per_kwh}} g CO₂e/kWh) × {{kwh}} kWh-équivalent par chambre et par nuit.",
       "factors_newer": "Les facteurs ayant une valeur DESNZ {{year}} plus récente l'utilisent (via le robot d'exploration Voyager) ; les autres viennent de la table intégrée."
+    },
+    "check": {
+      "met": "Votre objectif était de {{target}} kg. Ce plan atteint {{actual}} kg : objectif tenu, selon nos estimations.",
+      "missed": "Votre objectif était de {{target}} kg. Ce plan atteint {{actual}} kg : {{over}} kg de trop.",
+      "cannotTell": "Nous n’avons pas pu mesurer ce plan par rapport à votre objectif de {{target}} kg.",
+      "catMissed": "{{name}} : {{actual}} kg, soit {{over}} kg au-dessus de son objectif de {{target}} kg.",
+      "levers": "Le plus petit changement qui l’atteindrait : {{levers}}.",
+      "leverItem": "{{name}} (−{{kg}} kg)",
+      "unreachable": "Cet objectif ne peut pas être atteint avec les changements que nous savons mesurer. Le plus bas mesurable est d’environ {{floor}} kg.",
+      "leftOut": "Certaines parties du voyage ne sont pas comptées dans ce chiffre.",
+      "mixedFlights": "Les vols sont mesurés de deux façons différentes ; leur total est donc approximatif.",
+      "lever": {
+        "economy_cabin": "Voyager en classe économique",
+        "nonstop": "Prendre un vol direct",
+        "rail": "Prendre le train plutôt que l’avion",
+        "share_rooms": "Partager les chambres",
+        "public_transport": "Utiliser les transports en commun",
+        "walk_cycle": "Marcher ou pédaler",
+        "intercity_rail": "Aller d’une ville à l’autre en train",
+        "diet": "Repas : {{diet}}",
+        "skip_motorised": "Renoncer aux sorties en bateau, en car et en voiture"
+      }
     }
   },
   "facts": {

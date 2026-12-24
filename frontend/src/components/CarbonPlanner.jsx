@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Target, RotateCcw, RefreshCw, Sparkles } from 'lucide-react'
 import { fmtNumber } from '../i18n/format'
+import { leverName } from '../utils/carbonTargetCheck'
 import {
   plannerCategories, targetsFor, sumOf, positionFor, positionsForTotal, reductionOf,
   replanPatch, appetiteBand, MIN_REDUCTION,
@@ -183,7 +184,7 @@ export default function CarbonPlanner({ data, baseAppetite, onReplan, onPendingC
                     {c.levers.slice(0, 3).map((l, i) => (
                       <li key={l.code || i} className="flex items-start gap-1 text-[11px] text-gray-600">
                         <span aria-hidden="true" className="text-emerald-600">•</span>
-                        <span className="flex-1 min-w-0">{l.label}</span>
+                        <span className="flex-1 min-w-0">{leverName(l, t)}</span>
                         {l.saving_kg > 0 && (
                           <span className="shrink-0 tabular-nums text-emerald-700 font-medium">{t('carbonPlanner.leverSaving', { kg: kg0(l.saving_kg) })}</span>
                         )}

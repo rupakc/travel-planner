@@ -11,7 +11,8 @@ from ...core.json_guard import JsonObject
 from ...db import plans_db, trip_prep_db
 from ...game import trip_hooks
 from ...schemas.request import TravelSearchRequest
-from ...services import trip_prep
+from ...services import trip_checks, trip_prep
+from ...services.itinerary_optimization import merge_engine, safe_check
 
 logger = logging.getLogger(__name__)
 
@@ -24,6 +25,9 @@ class StressTestRequest(TravelSearchRequest):
     itinerary: JsonObject = Field(..., description="Itinerary with days/slots to audit")
     flights: JsonObject | None = Field(
         None, description="Flight results for timing checks"
+    )
+    hotels: JsonObject | None = Field(
+        None, description="Hotel results, so the budget check can price the stay"
     )
     visa: JsonObject | None = Field(None, description="Visa requirement context")
     weather: JsonObject | None = Field(None, description="Weather forecast context")
@@ -73,6 +77,16 @@ async def stress_test(
         flights=request.flights,
         visa=request.visa,
         weather=request.weather,
+        hotels=request.hotels,
+    )
+    # The same rule-based checks as a full search (the budget check); the
+    # score is derived from the findings, never the agent's own.
+    results = {"flights": request.flights, "hotels": request.hotels}
+    result = merge_engine(
+        result,
+        safe_check(
+            lambda itin: trip_checks.run(request, results, itin), request.itinerary
+        ),
     )
     if request.plan_id is not None and user:
         _record_progress(request.plan_id, user, result)

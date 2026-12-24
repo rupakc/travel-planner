@@ -65,6 +65,26 @@ describe('StressTestSection (Trip Optimization)', () => {
   const button = (re) => [...container.querySelectorAll('button')].find((b) => re.test(b.textContent))
   const replanButton = () => container.querySelector('[data-tid="optimization.replan"]')
 
+  it('shows the rule-based budget check as one sentence, and nothing for an older backend', () => {
+    const NEW = { overall: 'green', score: 92, findings: [], mitigated: [], iterations: 1, revisions: 0 }
+    render({ data: NEW })
+    expect(container.querySelector('[data-testid="budget-check"]')).toBeNull()
+    render({ data: { ...NEW, budget_check: { verdict: 'may_be_over', limit: 3000, lo: 4000, hi: 5200, unknown: 0 } } })
+    const line = container.querySelector('[data-testid="budget-check"]')
+    expect(line.textContent).toBe('Budget check: even the cheapest options come to about $4,000 for the whole party. Your budget is $3,000. These are estimates.')
+    // a sentence, not a chip: no badge-like element is added for it
+    expect(line.tagName).toBe('P')
+  })
+
+  it('writes a rule-based finding in the reader\'s language from its code', () => {
+    const engine = { id: 'budget-over-budget-ledger', origin: 'engine', code: 'over_budget', certainty: 'may_clash', severity: 'medium', category: 'budget',
+      title: 'SERVER TITLE', detail: 'SERVER DETAIL', suggestion: '', params: { total: 4000, limit: 3000 } }
+    render({ data: { overall: 'green', score: 92, findings: [engine], mitigated: [], iterations: 1, revisions: 0 } })
+    expect(text()).toContain('The trip may cost more than your budget')
+    expect(text()).toContain('$4,000')
+    expect(text()).not.toContain('SERVER TITLE')
+  })
+
   it('keeps the old-backend display: every finding, read-only, by severity', () => {
     render({ data: OLD })
     expect(text()).toContain('High old')

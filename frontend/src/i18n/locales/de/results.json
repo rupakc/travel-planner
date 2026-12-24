@@ -281,7 +281,13 @@
     "numStops": "Anzahl der Stopps",
     "maxPrice": "Max. Preis (pro Person)",
     "departureTime": "Abflugzeit",
-    "arrivalTime": "Ankunftszeit"
+    "arrivalTime": "Ankunftszeit",
+    "partyTotal_one": "gesamt für {{count}} Reisenden",
+    "partyTotal_other": "gesamt für {{count}} Reisende",
+    "roundTripPartyTotal_one": "Hin- und Rückflug, gesamt für {{count}} Reisenden",
+    "roundTripPartyTotal_other": "Hin- und Rückflug, gesamt für {{count}} Reisende",
+    "forTravellers_one": "für {{count}} Reisenden",
+    "forTravellers_other": "für {{count}} Reisende"
   },
   "hotels": {
     "none": "Keine Hotels gefunden – erhöhe dein Budget oder setze die Filter zurück",
@@ -573,6 +579,28 @@
       "activities_unmodelled": "Aktivitäten mit Flug nicht gezählt (kein Faktor): {{count}}.",
       "hotel_grid": "Kein Hotelfaktor für {{city}}: das Stromnetz des Landes ({{g_per_kwh}} g CO₂e/kWh) × {{kwh}} kWh-Äquivalent pro Zimmernacht.",
       "factors_newer": "Faktoren mit einem neueren DESNZ-{{year}}-Wert nutzen diesen (aus dem Voyager-Crawler); die übrigen stammen aus der eingebauten Tabelle."
+    },
+    "check": {
+      "met": "Dein Ziel war {{target}} kg. Dieser Plan kommt auf {{actual}} kg: Ziel erreicht, nach unseren Schätzungen.",
+      "missed": "Dein Ziel war {{target}} kg. Dieser Plan kommt auf {{actual}} kg: {{over}} kg zu viel.",
+      "cannotTell": "Wir konnten diesen Plan nicht an deinem Ziel von {{target}} kg messen.",
+      "catMissed": "{{name}}: {{actual}} kg, {{over}} kg über dem Ziel von {{target}} kg.",
+      "levers": "Die kleinste Änderung, die es erreichen würde: {{levers}}.",
+      "leverItem": "{{name}} (−{{kg}} kg)",
+      "unreachable": "Dieses Ziel ist mit den Änderungen, die wir messen können, nicht erreichbar. Der niedrigste messbare Wert liegt bei etwa {{floor}} kg.",
+      "leftOut": "Einige Teile der Reise sind in dieser Zahl nicht enthalten.",
+      "mixedFlights": "Die Flüge werden auf zwei verschiedene Arten gemessen, ihre Summe ist daher ungefähr.",
+      "lever": {
+        "economy_cabin": "Economy fliegen",
+        "nonstop": "Nonstop fliegen",
+        "rail": "Zug statt Flug nehmen",
+        "share_rooms": "Zimmer teilen",
+        "public_transport": "Öffentliche Verkehrsmittel nutzen",
+        "walk_cycle": "Zu Fuß gehen oder Rad fahren",
+        "intercity_rail": "Zwischen Städten mit dem Zug fahren",
+        "diet": "Mahlzeiten: {{diet}}",
+        "skip_motorised": "Bootsfahrten, Bustouren und Autofahrten weglassen"
+      }
     }
   },
   "facts": {

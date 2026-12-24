@@ -1,3 +1,4 @@
+import i18n from '../i18n'
 import { useTranslation } from 'react-i18next'
 import { bestByRow, fmtUsd, fmtDuration } from '../utils/compare'
 import { track } from '../utils/analytics'
@@ -55,7 +56,8 @@ const ROWS = [
         <>
           <span className="font-semibold">{fmtUsd(f.price_usd)}</span>
           {f.source === 'estimate' && <Badge tone="amber">{t('compare.estimate')}</Badge>}
-          <div className="text-xs text-slate-500">{[stops, dur, f.airline].filter(Boolean).join(' · ')}</div>
+          {/* A live fare is for all travellers together; the estimate below is per traveller */}
+          <div className="text-xs text-slate-500">{[stops, dur, f.airline, f.price_covers === 'party' ? i18n.t('plan:cost.how.flightParty') : null].filter(Boolean).join(' · ')}</div>
         </>
       )
     },

@@ -112,7 +112,8 @@ def _build_params(
 
         max_price = filters.get("max_price_usd")
         if max_price is not None:
-            params["max_price"] = str(int(max_price))
+            # The filter is per person; Google prices the whole party.
+            params["max_price"] = str(int(max_price * max(1, request.num_travelers)))
 
         dep_e = filters.get("departure_time_earliest")
         dep_l = filters.get("departure_time_latest")
@@ -776,7 +777,9 @@ async def search_multi_city(
         if filters and filters.get("max_stops") is not None:
             params["stops"] = str(filters["max_stops"] + 1)
         if filters and filters.get("max_price_usd") is not None:
-            params["max_price"] = str(int(filters["max_price_usd"]))
+            params["max_price"] = str(
+                int(filters["max_price_usd"] * max(1, request.num_travelers))
+            )
         try:
             data = await _call(params)
         except SerpAPIError as exc:

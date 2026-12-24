@@ -1,6 +1,7 @@
 import logging
 
 from ..schemas.request import TravelSearchRequest
+from ..services.party import budget_line
 from .base_agent import ToolAgent, _URLSearchMixin, locale_kw
 from .loader import load_agent_definition
 
@@ -21,7 +22,7 @@ class GettingAroundAgent(ToolAgent, _URLSearchMixin):
             f"Find all public and private transportation options for getting around {request.destination} (identify the country and use the full location, e.g. 'Tokyo, Japan').\n"
             f"Trip duration: {nights} nights\n"
             f"Travelers: {request.traveler_context}\n"
-            f"Budget: {'$' + str(int(request.budget_usd)) if request.budget_usd else 'flexible'}\n"
+            f"Budget: {budget_line(request)}\n"
             f"If the group includes children, infants, seniors or accessibility needs, note child fares, stroller/wheelchair access and elevator availability in the relevant options' tips.\n"
             f"Cover both intra-city transit AND inter-city travel within {request.destination}'s country.\n"
             f"Return 10-18 transportation options (aim for 14 or more when the destination has them). Include intra-city first, then inter-city.\n"

@@ -1,6 +1,7 @@
 # Verification Architecture — the Trip Knowledge Graph
 
-> **Status: step 0a (honest labels) is built and live; everything after it is a design.** What ships today is the
+> **Status: step 0a (honest labels) and most of step 1b (the money and carbon ledgers) are built; the rest is a
+> design.** Section 19.5 has a record of what was built on 2026-12-24 and where it differs from the plan. What ships today is the
 > section labeller (`backend/app/services/verification.py`), the background item checks
 > (`backend/app/services/item_verification.py`) and the [badges](Verification-Badges.md) on web and Android.
 > Sections 4.1, 4.3 and the "Signal" and "Gap" columns of 4.4 describe the app as it is; 4.2 describes faults
@@ -884,7 +885,7 @@ both).
 | **0a** (built) | **Correct today's labels** (4.2) to match section 5 | nothing | honest badges |
 | **0b** | **Sourced facts:** opening hours and venue positions, each with its source | a chosen, licensed source | hours they can trust |
 | **1** | **Time engine:** arrival and departure, overlaps, estimated travel, spare time | flight dates (part of this step). Opening hours and sourced positions join when 0b is ready | days that cannot work are caught; anything resting on estimates says "may clash" |
-| **1b** | **Money and carbon ledgers:** guarded sums, budget and carbon-target checks, smallest sufficient levers, a contract check after every re-plan, a record of which reviewer findings a check confirmed | No outside data. Only its last two packages need the join built in step 1 (package 1-4) | totals that say what they rest on; a re-plan that reports whether it worked |
+| **1b** (mostly built, see 19.5) | **Money and carbon ledgers:** guarded sums, budget and carbon-target checks, smallest sufficient levers, a contract check after every re-plan, a record of which reviewer findings a check confirmed | No outside data. Only its last two packages need the join built in step 1 (package 1-4) | totals that say what they rest on; a re-plan that reports whether it worked |
 | **2** | Full Trip Knowledge Graph with the three ledgers and shape rules, wrong-city check, wider copy detection | 0b | no more "right name, wrong city" |
 | **3** | Trip rules (visa time, hotel check-in, event dates, must-includes, budget shares), completeness, small sets of priced choices, exact activity picks, a Preferences budget treated as a hint; z3 only if needed | 1, 1b, 2 | a clear choice when wishes clash |
 | **4** | Route solver, proposing days beside the agent's; exact order within a day; money and carbon limits; up to three plans; the best-value package prefers verified items | 1, 1b, 2 | better-paced days, and a real choice between fullest, cheapest and lowest-carbon |
@@ -1043,7 +1044,8 @@ shown.
 1. Which source provides opening hours and positions? *Blocks step 0b.*
 2. ~~For AI-written SIM, tips and getting-around text: "Not confirmed" or no chip at all?~~ **Settled on
    2026-12-23: no chip, and no new badge of any kind.**
-3. Should the traveller be asked for the number of rooms? And which default applies until then? Three rules
+3. **Settled on 2026-12-24 (the owner delegated the decision):** one room per two travellers everywhere, shown
+   as an assumption; asking the traveller for the rooms remains open. ~~Should the traveller be asked for the number of rooms? And which default applies until then?~~ Three rules
    exist today: one room per two travellers (carbon), one per four guests (price watches), one per two adults
    and seniors (Compare). They must become one. *Suggested: ask; until then one per two, shown as an
    assumption.*
@@ -1051,11 +1053,11 @@ shown.
 5. Should a measured error rate for "Verified" be shown at all in step 6b, and where? Any change to a chip
    needs the owner's yes; the default is a sentence in the details, not on the chip. If yes, which rate is
    promised?
-6. **What does the budget cover: the whole party or one person?** The request field, the flight, hotel and
+6. **Settled on 2026-12-24 (delegated): the whole party**, with a per-person figure shown beside it. ~~What does the budget cover: the whole party or one person?~~ The request field, the flight, hotel and
    stress-test prompts and Compare say the whole party. The Budget planner and the chat itinerary prompt
    say per person. *Suggested: the whole party, with a per-person figure shown beside it.* Money verdicts are
    not shown until this is settled.
-7. Should the Trip Health score always be derived from the findings, instead of chosen by the agent?
+7. **Settled on 2026-12-24 (delegated): yes, always derived.** ~~Should the Trip Health score always be derived from the findings, instead of chosen by the agent?~~
    *Suggested: yes. The same findings then always give the same score, and a revision is kept or dropped for
    reasons that can be repeated.*
 8. Should the Budget planner's shares travel with a re-plan, as the carbon targets do? Today only the total
@@ -2298,7 +2300,34 @@ switch is turned on.
 
 ### 19.5 Step 1b: the money and carbon ledgers
 
-One switch for the whole step: `trip_ledgers_enabled: bool = False` (`TRIP_LEDGERS_ENABLED`), reported as
+**As built on 2026-12-24.** Packages 1b-1, 1b-2 and 1b-3 are built as written below, with these differences.
+The owner asked for the faults of section 4.4 to be fixed at once and delegated open decisions 3, 6 and 7.
+
+- The switch `TRIP_LEDGERS_ENABLED` is **on** by default. It gates `target_check` and the budget check. The
+  derived score and the party-total arithmetic on the screens are corrections of faults and have no switch.
+- A plain decimal written as text ("45") counts as a price, because Android reads such values as numbers and
+  all three platforms must agree. Other text does not.
+- In search mode a flight or hotel section that is missing, failed or empty is an unknown part
+  (`no_results`), so that a trip is never called "within" on flights alone.
+- Package 1b-4 is built without the time engine, which does not exist yet: `normalize_verdict` derives the
+  score and marks every agent finding `origin: "agent"`; `merge_engine` adds the ledger's `over_budget` finding
+  and `budget_check`; `optimize(check=…)` runs it for every plan version; `/stress-test` does the same
+  (`services/trip_checks.py`). **Not built:** `engine_check` (the record of leads) and `requested` (the state
+  of each requested fix). Both need the time engine.
+- The reviewing agent is no longer asked whether the trip is over budget. Its prompt carries the ledger as a
+  "Cost check" with every amount for the whole party, and the wrong "per person" line for live fares is gone.
+- Package 1b-5: the carbon verdict, the budget sentence in Trip Optimization, the party-total plan cost, the
+  Budget planner and the fare labels are on web and Android. `previous_total_kg` is accepted by the server
+  but not sent by the apps yet. The trip price watch keeps its own calculator; its rooms now follow the same
+  rule.
+- Also fixed, beyond the packages: every agent prompt states the budget the same way
+  (`services/party.budget_line`); Travel Ease and Compare divide by the travellers; the live-fare price
+  filter is per person.
+- Still open from section 4.4: a multi-city plan's single hotel has no price in the ledger (`multi_city`);
+  the Preferences budget is still treated as typed; the pricing chart, "rough cost range" and "fits your
+  budget" wording (open decision 12).
+
+One switch for the whole step: `trip_ledgers_enabled` (`TRIP_LEDGERS_ENABLED`), reported as
 `features.trip_ledgers` (update the exact dictionary in `test_client_config.py`). With it off, every output is
 identical to step 1's. With it on and `TRIP_CHECKER_ENABLED` off, packages 1b-1 to 1b-3 work and package 1b-4
 does nothing.

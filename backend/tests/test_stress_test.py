@@ -56,9 +56,36 @@ class TestBuildPrompt:
         assert "New York" in prompt
         assert "Tokyo" in prompt
         assert _DEP.strftime("%A") in prompt
-        assert "Stated budget: $3000" in prompt
+        assert "Stated budget: $3,000 for the whole party" in prompt
         assert "Day 1" in prompt
         assert "Arrive at Tokyo" in prompt
+
+    def test_cost_check_states_units_and_is_never_per_person_guesswork(self):
+        """The agent used to get a total budget, a per-person itinerary sum
+        and a fare called "per person" even when it was the party's total."""
+        req = _request()
+        n = req.num_travelers
+        ai = {"results": [{"price_usd": 700.0, "outbound": {"airline": "X"}}]}
+        live = {
+            "results": [
+                {"price_usd": 700.0, "live_fare": True, "outbound": {"airline": "X"}}
+            ]
+        }
+        hotels = {"results": [{"name": "H", "price_per_night_usd": 100.0}]}
+        p_ai = StressTestAgent.build_prompt(req, _itinerary(), ai, None, None, hotels)
+        p_live = StressTestAgent.build_prompt(
+            req, _itinerary(), live, None, None, hotels
+        )
+        assert f"whole party of {n}" in p_ai
+        assert f"- Flight: ${700 * n:,.0f} (AI estimate)" in p_ai
+        assert "- Flight: $700 (a live fare)" in p_live
+        assert "per person" not in p_live.split("Cost check")[1]
+        assert "Price: $" not in p_ai
+        assert "- Hotel: $" in p_ai
+        # without hotels the stay is an unknown part, not a free one
+        p_none = StressTestAgent.build_prompt(req, _itinerary(), ai, None, None)
+        assert "- Hotel: no price known" in p_none
+        assert "cannot be told" in p_none
 
     def test_includes_deterministic_transit_when_stops_are_located(self):
         itin = {
@@ -269,6 +296,81 @@ class TestStressTestRoute:
         assert r.status_code == 200
         assert r.json()["overall"] == "amber"
         assert r.json()["findings"][0]["category"] == "timing"
+
+    def _post(self, client, verdict, **extra):
+        body = {
+            "origin": "New York",
+            "destination": "Tokyo",
+            "departure_date": _DEP.isoformat(),
+            "return_date": _RET.isoformat(),
+            "nationality": "American",
+            "num_travelers": 2,
+            "itinerary": _itinerary(),
+            **extra,
+        }
+        with patch.object(
+            StressTestAgent, "execute", new=AsyncMock(return_value=verdict)
+        ):
+            r = client.post("/api/stress-test", json=body)
+        assert r.status_code == 200
+        return r.json()
+
+    def test_route_derives_the_score_and_checks_the_budget(self, client):
+        nights = (_RET - _DEP).days
+        verdict = {
+            "overall": "green",
+            "score": 99,
+            "findings": [
+                {
+                    "severity": "high",
+                    "category": "timing",
+                    "issue": "Late arrival",
+                    "origin": "engine",
+                    "certainty": "clashes",
+                }
+            ],
+        }
+        flights = {"results": [{"price_usd": 900.0, "outbound": {"airline": "X"}}]}
+        hotels = {"results": [{"name": "H", "price_per_night_usd": 200.0}]}
+        out = self._post(
+            client, verdict, budget_usd=2000, flights=flights, hotels=hotels
+        )
+        assert out["score"] == 100 - 20 - 8 and out["overall"] == "amber"
+        agent, engine = out["findings"]
+        assert agent["origin"] == "agent" and "certainty" not in agent
+        assert (
+            engine["id"] == "budget-over-budget-ledger" and engine["origin"] == "engine"
+        )
+        low = 900 * 2 + 200 * nights + 30 * 2  # fare x 2, one room, one $30 slot x 2
+        assert engine["params"]["total"] == low
+        assert out["budget_check"] == {
+            "verdict": "may_be_over",
+            "limit": 2000.0,
+            "covers": "party",
+            "by_estimates": True,
+            "lo": low,
+            "hi": low,
+            "basis": "agent",
+            "unknown": 0,
+            "travellers": 2,
+            "rooms": 1,
+        }
+
+    def test_route_without_hotels_cannot_tell(self, client):
+        flights = {"results": [{"price_usd": 100.0, "outbound": {"airline": "X"}}]}
+        out = self._post(client, {"findings": []}, budget_usd=5000, flights=flights)
+        assert out["budget_check"]["verdict"] == "cannot_tell"
+        assert out["budget_check"]["unknown"] == 1
+        assert out["findings"] == [] and out["score"] == 100
+
+    def test_route_without_budget_or_with_the_switch_off(self, client, monkeypatch):
+        out = self._post(client, {"findings": []})
+        assert "budget_check" not in out
+        from app.core.config import settings
+
+        monkeypatch.setattr(settings, "trip_ledgers_enabled", False)
+        out = self._post(client, {"findings": []}, budget_usd=1)
+        assert "budget_check" not in out and out["findings"] == []
 
     def test_route_rejects_missing_itinerary(self, client):
         r = client.post(
