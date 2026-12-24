@@ -69,6 +69,11 @@ def client_config(response: Response) -> dict:
             # Catchy auto plan name, POST /plan-name (always available: the
             # route has a deterministic non-AI fallback).
             "plan_namer": True,
+            # The saved Preferences spending style (budget_category) reaches
+            # the agents as a hint when a search has no budget; it is never
+            # turned into an amount. Clients say so on the Search form only
+            # when this is set.
+            "spending_style": True,
         },
         # Price alerts 2.0 discovery block (additive; docs/Alerts-API.md).
         # Self-contained so a client can render the full Alerts UI for all

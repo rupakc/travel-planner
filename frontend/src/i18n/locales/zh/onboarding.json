@@ -33,7 +33,7 @@
       }
     },
     "budget": {
-      "title": "你通常的预算是多少？",
+      "title": "你通常的消费风格是什么？",
       "options": {
         "shoestring": "精打细算",
         "mid_range": "中等",
@@ -153,7 +153,7 @@
     "explore": "随便看看",
     "saving": "正在保存…",
     "syncFailed": "无法将偏好保存到你的账户",
-    "syncFailedBody": "你的答案保留在此设备上。你的兴趣、预算、同行人员和护照信息未能同步到你的账户。",
+    "syncFailedBody": "你的答案保留在此设备上。你的兴趣、消费风格、同行人员和护照信息未能同步到你的账户。",
     "retry": "重试",
     "continueWithoutSync": "不同步，继续"
   },

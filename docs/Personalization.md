@@ -8,12 +8,12 @@ Three layers tune results to the traveller: saved **preferences**, per-search **
 
 Saved per account (`GET/PUT /api/preferences`, `frontend/src/pages/PreferencesPage.jsx`):
 
-- **Travel Budget**: Budget, Mid-range or Luxury (pre-fills the Search budget as 1000, 3000 or 8000 USD).
+- **Spending style** (`budget_category`): Budget, Mid-range or Luxury. A hint for the kind of stays, food and activities suggested, never an amount of money: it is not turned into a budget anywhere, and the Search form's budget is never pre-filled from it. When a search has no budget and the style is Budget or Luxury, the agents are told about it as a hint (`features.spending_style`), and the Search form says so in a sentence.
 - **Identity**: nationality and current residence (used as the default departure city).
 - **Documents**: residence permits and existing visas.
 - **Travel Style**: interests, the traveller mix and accessibility needs.
 
-**Two-way binding** (`frontend/src/context/AuthContext.jsx`): saved preferences pre-fill the Search form on load, and submitting a search writes its fields back to preferences. The app therefore always remembers the latest defaults. A loaded recent search takes precedence over the pre-fill.
+**Two-way binding** (`frontend/src/context/AuthContext.jsx`): saved preferences pre-fill the Search form on load, and submitting a search writes its fields back to preferences. The app therefore always remembers the latest defaults. The budget is the exception in both directions: it is typed for each trip (for the whole trip and everyone travelling), never pre-filled, and a search sends the saved spending style back unchanged. A loaded recent search takes precedence over the pre-fill.
 
 ## Recent searches
 

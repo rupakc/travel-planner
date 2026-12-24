@@ -101,6 +101,7 @@ _DIGEST_DEFAULTS: dict[str, tuple] = {
     "carbon_target_kg": (None,),
     "carbon_targets": (None,),
     "optimizations": (None,),
+    "spending_style": (None,),
 }
 
 
