@@ -39,7 +39,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
 const SEARCH = { destination: 'Lisbon, Portugal', departure_date: '2099-12-10', return_date: '2099-12-14', adults: 2, num_travelers: 2 }
 const HOTEL = { name: 'Lumen Hotel', price_per_night_usd: 100, total_price_usd: 410 }
-const SPEC = { name: 'Lumen Hotel', city: 'Lisbon, Portugal', check_in: '2099-12-10', check_out: '2099-12-14', adults: 2, rooms: 1, estimate_total: 410 }
+const SPEC = { name: 'Lumen Hotel', city: 'Lisbon, Portugal', check_in: '2099-12-10', check_out: '2099-12-14', adults: 2, rooms: 1, estimate_total: 400 }
 const WATCH = {
   id: 11, kind: 'hotel', status: 'active', title: 'Lumen Hotel & The Lisbon Light Show', subtitle: '10–14 Dec · 2 guests · 1 room',
   currency: 'USD', baseline_price: 398, last_price: 398, lowest_price: 398, alert_mode: 'any_drop', target_price: null,
@@ -136,7 +136,7 @@ describe('WatchHotelButton', () => {
     const dialog = document.querySelector('[role="dialog"]')
     expect(dialog.textContent).toContain('Watch this hotel')
     expect(dialog.textContent).toContain('10–14 Dec · 4 nights · 2 guests · 1 room')
-    expect(dialog.textContent).toContain('$410')
+    expect(dialog.textContent).toContain('$400')
     expect(dialog.textContent).toContain('AI estimate for 1 room, whole stay')
     // The estimate never seeds the target
     await act(async () => dialog.querySelector('input[value="below_target"]').click())

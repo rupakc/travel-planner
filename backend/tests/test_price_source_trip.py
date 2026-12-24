@@ -374,7 +374,9 @@ def test_unmatched_parts_become_frozen_estimates(stubs):
     assert comps["activity-0"]["live"] is False
     assert comps["activity-0"]["price"] == 60.0
     assert comps["activity-0"]["detail"] == "$30 per person × 2 (estimate)"
-    assert comps["hotel"]["detail"] == "4 nights (estimate)"
+    assert comps["hotel"]["detail"] == (
+        "4 nights · 1 room · $110 per room per night (estimate)"
+    )
     assert created.baseline.price == pytest.approx(612 + 440 + 60 + 60 + 13)
 
 
@@ -465,7 +467,9 @@ def test_no_live_component_is_no_live_price(stubs):
     assert result.message == "We can't find a live price for any part of this trip yet"
     assert result.suggestions == []
     assert result.estimate["source"] == "ai_estimate"
-    assert result.estimate["price"] == pytest.approx(640 + 440 + 60 + 60 + 13)
+    # the ledger's figures for 2 travellers: an AI-written fare is per person
+    # (640 × 2), the hotel 110 a night × 4 nights × 1 room, activities × 2
+    assert result.estimate["price"] == pytest.approx(1280 + 440 + 60 + 60 + 13)
     assert result.calls >= 1
 
 
@@ -481,18 +485,173 @@ def test_flight_estimate_when_the_route_has_no_airport(stubs):
     search = {**SEARCH, "origin": "Qqqzzx Nowhere"}
     created = _create(user, _plan(user, search=search)["id"])
     f = _by_id(created.subject["components"])["flight"]
-    assert (f["live"], f["price"], f["source"]) == (False, 640.0, "ai_estimate")
+    # an AI-written fare is per person: 640 × 2 travellers, as My Plan
+    assert (f["live"], f["price"], f["source"]) == (False, 1280.0, "ai_estimate")
+    assert f["detail"] == "$640 per person × 2 (estimate)"
     assert stubs.count("flight") == 0
 
 
-def test_multi_city_plans_price_flight_legs_and_hotel_as_estimates(stubs):
+def test_multi_city_plans_price_flight_legs_as_estimates(stubs):
     user = _user()
     search = {**SEARCH, "destinations": ["Paris", "Rome"]}
     sel = {"flights": [{"price_usd": 100.0}, {"price_usd": 150.0}], "hotel": HOTEL}
     result = _create(user, _plan(user, sel, search)["id"])
     assert isinstance(result, NoLivePrice)  # nothing live to watch
-    assert result.estimate["price"] == 250.0 + 440.0
+    # legs are AI-written fares, per person × 2; the one hotel of a
+    # multi-city plan has no price in the ledger, so it is not counted
+    assert result.estimate["price"] == (100.0 + 150.0) * 2
     assert stubs.calls == []
+
+
+# ── One arithmetic with My Plan (the money ledger) ────────────────────────────
+
+FAMILY = {**SEARCH, "num_travelers": 3, "adults": 2, "infants": 1}
+FAMILY_PLAN = {
+    "flight": {"airline": "TAP", "price_usd": 450.0},
+    "hotel": {"name": "Lumen Hotel", "price_per_night_usd": 110.0},
+    "activities": [
+        {"name": "Jeronimos Monastery", "price_usd": 30.0},
+        {"name": "Tram 28 ride", "price_usd": "19.99"},
+        {"name": "Fado night", "price_usd": "varies"},
+    ],
+    "sim": {"provider": "Airalo", "price_usd": 13.0},
+}
+
+
+def _ledger(selections, search):
+    from app.services import trip_cost
+
+    return trip_cost.compute({"search": search, "selections": selections})
+
+
+def test_the_watch_prices_a_plan_exactly_as_my_plan_does(stubs):
+    """The same plan through the watch and through the money ledger: one
+    total. Worked by hand for 3 travellers (2 adults and an infant), 4
+    nights, 2 rooms (one per two travellers): flight 450 × 3 = 1,350; hotel
+    110 × 4 × 2 = 880; activities 30 × 3 + 19.99 × 3 = 149.97; SIM 13;
+    "Fado night" has no price and is not counted."""
+    stubs.fares = [None]
+    stubs.hotel_offers = []
+    stubs.listings = {}
+    user = _user()
+    result = _create(user, _plan(user, FAMILY_PLAN, FAMILY)["id"])
+    assert isinstance(result, NoLivePrice)
+    ledger = _ledger(FAMILY_PLAN, FAMILY)
+    assert result.estimate["price"] == ledger["total"]["lo"] == 2392.97
+    assert ledger["party"] == {"travellers": 3, "nights": 4, "rooms": 2}
+
+
+def test_every_estimate_component_is_its_ledger_line(stubs):
+    """With the flight live, each estimate left in the watch is the ledger's
+    line for that item, and the hotel look asks for the ledger's rooms."""
+    stubs.hotel_offers = []
+    stubs.listings = {}
+    user = _user()
+    created = _create(user, _plan(user, FAMILY_PLAN, FAMILY)["id"])
+    comps = _by_id(created.subject["components"])
+    lines = {ln["label"]: ln for ln in _ledger(FAMILY_PLAN, FAMILY)["lines"]}
+    assert comps["flight"]["live"] is True
+    assert comps["hotel"]["price"] == lines["Lumen Hotel"]["lo"] == 880.0
+    assert comps["hotel"]["detail"] == (
+        "4 nights · 2 rooms · $110 per room per night (estimate)"
+    )
+    assert comps["activity-0"]["price"] == lines["Jeronimos Monastery"]["lo"] == 90.0
+    assert comps["activity-1"]["price"] == lines["Tram 28 ride"]["lo"] == 59.97
+    assert comps["sim"]["price"] == lines["SIM"]["lo"] == 13.0
+    find = next(c for c in stubs.calls if c[0] == "hotel_find")
+    assert (find[5], find[6]) == (3, 2)  # the whole party, the ledger's rooms
+    # the total is the live fare plus exactly those lines
+    assert created.baseline.price == pytest.approx(612 + 880 + 90 + 59.97 + 13)
+
+
+def test_a_live_fare_from_the_search_is_already_for_everyone(stubs):
+    user = _user()
+    search = {**FAMILY, "origin": "Qqqzzx Nowhere"}  # so the flight stays an estimate
+    sel = {**FAMILY_PLAN, "flight": {"price_usd": 1640.0, "live_fare": True}}
+    created = _create(user, _plan(user, sel, search)["id"])
+    f = _by_id(created.subject["components"])["flight"]
+    assert (f["live"], f["price"]) == (False, 1640.0)  # not × 3
+    assert f["detail"] == "The fare you picked, for all 3 travellers (estimate)"
+    assert f["price"] == _ledger(sel, search)["lines"][0]["lo"]
+
+
+def test_a_part_without_a_price_is_named_never_counted_as_zero(stubs):
+    stubs.listings = {}
+    user = _user()
+    created = _create(user, _plan(user, FAMILY_PLAN, FAMILY)["id"])
+    s = created.subject
+    assert "activity-2" not in _by_id(s["components"])
+    assert s["unpriced"] == [
+        {
+            "id": "activity-2",
+            "type": "activity",
+            "group": "activities",
+            "label": "Fado night",
+            "reason": "no_price",
+        }
+    ]
+    assert s["ledger"] == 1
+    assert _ledger(FAMILY_PLAN, FAMILY)["unknown"] == [
+        {"kind": "activity", "label": "Fado night", "reason": "no_price"}
+    ]
+
+
+def test_a_part_priced_live_is_not_listed_as_unpriced(stubs):
+    """No AI price, but a live listing: the part is counted, so not listed."""
+    user = _user()
+    sel = {**SELECTIONS, "activities": [{"name": "Jeronimos Monastery"}]}
+    created = _create(user, _plan(user, sel)["id"])
+    assert _by_id(created.subject["components"])["activity-0"]["live"] is True
+    assert created.subject["unpriced"] == []
+
+
+def test_an_unpriced_flight_and_a_hotel_without_dates_are_named(stubs):
+    user = _user()
+    search = {k: v for k, v in SEARCH.items() if k != "return_date"}
+    search["origin"] = "Qqqzzx Nowhere"
+    sel = {
+        "flight": {"airline": "TAP"},
+        "hotel": {"name": "Lumen Hotel", "price_per_night_usd": 110.0},
+        "activities": _acts("Jeronimos Monastery"),
+    }
+    created = _create(user, _plan(user, sel, search)["id"])
+    assert [
+        (u["id"], u["label"], u["reason"]) for u in created.subject["unpriced"]
+    ] == [
+        ("flight", "Flight", "no_price"),
+        ("hotel", "Lumen Hotel", "no_dates"),  # a nightly rate, but no nights
+    ]
+    assert [c["id"] for c in created.subject["components"]] == ["activity-0"]
+
+
+def test_a_watch_made_before_the_ledger_keeps_its_estimates(piped):
+    """A stored watch whose estimates were counted the older way (an AI fare
+    once, a hotel for one room) is never recomputed: its estimates stay as
+    stored, so the new arithmetic cannot show a price drop that did not
+    happen."""
+    user = _user()
+    search = {**SEARCH, "num_travelers": 4, "origin": "Qqqzzx Nowhere"}
+    plan = _plan(user, search=search)
+    created = _create(user, plan["id"])
+    old = copy.deepcopy(created)
+    comps = _by_id(old.subject["components"])
+    assert comps["flight"]["price"] == 2560.0  # today: 640 × 4
+    comps["flight"]["price"] = 640.0  # as stored before: the fare counted once
+    del old.subject["ledger"], old.subject["unpriced"]
+    rows = _by_id(old.baseline.breakdown)
+    rows["flight"]["price"] = rows["flight"]["previous_price"] = 640.0
+    old.baseline.price = round(created.baseline.price - 1920.0, 2)
+    w = _stored(user, old)
+    _queue(piped, created, 0.0, hotel=398.0)
+    out = _check(w["id"], NOW + timedelta(hours=12))
+    assert out.notification is None
+    assert out.watch["last_price"] == pytest.approx(old.baseline.price)
+    flight = _by_id(out.watch["last_observation"]["breakdown"])["flight"]
+    assert (flight["price"], flight["status"], flight["delta"]) == (
+        640.0,
+        "estimate",
+        0.0,
+    )
 
 
 def test_another_users_plan_and_a_missing_plan_look_the_same(stubs):

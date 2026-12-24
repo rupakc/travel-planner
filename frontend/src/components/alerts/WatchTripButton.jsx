@@ -4,10 +4,9 @@ import { BellPlus, BellRing } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useOptionalAuth } from '../../context/AuthContext'
 import { useAlerts, usePriceWatchFor } from '../../context/AlertsContext'
-import { computePlanCost } from '../../utils/planHelpers'
 import { formatDateRange as rangeLabel } from '../../utils/fareWatch'
 import { priceWatchLink } from '../../utils/priceWatch'
-import { isWatchablePlan, tripPreviewParts, tripWatchingLabel as watchingLabel } from '../../utils/tripWatch'
+import { isWatchablePlan, tripPreview, tripWatchingLabel as watchingLabel } from '../../utils/tripWatch'
 import { useAirportCities } from '../../hooks/useAirportCities'
 import PriceWatchDialog from './PriceWatchDialog'
 
@@ -58,16 +57,20 @@ function ActiveTripButton({ plan, variant, source = 'saved_plan', label: labelPr
   const [watch, setWatch] = usePriceWatchFor('trip', spec)
   const style = STYLES[variant] || STYLES.inline
   const watching = watch && watch.status !== 'expired'
-  const sd = plan.search_data || {}
+  const sd = useMemo(() => plan.search_data || {}, [plan.search_data])
   const name = useAirportCities([sd.destination])
   const city = String(sd.destination || '').split(',')[0]
 
+  const cost = useMemo(() => tripPreview(plan.selections, sd), [plan.selections, sd])
   const preview = {
     title: plan.name,
     subtitle: [name ? name(city) : city, sd.departure_date && rangeLabel(sd.departure_date, sd.return_date)]
       .filter(Boolean).join(' · '),
-    parts: tripPreviewParts(plan.selections, sd),
-    planTotal: computePlanCost(plan.selections, sd) || null,
+    // My Plan's own cost (the money ledger): the server prices the watch's
+    // estimates with the same arithmetic, so the two agree
+    cost,
+    parts: cost.parts,
+    planTotal: cost.total || null,
   }
   // No target is suggested: the parts above are estimates until the first
   // live look, and an estimate never seeds the target

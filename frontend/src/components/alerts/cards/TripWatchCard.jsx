@@ -6,8 +6,9 @@ import { useSearchData } from '../../../context/SearchDataContext'
 import { replanSearchData } from '../../../utils/fareWatch'
 import { track } from '../../../utils/analytics'
 import {
-  groupTotals, percent, rowPrice, tripReplanFare, tripRows, whatChanged,
+  groupTotals, percent, rowPrice, tripReplanFare, tripRows, tripUnpriced, whatChanged,
 } from '../../../utils/tripWatch'
+import { unknownNames } from '../../../utils/planHelpers'
 import TripBadge from '../TripBadge'
 import PriceWatchCard from './PriceWatchCard'
 
@@ -36,7 +37,9 @@ function BreakdownBar({ rows }) {
 }
 
 function TripDetails({ watch }) {
-  const { t } = useTranslation('alerts')
+  const { t } = useTranslation(['alerts', 'plan'])
+  const tp = (key, opts) => t(`plan:${key}`, opts)
+  const unpriced = tripUnpriced(watch)
   const navigate = useNavigate()
   const { preferences } = useAuth()
   const { setPendingSearchData } = useSearchData()
@@ -73,6 +76,11 @@ function TripDetails({ watch }) {
       )}
       {rows.some(r => !r.live) && (
         <p className="mt-1.5 text-[11px] text-slate-500">{t('trip.estimatesNote')}</p>
+      )}
+      {unpriced.length > 0 && (
+        <p data-testid="trip-unpriced" className="mt-1.5 text-[11px] text-slate-700">
+          {tp('cost.unknown', { count: unpriced.length, names: unknownNames(unpriced, tp).join(', ') })}
+        </p>
       )}
       {changed && <p className="mt-2 text-xs text-slate-600">{changed}</p>}
       {!past && fare && (

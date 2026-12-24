@@ -3,26 +3,39 @@ activities and the other priced parts — as one total.
 
 The spec is just ``{plan_id}``: the server loads the traveller's own saved
 plan (anyone else's, or a missing one, is the same 404 "Plan not found")
-and turns its selections into **components**, mirroring the plan drawer's
-cost breakdown (``frontend/src/utils/planHelpers.js``):
+and turns its selections into **components**. Every estimate is the money
+ledger's (``services/trip_cost.plan_parts``, the arithmetic of My Plan), so
+the same plan reads the same in the watch and in the plan drawer: one party
+(every traveller, infants too), one room rule (one room per two
+travellers), one meaning per price:
 
 - the selected flight → **live** via the fare-watch path. This is Google
   Flights' *cheapest fare* for the plan's route, dates and travellers (as a
   fare watch tracks it), not the specific flight picked, and is labelled so;
-  multi-city legs, or a route we can't price → estimate;
+  multi-city legs, or a route we can't price → estimate: a fare the search
+  read live is already the party's total, an AI-written fare is per person
+  × travellers;
 - the selected hotel → **live** via ``hotel_prices`` (Google Hotels, matched
   by name, rooms by the shared ``hotel_prices.rooms_for`` rule — one room
   per two travellers, rounded up — as a hotel watch). The baseline
   is the property look by ``property_token``, the same look every check
   makes, never the search list's price (they often differ, which would show
   a hotel drop that didn't happen); stored with the hotel watch's subject
-  fields → else estimate;
+  fields → else estimate: the nightly rate × nights × rooms;
 - selected activities → **live** via ``activity_prices`` (the GetYourGuide /
   Viator "from" price in Google results, **per person × travellers**;
   stored with the activity watch's subject fields) for the first
   ``MAX_LIVE_ACTIVITIES``; category pages, non-USD listings and the rest →
   estimates (the AI price, also per person × travellers);
 - the SIM / eSIM plan → estimate ("other").
+
+A part with neither a live price nor an estimate is **not counted as 0**: it
+is left out of the components and named in ``subject.unpriced`` (``{id,
+type, group, label, reason}``; reasons are the ledger's: ``no_price``,
+``no_dates``, ``multi_city``), so the apps can say which parts the total
+does not cover. ``subject.ledger`` (1) marks a watch whose estimates were
+priced this way; older watches keep the estimates they were created with
+(a check never recomputes an estimate, so they cannot move or alert).
 
 Every component carries a ``detail`` line saying what its price is ("Google
 Flights · Berlin ⇄ Lisbon · 10–14 Dec · 2 travellers", "from $22.87 per
@@ -60,7 +73,14 @@ from ...core.cache import get_cache
 from ...db import plans_db
 from ...db.database import airport_city
 from ...schemas.request import TravelSearchRequest
-from .. import activity_prices, fare_watch, hotel_prices, price_rules, serp_flights
+from .. import (
+    activity_prices,
+    fare_watch,
+    hotel_prices,
+    price_rules,
+    serp_flights,
+    trip_cost,
+)
 from ..activity_prices import ActivityListing
 from ..alert_text import CAP, DR, J, S, note_text
 from ..fare_watch import date_range
@@ -79,6 +99,7 @@ CHECK_CALL_CAP = 8  # … and one check
 MAX_LIVE_ACTIVITIES = 5  # activities looked up live per create / check
 NO_LIVE_MESSAGE = "We can't find a live price for any part of this trip yet"
 ESTIMATE = "ai_estimate"
+LEDGER_RULES = 1  # subject.ledger: estimates priced by services/trip_cost.py
 DEFAULT_NIGHTS = 7  # as the plan drawer, when the plan has no return date
 LIVE_FLIGHT_LABEL = "Flights — cheapest fare on your dates"
 MAX_NAMED_ESTIMATES = 2  # in alert bodies: "SIM / eSIM, Fado night +3 more"
@@ -92,7 +113,7 @@ MOVE_LABELS = {
     "other": "other",
 }
 _ANCHORS = ("flight", "hotel")
-_PRIVATE = ("_try",)  # draft-only keys, never stored
+_PRIVATE = ("_try", "_unknown")  # draft-only keys, never stored
 
 
 class PlanNotFound(InvalidSpec):
@@ -105,15 +126,6 @@ class PlanNotFound(InvalidSpec):
 
 
 # ── Small helpers ─────────────────────────────────────────────────────────────
-
-
-def _amount(value) -> float:
-    """A positive price, or 0 (AI prices may be strings or "varies")."""
-    try:
-        n = float(value)
-    except (TypeError, ValueError):
-        return 0.0
-    return n if 0 < n < float("inf") else 0.0
 
 
 def _plan_id(spec: dict) -> int:
@@ -134,6 +146,10 @@ def _city(destination) -> str:
 
 
 def _travellers(sd: dict) -> int:
+    """The party the watch prices, 1–20: ``num_travelers``, which is every
+    traveller (infants too), as the money ledger counts the party, so the
+    rooms are the ledger's as well. Only a plan saved without it falls back
+    to the age groups."""
     n = sd.get("num_travelers")
     if not n:
         n = sum(int(sd.get(k) or 0) for k in ("adults", "children", "seniors"))
@@ -338,25 +354,90 @@ def _fare_subject(ctx: dict) -> dict | None:
     }
 
 
+def _ledger_parts(sel: dict, ctx: dict) -> dict[str, list[dict]]:
+    """Each selected item as the money ledger prices it (``trip_cost``, the
+    arithmetic of My Plan), by kind, for the party the watch prices."""
+    search = {**ctx["sd"], "num_travelers": ctx["n"]}
+    ledger = trip_cost.plan_parts({"search": search, "selections": sel})
+    by_kind: dict[str, list[dict]] = {}
+    for part in ledger["parts"]:
+        by_kind.setdefault(part["kind"], []).append(part)
+    return by_kind
+
+
+def _unknown(parts: list[dict]) -> list[dict]:
+    """The items the ledger could not price: said so, never counted as 0."""
+    return [
+        {"label": p["unknown"]["label"], "reason": p["unknown"]["reason"]}
+        for p in parts
+        if p["line"] is None
+    ]
+
+
+def _lines_total(parts: list[dict]) -> float:
+    return round(sum(p["line"]["lo"] for p in parts if p["line"]), 2)
+
+
+def _fare_detail(parts: list[dict], n: int, legs: int) -> str:
+    """How the flight estimate is counted: a live fare read by the search is
+    already for everyone, an AI-written fare is per person."""
+    if legs:
+        return f"{_plural(legs, 'flight leg')} you picked (estimate)"
+    params = parts[0]["line"]["params"] if parts and parts[0]["line"] else {}
+    if "per_person" in params:
+        return _per_person_detail(params["per_person"], n, live=False)
+    if "party_total" in params:
+        return (
+            f"The fare you picked, for all {_plural(n, 'traveller')} (estimate)"
+            if n > 1
+            else "The fare you picked (estimate)"
+        )
+    return "The flight you picked (estimate)"
+
+
+def _stay_detail(line: dict | None, nights: int) -> str:
+    """How the hotel estimate is counted: the rate per room, × nights × rooms."""
+    params = line["params"] if line else {}
+    if "nightly" in params:
+        return (
+            f"{_plural(params['nights'], 'night')} · {_plural(params['rooms'], 'room')}"
+            f" · {_money(params['nightly'])} per room per night (estimate)"
+        )
+    if "stay" in params:
+        return (
+            f"{_plural(params['rooms'], 'room')} · {_money(params['stay'])}"
+            " per room for the stay (estimate)"
+        )
+    return f"{_plural(nights, 'night')} (estimate)"
+
+
 def _drafts(plan: dict, ctx: dict) -> list[dict]:
     """Every priced part of the plan, as estimates; ``_try`` marks the parts
-    to look up live."""
+    to look up live.
+
+    The estimates are the money ledger's (``trip_cost.plan_parts``), so a
+    part reads the same here as in My Plan: an AI-written fare and an
+    activity price × travellers, a live fare as read, a hotel rate × nights ×
+    rooms (one room per two travellers). An item without a price is listed in
+    ``_unknown`` and adds nothing; it is never counted as 0."""
     sel = plan.get("selections") or {}
+    sel = sel if isinstance(sel, dict) else {}
     n, city, dep, ret = ctx["n"], ctx["city"], ctx["dep"], ctx["ret"]
+    ledger = _ledger_parts(sel, ctx)
     out: list[dict] = []
 
     flight = sel.get("flight") if isinstance(sel.get("flight"), dict) else None
     legs = [f for f in sel.get("flights") or [] if isinstance(f, dict)]
     if flight or legs:
-        price = _amount((flight or {}).get("price_usd")) + sum(
-            _amount(f.get("price_usd")) for f in legs
+        fares = ledger.get("flight", [])
+        d = _draft(
+            "flight",
+            "flight",
+            "Flights",
+            _lines_total(fares),
+            detail=_fare_detail(fares, n, len(legs)),
+            _unknown=_unknown(fares),
         )
-        detail = (
-            f"{_plural(len(legs), 'flight leg')} you picked (estimate)"
-            if legs
-            else "The flight you picked (estimate)"
-        )
-        d = _draft("flight", "flight", "Flights", price, detail=detail)
         fare = _fare_subject(ctx) if flight and not legs else None
         if fare:
             d["_try"] = fare
@@ -364,34 +445,35 @@ def _drafts(plan: dict, ctx: dict) -> list[dict]:
 
     hotel = sel.get("hotel") if isinstance(sel.get("hotel"), dict) else None
     if hotel:
-        nights = _nights(dep, ret)
-        price = _amount(hotel.get("total_price_usd")) or (
-            _amount(hotel.get("price_per_night_usd")) * nights
-        )
+        stays = ledger.get("hotel", [])
         name = str(hotel.get("name") or "").strip()
         d = _draft(
             "hotel",
             "hotel",
             name or "Hotel",
-            price,
-            detail=f"{_plural(nights, 'night')} (estimate)",
+            _lines_total(stays),
+            detail=_stay_detail(stays[0]["line"] if stays else None, _nights(dep, ret)),
+            _unknown=_unknown(stays),
         )
         if name and city and ret and not ctx["multi_city"]:
             d["_try"] = {"name": name, "city": city}
         out.append(d)
 
     tried = 0
+    priced = {id(p["item"]): p for p in ledger.get("activity", [])}
     for i, act in enumerate(sel.get("activities") or []):
         if not isinstance(act, dict):
             continue
         name = str(act.get("name") or "").strip()
-        unit = _amount(act.get("price_usd"))
+        part = priced[id(act)]
+        unit = part["line"]["params"]["each"] if part["line"] else 0.0
         d = _draft(
             f"activity-{i}",
             "activity",
             name or "Activity",
-            unit * n,
+            _lines_total([part]),
             detail=_per_person_detail(unit, n, live=False) if unit else None,
+            _unknown=_unknown([part]),
         )
         # each activity's own leg city; on a multi-city trip one without a
         # city is never guessed
@@ -403,16 +485,36 @@ def _drafts(plan: dict, ctx: dict) -> list[dict]:
 
     sim = sel.get("sim") if isinstance(sel.get("sim"), dict) else None
     if sim:
+        sims = ledger.get("sim", [])
         out.append(
             _draft(
                 "sim",
                 "other",
                 "SIM / eSIM",
-                _amount(sim.get("price_usd")),
+                _lines_total(sims),
                 detail="From your search (estimate)",
+                _unknown=_unknown(sims),
             )
         )
     return out
+
+
+def _unpriced(drafts: list[dict]) -> list[dict]:
+    """The parts of the plan that are in no total, because they have neither
+    a live price nor an estimate: stored with the watch so every client can
+    say so (``subject.unpriced``)."""
+    return [
+        {
+            "id": d["id"],
+            "type": d["type"],
+            "group": d["group"],
+            "label": u["label"] if d["type"] == "flight" else d["label"],
+            "reason": u["reason"],
+        }
+        for d in drafts
+        if not d["live"]
+        for u in d.get("_unknown") or []
+    ]
 
 
 # ── Live lookups at creation: each returns (calls, quota error or None) ───────
@@ -520,6 +622,7 @@ async def _create_activity(d: dict, ctx: dict, api_key: str):
         # without one — show the listing's price, frozen, outside the total.
         if not d["price"]:
             d.update(
+                _unknown=[],  # it shows the listing's price, marked "not in total"
                 price=round(match.price_from * n, 2),
                 currency=match.currency,
                 in_total=False,
@@ -924,6 +1027,12 @@ class TripSource:
                 "return_date": ctx["ret"],
                 "travellers": n,
                 "components": comps,
+                # parts with neither a live price nor an estimate: in no
+                # total, and named so the apps can say so
+                "unpriced": _unpriced(drafts),
+                # the estimates are the money ledger's (as My Plan); watches
+                # made before carry none and keep their older estimates
+                "ledger": LEDGER_RULES,
             },
             baseline=PriceObservation(
                 price=total,

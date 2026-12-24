@@ -5,6 +5,7 @@
 //   status, unit_price?, unit?, previous_price?, delta?, link? }.
 // Status: ok | unavailable | stale | error (live parts), estimate.
 import i18n from '../i18n'
+import { planCostDetail } from './planHelpers'
 import { formatPrice } from './priceWatch'
 
 const tt = (key, opts) => i18n.t(`alerts:${key}`, opts)
@@ -113,53 +114,80 @@ export function tripReplanFare(watch) {
 
 // ── Before watching / vs My Plan ─────────────────────────────────────────────
 
-const positive = (v) => {
-  const n = Number(v)
-  return Number.isFinite(n) && n > 0 ? n : 0
+/**
+ * The plan as a trip watch will count it before any live look. It is My
+ * Plan's own cost (planCostDetail, the money ledger), because the server
+ * prices a watch's estimates with the same ledger: one party, one room rule,
+ * an AI-written fare and an activity price × travellers, a live fare as
+ * read, a hotel rate × nights × rooms. So the preview, the watch's
+ * estimates and the plan drawer show the same figures.
+ *
+ * Returns { parts, total, perPerson, unknown, party, assumptions,
+ * byEstimates, allEstimates }: `parts` are the priced categories in the watch's order
+ * ({ key, label, amount, tracked, cost }); `tracked` is true for the one
+ * part we say up front is followed as something else (the cheapest fare on
+ * the dates); `cost` is the planCostDetail part, for the "how it is counted"
+ * phrase. `unknown` are the items with no price: named, never counted as 0.
+ */
+export function tripPreview(selections, searchData) {
+  const sel = selections || {}
+  const detail = planCostDetail(sel, searchData)
+  const byKey = new Map(detail.parts.map(p => [p.key, p]))
+  const legs = Array.isArray(sel.flights) ? sel.flights.length : 0
+  const labels = {
+    flights: tt('trip.group.flights'),
+    hotel: tt('trip.partName.hotel'),
+    activities: tt('trip.group.activities'),
+    sim: tt('trip.partName.sim'),
+  }
+  const parts = ['flights', 'hotel', 'activities', 'sim']
+    .filter(key => byKey.has(key))
+    .map(key => ({
+      key,
+      label: labels[key],
+      amount: byKey.get(key).amount,
+      tracked: key === 'flights' && !!sel.flight && !legs,
+      cost: byKey.get(key),
+    }))
+  return {
+    parts,
+    total: detail.total,
+    perPerson: detail.perPerson,
+    unknown: detail.unknown,
+    party: detail.party,
+    assumptions: detail.assumptions,
+    byEstimates: detail.byEstimates,
+    allEstimates: detail.allEstimates,
+  }
 }
 
-function travellers(sd) {
-  const n = Number(sd?.num_travelers) || ['adults', 'children', 'seniors'].reduce((t, k) => t + (Number(sd?.[k]) || 0), 0)
-  return Math.max(1, Math.min(n || 1, 20))
-}
+/** The preview's priced parts ({ key, label, amount, tracked, cost }). */
+export const tripPreviewParts = (selections, searchData) => tripPreview(selections, searchData).parts
 
 /**
- * The plan's parts as a trip watch counts them (the server's estimates):
- * like My Plan's cost breakdown, except activities are per person ×
- * travellers, and the flight is tracked as the cheapest fare on the dates.
- * Live prices replace these once watching starts.
+ * The parts of a watched trip that are in no total because they have
+ * neither a live price nor an estimate (`subject.unpriced`, written by the
+ * server), shaped like the ledger's `unknown` so planHelpers.unknownNames
+ * can name them. Empty for a watch made before the server listed them.
  */
-export function tripPreviewParts(selections, searchData) {
-  const sel = selections || {}
-  const n = travellers(searchData)
-  const dep = searchData?.departure_date
-  const ret = searchData?.return_date
-  const nights = dep && ret ? Math.max(1, Math.round((new Date(ret) - new Date(dep)) / 86400000)) : 7
-  const legs = sel.flights || []
-  const parts = [
-    {
-      key: 'flights', label: tt('trip.group.flights'),
-      amount: positive(sel.flight?.price_usd) + legs.reduce((t, f) => t + positive(f.price_usd), 0),
-      note: sel.flight && !legs.length ? tt('trip.note.cheapest') : null,
-    },
-    {
-      key: 'hotel', label: tt('trip.partName.hotel'),
-      amount: sel.hotel ? (positive(sel.hotel.total_price_usd) || positive(sel.hotel.price_per_night_usd) * nights) : 0,
-      note: null,
-    },
-    {
-      key: 'activities', label: tt('trip.group.activities'),
-      amount: (sel.activities || []).reduce((t, a) => t + positive(a.price_usd) * n, 0),
-      note: tt('trip.note.perPerson', { n }),
-    },
-    { key: 'sim', label: tt('trip.partName.sim'), amount: positive(sel.sim?.price_usd), note: null },
-  ]
-  return parts.filter(p => p.amount > 0)
+export function tripUnpriced(watch) {
+  const rows = watch?.subject?.unpriced
+  if (!Array.isArray(rows)) return []
+  const kind = { flight: 'flight', hotel: 'hotel', activity: 'activity', other: 'sim' }
+  return rows
+    .filter(r => r && typeof r === 'object')
+    .map(r => ({ kind: kind[r.type] || 'activity', label: typeof r.label === 'string' ? r.label : '', reason: r.reason }))
 }
+
+/** True when the watch's estimates were priced by the money ledger, as My Plan. */
+export const usesLedger = (watch) => Number(watch?.subject?.ledger) >= 1
 
 /**
  * Why the watched total isn't the My Plan total (`planTotal`), or null when
- * they agree (within $1) or there's nothing to compare.
+ * they agree (within $1) or there's nothing to compare. Estimates are
+ * counted exactly as My Plan counts them, so only a live price can differ,
+ * except in a watch started before that was so (no `subject.ledger`),
+ * whose fare and hotel estimates were not yet for the whole party.
  */
 export function totalDifference(watch, planTotal) {
   const watched = watch?.baseline_price
@@ -171,7 +199,9 @@ export function totalDifference(watch, planTotal) {
   const reasons = []
   if (rows.some(r => r.type === 'flight' && r.live)) reasons.push(tt('trip.reason.flight'))
   if (rows.some(r => r.type === 'hotel' && r.live)) reasons.push(tt('trip.reason.hotel'))
-  if (n > 1 && rows.some(r => r.type === 'activity')) reasons.push(tt('trip.reason.activityPer', { n }))
-  else if (rows.some(r => r.type === 'activity' && r.live)) reasons.push(tt('trip.reason.activityLive'))
+  if (rows.some(r => r.type === 'activity' && r.live)) reasons.push(tt('trip.reason.activityLive'))
+  if (!usesLedger(watch) && n > 1 && rows.some(r => !r.live && (r.type === 'flight' || r.type === 'hotel'))) {
+    reasons.push(tt('trip.reason.older'))
+  }
   return { watched, plan: planTotal, delta, reasons }
 }

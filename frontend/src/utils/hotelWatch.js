@@ -6,7 +6,7 @@ import i18n from '../i18n'
 import { intlLocale } from '../i18n/format'
 import { isEnglish } from './fareCalendar'
 import { formatPrice } from './priceWatch'
-import { defaultRooms } from './tripCost'
+import { defaultRooms, stayForParty } from './tripCost'
 
 const tt = (key, opts) => i18n.t(`alerts:${key}`, opts)
 
@@ -19,14 +19,21 @@ const addDays = (iso, n) => isoDay(new Date(Date.parse(`${iso}T00:00:00Z`) + n *
 const nightsBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / DAY_MS)
 
 /**
- * The party as Google Hotels guests. Google Hotels (and our adapter) price
- * adults only, so every traveller — children and seniors too — is a guest;
- * one room per two guests, rounded up (the one room rule of the app,
- * utils/tripCost.js defaultRooms).
+ * The party as Google Hotels guests: every traveller, exactly as the money
+ * ledger counts the party (utils/tripCost.js partySize: `num_travelers`,
+ * which includes children, seniors and infants), so the watch asks for the
+ * rooms My Plan prices: one room per two travellers, rounded up
+ * (defaultRooms, the one room rule of the app). Google Hotels (and our
+ * adapter) price adults only, so each traveller is a guest; a whole-trip
+ * watch and the server's own suggestions send the same party. Only a search
+ * saved without `num_travelers` falls back to adults + seniors + children.
  */
 export function hotelGuests(sd) {
-  const counted = (Number(sd?.adults) || 0) + (Number(sd?.seniors) || 0) + (Number(sd?.children) || 0)
-  const guests = Math.min(MAX_ADULTS, Math.max(1, counted || Number(sd?.num_travelers) || 1))
+  const n = Number(sd?.num_travelers)
+  const party = Number.isInteger(n) && n >= 1
+    ? n
+    : (Number(sd?.adults) || 0) + (Number(sd?.seniors) || 0) + (Number(sd?.children) || 0)
+  const guests = Math.min(MAX_ADULTS, Math.max(1, party || 1))
   return { adults: guests, rooms: defaultRooms(guests) }
 }
 
@@ -59,24 +66,24 @@ export function hotelStay(hotel, sd, now = new Date()) {
   return stay.check_in > isoDay(now) ? stay : null
 }
 
-/** The hotel's AI price for one room and the whole stay (the hotel agent
- * prices one room), or null. */
-function perRoomEstimate(hotel, nights) {
-  const total = Number(hotel?.total_price_usd)
-  if (total > 0) return total
-  const nightly = Number(hotel?.price_per_night_usd)
-  return nightly > 0 ? Math.round(nightly * nights) : null
-}
+/**
+ * The hotel's AI price for one room and the whole stay, or null: the money
+ * ledger's own reading (utils/tripCost.js stayForParty: the nightly rate ×
+ * nights, else the stated total), so a watch's estimate is My Plan's hotel
+ * line for the same stay.
+ */
+const perRoomEstimate = (hotel, nights) => stayForParty(hotel, nights, 1)
 
 /** POST /price-watches `hotel` spec for a hotel card, or null if it can't be
- * watched. `estimate_total` is the AI estimate scaled to the rooms watched. */
+ * watched. `estimate_total` is the AI estimate for the rooms watched: the
+ * rate × nights × rooms, as My Plan counts the stay. */
 export function hotelWatchSpec(hotel, sd, now = new Date()) {
   const name = String(hotel?.name || '').trim()
   const stay = name && hotelStay(hotel, sd, now)
   if (!stay) return null
   const spec = { name, city: stay.city, check_in: stay.check_in, check_out: stay.check_out, ...hotelGuests(sd) }
   const perRoom = perRoomEstimate(hotel, nightsBetween(stay.check_in, stay.check_out))
-  if (perRoom) spec.estimate_total = perRoom * spec.rooms
+  if (perRoom) spec.estimate_total = stayForParty(hotel, nightsBetween(stay.check_in, stay.check_out), spec.rooms)
   return spec
 }
 

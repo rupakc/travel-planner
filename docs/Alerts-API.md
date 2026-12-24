@@ -110,6 +110,8 @@ Golden cases: `savings_cases.json`.
 
 **Watch objects (additive).** Every watch from `/fare-watches*` and `/price-watches*` gains `pending_first_check: bool`. A pending watch has `last_price: null`.
 
+**Trip watch subject (additive).** A `trip` watch's `subject` may carry `ledger: 1` and `unpriced: [{"id", "type", "group", "label", "reason"}]`. `ledger` says the watch's estimates were priced by the money ledger, exactly as My Plan prices the same items (whole party, one room per two travellers). `unpriced` names the parts of the plan that have neither a live price nor an estimate (`reason`: `no_price`, `no_dates` or `multi_city`); they are in no total and are never counted as 0. A watch created before these fields existed has neither, and its stored estimates are unchanged. Clients treat a missing `unpriced` as an empty list. See [API Reference](API-Reference.md#trip-watches).
+
 **Notifications (additive).**
 
 - A drop notification's `data` gains `drop: {"from", "to", "amount", "pct", "currency", "target_hit": bool, "observed": true}` and `game: GameDelta | null`.

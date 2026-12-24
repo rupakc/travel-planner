@@ -1,7 +1,8 @@
 import { Info } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { formatPrice } from '../../../utils/priceWatch'
-import { estimateCount, liveCount, rowPrice, totalDifference, tripRows } from '../../../utils/tripWatch'
+import { costHow, unknownNames } from '../../../utils/planHelpers'
+import { estimateCount, liveCount, rowPrice, totalDifference, tripRows, tripUnpriced } from '../../../utils/tripWatch'
 import TripBadge from '../TripBadge'
 
 function Note({ children }) {
@@ -14,14 +15,21 @@ function Note({ children }) {
 
 /**
  * Trip body of the price-watch dialog. Before watching: what the plan costs
- * now, by category (`preview.parts`), and how live prices are found. Once
- * watched: each part with its price and a Live / Estimate badge, and the
- * total being watched.
+ * now, by category and in total, exactly as My Plan counts it
+ * (`preview.cost`, the money ledger), with the items that have no price
+ * named (never shown as $0), and how live prices are found. Once watched:
+ * each part with its price and a Live / Estimate badge, the total being
+ * watched, and the parts that total does not cover.
  */
 export default function TripDialogBody({ preview = {}, watch = null }) {
-  const { t } = useTranslation('alerts')
+  const { t } = useTranslation(['alerts', 'plan'])
+  const tp = (key, opts) => t(`plan:${key}`, opts)
   if (!watch) {
     const parts = preview.parts || []
+    const cost = preview.cost || null
+    const unknown = cost?.unknown || []
+    const assumed = cost?.assumptions || []
+    const how = (p) => (cost && p.cost ? costHow(p.cost, cost.party, tp) : null)
     return (
       <div className="mt-3 rounded-xl bg-slate-50 px-4 py-3">
         <p className="text-sm font-medium text-slate-700">{t('trip.yourPlan')}</p>
@@ -29,14 +37,42 @@ export default function TripDialogBody({ preview = {}, watch = null }) {
           <ul className="mt-1.5 space-y-1 text-xs text-slate-600">
             {parts.map(p => (
               <li key={p.key} className="flex justify-between gap-3">
-                <span>
+                <span className="min-w-0">
                   {p.label}
-                  {p.note && <span className="block text-[11px] text-slate-500">{p.note}</span>}
+                  {how(p) && <span className="block text-[11px] text-slate-500">{how(p)}</span>}
+                  {p.tracked && <span className="block text-[11px] text-slate-500">{t('trip.note.cheapest')}</span>}
                 </span>
-                <span className="tabular-nums">{formatPrice(p.amount)}</span>
+                <span className="shrink-0 tabular-nums">{formatPrice(p.amount)}</span>
               </li>
             ))}
+            {cost && cost.total > 0 && (
+              <li className="flex justify-between gap-3 border-t border-slate-200 pt-1 font-semibold text-slate-700" data-testid="trip-preview-total">
+                <span>{t('trip.total')}</span>
+                <span className="shrink-0 tabular-nums">{formatPrice(cost.total)}</span>
+              </li>
+            )}
           </ul>
+        )}
+        {cost && (
+          <div className="mt-2 space-y-1 text-[11px] text-slate-600" data-testid="trip-preview-notes">
+            {parts.length > 0 && (
+              <p>
+                {tp('cost.party', { count: cost.party.travellers })}
+                {cost.perPerson !== null && <> · {tp('cost.perPerson', { amount: formatPrice(cost.perPerson) })}</>}
+              </p>
+            )}
+            {cost.byEstimates && <p>{tp(cost.allEstimates ? 'cost.byEstimates' : 'cost.someEstimates')}</p>}
+            {unknown.length > 0 && (
+              <p className="text-slate-800" data-testid="trip-preview-unknown">
+                {tp('cost.unknown', { count: unknown.length, names: unknownNames(unknown, tp).join(', ') })}
+              </p>
+            )}
+            {assumed.includes('rooms_default') && <p>{tp('cost.assume.rooms', { count: cost.party.rooms })}</p>}
+            {assumed.includes('children_full_price') && <p>{tp('cost.assume.children')}</p>}
+            {assumed.includes('live_fare_all_adults') && <p>{tp('cost.assume.liveAdults')}</p>}
+            {assumed.includes('travellers_default') && <p>{tp('cost.assume.travellers')}</p>}
+            <p>{tp('cost.notIncluded')}</p>
+          </div>
         )}
         <Note>
           {t('trip.lookup')} {t('trip.estimatesNote')}
@@ -46,6 +82,7 @@ export default function TripDialogBody({ preview = {}, watch = null }) {
   }
 
   const rows = tripRows(watch)
+  const unpriced = tripUnpriced(watch)
   const diff = totalDifference(watch, preview.planTotal)
   const total = watch.last_price ?? watch.baseline_price
   const live = liveCount(rows)
@@ -84,6 +121,11 @@ export default function TripDialogBody({ preview = {}, watch = null }) {
           </tfoot>
         </table>
       </div>
+      {unpriced.length > 0 && (
+        <p data-testid="trip-unpriced" className="mt-2 text-xs text-slate-800">
+          {tp('cost.unknown', { count: unpriced.length, names: unknownNames(unpriced, tp).join(', ') })}
+        </p>
+      )}
       {diff && (
         <p data-testid="trip-total-diff" className="mt-2 text-xs text-slate-600">
           {t(diff.delta < 0 ? 'trip.diffLess' : 'trip.diffMore', {
