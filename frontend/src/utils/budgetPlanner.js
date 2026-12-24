@@ -6,7 +6,7 @@
 // × nights × rooms. Agent prices are LLM output, so any non-finite or
 // non-positive price is "unknown": never fits, never "over".
 
-import { defaultRooms, fareForParty, partySize, stayForParty, tripNights as ledgerNights } from './tripCost'
+import { defaultRooms, fareForParty, isPartyFare, partySize, stayForParty, tripNights as ledgerNights } from './tripCost'
 
 export const PLANNER_KEYS = ['flights', 'stay', 'activities']
 const ACTIVITY_SHARE = 0.15
@@ -131,28 +131,44 @@ function fitFlights(section, share, travellers) {
   const multi = !!section?.legs?.length
   const cheapest = legs.map((leg) => cheapestFare(leg.fares, travellers))
   const cheapestTotal = cheapest.reduce((t, p) => t + (p ?? 0), 0)
+  // unknown: fares with no price, which are not judged at all.
+  // estimated: judged fares whose price was written by AI (not a live fare).
+  let unknown = 0
+  let estimated = 0
   legs.forEach((leg, i) => {
     // A leg with no priced fare is unknown as a whole
-    if (cheapest[i] === null) return
+    if (cheapest[i] === null) {
+      unknown += leg.fares.length
+      return
+    }
     const cap = multi ? (share * cheapest[i]) / cheapestTotal : share
     for (const f of leg.fares) {
       const p = fareForParty(f, travellers)
-      if (p === null) continue
+      if (p === null) {
+        unknown += 1
+        continue
+      }
+      if (!isPartyFare(f)) estimated += 1
       ;(fitsWithin(p, cap) ? fits : over).add(flightKey(f))
     }
   })
-  return { fits, over, count: fits.size, total: fits.size + over.size }
+  return { fits, over, count: fits.size, total: fits.size + over.size, unknown, estimated }
 }
 
 function fitHotels(section, share, party) {
   const fits = new Set()
   const over = new Set()
+  let unknown = 0
   for (const h of listOf(section)) {
     const stay = stayForParty(h, party.nights, party.rooms)
-    if (!h.name || stay === null) continue
+    if (!h.name || stay === null) {
+      unknown += 1
+      continue
+    }
     ;(fitsWithin(stay, share) ? fits : over).add(h.name)
   }
-  return { fits, over, count: fits.size, total: fits.size + over.size }
+  // Every hotel rate is AI-written (the ledger's basis for a stay is "agent")
+  return { fits, over, count: fits.size, total: fits.size + over.size, unknown, estimated: fits.size + over.size }
 }
 
 function pickActivities(section, share, travellers) {
@@ -161,7 +177,8 @@ function pickActivities(section, share, travellers) {
     const p = num(v)
     return p === null ? null : p * travellers
   }
-  const priced = listOf(section)
+  const all = listOf(section)
+  const priced = all
     .map((a, i) => ({ a, i, p: forParty(a.price_usd), s: num(a.similarity_score) }))
     .filter((x) => x.a.name && x.p !== null && x.p >= 0)
   priced.sort((x, y) => {
@@ -187,7 +204,8 @@ function pickActivities(section, share, travellers) {
       over.add(a.name)
     }
   }
-  return { picked, over, spent: Math.round(spent * 100) / 100 }
+  // Every activity price is AI-written and per person
+  return { picked, over, spent: Math.round(spent * 100) / 100, unknown: all.length - priced.length, estimated: priced.length }
 }
 
 export function fitResults(results, allocation, searchData) {
@@ -201,6 +219,18 @@ export function fitResults(results, allocation, searchData) {
     rooms: party.rooms,
     travellers: party.travellers,
   }
+}
+
+/**
+ * What the planner's "fits" rests on, for the sentence under it:
+ * { unknown, estimated, judged } — options with no price (never judged),
+ * judged options whose price was written by AI, and all judged options.
+ */
+export function fitBasis(fit) {
+  const parts = [fit?.flights, fit?.hotels, fit?.activities].filter(Boolean)
+  const sum = (key) => parts.reduce((t, p) => t + (Number.isInteger(p[key]) ? p[key] : 0), 0)
+  const judged = (fit?.flights?.total || 0) + (fit?.hotels?.total || 0) + (fit?.activities?.picked?.size || 0) + (fit?.activities?.over?.size || 0)
+  return { unknown: sum('unknown'), estimated: sum('estimated'), judged }
 }
 
 // Predicates for buildBestValuePackage's { caps } option

@@ -21,6 +21,23 @@ _MAX_TOKENS = 8192
 logger = logging.getLogger(__name__)
 
 
+# What the plan's cost figures cover, as chat-itinerary.md defines them: per
+# person, activities and meals only. Stamped by the server, never the model,
+# so a client labels the total that way only for a plan written under this
+# definition (a plan saved or restored from before it carries no stamp).
+COST_COVERS = "person_activities_meals"
+
+
+def stamp_costs(result):
+    if (
+        isinstance(result, dict)
+        and not result.get("error")
+        and isinstance(result.get("trip_summary"), dict)
+    ):
+        result["trip_summary"]["cost_covers"] = COST_COVERS
+    return result
+
+
 class ChatItineraryAgent(BaseAgent):
     def __init__(self, agents_dir: str):
         super().__init__(load_agent_definition(agents_dir, "chat-itinerary"))
@@ -177,4 +194,5 @@ class ChatItineraryAgent(BaseAgent):
                 "6. Keep activity descriptions under 20 words.\n"
             )
 
-        return await self.execute(prompt, **locale_kw(request))
+        result = await self.execute(prompt, **locale_kw(request))
+        return stamp_costs(result)

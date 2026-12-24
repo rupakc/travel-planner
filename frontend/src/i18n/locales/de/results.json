@@ -230,7 +230,10 @@
     "overFlight": "Über deinem Flugbudget",
     "overStay": "Über deinem Unterkunftsbudget",
     "hiddenShowAll": "{{count}} ausgeblendet – alle zeigen",
-    "overActivity": "Über deinem Aktivitätenbudget"
+    "overActivity": "Über deinem Aktivitätenbudget",
+    "noteEst": "Laut Schätzungen: Diesen Preis hat die KI geschrieben, er ist kein Live-Preis.",
+    "noteActivityOver": "Laut Schätzungen: nicht unter den ausgewählten Aktivitäten, die in den Aktivitätenanteil deines Budgets passen. Die Preise hat die KI geschrieben.",
+    "noteActivityFits": "Laut Schätzungen: innerhalb des Aktivitätenanteils deines Budgets. Die Preise hat die KI geschrieben."
   },
   "weather": {
     "estimate": "Schätzung aus historischen Klimadaten – das tatsächliche Wetter kann abweichen",
@@ -433,11 +436,18 @@
   "pricing": {
     "now": "Jetzt",
     "days90": "90 T",
-    "bookNow": "Buchen",
-    "considerWaiting": "Abwarten erwägen",
-    "confidence": "Zuverlässigkeit: {{level}}",
+    "bookNow": "KI-Tipp: jetzt buchen",
+    "considerWaiting": "KI-Tipp: Abwarten erwägen",
+    "confidence": "Eigene Einschätzung der KI: {{level}}",
     "bestWindow": "Bester Zeitraum: {{window}}",
-    "estimate": "Schätzung nach historischem Muster – keine Live-Marktdaten. {{disclaimer}}"
+    "estimate": "Eine KI-Schätzung aus allgemeinem Wissen darüber, wie sich Flugpreise entwickeln. Das ist weder der Preisverlauf dieser Strecke noch ein Live-Preis.",
+    "chartCaption": "KI-Skizze, wie sich Flugpreise vor dem Abflug üblicherweise entwickeln. Nicht der Preisverlauf dieser Strecke.",
+    "chartAria": "KI-Skizze des üblichen Preisniveaus in den Wochen vor dem Abflug, heute ist markiert. Keine gemessenen Preise.",
+    "status": {
+      "above_average": "KI-Schätzung: über dem üblichen Niveau",
+      "below_average": "KI-Schätzung: unter dem üblichen Niveau",
+      "average": "KI-Schätzung: etwa das übliche Niveau"
+    }
   },
   "emergency": {
     "numbers": "Notrufnummern",

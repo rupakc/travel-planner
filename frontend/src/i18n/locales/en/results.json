@@ -230,7 +230,10 @@
     "overFlight": "Over your flight budget",
     "overStay": "Over your stay budget",
     "hiddenShowAll": "{{count}} hidden — show all",
-    "overActivity": "Over your activities budget"
+    "overActivity": "Over your activities budget",
+    "noteEst": "By estimates: this price was written by AI and is not a live price.",
+    "noteActivityOver": "By estimates: not among the picks that fit the activities share of your budget. Prices were written by AI.",
+    "noteActivityFits": "By estimates: within the activities share of your budget. Prices were written by AI."
   },
   "weather": {
     "estimate": "Historical climate estimate — actual conditions may vary",
@@ -433,11 +436,18 @@
   "pricing": {
     "now": "Now",
     "days90": "90d",
-    "bookNow": "Book now",
-    "considerWaiting": "Consider waiting",
-    "confidence": "{{level}} confidence",
+    "bookNow": "AI tip: book now",
+    "considerWaiting": "AI tip: consider waiting",
+    "confidence": "AI's own confidence: {{level}}",
     "bestWindow": "Best window: {{window}}",
-    "estimate": "Historical pattern estimate — not live market data. {{disclaimer}}"
+    "estimate": "An AI estimate from general knowledge of how fares tend to move. It is not this route's price history and not a live price.",
+    "chartCaption": "AI sketch of how fares usually move before departure. Not this route's price history.",
+    "chartAria": "AI sketch of the usual fare level over the weeks before departure, with today marked. Not measured prices.",
+    "status": {
+      "above_average": "AI estimate: above the usual level",
+      "below_average": "AI estimate: below the usual level",
+      "average": "AI estimate: about the usual level"
+    }
   },
   "emergency": {
     "numbers": "Emergency Numbers",

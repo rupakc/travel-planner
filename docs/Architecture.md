@@ -59,7 +59,7 @@ flights, weather, hotels, activities, places_to_see, walking_tours, events, visa
 
 ### Phase 2: itinerary and stress test
 
-The itinerary agent starts as soon as activities and hotels are both in, not after all of Phase 1. After 60 s, or on an empty or malformed result, a template itinerary built from the available activities is used instead. Once the itinerary is final, the stress-test agent audits it (pacing, timings, visa deadlines, weather clashes) with a 90 s timeout.
+The itinerary agent starts as soon as activities and hotels are both in, not after all of Phase 1. After 60 s, or on an empty or malformed result, a template itinerary built from the available activities is used instead. Once the itinerary is final, the stress-test agent audits it (pacing, timings, visa deadlines, weather clashes) and the review loop starts: while the audit has a high finding that the plan can fix, the itinerary agent revises the plan and the auditor checks it again, until none is left (at most `ITINERARY_MAX_REVISIONS` rounds, default 5, within `ITINERARY_REVIEW_BUDGET_S`, default 300 s; a revision is kept only if its audit is no worse; two rounds without progress end the loop). The stream announces each round (`agent_status` for `stress_test` with `phase`, `round`, `max_rounds`, `high`), then sends the revised itinerary and the final `stress_test`. High findings that no change to the plan can fix (a visa deadline) are not sent round the loop; they are reported as advisories. Details: [Agent System](Agent-System.md#the-itinerary-review-loop).
 
 The stream always ends with `{"type": "done"}`. While agents run, the server sends `: keepalive` comments.
 

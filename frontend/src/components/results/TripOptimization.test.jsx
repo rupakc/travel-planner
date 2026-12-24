@@ -2,7 +2,10 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import { StressTestSection, optimizableFindings, optimizationsPatch, MAX_OPTIMIZATIONS } from './TripOptimization'
+import {
+  StressTestSection, ReviewProgress, optimizableFindings, advisoryFindings, optimizationsPatch, mitigatedResolution, reviewProgressText, MAX_OPTIMIZATIONS,
+} from './TripOptimization'
+import i18n from '../../i18n'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
@@ -180,6 +183,113 @@ describe('StressTestSection (Trip Optimization)', () => {
     expect(text()).toContain('High old')
     expect(text()).toContain('Checked against your edited itinerary')
     expect(boxes()).toHaveLength(0)
+  })
+
+  // ── The review loop's three end states ──────────────────────────────────
+  const VISA = { id: 'visa-too-slow', severity: 'high', unresolved: true, advisory: true, actionable_in_itinerary: false, category: 'visa',
+    title: 'The visa takes 30 days and you leave in 10', detail: 'Standard processing is 30 days.', suggestion: 'Apply for the expedited e-visa today.' }
+  const OPEN = { id: 'timing-museum-closed', severity: 'high', unresolved: true, actionable_in_itinerary: true, category: 'timing', day_number: 2,
+    title: 'The museum is closed on Monday', detail: 'Day 2 is a Monday.', suggestion: 'Move the museum to Day 3.' }
+  const MEDIUM = { id: 'm1', severity: 'medium', actionable_in_itinerary: true, category: 'pacing', title: 'Medium one', suggestion: 'Slow down' }
+  const reviewed = (findings, extra = {}) => ({
+    overall: 'amber', score: 80, summary: 'Audit', findings, mitigated: [], iterations: 1, revisions: 0,
+    rounds: 0, max_rounds: 5, resolved: true, stop_reason: 'clean', fallback: false, ...extra,
+  })
+  const pills = () => [...container.querySelectorAll('span.rounded-full')].map((el) => el.textContent.trim())
+
+  it('clean: fixed risks are listed as fixed and no high risk is on screen', () => {
+    render({ data: reviewed([MEDIUM], {
+      score: 92, overall: 'green', rounds: 2, iterations: 3, revisions: 2,
+      mitigated: [{ id: 'x1', title: 'Red-eye then 9am tour', severity: 'high', resolution: 'Moved the tour to day 2' }],
+    }) })
+    expect(text()).toContain('Resolved automatically (1)')
+    expect(text()).not.toContain('Still needs your attention')
+    expect(text()).not.toContain('Only you can act on these')
+    expect(container.querySelector('[data-testid="review-open"]')).toBeNull()
+    expect(pills()).not.toContain('High')
+    expect(boxes()).toHaveLength(1)
+  })
+
+  it('advisory only: a calm sentence with what to do, never a high-risk card, never selectable', () => {
+    render({ data: reviewed([VISA]) })
+    const notes = container.querySelector('[data-tid="optimization.advisories"]')
+    expect(notes.textContent).toContain('Only you can act on these')
+    expect(notes.textContent).toContain('The visa takes 30 days and you leave in 10')
+    expect(notes.textContent).toContain('What to do: Apply for the expedited e-visa today.')
+    // nothing is dropped, and nothing is dressed up as a risk in the plan
+    expect(notes.querySelector('span.rounded-full')).toBeNull()
+    expect(notes.querySelector('input')).toBeNull()
+    expect(pills()).not.toContain('High')
+    expect(text()).not.toContain('Still needs your attention')
+    expect(text()).not.toContain("Couldn't be fixed automatically")
+    expect(boxes()).toHaveLength(0)
+    expect(replanButton()).toBeNull()
+    expect(container.querySelector('[data-testid="review-open"]')).toBeNull()
+    // "every high-risk issue has already been fixed" would not be true here
+    expect(text()).toContain('Nothing left to fix in the plan itself.')
+    expect(text()).not.toContain('every high-risk issue has already been fixed')
+    expect(advisoryFindings(reviewed([VISA, MEDIUM])).map((e) => e.key)).toEqual(['visa-too-slow'])
+    expect(optimizableFindings(reviewed([VISA, MEDIUM])).map((e) => e.key)).toEqual(['m1'])
+  })
+
+  it('open issue: said plainly, listed first, selectable for a re-plan, without a High pill', () => {
+    const onReplan = vi.fn()
+    render({ data: reviewed([MEDIUM, OPEN, VISA], { resolved: false, stop_reason: 'cap', rounds: 5, score: 52, overall: 'red' }), onReplan })
+    expect(container.querySelector('[data-testid="review-open"]').textContent)
+      .toBe('1 issue is still open: our review could not fix it in the plan. It is listed first below.')
+    expect(text()).toContain('Still needs your attention')
+    expect(text()).toContain('Our review could not fix this one. Select it and re-plan, or change this part of the plan yourself and re-check.')
+    expect(text()).not.toContain("Couldn't be fixed automatically")
+    expect(text().indexOf('The museum is closed on Monday')).toBeLessThan(text().indexOf('Medium one'))
+    expect(pills()).not.toContain('High')
+    expect(pills()).toContain('Medium')
+    // the advisory is beside it, not among the selectable findings
+    expect(boxes()).toHaveLength(2)
+    act(() => boxes()[0].click())
+    act(() => replanButton().click())
+    expect(onReplan).toHaveBeenCalledWith({ optimizations: [
+      { id: 'timing-museum-closed', title: 'The museum is closed on Monday', detail: 'Move the museum to Day 3.', category: 'timing' },
+    ] })
+  })
+
+  it('an older backend (no `resolved`) keeps its look for an unresolved high', () => {
+    render({ data: NEW })
+    expect(pills()).toContain('High')
+    expect(container.querySelector('[data-testid="review-open"]')).toBeNull()
+    expect(container.querySelector('[data-tid="optimization.advisories"]')).toBeNull()
+  })
+
+  it('says a rule-based fix in the reader\'s language, and the server\'s sentence otherwise', () => {
+    const t = i18n.getFixedT('en', 'sections')
+    const moved = { resolution: 'SERVER', fix: { code: 'moved', activity: 'Louvre', from_day: 1, to_day: 2 } }
+    expect(mitigatedResolution(moved, t)).toBe('Moved “Louvre” from Day 1 to Day 2.')
+    expect(mitigatedResolution({ resolution: 'SERVER', fix: { code: 'swapped', activity: 'Louvre', with_activity: 'Orsay', from_day: 1, to_day: 2 } }, t))
+      .toBe('Swapped “Louvre” (Day 1) with “Orsay” (Day 2).')
+    expect(mitigatedResolution({ resolution: 'SERVER', fix: { code: 'removed', activity: 'Louvre', from_day: 1 } }, t)).toBe('Removed “Louvre” from Day 1.')
+    expect(mitigatedResolution({ resolution: 'SERVER', fix: { code: 'teleported', activity: 'Louvre' } }, t)).toBe('SERVER')
+    expect(mitigatedResolution({ resolution: 'SERVER', fix: { code: 'moved', activity: 'Louvre', from_day: 1 } }, t)).toBe('SERVER')
+    expect(mitigatedResolution({ resolution: 'SERVER', fix: { code: 'removed', activity: 'Louvre' } }, t)).toBe('SERVER')
+    expect(mitigatedResolution({ resolution: 'SERVER' }, t)).toBe('SERVER')
+    render({ data: reviewed([], { mitigated: [{ id: 'x', title: 'Closed on Monday', severity: 'high', ...moved }], fallback: true }) })
+    expect(text()).toContain('Moved “Louvre” from Day 1 to Day 2.')
+    expect(text()).not.toContain('SERVER')
+  })
+
+  it('tells the traveller what the review is doing, round by round', () => {
+    const t = i18n.getFixedT('en', 'sections')
+    expect(reviewProgressText(null, t)).toBe('Reviewing your itinerary for risks…')
+    expect(reviewProgressText({ phase: 'revising', round: 3, max_rounds: 5, high: 2 }, t)).toBe('Review round 3 of up to 5: fixing 2 high risks')
+    expect(reviewProgressText({ phase: 'revising', round: 1, max_rounds: 5, high: 1 }, t)).toBe('Review round 1 of up to 5: fixing 1 high risk')
+    expect(reviewProgressText({ phase: 'checking', round: 3, max_rounds: 5, high: 2 }, t)).toBe('Review round 3 of up to 5: checking the revised plan')
+    expect(reviewProgressText({ phase: 'fallback', round: 5, max_rounds: 5, high: 1 }, t))
+      .toBe('Last step of the review: making a direct fix and checking the plan once more')
+    // a malformed event never prints "round undefined"
+    expect(reviewProgressText({ phase: 'revising', round: 'x', max_rounds: 5 }, t)).toBe('Reviewing your itinerary for risks…')
+    expect(reviewProgressText({ phase: 'revising', round: 2, max_rounds: 5, high: 0 }, t)).toBe('Reviewing your itinerary for risks…')
+    act(() => root.render(<ReviewProgress progress={{ phase: 'revising', round: 2, max_rounds: 5, high: 3 }} />))
+    const line = container.querySelector('[data-tid="optimization.progress"]')
+    expect(line.getAttribute('role')).toBe('status')
+    expect(line.textContent).toBe('Review round 2 of up to 5: fixing 3 high risks')
   })
 
   it('shows the unavailable message without data', () => {

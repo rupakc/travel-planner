@@ -146,7 +146,9 @@
     "replan": "重新规划行程",
     "replanHint": "使用您调整后的预算重新搜索",
     "forParty_other": "全部 {{count}} 位旅客合计",
-    "eachPerson": "每人 {{amount}}"
+    "eachPerson": "每人 {{amount}}",
+    "basis_other": "是否在预算内，是按全部 {{count}} 位旅客合计、根据结果中的价格算出的。酒店和活动的价格由 AI 撰写，未标注为实时的票价也是如此，因此这是按估算得出的。",
+    "unpriced_other": "有 {{count}} 个选项没有价格，因此无法判断是否在预算内。"
   },
   "best": {
     "title": "超值套餐",
@@ -181,7 +183,7 @@
       "freeEntry": "免费入场",
       "coversTrip": "覆盖你的 {{days}} 天行程",
       "cheapestPlan": "最便宜的套餐",
-      "cheaperStay": "更便宜的住宿，符合你的预算"
+      "cheaperStay": "更便宜的住宿：按估算套餐超出预算，因此选它"
     },
     "partyTotal_other": "全部 {{count}} 位旅客的总价。AI 写出的价格为估算。",
     "rowsNote": "列表中的价格按原样显示：AI 写出的航班和活动为每人价格，实时票价已含所有人。"

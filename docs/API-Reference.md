@@ -289,14 +289,33 @@ Two optional fields carry a trip imported with `POST /api/import/extract`:
 | `visa`, `sim`, `tips`, `getting_around`, `forex` | 0, then 1 | `static`, then `ai` | Static-backed; an AI error is not sent, so the static data stays |
 | `confidence` | 0 | `static` | Travel Ease grade: total out of 100 and green/amber/red, from visa ease, safety, English friendliness, cost vs budget and tourist infrastructure |
 | `emergency_card` | 0, then 1 | `static`, then `ai` | Static-backed |
-| `agent_status` | — | — | `{agent, status: "searching" \| "done"}` for the 15 agents at start (16 with `facts` when `PLACE_FACTS_ENABLED`), and for `stress_test` |
+| `agent_status` | — | — | `{agent, status: "searching" \| "done"}` for the 15 agents at start (16 with `facts` when `PLACE_FACTS_ENABLED`), and for `stress_test`. While the itinerary review loop runs, one more `stress_test` event per model call of a round, with `phase` (`revising` \| `checking` \| `fallback`), `round`, `max_rounds` and `high` (the high findings being fixed) |
 | `facts` | 0, then 1 | `crawler`, then `ai` | Place facts ([Place Facts](Place-Facts.md)). The `crawler` yield is sent only when the crawler answered with facts. An AI error after it is not sent. Absent when `PLACE_FACTS_ENABLED=false` |
 | `flights`, `weather`, `hotels`, `activities`, `places_to_see`, `walking_tours`, `events` | 1 | `ai` | `hotels`, `activities` and `places_to_see` are sent twice: before and after link enrichment |
 | `packing_list` | deferred | `ai` (`static` for the template fallback) | Starts when activities and weather are in |
-| `pricing_advisor` | deferred | `ai` | Starts when flights have at least 3 results; skipped on error or after 120 s |
+| `pricing_advisor` | deferred | `ai` | Starts when flights have at least 3 results and at least one of them has a price (with no priced fare there is nothing to judge, so it is not run); skipped on error or after 120 s. The server, not the model, sets `current_avg_price_usd` (the per-person average of the fares found; `current_avg_price_covers: "person"`) and makes `price_status` one of `above_average` / `below_average` / `average` or `null` and `recommendation` one of `book_now` / `wait` or `null`. The section is streamed only when both are known values (`is_showable`): the web app from before this rule draws a status and a tip whatever it is sent, and the app and the backend deploy independently. Clients show each pill only for its known values and never show the model's `price_status_label` or `disclaimer` |
 | `itinerary` | 2 | none | Starts when activities and hotels are in; template fallback after 60 s |
-| `stress_test` | after the itinerary | `ai` | 90 s timeout; on error an error section is sent |
+| `stress_test` | after the itinerary and its review loop | `ai` | The final audit ([shape below](#the-trip-health-check-stress_test)). A revised plan is sent as `itinerary` right before it. The loop is bounded by `ITINERARY_MAX_REVISIONS` and `ITINERARY_REVIEW_BUDGET_S`; on error or at the outer deadline an error section is sent |
 | `done` | — | — | Always last |
+
+#### The Trip Health Check (`stress_test`)
+
+The final verdict of the itinerary review loop ([Agent System](Agent-System.md#the-itinerary-review-loop)). Every field below the first row is additive: a client that does not know it keeps working.
+
+| Field | Meaning |
+|---|---|
+| `overall`, `score`, `summary`, `budget_check` | As before. `score` and `overall` are derived from `findings` (100 − 20/8/3 per high/medium/low); an advisory counts as the high finding it is |
+| `findings[]` | Every finding of the final plan, high first: `id`, `severity`, `category`, `day_number`, `title`, `detail`, `issue` (legacy, same text), `suggestion`, `origin` (`agent` \| `engine`), `actionable_in_itinerary` (can a change to the day plan fix it; decided by the server) |
+| `findings[].unresolved` | `true` on every high finding that is left. A client that knows nothing else shows these as findings that were not fixed automatically |
+| `findings[].advisory` | `true` on a high finding that no change to the itinerary can fix (a visa deadline, passport validity, a storm season). It is not a fault of the plan: show it as a sentence with the `suggestion` (what the traveller should do), not as a risk card, and do not offer it for a re-plan. Absent on every other finding |
+| `mitigated[]` | The high findings the loop fixed: `id`, `title`, `severity: "high"`, `resolution` (one sentence). `fix` is present when a rule, not the model, made the change: `{code: "moved" \| "swapped" \| "removed", activity, from_day, to_day?, with_activity?}`, so that a client can say it in the reader's language |
+| `iterations`, `revisions` | Plan versions audited (1 = no revision); revisions kept |
+| `rounds`, `max_rounds` | Revision rounds run; rounds allowed (`ITINERARY_MAX_REVISIONS`, or 0 for a re-check) |
+| `resolved` | `true` when no high finding that the plan can fix is left (advisories may remain); `false` when at least one is still open. Never `true` for a plan with an open fault |
+| `stop_reason` | Why the loop ended: `clean`, `cap` (all rounds used), `no_progress` (two rounds running fixed nothing), `time`, `ai_limit` (the AI spend cap), `audit_only` (no revision allowed) |
+| `fallback` | `true` when a rule-based fix was kept |
+
+The three end states a client shows: **clean** (`resolved: true`, no finding with `advisory`), **advisory only** (`resolved: true`, at least one `advisory`), **open issue** (`resolved: false`: the high findings without `advisory` are the open ones). An older client reads all three correctly as "findings that could not be fixed automatically", because both kinds of high finding carry `unresolved: true`; it misses only the calmer wording.
 
 Every non-error section carries `data.verification` (see [Agent System](Agent-System.md#source-verification)). An agent that fails sends `{"error": "..."}` as its data (except the static-backed ones), so the UI can show "not available" instead of waiting. When the monthly AI spend cap has tripped, the data is `{"error": "AI limit reached for this month — try again on the 1st.", "error_code": "ai_limit"}`; single-agent routes return the same object.
 
@@ -330,6 +349,9 @@ Same request and agents, run sequentially; returns a single JSON object. For tes
       "country": "Portugal",
       "estimated_cost_usd_low": 1400,
       "estimated_cost_usd_high": 2200,
+      "cost_basis": "agent",
+      "cost_covers": "party",
+      "cost_travelers": 1,
       "visa_type": "visa-free",
       "visa_verified": true,
       "weather_emoji": "☀️",
@@ -343,7 +365,11 @@ Same request and agents, run sequentially; returns a single JSON object. For tes
 }
 ```
 
-`visa_verified: true` means the visa type came from the static visa table; otherwise it is the model's guess and the UI shows a warning badge. Errors: `422` invalid request, `504` after 30 s, `500` agent failure, `503` with `detail` "AI limit reached for this month — try again on the 1st." when the monthly AI spend cap has tripped (not cached). Results are cached for 30 minutes.
+`visa_verified: true` means the visa type came from the static visa table; otherwise it is the model's guess and the UI shows a warning badge.
+
+The cost range is written by the model and is never an observed price. The server, not the model, labels it: `cost_basis` is always `agent`, `cost_covers` is `party` (the prompt asks for the whole trip for all travellers together, flights included) and `cost_travelers` is adults + children + seniors + infants. Clients show the range as "AI estimate, not a quote" and add "Whole trip for all N travellers together, flights included" only when `cost_covers` is `party` and `cost_travelers` equals the party the client sent (a count the traveller did not enter is never stated); a response without these fields (an older server, a cached answer) gets no such sentence. `adults` may be `0` (two seniors are a valid party, as on `TravelSearchRequest`); a request with no traveller at all is a `422`. The budget reaches the model through `services/party.budget_line`, as for every agent, and the prompt forbids "fits your budget" claims in `match_reasons`.
+
+Errors: `422` invalid request, `504` after 30 s, `500` agent failure, `503` with `detail` "AI limit reached for this month — try again on the 1st." when the monthly AI spend cap has tripped (not cached). Results are cached for 30 minutes.
 
 ### POST /api/import/extract
 
@@ -450,14 +476,16 @@ Lightweight summary of one destination, used by the Search page's Compare mode (
     "included_in_daily": true,
     "nights": 7,
     "partial": false,
-    "budget_status": "under"
+    "budget_status": "under",
+    "travelers": 2,
+    "party_total_usd": 2640
   },
   "missing": []
 }
 ```
 Any piece that failed or timed out is `null` and its name is listed in `missing`; `ease`/`daily_cost_usd` are `null` for destinations outside the static tables. `flight.source` of `estimate` marks a non-live fare; `visa.verified` is true only for static-table data. `ease.grade` is `green` (≥ 71), `amber` (41–70) or `red` (≤ 40).
 
-**Estimate (per traveller):** `flight_usd` is the cheapest fare per person: `flight.price_usd` when `flight.price_covers` is `person` (an AI-written fare), and `flight.price_usd ÷ num_travelers` when it is `party` (a live fare is the total for all travellers); it is also sent as `flight.per_person_usd`, which the apps use to mark the best column. `daily_usd` = `daily_cost_usd` × days (days = nights, min 1; nights default to 7 without a `return_date`). `daily_cost_usd` is an all-in daily budget that already includes lodging, so when it is known `total_usd = flight_usd + daily_usd` and `stay_usd` is shown for reference only (`included_in_daily: true`) — above, 620 + 700 = 1320. When the daily figure is unknown, `total_usd = flight_usd + stay_usd` and `included_in_daily` is `false`. `stay_usd` = typical nightly × nights × rooms ÷ travellers, with rooms = ⌈num_travelers ÷ 2⌉ (the one room rule of the app) — above, 110 × 7 × 1 ÷ 2 = 385. `partial` is `true` when the flight or the daily figure is unknown; the total then sums only the known parts. `budget_status` compares `total_usd × num_travelers` with `budget_usd` (the party's budget): `over`, `under` (only for a complete estimate), or `null` with no budget or when a partial total is still within it.
+**Estimate (per traveller):** `flight_usd` is the cheapest fare per person: `flight.price_usd` when `flight.price_covers` is `person` (an AI-written fare), and `flight.price_usd ÷ num_travelers` when it is `party` (a live fare is the total for all travellers); it is also sent as `flight.per_person_usd`, which the apps use to mark the best column. `daily_usd` = `daily_cost_usd` × days (days = nights, min 1; nights default to 7 without a `return_date`). `daily_cost_usd` is an all-in daily budget that already includes lodging, so when it is known `total_usd = flight_usd + daily_usd` and `stay_usd` is shown for reference only (`included_in_daily: true`) — above, 620 + 700 = 1320. When the daily figure is unknown, `total_usd = flight_usd + stay_usd` and `included_in_daily` is `false`. `stay_usd` = typical nightly × nights × rooms ÷ travellers, with rooms = ⌈num_travelers ÷ 2⌉ (the one room rule of the app) — above, 110 × 7 × 1 ÷ 2 = 385. `partial` is `true` when the flight or the daily figure is unknown; the total then sums only the known parts. `budget_status` compares `total_usd × num_travelers` with `budget_usd` (the party's budget): `over`, `under` (only for a complete estimate), or `null` with no budget or when a partial total is still within it. `party_total_usd` is that compared amount (`total_usd × travelers`) and `travelers` the party size — above, 1320 × 2 = 2640 against 3000. Both verdicts rest on this estimate (our reference daily spend, and often an AI-written fare), so under the "Under budget" / "Over budget" pill the apps add the plain sentence "Budget compared by this estimate, not a fact." with the party amount, and never state either as a fact. Each column also says what its figure adds up, chosen from `flight_usd`, `stay_usd` and `included_in_daily`: flight + reference daily spend (stay included); the daily spend only (no flight price); for a destination outside the daily-spend table, flight + a typical hotel rate "with no food, local transport or activities"; or the flight or the hotel rate alone.
 
 **Errors:** `422` for multi-city or invalid requests; `502` when every piece failed; `503` whose `detail` is the friendly AI-paused text ("AI limit reached for this month — try again on the 1st.", or the billing-disabled message) when any piece hit the AI spend cap or disabled billing.
 
@@ -588,7 +616,7 @@ Each takes the `TravelSearchRequest` body of `/api/search` unless noted. **Auth:
 | `POST /api/place-facts` | Place facts for each destination, its region and its country (same body as `/api/search`; `404 place_facts_disabled` when off). See [Place Facts](Place-Facts.md#section-shape) |
 | `POST /api/walking-tours` | Crawled free walking tours (see below) |
 | `POST /api/layover` | Layover plan. Own body: `city`, `duration_hours` (> 0, ≤ 48), `nationality`, optional `airport`, `arrival_time` (`HH:MM`) and `interests` |
-| `POST /api/stress-test` | Audit of an itinerary. Body: the search request plus `itinerary` (required) and optional `flights`, `hotels` (prices are enough: `name`, `price_per_night_usd`, `total_price_usd`), `visa` and `weather`. `score` and `overall` are derived from the findings (100 − 20/8/3 per high/medium/low), never the agent's own. Every finding has `origin` (`agent` or `engine`). With a budget on the request the answer carries `budget_check` (`verdict` `over` / `may_be_over` / `cannot_tell` / `within` / `depends`, `limit`, `lo`, `hi`, `basis`, `unknown`, `sure_lo`, `travellers`, `rooms`, `by_estimates`; all amounts for the whole party; a re-check never answers `over`, because its fares are of unknown age) and, for `over` and `may_be_over`, a `medium` finding `budget-over-budget-ledger` with `code: "over_budget"`, `certainty` and `params`. Without `hotels` the stay is an unknown part and the verdict is `cannot_tell` |
+| `POST /api/stress-test` | Audit of an itinerary. Body: the search request plus `itinerary` (required) and optional `flights`, `hotels` (prices are enough: `name`, `price_per_night_usd`, `total_price_usd`), `visa` and `weather`. `score` and `overall` are derived from the findings (100 − 20/8/3 per high/medium/low), never the agent's own. Every finding has `origin` (`agent` or `engine`). With a budget on the request the answer carries `budget_check` (`verdict` `over` / `may_be_over` / `cannot_tell` / `within` / `depends`, `limit`, `lo`, `hi`, `basis`, `unknown`, `sure_lo`, `travellers`, `rooms`, `by_estimates`; all amounts for the whole party; a re-check never answers `over`, because its fares are of unknown age) and, for `over` and `may_be_over`, a `medium` finding `budget-over-budget-ledger` with `code: "over_budget"`, `certainty` and `params`. Without `hotels` the stay is an unknown part and the verdict is `cannot_tell`. The answer has the [same shape as a search's final `stress_test`](#the-trip-health-check-stress_test), with `rounds: 0`: a re-check audits the traveller's edited plan and never rewrites it, so a high finding the plan could fix comes back as an open issue (`unresolved: true`, `resolved: false`, `stop_reason: "audit_only"`) |
 
 ### Flight `price_insights`
 

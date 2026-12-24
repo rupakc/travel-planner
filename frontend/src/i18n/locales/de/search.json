@@ -215,8 +215,10 @@
     "visaRequired": "Visum erforderlich",
     "visaVerify": "Visum prüfen",
     "costRange": "~{{low}}–{{high}} $",
-    "roughEstimate": "grobe Schätzung",
-    "planThisTrip": "Diese Reise planen →"
+    "roughEstimate": "KI-Schätzung, kein Angebot",
+    "planThisTrip": "Diese Reise planen →",
+    "covers_one": "Gesamte Reise für {{count}} Reisenden, Flüge inklusive.",
+    "covers_other": "Gesamte Reise für alle {{count}} Reisenden zusammen, Flüge inklusive."
   },
   "compare": {
     "intro": "Vergleiche zwei oder drei Reiseziele nebeneinander – Kosten, Flüge, Hotels, Wetter und Visum –, bevor du dich für einen ganzen Plan entscheidest.",

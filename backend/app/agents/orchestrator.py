@@ -13,6 +13,7 @@ from ..services import (
     trip_checks,
 )
 from ..services.must_include import ensure_must_include
+from ..services.party import party_size
 from ..services.verification import attach_verification
 from .activities_agent import ActivitiesAgent
 from .base_agent import ToolAgent
@@ -26,7 +27,7 @@ from .itinerary_agent import ItineraryAgent
 from .packing_list_agent import PackingListAgent
 from .place_facts_agent import PlaceFactsAgent, crawler_section
 from .places_agent import PlacesAgent
-from .pricing_advisor_agent import PricingAdvisorAgent
+from .pricing_advisor_agent import PricingAdvisorAgent, fares_per_person, is_showable
 from .sim_agent import SimAgent
 from .stress_test_agent import StressTestAgent
 from .tips_agent import TipsAgent
@@ -290,12 +291,18 @@ class TravelOrchestrator:
         return None if agent is None else await agent.run(request)
 
     async def _optimize_plan(
-        self, request: TravelSearchRequest, itinerary: dict | None, results: dict
+        self,
+        request: TravelSearchRequest,
+        itinerary: dict | None,
+        results: dict,
+        on_progress=None,
     ) -> "itinerary_optimization.OptimizationOutcome":
-        """Stress-test ``itinerary``; while it has HIGH findings, let the
-        itinerary agent revise it with them as must-fix constraints and
-        re-check (``services/itinerary_optimization.py``: at most 2 rounds,
-        bounded time; a clean plan costs one stress-test call)."""
+        """Stress-test ``itinerary``; while it has HIGH findings the plan can
+        fix, let the itinerary agent revise it with them as must-fix
+        constraints and re-check (``services/itinerary_optimization.py``:
+        until none is left, at most ``ITINERARY_MAX_REVISIONS`` rounds within
+        ``ITINERARY_REVIEW_BUDGET_S``; a clean plan costs one stress-test
+        call). ``on_progress`` hears about every round."""
 
         async def run_stress(itin: dict, prior: list[dict] | None):
             kw = {
@@ -324,6 +331,7 @@ class TravelOrchestrator:
             run_stress,
             run_revision,
             check=trip_checks.for_search(request, results),
+            on_progress=on_progress,
         )
 
     async def stream_run(self, request: TravelSearchRequest):
@@ -341,10 +349,15 @@ class TravelOrchestrator:
         Phase 2 (itinerary):
             Wait for the itinerary agent with keepalive pings; fall back to
             the template builder after 60 s. The itinerary streams at once;
-            the stress test then audits it, and HIGH findings trigger up to
-            two bounded revisions (``services/itinerary_optimization.py``).
+            the stress test then audits it, and HIGH findings the plan can
+            fix trigger revision rounds until none is left
+            (``services/itinerary_optimization.py``, bounded by
+            ``ITINERARY_MAX_REVISIONS`` and ``ITINERARY_REVIEW_BUDGET_S``).
+            Every round is announced with an ``agent_status`` event for
+            ``stress_test`` (``phase``, ``round``, ``max_rounds``, ``high``).
             A revised plan re-streams as ``itinerary`` right before the final
-            ``stress_test`` (medium/low findings, ``mitigated``, ``iterations``).
+            ``stress_test`` (medium/low findings, advisories, open issues,
+            ``mitigated``, ``iterations``, ``rounds``, ``resolved``).
         """
         import json
 
@@ -654,18 +667,13 @@ class TravelOrchestrator:
                 and "flights" in results
                 and not flights_result.get("error")
                 and len(flights_result.get("results", [])) >= 3
+                # No priced fare, no advisor: it would have nothing to judge.
+                # The agent works out the per-person average itself.
+                and fares_per_person(flights_result, party_size(request))
             ):
-                prices = [
-                    f["price_usd"]
-                    for f in flights_result.get("results", [])
-                    if f.get("price_usd")
-                ]
-                avg_price = sum(prices) / len(prices) if prices else None
                 logger.info("Starting pricing_advisor agent")
                 pricing_advisor_task = asyncio.create_task(
-                    self.pricing_advisor.run(
-                        request, flights=flights_result, avg_price=avg_price
-                    )
+                    self.pricing_advisor.run(request, flights=flights_result)
                 )
 
         # ── Phase 2: Drain remaining enrichments + itinerary + deferred ─────────────
@@ -689,21 +697,12 @@ class TravelOrchestrator:
                 )
             )
 
-        if pricing_advisor_task is None:
-            prices = [
-                f["price_usd"]
-                for f in results.get("flights", {}).get("results", [])
-                if f.get("price_usd")
-            ]
-            if prices:
-                avg_price = sum(prices) / len(prices)
-                pricing_advisor_task = asyncio.create_task(
-                    self.pricing_advisor.run(
-                        request,
-                        flights=results.get("flights"),
-                        avg_price=avg_price,
-                    )
-                )
+        if pricing_advisor_task is None and fares_per_person(
+            results.get("flights"), party_size(request)
+        ):
+            pricing_advisor_task = asyncio.create_task(
+                self.pricing_advisor.run(request, flights=results.get("flights"))
+            )
 
         if travel_ease_task is None:
             travel_ease_task = asyncio.create_task(
@@ -724,17 +723,23 @@ class TravelOrchestrator:
         # travel_ease makes two serial model calls (draft + self-critique), so it
         # gets a slightly larger budget than the single-call deferred agents.
         travel_ease_timeout = 150
-        # The stress test now runs the adversarial optimisation loop (stress
-        # test → revise on high findings → re-check), which bounds each call
-        # itself (90 s stress, 60 s revision, TOTAL_BUDGET overall); this
-        # outer deadline is only a safety net.
-        stress_timeout = itinerary_optimization.TOTAL_BUDGET + 10
+        # The stress test runs the adversarial review loop (stress test →
+        # revise on high findings → re-check, until none is left), which
+        # bounds each call itself (90 s stress, 60 s revision) and the whole
+        # review (ITINERARY_REVIEW_BUDGET_S); this outer deadline is only a
+        # safety net.
+        stress_timeout = itinerary_optimization.outer_deadline()
         timer_start = asyncio.get_event_loop().time()
+        # What the review loop is doing, for the traveller: one agent_status
+        # event per model call of a round (drained by the loop below).
+        review_progress: list[dict] = []
 
         def start_stress_test(itinerary_data: dict):
             nonlocal stress_test_task, stress_started_at
             stress_test_task = asyncio.create_task(
-                self._optimize_plan(request, itinerary_data, results)
+                self._optimize_plan(
+                    request, itinerary_data, results, review_progress.append
+                )
             )
             stress_started_at = asyncio.get_event_loop().time()
 
@@ -748,6 +753,10 @@ class TravelOrchestrator:
         ):
             now = asyncio.get_event_loop().time()
             elapsed = now - timer_start
+
+            while review_progress and not stress_done:
+                step = review_progress.pop(0)
+                yield f"data: {json.dumps({'type': 'agent_status', 'agent': 'stress_test', 'status': 'searching', **step})}\n\n"
 
             if not itinerary_done and elapsed > itinerary_timeout:
                 itinerary_task.cancel()
@@ -873,7 +882,10 @@ class TravelOrchestrator:
                 except Exception as e:
                     logger.warning(f"Pricing advisor agent failed: {e}")
                     pricing_result = {"error": str(e)}
-                if not pricing_result.get("error"):
+                # Sent only with both verdicts known (is_showable): the web app
+                # from before this rule draws a status and a tip whatever
+                # it is sent
+                if is_showable(pricing_result):
                     yield f"data: {json.dumps({'type': 'pricing_advisor', 'data': _attach_verification('pricing_advisor', pricing_result, request), 'source': 'ai'})}\n\n"
                 pricing_done = True
                 continue

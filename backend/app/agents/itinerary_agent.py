@@ -69,8 +69,12 @@ def _compact_previous(itinerary: dict) -> str:
 
 def revision_block(must_fix: list[dict] | None, previous: dict | None) -> str:
     """Revision mode: the previous draft plus the stress test's HIGH findings
-    the new version must fix (empty when not revising)."""
-    fixes = [f for f in must_fix or [] if isinstance(f, dict)]
+    the new version must fix (empty when not revising). Entries marked
+    ``avoid: true`` are not in the draft: they are the new problems an
+    earlier, rejected attempt at this revision introduced."""
+    entries = [f for f in must_fix or [] if isinstance(f, dict)]
+    fixes = [f for f in entries if not f.get("avoid")]
+    avoid = [f for f in entries if f.get("avoid")]
     if not fixes:
         return ""
     brief = [
@@ -89,6 +93,22 @@ def revision_block(must_fix: list[dict] | None, previous: dict | None) -> str:
         "without breaking any other requirement above or introducing new "
         "problems:\n" + json.dumps(brief, ensure_ascii=False)
     )
+    if avoid:
+        out += (
+            "\n\nAn earlier attempt at this revision was rejected because it "
+            "introduced these NEW problems. Fix the must-fix items another "
+            "way, so that none of these appears:\n"
+            + json.dumps(
+                [
+                    {
+                        "problem": f.get("detail") or f.get("issue") or f.get("title"),
+                        "day_number": f.get("day_number"),
+                    }
+                    for f in avoid[:8]
+                ],
+                ensure_ascii=False,
+            )
+        )
     if previous and previous.get("days"):
         out += (
             "\n\nPrevious draft (keep everything that is not part of a fix):\n"

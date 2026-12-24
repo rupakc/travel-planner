@@ -199,6 +199,7 @@
     "travelDay": "✈️ Travel",
     "perNight": "/night",
     "mustSee": "Must See",
-    "dining": "Dining"
+    "dining": "Dining",
+    "estCovers": "AI estimate per person: activities and meals, without flights or the hotel"
   }
 }

@@ -203,7 +203,7 @@
     "errorFare": "लगातार तीन जाँचें विफल रहीं, इसलिए जाँच रुकी हुई है।",
     "errorPrice": "जाँच रुकी हुई है।",
     "replan": "इस किराए से दोबारा प्लान करें",
-    "leaveSave": "{{day}} को निकलें और {{amount}} बचाएँ",
+    "leaveSave": "{{day}} को निकलें: पिछली जाँच में लगभग {{amount}} कम",
     "bookGoogle": "Google Flights पर बुक करें",
     "deleteAria": "{{name}} की ट्रैकिंग हटाएँ",
     "confirmDelete": "हटाना पक्का करें",
