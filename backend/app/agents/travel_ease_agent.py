@@ -19,7 +19,8 @@ from __future__ import annotations
 import logging
 
 from ..schemas.request import TravelSearchRequest
-from ..services.party import budget_per_person_per_day, party_size
+from ..services.party import budget_line as party_budget_line
+from ..services.party import budget_per_person_per_day
 from .base_agent import BaseAgent, locale_kw
 from .loader import load_agent_definition
 from .static_results import (
@@ -142,10 +143,12 @@ class TravelEaseAgent(BaseAgent):
         visa_summary: str,
     ) -> str:
         per_day = _per_day_budget(request, days)
+        # The budget said the one way every agent hears it, then the per-day
+        # figure the cost factor compares (flights are not taken off it).
         budget_line = (
-            f"Per-day budget: ~${per_day:.0f} per person per day (total "
-            f"${request.budget_usd:.0f} for {party_size(request)} traveller(s) "
-            f"over {days} days)."
+            f"Budget: {party_budget_line(request)}. Per-day budget: ~${per_day:.0f} "
+            f"per person per day over {days} days, before flights (the budget "
+            "must pay for the flights too)."
             if per_day
             else "Per-day budget: not provided (score cost_vs_budget 12)."
         )
@@ -190,7 +193,9 @@ class TravelEaseAgent(BaseAgent):
             "matches the authoritative visa facts and nationality; the five scores for "
             "each destination are genuinely differentiated by location (no copy-paste "
             "between destinations); every note is concrete and specific to that "
-            "destination; cost scores match the per-day budget; scores are consistent "
+            "destination; cost scores match the per-day budget, and each cost note calls "
+            "its figure an estimate per person, leaves flights out and gives no "
+            "'fits / within / under budget' verdict; scores are consistent "
             "with their notes. Fix anything wrong. Return ONLY the corrected JSON.\n\n"
             "DRAFT:\n" + json.dumps(draft)
         )

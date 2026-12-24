@@ -23,6 +23,9 @@ const SLOT_ICONS = { morning: '🌅', afternoon: '☀️', evening: '🌙' }
 
 const usd = (n) => fmtNumber(n, { style: 'currency', currency: 'USD', minimumFractionDigits: 0, maximumFractionDigits: 2 })
 const FOCUS_UNDO = Symbol('undo')
+// The same rule as the money ledger (trip_cost.itinerary): a template plan,
+// from the browser (source) or the server (price_basis), has placeholder costs.
+const placeholderCosts = (itinerary) => itinerary?.source === 'template' || itinerary?.price_basis === 'placeholder'
 const carriesSlot = (e) => Array.from(e.dataTransfer?.types || []).includes(SLOT_MIME)
 
 // Rows for one arranged day: its slots plus a "Free time" row for every
@@ -307,10 +310,12 @@ export default function ItinerarySection({
       <TripMap days={arranged.days} />
 
       {/* Header row */}
-      <div className="flex items-center justify-between">
-        {arranged.total_estimated_cost_usd > 0 && (
-          <div className="flex items-center gap-2 p-2.5 bg-teal-50 rounded-lg border border-teal-200 text-sm">
-            <DollarSign size={13} className="text-teal-600" />
+      <div className="flex items-center justify-between gap-2">
+        {/* A template plan's slot costs are placeholders (the money ledger does
+            not count them either), so their sum is never shown as a cost. */}
+        {arranged.total_estimated_cost_usd > 0 && !placeholderCosts(data) && (
+          <div className="flex items-center gap-2 p-2.5 bg-teal-50 rounded-lg border border-teal-200 text-sm min-w-0">
+            <DollarSign size={13} className="text-teal-600 shrink-0" />
             <span className="text-teal-800 font-medium">{t('section.estCost', { cost: usd(arranged.total_estimated_cost_usd) })}</span>
           </div>
         )}

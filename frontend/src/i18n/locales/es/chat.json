@@ -194,7 +194,7 @@
     "travelers_one": "{{count}} viajero",
     "travelers_many": "{{count}} viajeros",
     "travelers_other": "{{count}} viajeros",
-    "estPerPerson": "est. por persona",
+    "estPerPerson": "Estimación de la IA por persona: actividades y comidas, sin vuelos ni hotel",
     "gettingThere": "Cómo llegar",
     "buildFailed": "No se pudo crear el itinerario. Inténtalo de nuevo.",
     "daysItinerary": "Itinerario de {{n}} días",

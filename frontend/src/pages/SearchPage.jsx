@@ -46,7 +46,7 @@ const buildTourSteps = (t) => [
 const TOUR_START_DELAY_MS = 400
 
 
-function DestinationCard({ dest, onSelect }) {
+export function DestinationCard({ dest, onSelect }) {
   const { t } = useTranslation('search')
   const visaLabel = { 'visa-free': t('discover.visaFree'), 'visa-on-arrival': t('discover.visaOnArrival'), 'e-visa': t('discover.eVisa'), required: t('discover.visaRequired') }[dest.visa_type] || t('discover.visaVerify')
   return (
@@ -79,10 +79,18 @@ function DestinationCard({ dest, onSelect }) {
       )}
 
       {/* Cost estimate */}
+      {/* The range is written by the model: say so, and say what it covers
+          when the backend tells us (cost_covers; an older backend does not,
+          and then we claim nothing about the party). */}
       {dest.estimated_cost_usd_low && (
-        <p className="text-sm font-medium text-teal-700">
-          {t('discover.costRange', { low: fmtNumber(dest.estimated_cost_usd_low), high: fmtNumber(dest.estimated_cost_usd_high) })} <span className="text-xs font-normal text-gray-500">{t('discover.roughEstimate')}</span>
-        </p>
+        <div>
+          <p className="text-sm font-medium text-teal-700">
+            {t('discover.costRange', { low: fmtNumber(dest.estimated_cost_usd_low), high: fmtNumber(dest.estimated_cost_usd_high) })} <span className="text-xs font-normal text-gray-500">{t('discover.roughEstimate')}</span>
+          </p>
+          {dest.cost_covers === 'party' && Number.isInteger(dest.cost_travelers) && dest.cost_travelers >= 1 && (
+            <p className="text-xs text-gray-500" data-testid="discover-cost-covers">{t('discover.covers', { count: dest.cost_travelers })}</p>
+          )}
+        </div>
       )}
 
       {/* Match reasons */}

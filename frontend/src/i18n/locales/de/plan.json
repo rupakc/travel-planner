@@ -157,7 +157,11 @@
     "replanHint": "Startet eine neue Suche mit deinem angepassten Budget",
     "forParty_one": "für {{count}} Reisenden",
     "forParty_other": "für alle {{count}} Reisenden zusammen",
-    "eachPerson": "{{amount}} pro Person"
+    "eachPerson": "{{amount}} pro Person",
+    "basis_one": "Was passt, wird für {{count}} Reisenden aus den Preisen deiner Ergebnisse berechnet. Hotel- und Aktivitätspreise hat die KI geschrieben, ebenso jeden Flugpreis ohne Live-Kennzeichnung: Das ist eine Rechnung laut Schätzungen.",
+    "basis_other": "Was passt, wird für alle {{count}} Reisenden zusammen aus den Preisen deiner Ergebnisse berechnet. Hotel- und Aktivitätspreise hat die KI geschrieben, ebenso jeden Flugpreis ohne Live-Kennzeichnung: Das ist eine Rechnung laut Schätzungen.",
+    "unpriced_one": "{{count}} Option hat keinen Preis, daher können wir nicht sagen, ob sie passt.",
+    "unpriced_other": "{{count}} Optionen haben keinen Preis, daher können wir nicht sagen, ob sie passen."
   },
   "best": {
     "title": "Bestes Preis-Leistungs-Paket",
@@ -192,7 +196,7 @@
       "freeEntry": "Freier Eintritt",
       "coversTrip": "Deckt deine {{days}}-tägige Reise ab",
       "cheapestPlan": "Günstigster Tarif",
-      "cheaperStay": "Günstigere Unterkunft, die zu deinem Budget passt"
+      "cheaperStay": "Günstigere Unterkunft, gewählt, weil das Paket über deinem Budget lag"
     },
     "partyTotal_one": "Gesamtpreis für {{count}} Reisenden. Von der KI geschriebene Preise sind Schätzungen.",
     "partyTotal_other": "Gesamtpreis für alle {{count}} Reisenden. Von der KI geschriebene Preise sind Schätzungen.",

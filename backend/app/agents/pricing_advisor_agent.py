@@ -1,10 +1,41 @@
+import math
 from datetime import date
 
 from ..schemas.request import TravelSearchRequest
 from ..services import crawler_client, crawler_facts
+from ..services.party import party_size
 from ..services.serp_flights import flight_return_date
 from .base_agent import BaseAgent, locale_kw
 from .loader import load_agent_definition
+
+
+def fares_per_person(flights: dict | None, travellers: int) -> dict | None:
+    """The fares of a flights section in one unit: per person.
+
+    A live fare (``live_fare is True``) is the total for all travellers; an
+    AI-written fare is per person. Averaging the two as they come would hand
+    the advisor a "route price" that grows with the party. Returns
+    ``{"avg": float, "count": int, "live": int}`` or None without a price.
+    """
+    n = travellers if isinstance(travellers, int) and travellers >= 1 else 1
+    results = flights.get("results") if isinstance(flights, dict) else None
+    prices: list[float] = []
+    live = 0
+    for fare in results if isinstance(results, list) else []:
+        if not isinstance(fare, dict):
+            continue
+        price = fare.get("price_usd")
+        if isinstance(price, bool) or not isinstance(price, (int, float)):
+            continue
+        if not math.isfinite(price) or price <= 0:
+            continue
+        if fare.get("live_fare") is True:
+            live += 1
+            price = price / n
+        prices.append(float(price))
+    if not prices:
+        return None
+    return {"avg": sum(prices) / len(prices), "count": len(prices), "live": live}
 
 
 class PricingAdvisorAgent(BaseAgent):
@@ -19,8 +50,17 @@ class PricingAdvisorAgent(BaseAgent):
     ) -> dict:
         days_until = (request.departure_date - date.today()).days
 
-        price_context = ""
-        if avg_price is not None:
+        # From a search: the fares found, per person whatever their source.
+        # From a watch (no flights section): the figure the caller passes.
+        found = fares_per_person(flights, party_size(request))
+        if found:
+            ai = found["count"] - found["live"]
+            price_context = (
+                f"Average of the {found['count']} fare(s) the app found for these "
+                f"dates: ${found['avg']:.0f} USD per person ({found['live']} live "
+                f"fare(s), {ai} AI-written estimate(s))\n"
+            )
+        elif avg_price is not None:
             price_context = (
                 f"Current average price for this route: ${avg_price:.0f} USD\n"
             )
@@ -40,7 +80,9 @@ class PricingAdvisorAgent(BaseAgent):
             f"Departure date: {request.departure_date}\n"
             f"Days until departure: {days_until}\n"
             f"{price_context}"
-            "Provide flight booking timing advice based on historical pricing patterns for this route."
+            "Give flight booking timing advice from your general knowledge of how "
+            "fares on routes like this tend to move. You have no price history "
+            "for this route: state tendencies, never measured figures."
         )
         if not crawler_client.configured():
             return await self.execute(prompt, **locale_kw(request))

@@ -213,8 +213,9 @@
     "visaRequired": "需要签证",
     "visaVerify": "请核实签证",
     "costRange": "约 ${{low}}–${{high}}",
-    "roughEstimate": "粗略估算",
-    "planThisTrip": "规划这趟旅行 →"
+    "roughEstimate": "AI 估算，非报价",
+    "planThisTrip": "规划这趟旅行 →",
+    "covers_other": "全部 {{count}} 位旅客合计的全程费用，含机票。"
   },
   "compare": {
     "intro": "在制定完整计划之前，并排对比两三个目的地的费用、航班、酒店、天气和签证。",

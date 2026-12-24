@@ -655,6 +655,12 @@ class DiscoveryRequest(BaseModel):
     seniors: int = Field(default=0, ge=0, le=MAX_TRAVELERS)
     infants: int = Field(default=0, ge=0, le=MAX_TRAVELERS)
 
+    @property
+    def num_travelers(self) -> int:
+        """Everyone travelling. The budget is for all of them
+        (``services.party.budget_line`` reads this name)."""
+        return max(1, self.adults + self.children + self.seniors + self.infants)
+
     @model_validator(mode="after")
     def resolve_origin_iata(self) -> "DiscoveryRequest":
         _check_trip_length(self.departure_date, self.return_date)

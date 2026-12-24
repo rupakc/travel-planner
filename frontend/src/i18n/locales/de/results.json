@@ -226,9 +226,10 @@
   },
   "budget": {
     "overFlight": "Über deinem Flugbudget",
-    "overStay": "Über deinem Unterkunftsbudget",
+    "overStay": "Über deinem Unterkunftsbudget, laut Schätzungen",
     "hiddenShowAll": "{{count}} ausgeblendet – alle zeigen",
-    "overActivity": "Über deinem Aktivitätenbudget"
+    "overActivity": "Außerhalb deines Aktivitätenbudgets, laut Schätzungen",
+    "overFlightEst": "Über deinem Flugbudget, laut Schätzungen"
   },
   "weather": {
     "estimate": "Schätzung aus historischen Klimadaten – das tatsächliche Wetter kann abweichen",
@@ -314,7 +315,7 @@
     "match": "{{percent}} % passend",
     "hours": "{{h}} Std.",
     "bookNow": "Jetzt buchen",
-    "fitsBudget": "Passt zu deinem Budget",
+    "fitsBudget": "Passt in dein Aktivitätenbudget, laut Schätzungen",
     "filterTitle": "Aktivitätsfilter",
     "interests": "Interessen",
     "maxCost": "Max. Preis (pro Person)",
@@ -431,11 +432,18 @@
   "pricing": {
     "now": "Jetzt",
     "days90": "90 T",
-    "bookNow": "Buchen",
-    "considerWaiting": "Abwarten erwägen",
-    "confidence": "Zuverlässigkeit: {{level}}",
+    "bookNow": "KI-Tipp: jetzt buchen",
+    "considerWaiting": "KI-Tipp: Abwarten erwägen",
+    "confidence": "Eigene Einschätzung der KI: {{level}}",
     "bestWindow": "Bester Zeitraum: {{window}}",
-    "estimate": "Schätzung nach historischem Muster – keine Live-Marktdaten. {{disclaimer}}"
+    "estimate": "Eine KI-Schätzung aus allgemeinem Wissen darüber, wie sich Flugpreise entwickeln. Das ist weder der Preisverlauf dieser Strecke noch ein Live-Preis. {{disclaimer}}",
+    "chartCaption": "KI-Skizze, wie sich Flugpreise vor dem Abflug üblicherweise entwickeln. Nicht der Preisverlauf dieser Strecke.",
+    "chartAria": "KI-Skizze des üblichen Preisniveaus in den Wochen vor dem Abflug, heute ist markiert. Keine gemessenen Preise.",
+    "status": {
+      "above_average": "KI-Schätzung: über dem üblichen Niveau",
+      "below_average": "KI-Schätzung: unter dem üblichen Niveau",
+      "average": "KI-Schätzung: etwa das übliche Niveau"
+    }
   },
   "emergency": {
     "numbers": "Notrufnummern",

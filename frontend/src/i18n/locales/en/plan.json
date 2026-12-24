@@ -157,7 +157,11 @@
     "replanHint": "Runs a new search using your adjusted budget",
     "forParty_one": "for {{count}} traveller",
     "forParty_other": "for all {{count}} travellers together",
-    "eachPerson": "{{amount}} per person"
+    "eachPerson": "{{amount}} per person",
+    "basis_one": "What fits is worked out for {{count}} traveller from the prices in your results. Hotel and activity prices were written by AI, and so was any fare not marked live, so this is by estimates.",
+    "basis_other": "What fits is worked out for all {{count}} travellers together from the prices in your results. Hotel and activity prices were written by AI, and so was any fare not marked live, so this is by estimates.",
+    "unpriced_one": "{{count}} option has no price, so we cannot tell whether it fits.",
+    "unpriced_other": "{{count}} options have no price, so we cannot tell whether they fit."
   },
   "best": {
     "title": "Best Value Package",
@@ -192,7 +196,7 @@
       "freeEntry": "Free entry",
       "coversTrip": "Covers your {{days}}-day trip",
       "cheapestPlan": "Cheapest plan",
-      "cheaperStay": "Cheaper stay to fit your budget"
+      "cheaperStay": "Cheaper stay, picked because the package was over your budget"
     },
     "partyTotal_one": "Total for {{count}} traveller. Prices written by AI are estimates.",
     "partyTotal_other": "Total for all {{count}} travellers. Prices written by AI are estimates.",

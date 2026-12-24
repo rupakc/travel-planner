@@ -2017,9 +2017,9 @@ function TripPlanView({ tripMap, itinerary, generating }) {
             </p>
           </div>
           {summary?.total_cost_usd > 0 && (
-            <div className="text-right shrink-0">
+            <div className="text-right shrink-0 max-w-[45%] sm:max-w-[14rem]">
               <p className="font-extrabold text-teal-300 text-xl">${fmtNumber(summary.total_cost_usd)}</p>
-              <p className="text-slate-400 text-[10px] mt-0.5">{t('trip.estPerPerson')}</p>
+              <p className="text-slate-400 text-[10px] leading-snug mt-0.5">{t('trip.estPerPerson')}</p>
             </div>
           )}
         </div>

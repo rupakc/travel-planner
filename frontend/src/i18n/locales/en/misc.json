@@ -133,8 +133,8 @@
     },
     "best": "Best",
     "estimate": "estimate",
-    "underBudget": "Under budget",
-    "overBudget": "Over budget",
+    "underBudget": "Under budget, by this estimate",
+    "overBudget": "Over budget, by this estimate",
     "partial": "partial — some costs unknown",
     "nonstop": "Nonstop",
     "stops_one": "{{count}} stop",
@@ -156,7 +156,10 @@
     "missing": "Missing: {{list}}",
     "duration": "{{h}}h {{m}}m",
     "errorCheck": "Please check the trip details",
-    "errorUnavailable": "Service unavailable — try again"
+    "errorUnavailable": "Service unavailable — try again",
+    "partyTotal_one": "About {{amount}} for {{count}} traveller",
+    "partyTotal_other": "About {{amount}} for all {{count}} travellers",
+    "estimateNote": "Est. trip cost adds the cheapest flight found to our reference daily spend (stay included) for each day of the trip. It is an estimate, not a quote; a fare marked “estimate” was written by AI. Your budget is compared with the cost for all travellers."
   },
   "nearby": {
     "title": "Near me",

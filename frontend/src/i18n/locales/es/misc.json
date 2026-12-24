@@ -138,8 +138,8 @@
     },
     "best": "Mejor",
     "estimate": "estimación",
-    "underBudget": "Dentro del presupuesto",
-    "overBudget": "Por encima del presupuesto",
+    "underBudget": "Dentro del presupuesto, según esta estimación",
+    "overBudget": "Supera el presupuesto, según esta estimación",
     "partial": "parcial: faltan algunos costes",
     "nonstop": "Directo",
     "stops_one": "{{count}} escala",
@@ -163,7 +163,11 @@
     "missing": "Falta: {{list}}",
     "duration": "{{h}} h {{m}} min",
     "errorCheck": "Revisa los datos del viaje",
-    "errorUnavailable": "Servicio no disponible: inténtalo de nuevo"
+    "errorUnavailable": "Servicio no disponible: inténtalo de nuevo",
+    "partyTotal_one": "Unos {{amount}} para {{count}} viajero",
+    "partyTotal_many": "Unos {{amount}} para los {{count}} viajeros",
+    "estimateNote": "El coste estimado del viaje suma el vuelo más barato encontrado y nuestro gasto diario de referencia (alojamiento incluido) por cada día del viaje. Es una estimación, no un presupuesto en firme; una tarifa marcada «estimación» la escribió la IA. Tu presupuesto se compara con el coste para todos los viajeros.",
+    "partyTotal_other": "Unos {{amount}} para los {{count}} viajeros"
   },
   "nearby": {
     "title": "Cerca de mí",

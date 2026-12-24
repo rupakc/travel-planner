@@ -226,9 +226,10 @@
   },
   "budget": {
     "overFlight": "超出机票预算",
-    "overStay": "超出住宿预算",
+    "overStay": "按估算，超出住宿预算",
     "hiddenShowAll": "已隐藏 {{count}} 项，显示全部",
-    "overActivity": "超出活动预算"
+    "overActivity": "按估算，不在活动预算内",
+    "overFlightEst": "按估算，超出机票预算"
   },
   "weather": {
     "estimate": "基于历史气候的估算，实际天气可能有所不同",
@@ -306,7 +307,7 @@
     "match": "匹配度 {{percent}}%",
     "hours": "{{h}} 小时",
     "bookNow": "立即预订",
-    "fitsBudget": "符合预算",
+    "fitsBudget": "按估算，在活动预算内",
     "filterTitle": "活动筛选",
     "interests": "兴趣",
     "maxCost": "最高费用（每人）",
@@ -421,11 +422,18 @@
   "pricing": {
     "now": "现在",
     "days90": "90天",
-    "bookNow": "立即预订",
-    "considerWaiting": "建议再等等",
-    "confidence": "可信度：{{level}}",
+    "bookNow": "AI 建议：现在预订",
+    "considerWaiting": "AI 建议：可以再等等",
+    "confidence": "AI 自评把握：{{level}}",
     "bestWindow": "最佳时段：{{window}}",
-    "estimate": "基于历史规律的估算，并非实时市场数据。{{disclaimer}}"
+    "estimate": "这是 AI 根据票价一般走势的常识作出的估计，不是这条航线的历史价格，也不是实时价格。{{disclaimer}}",
+    "chartCaption": "AI 勾勒的出发前票价一般走势，不是这条航线的历史价格。",
+    "chartAria": "AI 勾勒的出发前数周的一般票价水平，已标出今天。并非实测价格。",
+    "status": {
+      "above_average": "AI 估计：高于一般水平",
+      "below_average": "AI 估计：低于一般水平",
+      "average": "AI 估计：与一般水平相当"
+    }
   },
   "emergency": {
     "numbers": "紧急电话",

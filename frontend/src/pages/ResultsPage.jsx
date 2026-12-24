@@ -47,6 +47,7 @@ import NationalitySearch from '../components/ui/NationalitySearch'
 import TagInput from '../components/ui/TagInput'
 import CostBreakdown from '../components/CostBreakdown'
 import { fareUnitLabel, faresForParty, partyUnitLabel, travellersOf } from '../utils/fareLabel'
+import { isPartyFare } from '../utils/tripCost'
 import CarbonFootprint from '../components/CarbonFootprint'
 import { selectionsHaveTravel } from '../utils/carbon'
 import PlanExport from '../components/PlanExport'
@@ -508,6 +509,10 @@ function CityChip({ city }) {
 // over-budget tag (outside the content) stays at full opacity
 const OVER_BUDGET_DIM = 'opacity-60 transition-opacity group-hover/budget:opacity-100 group-focus-within/budget:opacity-100'
 
+// A live fare is an observed price; any other fare was written by AI, so
+// "over your flight budget" is then only true by estimates.
+const overFlightKey = (fare) => (isPartyFare(fare) ? 'budget.overFlight' : 'budget.overFlightEst')
+
 function OverBudgetTag({ children }) {
   return <span className="inline-flex px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">{children}</span>
 }
@@ -577,7 +582,7 @@ function MultiCityFlightsSection({ legs, selections, onSelect, pricingData, depa
                     <div key={i}
                       onClick={() => onSelect('flights', f)}
                       className={`border rounded-xl p-3 cursor-pointer transition-all ${isSelected ? 'border-teal-400 ring-2 ring-teal-300 bg-teal-50' : 'border-gray-200 hover:shadow-md'} group/budget`}>
-                      {over && <div className="mb-2"><OverBudgetTag>{t('budget.overFlight')}</OverBudgetTag></div>}
+                      {over && <div className="mb-2"><OverBudgetTag>{t(overFlightKey(f))}</OverBudgetTag></div>}
                       <div className={dim ? OVER_BUDGET_DIM : undefined}>
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex-1 min-w-0">
@@ -685,7 +690,7 @@ function FlightResults({ data, selections, onSelect, onLayover, budget = null, h
                     </div>
                   </td>
                   <td className={`px-4 py-3 font-medium${dimCell}`}>{f.airline} {f.flight_number && <span className="text-xs text-gray-400 ml-1">{f.flight_number}</span>}{f.emissions && <div className="mt-1"><EmissionsChip emissions={f.emissions} /></div>}</td>
-                  <td className="px-4 py-3 text-right font-bold text-teal-700"><span className={dimCell.trim() || undefined}>{f.price_usd ? `$${fmtNumber(f.price_usd)}` : '—'}</span>{over && <div className="font-normal"><OverBudgetTag>{t('budget.overFlight')}</OverBudgetTag></div>}</td>
+                  <td className="px-4 py-3 text-right font-bold text-teal-700"><span className={dimCell.trim() || undefined}>{f.price_usd ? `$${fmtNumber(f.price_usd)}` : '—'}</span>{over && <div className="font-normal"><OverBudgetTag>{t(overFlightKey(f))}</OverBudgetTag></div>}</td>
                   <td className={`px-4 py-3 text-center${dimCell}`}>
                     <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${f.stops === 0 ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'}`}>
                       {f.stops === 0 ? t('flights.nonStop') : t('flights.stops', { count: f.stops })}
@@ -727,7 +732,7 @@ function FlightResults({ data, selections, onSelect, onLayover, budget = null, h
             onClick={() => onSelect('flight', isSelected ? null : f)}
             className={`border rounded-xl p-4 cursor-pointer transition-all ${isSelected ? 'border-teal-400 ring-2 ring-teal-300 bg-teal-50' : 'border-gray-200 hover:shadow-md'} group/budget`}
           >
-            {over && <div className="mb-2"><OverBudgetTag>{t('budget.overFlight')}</OverBudgetTag></div>}
+            {over && <div className="mb-2"><OverBudgetTag>{t(overFlightKey(f))}</OverBudgetTag></div>}
             <div className={dim ? OVER_BUDGET_DIM : undefined}>
               <div className="flex items-start justify-between mb-3">
                 <div className="flex flex-wrap items-center gap-2">
@@ -2298,7 +2303,7 @@ function PricingSparkline({ trendData, daysUntilDeparture }) {
   const nowY = py(nowPoint.relative_price)
 
   return (
-    <svg width={W} height={H + 14} className="overflow-visible">
+    <svg width={W} height={H + 14} className="overflow-visible" role="img" aria-label={t('pricing.chartAria')}>
       <path d={pathD} fill="none" stroke="rgb(var(--c-sky-500))" strokeWidth="1.5" strokeLinecap="round" />
       <circle cx={nowX} cy={nowY} r="5" fill="rgb(var(--c-sky-500))" opacity="0.25" />
       <circle cx={nowX} cy={nowY} r="3" fill="rgb(var(--c-sky-500))" />
@@ -2329,15 +2334,19 @@ export function PricingAdvisorBanner({ data, departureDate }) {
   return (
     <div className={`rounded-xl border ${c.bg} ${c.border} px-4 py-3 mb-4`}>
       <div className="flex items-start gap-4 flex-wrap">
-        {/* Sparkline */}
-        <div className="shrink-0">
+        {/* Sparkline: the model's sketch of the usual shape, never measured
+            prices, so the caption under it says so (open decision 12). */}
+        <div className="shrink-0 w-[180px] max-w-full">
           <PricingSparkline trendData={data.trend_data} daysUntilDeparture={daysToDeparture} />
+          <p className="text-[11px] leading-snug text-gray-500 mt-1" data-testid="pricing-chart-caption">{t('pricing.chartCaption')}</p>
         </div>
-        {/* Text */}
-        <div className="flex-1 min-w-0">
+        {/* Text: wraps under the chart on a phone instead of squeezing beside it */}
+        <div className="flex-1 min-w-[14rem]">
           <div className="flex items-center gap-2 flex-wrap mb-1">
+            {/* Our own words for the model's verdict. Its free-text label could
+                quote a figure ("15% above the 90-day average") nobody measured. */}
             <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${c.badge}`}>
-              {data.price_status_label}
+              {t(`pricing.status.${statusColors[data.price_status] ? data.price_status : 'average'}`)}
             </span>
             <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${recColors}`}>
               {data.recommendation === 'book_now' ? `✓ ${t('pricing.bookNow')}` : `⏳ ${t('pricing.considerWaiting')}`}

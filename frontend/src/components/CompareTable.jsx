@@ -41,6 +41,11 @@ const ROWS = [
           {e.budget_status === 'under' && <Badge tone="emerald">{t('compare.underBudget')}</Badge>}
           {e.budget_status === 'over' && <Badge tone="red">{t('compare.overBudget')}</Badge>}
           {e.partial && <div className="text-xs text-slate-500 mt-0.5">{t('compare.partial')}</div>}
+          {/* The budget is the whole party's, the figure above is per person:
+              show the amount the budget was compared with (newer backends) */}
+          {num(e.party_total_usd) && Number.isInteger(e.travelers) && e.travelers > 1 && (
+            <div className="text-xs text-slate-500 mt-0.5" data-testid="compare-party-total">{t('compare.partyTotal', { count: e.travelers, amount: fmtUsd(e.party_total_usd) })}</div>
+          )}
         </>
       )
     },
@@ -225,6 +230,9 @@ export default function CompareTable({ columns, onPlan, onRetry }) {
           </div>
         ))}
       </div>
+
+      {/* What the cost row is made of, in one plain sentence */}
+      <p className="mt-3 text-xs text-slate-500" data-testid="compare-estimate-note">{t('compare.estimateNote')}</p>
     </div>
   )
 }

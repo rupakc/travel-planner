@@ -133,8 +133,8 @@
     },
     "best": "Beste",
     "estimate": "Schätzung",
-    "underBudget": "Unter Budget",
-    "overBudget": "Über Budget",
+    "underBudget": "Unter dem Budget, laut dieser Schätzung",
+    "overBudget": "Über dem Budget, laut dieser Schätzung",
     "partial": "unvollständig – einige Kosten unbekannt",
     "nonstop": "Nonstop",
     "stops_one": "{{count}} Stopp",
@@ -156,7 +156,10 @@
     "missing": "Fehlt: {{list}}",
     "duration": "{{h}} Std. {{m}} Min.",
     "errorCheck": "Bitte prüfe die Reisedaten",
-    "errorUnavailable": "Dienst nicht verfügbar – versuche es erneut"
+    "errorUnavailable": "Dienst nicht verfügbar – versuche es erneut",
+    "partyTotal_one": "Etwa {{amount}} für {{count}} Reisenden",
+    "partyTotal_other": "Etwa {{amount}} für alle {{count}} Reisenden",
+    "estimateNote": "Die geschätzten Reisekosten addieren den günstigsten gefundenen Flug und unsere Referenz-Tagesausgaben (Unterkunft inklusive) für jeden Reisetag. Das ist eine Schätzung, kein Angebot; ein als „Schätzung“ markierter Flugpreis wurde von der KI geschrieben. Dein Budget wird mit den Kosten für alle Reisenden verglichen."
   },
   "nearby": {
     "title": "In der Nähe",

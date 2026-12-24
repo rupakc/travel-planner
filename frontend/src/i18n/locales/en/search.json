@@ -215,8 +215,10 @@
     "visaRequired": "Visa required",
     "visaVerify": "Verify visa",
     "costRange": "~${{low}}–${{high}}",
-    "roughEstimate": "rough estimate",
-    "planThisTrip": "Plan this trip →"
+    "roughEstimate": "AI estimate, not a quote",
+    "planThisTrip": "Plan this trip →",
+    "covers_one": "Whole trip for {{count}} traveller, flights included.",
+    "covers_other": "Whole trip for all {{count}} travellers together, flights included."
   },
   "compare": {
     "intro": "Compare two or three destinations side by side — cost, flights, hotels, weather and visa — before you commit to a full plan.",

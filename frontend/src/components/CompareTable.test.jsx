@@ -54,8 +54,41 @@ describe('CompareTable', () => {
     expect(text).toContain('AI — check official site')
     expect(text).toContain('climate estimate')
     expect(text).toContain('partial')
-    expect(text).toContain('Under budget')
+    expect(text).toContain('Under budget, by this estimate')
     expect(text).toContain('2 of 7 days poor')
+  })
+
+  it('words the budget verdict as an estimate, never as a fact', () => {
+    const badges = () => [...table().querySelectorAll('span')].map((el) => el.textContent)
+    render([{ destination: 'A', status: 'done', summary: summary({ estimate: { total_usd: 2200, partial: false, budget_status: 'under' } }) }])
+    // The total is a reference daily spend plus (here) an AI-written fare: "Under budget" alone claimed too much
+    expect(badges()).toContain('Under budget, by this estimate')
+    expect(badges()).not.toContain('Under budget')
+    render([{ destination: 'A', status: 'done', summary: summary({ estimate: { total_usd: 2200, partial: false, budget_status: 'over' } }) }])
+    expect(badges()).toContain('Over budget, by this estimate')
+    expect(badges()).not.toContain('Over budget')
+  })
+
+  it('shows the amount the budget was compared with: the whole party\'s', () => {
+    const party = () => container.querySelector('table [data-testid="compare-party-total"]')
+    render([{ destination: 'A', status: 'done', summary: summary({ estimate: { total_usd: 2200, partial: false, budget_status: 'over', travelers: 2, party_total_usd: 4400 } }) }])
+    // $2,200 a head looked "under" a $3,000 budget; the budget is for both travellers
+    expect(party().textContent).toBe('About $4,400 for all 2 travellers')
+    // One traveller: the per-person figure already is the party's
+    render([{ destination: 'A', status: 'done', summary: summary({ estimate: { total_usd: 2200, partial: false, budget_status: 'under', travelers: 1, party_total_usd: 2200 } }) }])
+    expect(party()).toBeNull()
+    // An older backend sends neither field
+    render([{ destination: 'A', status: 'done', summary: summary() }])
+    expect(party()).toBeNull()
+  })
+
+  it('says in one sentence what the cost row is made of', () => {
+    render([{ destination: 'A', status: 'done', summary: summary() }])
+    const note = container.querySelector('[data-testid="compare-estimate-note"]').textContent
+    expect(note).toContain('cheapest flight found')
+    expect(note).toContain('reference daily spend (stay included)')
+    expect(note).toContain('not a quote')
+    expect(note).toContain('for all travellers')
   })
 
   it('shows climate estimate only for non open-meteo weather', () => {

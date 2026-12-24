@@ -118,7 +118,18 @@ describe('ItinerarySection', () => {
     expect(container.querySelector('[data-testid="trip-map"]').dataset.activities)
       .toBe('Park Guell|Market|Tapas|Sagrada Familia|Cathedral')
     expect(container.textContent).toContain('$65 est.') // day 1: 15 + 20 + 30
-    expect(container.textContent).toContain('Est. itinerary cost: $115')
+    // Per person, AI-written, and without flights or the hotel: the figure says so
+    expect(container.textContent).toContain('Est. itinerary cost: $115 per person (AI estimate: activities and meals, without flights or the hotel)')
+  })
+
+  it('never shows a template plan\'s placeholder costs as the itinerary cost', () => {
+    // The browser's fallback (source) and the server's (price_basis) fill slots with fixed figures
+    render({ data: { ...ITIN, source: 'template' }, ...handlers() })
+    expect(container.textContent).not.toContain('Est. itinerary cost')
+    render({ data: { ...ITIN, price_basis: 'placeholder' }, ...handlers() })
+    expect(container.textContent).not.toContain('Est. itinerary cost')
+    render({ ...handlers() })
+    expect(container.textContent).toContain('Est. itinerary cost')
   })
 
   it('renders exactly as before without a layout and without move callbacks', () => {
