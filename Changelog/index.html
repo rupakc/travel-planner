@@ -1657,6 +1657,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#2026-12-24-self-hosting-needs-its-own-secrets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2026-12-24: self-hosting needs its own secrets
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#2026-12-24-signing-out-on-the-web-is-complete" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2063,6 +2074,14 @@
 
 <h1 id="changelog">Changelog</h1>
 <p>Changes since the project started on 2026-05-17. From 2026-08-30 on, every change went through a pull request; dates are merge dates (UTC). A "(#N)" inside a PR title refers to a backlog item, not a PR.</p>
+<hr />
+<h2 id="2026-12-24-self-hosting-needs-its-own-secrets">2026-12-24: self-hosting needs its own secrets</h2>
+<ul>
+<li><code>docker compose up</code> no longer has a built-in signing key or admin password: set <code>JWT_SECRET_KEY</code> and <code>ADMIN_PASSWORD</code> in <code>.env</code>. The app doesn't start with an empty, short or example value.</li>
+<li>Its ports are reachable from your own computer only; <code>BIND_ADDRESS</code> opens them.</li>
+<li><strong>If you ran an older checkout:</strong> set your own key and change the admin's password in the app.</li>
+</ul>
+<p>Reference: <a href="../Setup-and-Installation/#option-c-docker-compose">Setup and Installation</a>, <a href="../Configuration/#production-container-entrypoint">Configuration</a>.</p>
 <hr />
 <h2 id="2026-12-24-signing-out-on-the-web-is-complete">2026-12-24: signing out on the web is complete</h2>
 <ul>

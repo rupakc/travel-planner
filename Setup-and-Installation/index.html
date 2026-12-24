@@ -1832,14 +1832,20 @@ cd frontend &amp;&amp; npm install &amp;&amp; npm run dev
 <h2 id="option-c-docker-compose">Option C: Docker Compose</h2>
 <pre><code class="language-bash">git clone https://github.com/rupakc/travel-planner.git
 cd travel-planner
-export ANTHROPIC_API_KEY=sk-ant-...   # or put it in a .env file at the repo root
+cat &gt; .env &lt;&lt;EOF
+ANTHROPIC_API_KEY=sk-ant-...
+JWT_SECRET_KEY=$(python3 -c &quot;import secrets; print(secrets.token_hex(32))&quot;)
+ADMIN_PASSWORD=&lt;choose one&gt;
+EOF
 docker compose up --build
 </code></pre>
 <ul>
 <li>Frontend (nginx): http://localhost:8080</li>
 <li>Backend: http://localhost:8001 (Swagger UI at <code>/docs</code>)</li>
 </ul>
-<p><code>docker-compose.yml</code> builds the backend from the repo root (<code>context: .</code>, <code>dockerfile: backend/Dockerfile</code>), because the image copies both <code>backend/</code> and <code>.agents/</code>. Compose reads <code>ANTHROPIC_API_KEY</code>, <code>JWT_SECRET_KEY</code> and <code>ADMIN_PASSWORD</code> from your shell or a root <code>.env</code>. If unset, <code>JWT_SECRET_KEY</code> falls back to <code>change-me-in-compose</code> and <code>ADMIN_PASSWORD</code> to <code>admin-dev-password</code>; change both for anything other than a local trial. The backend stores its database in the <code>backend_data</code> volume (<code>DATA_DIR=/data</code>), GCS backup is off, and the frontend waits for the backend's <code>/health</code> check. <code>docker compose down -v</code> also deletes the volume and therefore all users and plans.</p>
+<p><code>docker-compose.yml</code> builds the backend from the repo root (<code>context: .</code>, <code>dockerfile: backend/Dockerfile</code>), because the image copies both <code>backend/</code> and <code>.agents/</code>. Compose reads <code>ANTHROPIC_API_KEY</code>, <code>JWT_SECRET_KEY</code> and <code>ADMIN_PASSWORD</code> from your shell or a root <code>.env</code>, and doesn't start without the last two. Only your own computer can reach the ports; <code>BIND_ADDRESS=0.0.0.0</code> opens them to your network, without encryption, so put a reverse proxy with TLS in front of anything real.</p>
+<p><strong>Coming from an older checkout:</strong> compose used to fill in a published signing key and admin password. Set your own <code>JWT_SECRET_KEY</code> (everyone signs in again), and change the admin's password in the app, because <code>ADMIN_PASSWORD</code> only creates the first admin.</p>
+<p>The backend stores its database in the <code>backend_data</code> volume (<code>DATA_DIR=/data</code>), GCS backup is off, and the frontend waits for the backend's <code>/health</code> check. <code>docker compose down -v</code> also deletes the volume and therefore all users and plans.</p>
 <hr />
 <h2 id="what-happens-on-first-start">What happens on first start</h2>
 <p>The backend's startup (<code>backend/app/main.py</code>, lifespan) runs in this order:</p>

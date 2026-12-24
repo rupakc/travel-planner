@@ -3079,7 +3079,7 @@
 </tr>
 </tbody>
 </table>
-<p>The entrypoint refuses to start when <code>JWT_SECRET_KEY</code> is empty after the secrets are read.</p>
+<p>After the secrets are read, the app refuses to start when <code>JWT_SECRET_KEY</code> is empty, shorter than 32 bytes or an example value, or when <code>ADMIN_PASSWORD</code> is an example value or shorter than 8 characters (<code>backend/app/core/startup_secrets.py</code>). <code>uvicorn</code> started by hand checks the same. One exception keeps a running site up: a short value that comes from Secret Manager is logged as an error instead.</p>
 <h2 id="logging">Logging</h2>
 <p><code>LOG_FORMAT</code> is read directly with <code>os.getenv</code> in <code>backend/app/main.py</code>, not through Settings. The default, <code>json</code>, gives one JSON object per line (stdlib <code>logging</code> with a custom formatter in <code>backend/app/core/logging_config.py</code>). Any other value gives plain-text logs.</p>
 <hr />
@@ -3097,8 +3097,8 @@
 ANTHROPIC_API_KEY=sk-ant-...
 # …or Gemini on Vertex AI (after `gcloud auth application-default login`):
 # GCP_PROJECT=voyager-prod-ohzkl
-JWT_SECRET_KEY=3f0c...   # 64 hex characters
-ADMIN_PASSWORD=LocalDevPassword123
+JWT_SECRET_KEY=   # python3 -c &quot;import secrets; print(secrets.token_hex(32))&quot;
+ADMIN_PASSWORD=   # your choice, at least 8 characters
 # Optional
 SERPAPI_KEY=
 SERPER_KEY=
@@ -3106,7 +3106,7 @@ FCM_SERVICE_ACCOUNT_FILE=   # e.g. /path/to/firebase-service-account.json (git-i
 RATE_LIMIT_ENABLED=false
 LOG_FORMAT=text
 </code></pre>
-<p>Values set by <code>docker-compose.yml</code>: <code>LLM_PROVIDER</code> (default <code>auto</code>), <code>GCP_PROJECT</code>, <code>GCP_LOCATION</code> (default <code>global</code>), <code>ANTHROPIC_API_KEY</code>, <code>JWT_SECRET_KEY</code> (default <code>change-me-in-compose</code>), <code>ADMIN_PASSWORD</code> (default <code>admin-dev-password</code>), <code>DATA_DIR=/data</code>, <code>BACKUP_BUCKET=</code> (empty) and <code>CORS_ORIGINS=http://localhost:8080</code> for the backend, and <code>BACKEND_URL=http://backend:8001</code> for the frontend.</p>
+<p>Values set by <code>docker-compose.yml</code>: <code>LLM_PROVIDER</code> (default <code>auto</code>), <code>GCP_PROJECT</code>, <code>GCP_LOCATION</code> (default <code>global</code>), <code>ANTHROPIC_API_KEY</code>, <code>JWT_SECRET_KEY</code> and <code>ADMIN_PASSWORD</code> (both required), <code>BIND_ADDRESS</code> (default <code>127.0.0.1</code>: only this computer), <code>DATA_DIR=/data</code>, <code>BACKUP_BUCKET=</code> (empty) and <code>CORS_ORIGINS=http://localhost:8080</code> for the backend, and <code>BACKEND_URL=http://backend:8001</code> for the frontend.</p>
 <p>Production on the VM (see <a href="../Deployment-GCP/">Deployment on GCP</a>): <code>deploy/gcp/compose.yaml</code> sets <code>DATA_DIR=/data</code> (the disk), <code>BACKUP_MODE=vm</code>, <code>BACKUP_EXPORT_DIR=/tmp</code> (tmpfs), <code>AGENTS_DIR</code>, <code>FORWARDED_ALLOW_IPS=172.30.0.0/24</code> and <code>LOG_FORMAT=json</code>. Everything else is in <code>/opt/voyager/app.env</code> (<code>deploy/gcp/app.env.example</code>): <code>SECRET_MANAGER_SECRETS</code>, <code>BACKUP_BUCKET</code>, <code>ALLOW_ANONYMOUS_AI=false</code>, <code>FCM_USE_ADC=true</code>, <code>LLM_PROVIDER=gemini</code>, <code>GCP_PROJECT</code>, <code>GCP_LOCATION</code>, the SMTP settings and <code>FARE_WATCH_DAILY_CALL_BUDGET=6</code>.</p>
 
 
