@@ -271,3 +271,36 @@ export const EMPTY_SELECTIONS = {
   itinerary_layout: null,
   packing_list: null,
 }
+
+// Plan fields that hold a LIST of items (the rest hold a single item or null).
+const PLAN_LIST_FIELDS = ['activities', 'tips', 'getting_around', 'itinerary_slots', 'places_to_see', 'events', 'walking_tours', 'place_facts']
+// The dedupe key per list field (so the same item is never added twice).
+const PLAN_ID_KEY = { tips: 'title', itinerary_slots: 'key', walking_tours: 'url', place_facts: 'id' }
+const idKeyFor = (field) => PLAN_ID_KEY[field] || 'name'
+
+// Pure reducer for a backend `plan_action` event (`{action, field, data}`),
+// shared by ChatPage, ResultsPage and the Trip Co-pilot drawer so a co-pilot
+// "add to My Plan" mutates the exact same selections the My Plan view reads —
+// the same effect as tapping Add in the UI. Returns a NEW selections object.
+export function applyPlanAction(selections, { action, field, data } = {}) {
+  const s = selections || EMPTY_SELECTIONS
+  if (action === 'clear') {
+    if (field === 'all') return { ...EMPTY_SELECTIONS }
+    if (PLAN_LIST_FIELDS.includes(field)) return { ...s, [field]: [] }
+    return { ...s, [field]: null }
+  }
+  if (action === 'set') return { ...s, [field]: data }
+  if (action === 'add') {
+    if (!PLAN_LIST_FIELDS.includes(field)) return { ...s, [field]: data }
+    const arr = s[field] || []
+    const key = idKeyFor(field)
+    if (data && arr.some((item) => item[key] === data[key])) return s
+    return { ...s, [field]: [...arr, data] }
+  }
+  if (action === 'remove') {
+    if (!PLAN_LIST_FIELDS.includes(field)) return { ...s, [field]: null }
+    const key = idKeyFor(field)
+    return { ...s, [field]: (s[field] || []).filter((item) => item[key] !== (data || {})[key]) }
+  }
+  return s
+}

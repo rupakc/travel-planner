@@ -46,7 +46,7 @@ import CarbonFootprint from '../components/CarbonFootprint'
 import { selectionsHaveTravel } from '../utils/carbon'
 import PlanExport from '../components/PlanExport'
 import { enumLabel } from '../utils/enumLabel'
-import { generatePlanName, computePlanCost, planBudgetStatus, budgetTone, countSelections, EMPTY_SELECTIONS } from '../utils/planHelpers'
+import { generatePlanName, computePlanCost, planBudgetStatus, budgetTone, countSelections, EMPTY_SELECTIONS, applyPlanAction as applyPlanActionToSelections } from '../utils/planHelpers'
 import { localeField, workerError } from '../services/api'
 import { buildApiHistory } from '../utils/chatHistory'
 import CoPilotChips from '../components/workspace/CoPilotChips'
@@ -1361,38 +1361,7 @@ export default function ChatPage({ embedded = false, seed = null } = {}) {
   }, [messages])
 
   const applyPlanAction = useCallback((event) => {
-    const { action, field, data } = event
-    if (action === 'clear') {
-      if (field === 'all') {
-        setSelections({ ...EMPTY_SELECTIONS })
-      } else if (['activities', 'tips', 'getting_around', 'itinerary_slots'].includes(field)) {
-        setSelections(s => ({ ...s, [field]: [] }))
-      } else {
-        setSelections(s => ({ ...s, [field]: null }))
-      }
-    } else if (action === 'set') {
-      setSelections(s => ({ ...s, [field]: data }))
-    } else if (action === 'add') {
-      if (['activities', 'tips', 'getting_around', 'itinerary_slots'].includes(field)) {
-        setSelections(s => {
-          const arr = s[field] || []
-          const idKey = field === 'tips' ? 'title' : field === 'itinerary_slots' ? 'key' : 'name'
-          if (arr.some(item => item[idKey] === data[idKey])) return s
-          return { ...s, [field]: [...arr, data] }
-        })
-      } else {
-        setSelections(s => ({ ...s, [field]: data }))
-      }
-    } else if (action === 'remove') {
-      if (['activities', 'tips', 'getting_around', 'itinerary_slots'].includes(field)) {
-        setSelections(s => {
-          const idKey = field === 'tips' ? 'title' : field === 'itinerary_slots' ? 'key' : 'name'
-          return { ...s, [field]: (s[field] || []).filter(item => item[idKey] !== data[idKey]) }
-        })
-      } else {
-        setSelections(s => ({ ...s, [field]: null }))
-      }
-    }
+    setSelections(s => applyPlanActionToSelections(s, event))
   }, [])
 
   const sendMessage = useCallback((text, opts = {}) => {

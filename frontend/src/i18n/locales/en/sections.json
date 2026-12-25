@@ -272,6 +272,7 @@
       "placeholder": "Ask the co-pilot…",
       "send": "Send",
       "openFull": "Open in full chat",
+      "planElsewhere": "To save this to My Plan, open the trip in your search results.",
       "quick": {
         "lighter": "Make my itinerary less packed",
         "rain": "What should I do if it rains?",

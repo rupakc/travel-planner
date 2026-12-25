@@ -26,6 +26,8 @@ export default function CoPilotDrawer({
   searchData,
   selections,
   results,
+  activeSection = null,
+  onPlanAction = undefined,
   token,
   onExpand,
   seed = null,
@@ -68,7 +70,9 @@ export default function CoPilotDrawer({
   const pageContext = buildPageContext({
     page,
     searchData,
+    activeSection,
     surface: 'drawer',
+    trip: searchData?.destination ? { title: searchData.destination } : null,
     signedIn: !!token,
   })
 
@@ -99,6 +103,22 @@ export default function CoPilotDrawer({
         }),
         onEvent: (event) => {
           if (!event || !event.type) return
+          // A confirmed co-pilot action mutates My Plan: apply it to the SAME
+          // selections the My Plan drawer reads, so the added item surfaces at
+          // once (the drawer is read-only for ordinary sends — only a confirmed
+          // tool action, which emits plan_action, applies). On a surface with no
+          // live plan to write (home, nearby, …), don't silently succeed: flag
+          // the reply so the bubble shows a gentle "open your results" hint.
+          if (event.type === 'plan_action') {
+            if (onPlanAction) onPlanAction(event)
+            else setMessages((prev) => {
+              const u = [...prev]
+              const cur = u[assistantIdx] || { role: 'assistant', content: '' }
+              u[assistantIdx] = { ...cur, planUnsaved: true }
+              return u
+            })
+            return
+          }
           setMessages((prev) => {
             const u = [...prev]
             const cur = u[assistantIdx] || { role: 'assistant', content: '' }
@@ -129,7 +149,7 @@ export default function CoPilotDrawer({
         },
       },
     )
-  }, [messages, isStreaming, token, selections, results, sessionContext, pageContext])
+  }, [messages, isStreaming, token, selections, results, sessionContext, pageContext, onPlanAction])
 
   const sendPrompt = useCallback((text, intent) => runStream({ text, intent }), [runStream])
   const sendAction = useCallback((chip) => runStream({
@@ -215,6 +235,12 @@ export default function CoPilotDrawer({
                       <MarkdownContent text={m.content} />
                       {m.streaming && <span className="animate-pulse">▋</span>}
                     </div>
+                  )}
+                  {m.role === 'assistant' && !m.error && m.planUnsaved && (
+                    <p className="mt-2 flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400" data-tid="workspace.copilot.plan-unsaved">
+                      <AlertTriangle size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
+                      {t('page.copilot.planElsewhere')}
+                    </p>
                   )}
                   {m.role === 'assistant' && !m.error && !m.streaming && m.chips?.length > 0 && (
                     <CoPilotChips
