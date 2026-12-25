@@ -12,7 +12,19 @@ import httpx
 import pytest
 
 from app.services import item_images, link_fetch, serp_flights
+from app.services.image_review import Verdict
 from app.services.link_fetch import FetchedPage, LinkFetchError
+
+
+def set_review(monkeypatch, rule, captured=None):
+    """Stub the quick-pass subject check: ``rule(candidate)`` → Verdict or None."""
+
+    async def review(cands):
+        if captured is not None:
+            captured.extend(cands)
+        return {i: v for i, c in enumerate(cands) if (v := rule(c)) is not None}
+
+    monkeypatch.setattr(item_images, "_reviewer", review)
 
 
 @pytest.fixture(autouse=True)
@@ -949,3 +961,83 @@ def test_rest_fetcher_restricted_to_wikimedia_hosts(monkeypatch):
     monkeypatch.setattr(link_fetch, "fetch_url", fake_fetch_url)
     with pytest.raises(LinkFetchError):
         run(item_images._default_rest_fetch("https://evil.example.com/x"))
+
+
+# ── The quick pass subject-checks the images it shows as the item (round 3) ───
+
+TOKYO_JP = SimpleNamespace(destination="Tokyo, Japan", destinations=None)
+
+
+def test_wiki_image_is_shown_only_when_the_model_confirms_the_subject(monkeypatch):
+    # The Wikipedia/Wikimedia quick-pass image (the PRIMARY source for
+    # places_to_see) now goes through the SAME model subject check as search.
+    monkeypatch.setattr(
+        item_images,
+        "_transport",
+        httpx.MockTransport(wiki_handler([SENSOJI_PAGE], SENSOJI_META)),
+    )
+    set_review(monkeypatch, lambda c: Verdict(True, False, False))  # wrong subject
+    data = {"results": [{"name": "Senso-ji Temple"}]}
+    out = run(item_images.attach_images("places_to_see", data, TOKYO_JP))
+    assert "image" not in out["results"][0]
+
+
+def test_a_correct_wiki_image_passes_the_subject_check(monkeypatch):
+    seen: list = []
+    monkeypatch.setattr(
+        item_images,
+        "_transport",
+        httpx.MockTransport(wiki_handler([SENSOJI_PAGE], SENSOJI_META)),
+    )
+    set_review(monkeypatch, lambda c: Verdict(True, True, True), captured=seen)
+    data = {"results": [{"name": "Senso-ji Temple"}]}
+    out = run(item_images.attach_images("places_to_see", data, TOKYO_JP))
+    img = out["results"][0]["image"]
+    assert img["source"] == "wikimedia" and img["url"] == SENSOJI_META["thumburl"]
+    # the subject check really ran on the wiki image, told the item's country
+    assert any(c.place == "Tokyo, Japan" for c in seen)
+
+
+def test_mentions_place_disambiguates_same_named_cities_by_country():
+    lb = "A park in Tripoli, Lebanon"
+    ly = "A park in Tripoli, Libya"
+    assert item_images._mentions_place(lb, ["Tripoli"], "Lebanon") is True
+    assert item_images._mentions_place(ly, ["Tripoli"], "Lebanon") is False
+    # without a country given, behaviour is unchanged (both match the city)
+    assert item_images._mentions_place(ly, ["Tripoli"]) is True
+
+
+def test_country_follows_the_items_own_city_on_a_multi_country_trip():
+    dests = ["Kyoto, Japan", "Seoul, South Korea"]
+    assert item_images._country({"city": "Seoul"}, dests) == "South Korea"
+    assert item_images._country({"city": "Kyoto"}, dests) == "Japan"
+    # no matching/own city → the first destination that names a country
+    assert item_images._country({}, dests) == "Japan"
+    # the item's own country always wins
+    assert item_images._country({"country": "North Korea"}, dests) == "North Korea"
+
+
+def test_a_correct_seoul_photo_is_not_rejected_on_a_kyoto_seoul_trip(monkeypatch):
+    # MINOR fix: a Seoul item on a multi-country trip is checked against Korea,
+    # not Japan, so its correct photo is not wrongly called wrong-country.
+    seen: list = []
+    gyeongbok = {
+        "index": 1,
+        "title": "Gyeongbokgung",
+        "pageimage": "Gyeongbokgung.jpg",
+        "description": "Royal palace in Seoul, South Korea",
+        "extract": "Gyeongbokgung is a royal palace in Seoul, South Korea.",
+    }
+    monkeypatch.setattr(
+        item_images,
+        "_transport",
+        httpx.MockTransport(wiki_handler([gyeongbok], SENSOJI_META)),
+    )
+    set_review(monkeypatch, lambda c: Verdict(True, True, True), captured=seen)
+    req = SimpleNamespace(
+        destination="Kyoto, Japan", destinations=["Kyoto, Japan", "Seoul, South Korea"]
+    )
+    data = {"results": [{"name": "Gyeongbokgung Palace", "city": "Seoul"}]}
+    run(item_images.attach_images("places_to_see", data, req))
+    assert any(c.place == "Seoul, South Korea" for c in seen)
+    assert not any("Japan" in c.place for c in seen)
