@@ -18,7 +18,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { streamSearch, searchFlightsFiltered, searchHotelsFiltered, searchActivitiesFiltered, saveRecentSearch, recheckStressTest, getSerpapiConfigured, generatePlanNameRemote, fetchLayoverDetails } from '../services/api'
 import { useAuth } from '../context/AuthContext'
 import { useSearchData } from '../context/SearchDataContext'
-import { generatePlanName, computePlanCost, planBudgetStatus, budgetTone, countSelections, sameFlight, EMPTY_SELECTIONS, applyPlanAction as applyPlanActionToSelections } from '../utils/planHelpers'
+import { generatePlanName, computePlanCost, planBudgetStatus, budgetTone, countSelections, sameFlight, EMPTY_SELECTIONS, layoverKey, applyPlanAction as applyPlanActionToSelections } from '../utils/planHelpers'
 import { clearPendingVerification, stripLinkEvidence } from '../utils/verification'
 import { enumLabel } from '../utils/enumLabel'
 import { REMIX_PRESETS, applyRemix, snapshotMetrics, diffMetrics, formatMetricValue } from '../utils/remix'
@@ -3315,7 +3315,7 @@ export function MyPlanDrawer({ isOpen, onClose, selections, planName, onPlanName
               <div className="text-xs font-semibold text-teal-700 uppercase tracking-wide mb-2 flex items-center gap-1.5"><Info size={11}/> {t('drawer.layovers', { count: selections.layovers.length })}</div>
               <div className="space-y-2">
                 {selections.layovers.map((lo) => (
-                  <div key={lo.id} className="flex items-start justify-between border-b border-teal-100 last:border-0 pb-1.5 last:pb-0">
+                  <div key={layoverKey(lo)} className="flex items-start justify-between border-b border-teal-100 last:border-0 pb-1.5 last:pb-0">
                     <div className="flex-1 min-w-0 mr-2">
                       <p className="text-xs font-medium text-gray-800">{lo.title}</p>
                       {lo.summary && <p className="text-xs text-gray-500 mt-0.5 line-clamp-2">{lo.summary}</p>}
@@ -3324,9 +3324,9 @@ export function MyPlanDrawer({ isOpen, onClose, selections, planName, onPlanName
                           {lo.bullets.slice(0, 3).map((b, i) => <li key={i}>{b}</li>)}
                         </ul>
                       )}
-                      {(lo.sources || []).length > 0 && (
-                        <a data-tid="drawer.layover-source" href={lo.sources[0].url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-xs text-teal-600 hover:text-teal-800 font-medium mt-0.5"><ExternalLink size={9} /> {t('drawer.source')}</a>
-                      )}
+                      {(lo.sources || []).filter(s => /^https?:\/\//i.test(s?.url || '')).map((s, i) => (
+                        <a key={i} data-tid="drawer.layover-source" href={s.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-xs text-teal-600 hover:text-teal-800 font-medium mt-0.5"><ExternalLink size={9} /> {s.title || s.publisher || t('drawer.source')}</a>
+                      ))}
                     </div>
                     <button data-tid="drawer.remove.layovers" aria-label={t('drawer.removeLayover')} onClick={() => onRemoveSelection('layovers', lo)} className="text-gray-400 hover:text-red-500 shrink-0 mt-0.5"><X size={12}/></button>
                   </div>
@@ -4466,12 +4466,15 @@ export default function ResultsPage() {
 
   const handleLayoverDetails = (lv, leg, direction) => {
     const label = lv.city || lv.airport
-    const legKey = `${leg?.origin || ''}-${leg?.destination || ''}:${direction || ''}`
+    // leg_key must match the Android canonical shape exactly so the same
+    // flight+layover dedupes across devices: "<dir>|<origin>-<destination>".
+    const dir = direction === 'return' ? 'ret' : 'out'
+    const legKey = `${dir}|${leg?.origin || ''}-${leg?.destination || ''}`
     const ctx = {
       airport: lv.airport,
       city: lv.city || null,
       label,
-      leg: legKey,
+      leg_key: legKey,
       airline: leg?.airline || null,
       layover_minutes: lv.duration_hours ? Math.round(lv.duration_hours * 60) : null,
     }
@@ -4481,14 +4484,19 @@ export default function ResultsPage() {
 
   const handleAddLayoverToPlan = (ctx, data) => {
     const plan = data?.plan || {}
+    // Stored shape is byte-identical to the Android client (the canonical):
+    // { airport_code, leg_key, title, summary, bullets, sources }. No `id`.
     const value = {
-      id: `${ctx.airport}|${ctx.leg}`,
       airport_code: ctx.airport,
-      leg: ctx.leg,
+      leg_key: ctx.leg_key,
       title: plan.title || ctx.label,
       summary: plan.summary || data?.overview || '',
       bullets: Array.isArray(plan.bullets) ? plan.bullets : [],
-      sources: Array.isArray(data?.sources) ? data.sources.filter(s => s?.url) : [],
+      sources: Array.isArray(data?.sources)
+        ? data.sources
+            .filter(s => s?.url)
+            .map(s => ({ title: s.title || null, url: s.url, publisher: s.publisher || null, as_of: s.as_of || null }))
+        : [],
     }
     handleSelect('layovers', value)
     track('layover_details_added_to_plan', 'results', { airport: ctx.airport })
@@ -4658,10 +4666,10 @@ export default function ResultsPage() {
         return { ...s, place_facts: already ? list.filter(f => f.id !== value.id) : [...list, value] }
       })
     } else if (type === 'layovers') {
-      // Dedup by id (airport_code + leg); re-adding replaces the entry.
+      // Dedup by airport_code + leg_key (matches Android); re-adding replaces.
       setSelections(s => {
         const list = s.layovers || []
-        const rest = list.filter(l => l.id !== value.id)
+        const rest = list.filter(l => layoverKey(l) !== layoverKey(value))
         return { ...s, layovers: [...rest, value] }
       })
     } else if (type === 'getting_around') {
@@ -4718,7 +4726,7 @@ export default function ResultsPage() {
     } else if (type === 'place_facts') {
       setSelections(s => ({ ...s, place_facts: (s.place_facts || []).filter(f => f.id !== value.id) }))
     } else if (type === 'layovers') {
-      setSelections(s => ({ ...s, layovers: (s.layovers || []).filter(l => l.id !== value.id) }))
+      setSelections(s => ({ ...s, layovers: (s.layovers || []).filter(l => layoverKey(l) !== layoverKey(value)) }))
     } else if (type === 'places_to_see') {
       setSelections(s => ({ ...s, places_to_see: (s.places_to_see || []).filter(p => p.name !== value.name) }))
     } else if (type === 'walking_tours') {

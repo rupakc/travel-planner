@@ -13,7 +13,7 @@ import WatchTripButton from './alerts/WatchTripButton'
 import { tripFromPlan } from '../utils/fareWatch'
 import { QuickWatchHotel, QuickWatchActivity, QuickWatchFare, QuickWatchTrip } from './alerts2/QuickWatchFor'
 import { ActivityTripContext } from './alerts/activityTripContext'
-import { computePlanCost, planBudgetStatus, budgetTone } from '../utils/planHelpers'
+import { computePlanCost, planBudgetStatus, budgetTone, layoverKey } from '../utils/planHelpers'
 import { useAirportCities } from '../hooks/useAirportCities'
 import { enumLabel } from '../utils/enumLabel'
 import PlanExport from './PlanExport'
@@ -119,7 +119,7 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
     } else if (type === 'place_facts') {
       setSel(s => ({ ...s, place_facts: (s.place_facts || []).filter(f => f.id !== value.id) }))
     } else if (type === 'layovers') {
-      setSel(s => ({ ...s, layovers: (s.layovers || []).filter(l => l.id !== value.id) }))
+      setSel(s => ({ ...s, layovers: (s.layovers || []).filter(l => layoverKey(l) !== layoverKey(value)) }))
     } else if (type === 'getting_around') {
       setSel(s => ({ ...s, getting_around: (s.getting_around || []).filter(a => a.name !== value.name) }))
     } else if (type === 'walking_tours') {
@@ -497,11 +497,11 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
             <Section title={t('modal.section.layovers', { count: sel.layovers.length })} tid="layovers" color="teal" icon={Info}>
               <div className="space-y-2">
                 {sel.layovers.map((l) => (
-                  <div key={l.id} className="flex items-start justify-between py-1.5 border-b border-gray-100 last:border-0">
+                  <div key={layoverKey(l)} className="flex items-start justify-between py-1.5 border-b border-gray-100 last:border-0">
                     <div className="flex-1 min-w-0 mr-2">
                       <p className="text-sm font-medium text-gray-800">{l.title}</p>
                       {l.summary && <p className="text-xs text-gray-500 mt-0.5">{l.summary}</p>}
-                      {(l.sources || []).filter((s) => s && /^https?:\/\//i.test(s.url || '')).slice(0, 3).map((s, i) => (
+                      {(l.sources || []).filter((s) => s && /^https?:\/\//i.test(s.url || '')).map((s, i) => (
                         <a key={i} data-tid="plan.layover-source" href={s.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-teal-600 hover:text-teal-800 font-medium mr-2 mt-0.5"><ExternalLink size={9} /> {s.title || s.publisher || s.url}</a>
                       ))}
                     </div>

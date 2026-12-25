@@ -715,10 +715,10 @@ export default function SharePage({ download = downloadCard }) {
           <DetailCard title={t('share.layoversTitle', { n: sel.layovers.length })} icon={Info} accent="text-teal-700">
             <ul className="space-y-2">
               {sel.layovers.map((lo) => (
-                <li key={lo.id} className="text-sm">
+                <li key={`${lo.airport_code || ''}|${lo.leg_key || ''}`} className="text-sm">
                   <p className="text-gray-800 font-medium">{lo.title}</p>
                   {lo.summary && <p className="text-xs text-gray-500">{lo.summary}</p>}
-                  {(lo.sources || []).filter((s) => s && /^https?:\/\//i.test(s.url || '')).slice(0, 2).map((s, i) => (
+                  {(lo.sources || []).filter((s) => s && /^https?:\/\//i.test(s.url || '')).map((s, i) => (
                     <a key={i} href={s.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-teal-600 hover:text-teal-800 font-medium mr-2"><ExternalLink size={9} /> {s.title || s.publisher || s.url}</a>
                   ))}
                 </li>

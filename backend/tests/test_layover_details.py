@@ -271,14 +271,22 @@ class TestMyPlanRoundTrip:
         from app.db import plans_db
 
         plans_db.create_plans_table()
+        # Canonical cross-platform shape (matches the Android client exactly):
+        # no `id`, leg_key "<dir>|<origin>-<destination>", sources[] array.
         layover_sel = {
-            "id": "ICN|leg0",
             "airport_code": "ICN",
-            "leg": "leg0",
+            "leg_key": "out|JFK-ICN",
             "title": "Layover at ICN (3h)",
             "summary": "A 3h layover at Incheon.",
             "bullets": ["Check bags are through-checked"],
-            "sources": [{"title": "Incheon", "url": "https://www.airport.kr/transit"}],
+            "sources": [
+                {
+                    "title": "Incheon",
+                    "url": "https://www.airport.kr/transit",
+                    "publisher": "airport.kr",
+                    "as_of": None,
+                }
+            ],
         }
         selections = {"flights": [], "layovers": [layover_sel]}
         saved = plans_db.save_plan(

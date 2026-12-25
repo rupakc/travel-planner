@@ -255,6 +255,12 @@ export function countSelections(selections) {
   )
 }
 
+// Cross-platform dedupe key for a stored layover selection. Must match the
+// Android client exactly: `airport_code + "|" + leg_key`, where leg_key is
+// `"<dir>|<origin>-<destination>"` (dir "out"/"ret"). Same flight+layover ⇒
+// same key on both platforms, so saved plans dedupe across devices.
+export const layoverKey = (lo) => `${lo?.airport_code || ''}|${lo?.leg_key || ''}`
+
 export const EMPTY_SELECTIONS = {
   flight: null,
   flights: [],

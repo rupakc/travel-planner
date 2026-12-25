@@ -10,7 +10,7 @@ import i18n from 'i18next'
 import '../i18n'
 import { FlightsSection, LayoverDetailsModal } from './ResultsPage'
 import { buildPlanPrintHtml } from '../utils/planPrint'
-import { EMPTY_SELECTIONS, countSelections } from '../utils/planHelpers'
+import { EMPTY_SELECTIONS, countSelections, layoverKey } from '../utils/planHelpers'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
@@ -86,7 +86,12 @@ describe('Layover Details icon', () => {
     render(<FlightsSection data={{ results: [LAYOVER_FLIGHT] }} {...flightProps} onLayoverDetails={spy} />)
     act(() => icon().click())
     expect(spy).toHaveBeenCalledTimes(1)
-    expect(spy.mock.calls[0][0]).toMatchObject({ airport: 'ICN' })
+    // onLayoverDetails(lv, leg, direction): the handler derives the canonical
+    // leg_key "<dir>|<origin>-<destination>" from the leg + direction.
+    const [lv, leg, direction] = spy.mock.calls[0]
+    expect(lv).toMatchObject({ airport: 'ICN' })
+    expect(leg).toMatchObject({ origin: 'JFK', destination: 'HND' })
+    expect(direction).toBe('outbound')
   })
 })
 
@@ -143,14 +148,20 @@ describe('Layover Details modal', () => {
 })
 
 describe('Layover in the plan', () => {
+  // Canonical cross-platform shape (matches Android exactly): no `id`,
+  // leg_key "<dir>|<origin>-<destination>", with a sources[] array.
   const sel = {
     ...EMPTY_SELECTIONS,
-    layovers: [{ id: 'ICN|JFK-HND:outbound', airport_code: 'ICN', leg: 'JFK-HND:outbound', title: 'Layover at ICN (3h)', summary: 'A 3h layover at Incheon.', bullets: ['Check bags'], sources: [{ title: 'Incheon', url: 'https://www.airport.kr/transit' }] }],
+    layovers: [{ airport_code: 'ICN', leg_key: 'out|JFK-ICN', title: 'Layover at ICN (3h)', summary: 'A 3h layover at Incheon.', bullets: ['Check bags'], sources: [{ title: 'Incheon', url: 'https://www.airport.kr/transit', publisher: 'airport.kr', as_of: null }] }],
   }
 
   it('counts toward the plan total', () => {
     expect(countSelections(sel)).toBe(1)
     expect(EMPTY_SELECTIONS.layovers).toEqual([])
+  })
+
+  it('dedupe key matches the canonical airport_code + leg_key', () => {
+    expect(layoverKey(sel.layovers[0])).toBe('ICN|out|JFK-ICN')
   })
 
   it('appears in the print/export HTML with its title, summary and source link', () => {
