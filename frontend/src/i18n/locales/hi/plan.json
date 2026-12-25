@@ -32,7 +32,8 @@
       "itinerarySlots": "यात्रा कार्यक्रम स्लॉट ({{count}})",
       "fullItinerary_one": "पूरा यात्रा कार्यक्रम ({{count}} दिन)",
       "fullItinerary_other": "पूरा यात्रा कार्यक्रम ({{count}} दिन)",
-      "placeFacts": "जगह के तथ्य ({{count}})"
+      "placeFacts": "जगह के तथ्य ({{count}})",
+      "layovers": "लेओवर विवरण ({{count}})"
     },
     "flight": {
       "outbound": "जाना:",
@@ -232,7 +233,8 @@
       "sim": "सिम / eSIM",
       "gettingAround": "आना-जाना",
       "tips": "सुझाव",
-      "placeFacts": "जगह के तथ्य"
+      "placeFacts": "जगह के तथ्य",
+      "layovers": "लेओवर विवरण"
     },
     "factAi": "AI का सुझाव, सत्यापित नहीं"
   },

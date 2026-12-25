@@ -32,7 +32,8 @@
       "itinerarySlots": "ভ্রমণসূচির স্লট ({{count}})",
       "fullItinerary_one": "সম্পূর্ণ ভ্রমণসূচি ({{count}} দিন)",
       "fullItinerary_other": "সম্পূর্ণ ভ্রমণসূচি ({{count}} দিন)",
-      "placeFacts": "জায়গার তথ্য ({{count}})"
+      "placeFacts": "জায়গার তথ্য ({{count}})",
+      "layovers": "লেওভার বিবরণ ({{count}})"
     },
     "flight": {
       "outbound": "যাওয়া:",
@@ -232,7 +233,8 @@
       "sim": "সিম / eSIM",
       "gettingAround": "যাতায়াত",
       "tips": "টিপস",
-      "placeFacts": "জায়গার তথ্য"
+      "placeFacts": "জায়গার তথ্য",
+      "layovers": "লেওভার বিবরণ"
     },
     "factAi": "AI-এর পরামর্শ, যাচাই করা নয়"
   },

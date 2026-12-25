@@ -91,6 +91,51 @@ def test_values_of_another_type_are_dropped():
     assert pick(odd) == {"tips": [{}, {"title": "T"}], "sim": {"provider": None}}
 
 
+def test_layovers_selection_survives_public_selections():
+    """A layover added to the plan is whitelisted (generic guidance + public
+    URLs only), so it appears on public shares. A stray field is dropped."""
+    sel = {
+        "layovers": [
+            {
+                "airport_code": "ICN",
+                "leg_key": "out|JFK-ICN",
+                "title": "Layover at ICN (3h)",
+                "summary": "A 3h layover at Incheon.",
+                "bullets": ["Check bags are through-checked"],
+                "sources": [
+                    {
+                        "title": "Incheon Airport — Transit",
+                        "url": "https://www.airport.kr/transit",
+                        "publisher": "airport.kr",
+                        "as_of": "2026-01-15",
+                    }
+                ],
+                "secret_field": "should not survive",
+            }
+        ]
+    }
+    out = share_fields.public_selections(sel)
+    assert out == {
+        "layovers": [
+            {
+                "airport_code": "ICN",
+                "leg_key": "out|JFK-ICN",
+                "title": "Layover at ICN (3h)",
+                "summary": "A 3h layover at Incheon.",
+                "bullets": ["Check bags are through-checked"],
+                "sources": [
+                    {
+                        "title": "Incheon Airport — Transit",
+                        "url": "https://www.airport.kr/transit",
+                        "publisher": "airport.kr",
+                        "as_of": "2026-01-15",
+                    }
+                ],
+            }
+        ]
+    }
+
+
 def test_long_text_and_lists_are_cut():
     out = share_fields.public_selections({"tips": [{"title": "x" * 9000}] * 500})
     assert len(out["tips"]) == share_fields.MAX_ITEMS

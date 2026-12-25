@@ -61,6 +61,9 @@ class Settings(BaseSettings):
     # Place facts section on Results + POST /api/place-facts
     # (docs/Place-Facts.md): crawler facts first, AI fills empty groups
     place_facts_enabled: bool = True
+    # Layover Details modal + POST /api/layover/details (docs/Layover-Details.md):
+    # source-grounded info for a flight's layover airport. On by default.
+    layover_details_enabled: bool = True
     # The money and carbon ledgers (docs/Verification-Architecture.md, step
     # 1b): the Trip Health Check carries a rule-based budget check
     # (services/trip_cost.py) and POST /api/carbon/trip answers whether a

@@ -178,7 +178,9 @@
     "watch": "Watch",
     "placeFacts": "Place facts ({{count}})",
     "factAi": "AI-suggested, not verified",
-    "removeFact": "Remove fact"
+    "removeFact": "Remove fact",
+    "layovers": "Layover details ({{count}})",
+    "removeLayover": "Remove layover"
   },
   "emergency": {
     "disclaimer": "Verify all details before travel — information may be outdated. Confirm with hotel concierge on arrival.",

@@ -226,6 +226,7 @@ export function buildPlanPrintHtml({ planName, searchData, selections, itinerary
     section(tr('print.section.gettingAround'), list(sel.getting_around, (t) => `${esc(t.name)}${t.price_info ? ` <span class="muted">· ${esc(t.price_info)}</span>` : ''}`)),
     section(tr('print.section.tips'), list(sel.tips, (t) => `<strong>${esc(t.title)}</strong>${t.body ? ` — ${esc(t.body)}` : ''}`)),
     section(tr('print.section.placeFacts'), list(sel.place_facts, factLine)),
+    section(tr('print.section.layovers'), list(sel.layovers, (l) => `<strong>${esc(l.title)}</strong>${l.summary ? ` — ${esc(l.summary)}` : ''}${(l.sources || []).filter((s) => s && s.url).map((s) => link(s.url, esc(s.title || s.publisher || s.url))).join('')}`)),
   ].join('')
 
   return `<!doctype html>

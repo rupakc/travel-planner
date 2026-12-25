@@ -179,7 +179,8 @@
       "failed": "No se pudo guardar",
       "sentBack": "¡Plan devuelto!",
       "planSaved": "¡Plan guardado!"
-    }
+    },
+    "layoversCount": "Detalles de escala ({{n}})"
   },
   "trip": {
     "origin": "Origen",

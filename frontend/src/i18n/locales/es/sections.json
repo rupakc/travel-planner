@@ -188,7 +188,9 @@
     "watch": "Vigilar",
     "placeFacts": "Datos del lugar ({{count}})",
     "factAi": "Sugerido por IA, sin verificar",
-    "removeFact": "Quitar dato"
+    "removeFact": "Quitar dato",
+    "layovers": "Detalles de escala ({{count}})",
+    "removeLayover": "Quitar escala"
   },
   "emergency": {
     "disclaimer": "Verifica todos los datos antes de viajar: la información puede estar desactualizada. Confírmala con el conserje del hotel al llegar.",

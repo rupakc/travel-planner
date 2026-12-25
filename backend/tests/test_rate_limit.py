@@ -240,6 +240,7 @@ EXPECTED_BUCKETS = {
     ("POST", "/api/place-facts"): "light_ai",
     ("POST", "/api/walking-tours"): "light_ai",
     ("POST", "/api/layover"): "light_ai",
+    ("POST", "/api/layover/details"): "light_ai",
     ("POST", "/api/nearby"): "light_ai",
     # Catchy auto plan name: one light agent call
     ("POST", "/api/plan-name"): "light_ai",

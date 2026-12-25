@@ -168,7 +168,9 @@
     "watch": "关注",
     "placeFacts": "地点趣闻（{{count}}）",
     "factAi": "AI 建议，未经核实",
-    "removeFact": "移除"
+    "removeFact": "移除",
+    "layovers": "中转详情 ({{count}})",
+    "removeLayover": "移除中转"
   },
   "emergency": {
     "disclaimer": "出行前请核实所有信息——内容可能已过时。抵达后请向酒店礼宾部确认。",

@@ -35,7 +35,8 @@
       "fullItinerary_one": "Itinéraire complet ({{count}} jour)",
       "fullItinerary_many": "Itinéraire complet ({{count}} jours)",
       "fullItinerary_other": "Itinéraire complet ({{count}} jours)",
-      "placeFacts": "Faits sur le lieu ({{count}})"
+      "placeFacts": "Faits sur le lieu ({{count}})",
+      "layovers": "Détails d'escale ({{count}})"
     },
     "flight": {
       "outbound": "Aller :",
@@ -247,7 +248,8 @@
       "sim": "SIM / eSIM",
       "gettingAround": "Se déplacer",
       "tips": "Conseils",
-      "placeFacts": "Faits sur le lieu"
+      "placeFacts": "Faits sur le lieu",
+      "layovers": "Détails d'escale"
     },
     "factAi": "Suggéré par l'IA, non vérifié"
   },

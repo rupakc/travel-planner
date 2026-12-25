@@ -188,6 +188,19 @@ export async function discoverDestinations(data, token = null) {
   return res.data
 }
 
+/**
+ * Honest, source-grounded info for a flight's layover airport (the Layover
+ * Details modal). `body` is derived from the layover object the flight already
+ * carries (airport_code required; airport_name/city/country/terminals/
+ * layover_minutes/airline optional). Needs features.layover_details on the
+ * backend; an older backend has no route, so the caller shows the honest error
+ * state. Returns the contract shape or `{ error, error_code }`.
+ */
+export async function fetchLayoverDetails(body, token = null) {
+  const res = await api.post('/layover/details', { ...body, ...localeField() }, token ? authHeaders(token) : undefined)
+  return res.data
+}
+
 const authHeaders = (token) => ({ headers: { Authorization: `Bearer ${token}` } })
 
 export async function getRecentSearches(token) {

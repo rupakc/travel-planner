@@ -753,5 +753,17 @@
     "showThem": "Mostrarlos",
     "showAll": "Mostrar todo",
     "hideThem": "Ocultarlos"
+  },
+  "layoverDetails": {
+    "title": "Detalles de la escala",
+    "open": "Detalles de la escala en {{place}}",
+    "heading": "Escala en {{place}}",
+    "close": "Cerrar",
+    "loading": "Cargando detalles de la escala…",
+    "error": "No pudimos cargar los detalles de la escala. Inténtalo de nuevo.",
+    "retry": "Reintentar",
+    "generalGuidance": "Orientación general: consulta las fuentes",
+    "sources": "Fuentes",
+    "addToPlan": "Añadir al plan"
   }
 }

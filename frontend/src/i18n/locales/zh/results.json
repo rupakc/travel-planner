@@ -713,5 +713,17 @@
     "showThem": "显示它们",
     "showAll": "全部显示",
     "hideThem": "隐藏它们"
+  },
+  "layoverDetails": {
+    "title": "中转详情",
+    "open": "{{place}} 的中转详情",
+    "heading": "{{place}} 中转",
+    "close": "关闭",
+    "loading": "正在加载中转详情…",
+    "error": "无法加载中转详情，请重试。",
+    "retry": "重试",
+    "generalGuidance": "一般指引 — 请查看来源",
+    "sources": "来源",
+    "addToPlan": "加入计划"
   }
 }

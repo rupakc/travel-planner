@@ -177,7 +177,8 @@
       "failed": "保存失败",
       "sentBack": "计划已移回！",
       "planSaved": "计划已保存！"
-    }
+    },
+    "layoversCount": "中转详情 ({{n}})"
   },
   "trip": {
     "origin": "出发地",

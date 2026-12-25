@@ -274,7 +274,8 @@
     "validityDays_other": "{{count}} Tage",
     "download": "Reisekarte herunterladen",
     "downloadError": "Die Reisekarte konnte nicht erstellt werden. Bitte versuche es erneut.",
-    "readOnly": "Nur zum Ansehen geteilt – persönliche Daten sind nie enthalten."
+    "readOnly": "Nur zum Ansehen geteilt – persönliche Daten sind nie enthalten.",
+    "layoversTitle": "Zwischenstopp-Details ({{n}})"
   },
   "live": {
     "source": "Quelle",

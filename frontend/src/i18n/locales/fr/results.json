@@ -753,5 +753,17 @@
     "showThem": "Les afficher",
     "showAll": "Tout afficher",
     "hideThem": "Les masquer"
+  },
+  "layoverDetails": {
+    "title": "Détails de l'escale",
+    "open": "Détails de l'escale à {{place}}",
+    "heading": "Escale à {{place}}",
+    "close": "Fermer",
+    "loading": "Chargement des détails de l'escale…",
+    "error": "Impossible de charger les détails de l'escale. Veuillez réessayer.",
+    "retry": "Réessayer",
+    "generalGuidance": "Conseils généraux — voir les sources",
+    "sources": "Sources",
+    "addToPlan": "Ajouter au plan"
   }
 }
