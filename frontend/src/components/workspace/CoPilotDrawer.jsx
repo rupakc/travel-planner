@@ -26,6 +26,8 @@ export default function CoPilotDrawer({
   searchData,
   selections,
   results,
+  activeSection = null,
+  onPlanAction = undefined,
   token,
   onExpand,
   seed = null,
@@ -68,7 +70,9 @@ export default function CoPilotDrawer({
   const pageContext = buildPageContext({
     page,
     searchData,
+    activeSection,
     surface: 'drawer',
+    trip: searchData?.destination ? { title: searchData.destination } : null,
     signedIn: !!token,
   })
 
@@ -99,6 +103,11 @@ export default function CoPilotDrawer({
         }),
         onEvent: (event) => {
           if (!event || !event.type) return
+          // A confirmed co-pilot action mutates My Plan: apply it to the SAME
+          // selections the My Plan drawer reads, so the added item surfaces at
+          // once (the drawer is read-only for ordinary sends — only a confirmed
+          // tool action, which emits plan_action, applies).
+          if (event.type === 'plan_action') { onPlanAction?.(event); return }
           setMessages((prev) => {
             const u = [...prev]
             const cur = u[assistantIdx] || { role: 'assistant', content: '' }
@@ -129,7 +138,7 @@ export default function CoPilotDrawer({
         },
       },
     )
-  }, [messages, isStreaming, token, selections, results, sessionContext, pageContext])
+  }, [messages, isStreaming, token, selections, results, sessionContext, pageContext, onPlanAction])
 
   const sendPrompt = useCallback((text, intent) => runStream({ text, intent }), [runStream])
   const sendAction = useCallback((chip) => runStream({

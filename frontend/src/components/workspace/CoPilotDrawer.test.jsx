@@ -111,6 +111,24 @@ describe('CoPilotDrawer', () => {
     expect(streamCoPilot.mock.calls[0][0].action).toEqual({ tool: 'list_my_plan', args: {}, confirm_token: undefined })
   })
 
+  it('applies a confirmed plan_action to My Plan via onPlanAction', () => {
+    const onPlanAction = vi.fn()
+    render({ onPlanAction })
+    act(() => q('workspace.copilot.quick-food').dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    const [, handlers] = streamCoPilot.mock.calls[0]
+    const ev = { type: 'plan_action', action: 'set', field: 'hotel', data: { name: 'Hotel A' } }
+    act(() => handlers.onEvent(ev))
+    expect(onPlanAction).toHaveBeenCalledWith(ev)
+  })
+
+  it('sends active_section and trip in page_context (co-pilot v2 context)', () => {
+    render({ activeSection: 'hotels' })
+    act(() => q('workspace.copilot.quick-food').dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    const [args] = streamCoPilot.mock.calls[0]
+    expect(args.pageContext.active_section).toBe('hotels')
+    expect(args.pageContext.trip).toEqual({ title: 'Tokyo' })
+  })
+
   it('close button calls onClose', () => {
     const onClose = vi.fn()
     render({ onClose })

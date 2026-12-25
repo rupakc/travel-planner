@@ -438,8 +438,9 @@ class ChatAgent:
         if intent == "itinerary_qa" or self._is_itinerary_question(
             last_msg, search_results
         ):
-            async for chunk in self._itinerary_qa(
-                messages, preferences, selections, search_results
+            async for chunk in self._conversational(
+                self._itinerary_qa(messages, preferences, selections, search_results),
+                messages,
             ):
                 yield chunk
             return
@@ -508,11 +509,14 @@ class ChatAgent:
                         yield chunk
                     return
 
-            async for chunk in self._handle_plan_command(
+            async for chunk in self._conversational(
+                self._handle_plan_command(
+                    messages,
+                    preferences,
+                    selections,
+                    search_results,
+                ),
                 messages,
-                preferences,
-                selections,
-                search_results,
             ):
                 yield chunk
             return
@@ -544,8 +548,11 @@ class ChatAgent:
         # produce an answer at all.
         matched_agents = self._classify_intent(last_msg)
         if matched_agents:
-            async for chunk in self._knowledge_with_fallback(
-                messages, preferences, selections, matched_agents
+            async for chunk in self._conversational(
+                self._knowledge_with_fallback(
+                    messages, preferences, selections, matched_agents
+                ),
+                messages,
             ):
                 yield chunk
             return
@@ -583,7 +590,9 @@ class ChatAgent:
         if _KNOWLEDGE_PATTERNS.search(last_msg) and not _LIVE_DATA_TERMS.search(
             last_msg
         ):
-            async for chunk in self._knowledge_chat(messages, preferences, selections):
+            async for chunk in self._conversational(
+                self._knowledge_chat(messages, preferences, selections), messages
+            ):
                 yield chunk
             return
 
@@ -599,20 +608,25 @@ class ChatAgent:
                     yield chunk
                 return
             if routed == "plan_action":
-                async for chunk in self._handle_plan_command(
-                    messages, preferences, selections, search_results
+                async for chunk in self._conversational(
+                    self._handle_plan_command(
+                        messages, preferences, selections, search_results
+                    ),
+                    messages,
                 ):
                     yield chunk
                 return
             if routed == "knowledge":
-                async for chunk in self._knowledge_chat(
-                    messages, preferences, selections
+                async for chunk in self._conversational(
+                    self._knowledge_chat(messages, preferences, selections), messages
                 ):
                     yield chunk
                 return
 
         # 4. Regular chat (plan-aware)
-        async for chunk in self._regular_chat(messages, preferences, selections):
+        async for chunk in self._conversational(
+            self._regular_chat(messages, preferences, selections), messages
+        ):
             yield chunk
 
     # ── Intent routing, clarification & refinement ─────────────────────
@@ -2340,15 +2354,31 @@ class ChatAgent:
             "message. Do NOT substitute or blend in a different city from prior conversation context."
         )
 
-        # Follow-up questions directive — applies to all conversational/knowledge paths
-        parts.append(
-            "\n\n## Follow-up Questions\n"
-            "At the end of EVERY conversational or knowledge response, append 2-3 short "
-            "follow-up questions a real travel advisor would ask. Format each on its own "
-            "line prefixed with '— '. Keep each under 12 words. Make them specific to "
-            "the destination and what you just answered.\n"
-            "Do NOT add follow-up questions when taking plan actions (add/remove/clear/show)."
-        )
+        # Follow-up questions directive. Co-pilot v2 renders follow-ups as
+        # tappable question chips (a typed `chips` event the backend emits for
+        # every conversational answer), so the model must NOT write them inline
+        # in prose — that is exactly the "dashed line" plain-text regression the
+        # owner flagged. For an old SPA (v1, no capability negotiation) we keep
+        # the inline dashed list, because that client parses it into chips.
+        if self._copilot_v2_active():
+            parts.append(
+                "\n\n## Follow-up Questions\n"
+                "Do NOT write any follow-up questions, suggestions, or a trailing "
+                "question list inside your answer. Never end with lines that start "
+                "with '—', '-' or '*' asking what to do next, and never ask "
+                "'Would you like…?' as a closing line. The app shows follow-ups as "
+                "tappable chips below your message, so your prose must end cleanly "
+                "with the answer itself and nothing more."
+            )
+        else:
+            parts.append(
+                "\n\n## Follow-up Questions\n"
+                "At the end of EVERY conversational or knowledge response, append 2-3 short "
+                "follow-up questions a real travel advisor would ask. Format each on its own "
+                "line prefixed with '— '. Keep each under 12 words. Make them specific to "
+                "the destination and what you just answered.\n"
+                "Do NOT add follow-up questions when taking plan actions (add/remove/clear/show)."
+            )
 
         if not preferences:
             return (
@@ -2433,6 +2463,118 @@ class ChatAgent:
         it can render them (capability negotiation keeps old SPAs unaffected)."""
 
         return bool(settings.copilot_v2_enabled and self._client_caps.get("tools"))
+
+    async def _conversational(self, agen, messages: list[dict]):
+        """Wrap a conversational terminal stream so every co-pilot answer ends
+        with tappable follow-up QUESTION chips (requirement 6), emitted as a
+        typed ``chips`` event right before ``done`` — never as inline prose.
+
+        A no-op for an old SPA (v1: no capability negotiation) so its byte-same
+        behaviour is preserved, and a no-op when the inner stream already emitted
+        a ``chips`` event (the tool/dispatch path) so chips are never doubled.
+        Chips are only added when the answer actually produced text (not a bare
+        refusal/error)."""
+        if not self._copilot_v2_active():
+            async for chunk in agen:
+                yield chunk
+            return
+        saw_chips = False
+        answer_parts: list[str] = []
+        pending_done: str | None = None
+        async for chunk in agen:
+            try:
+                event = json.loads(chunk)
+                etype = event.get("type")
+            except (TypeError, json.JSONDecodeError):
+                event, etype = None, None
+            if etype == "chips":
+                saw_chips = True
+            elif etype == "delta" and event:
+                answer_parts.append(event.get("text") or "")
+            elif etype == "done":
+                # Hold the terminal done so follow-up chips land before it; drop
+                # any earlier done (a wrapped path may emit more than one).
+                pending_done = chunk
+                continue
+            yield chunk
+        if pending_done is not None:
+            answer = "".join(answer_parts).strip()
+            if not saw_chips and answer:
+                for ev in await self._followup_chip_events(messages, answer):
+                    yield ev
+            yield pending_done
+
+    async def _followup_chip_events(
+        self, messages: list[dict], answer: str
+    ) -> list[str]:
+        """The typed ``chips`` event (question chips) + a legacy ``suggestions``
+        mirror, for a conversational answer. Empty when no question could be
+        generated (then the answer simply has no chips)."""
+        questions = await self._followup_questions(messages, answer)
+        if not questions:
+            return []
+        typed = [
+            {"id": f"q{i}", "kind": "question", "label": q, "prompt": q}
+            for i, q in enumerate(questions[:3])
+        ]
+        return [
+            json.dumps({"type": "chips", "chips": typed}),
+            # Older v2 clients that read only `suggestions` still get the chips;
+            # newer clients prefer the typed `chips` event and ignore this.
+            json.dumps({"type": "suggestions", "chips": questions[:3]}),
+        ]
+
+    async def _followup_questions(self, messages: list[dict], answer: str) -> list[str]:
+        """2-3 short, context-specific follow-up questions for the chips below a
+        conversational answer. One cheap JSON call grounded in the exchange and
+        the trip on screen; never raises (returns [] on any failure)."""
+        last = messages[-1]["content"] if messages else ""
+        ctx = self._session_context
+        where = ""
+        if ctx.get("destination"):
+            where = f"The traveller is planning a trip to {ctx['destination']}.\n"
+        prompt = (
+            "You are a warm travel advisor. Given the exchange below, suggest the "
+            "2-3 SHORT follow-up questions the traveller is most likely to want to "
+            "tap next. Each must be phrased as the traveller asking (first person), "
+            "under 8 words, specific to this conversation, and answerable by a "
+            "travel assistant. No numbering, no punctuation at the end.\n\n"
+            f"{where}"
+            f"Traveller asked: {json.dumps(last)[:600]}\n"
+            f"You answered: {json.dumps(answer)[:1400]}\n\n"
+            "Return ONLY a JSON array of 2-3 strings."
+        )
+        try:
+            response = await llm.generate(
+                [{"role": "user", "content": prompt}],
+                role="agent",
+                max_tokens=160,
+                system=with_language(
+                    "You generate travel follow-up question chips. "
+                    "Return only a JSON array of strings.",
+                    self._locale,
+                ),
+                json_output=True,
+                label="copilot-followups",
+            )
+            parsed = self._parse_json_array(response.text)
+            if parsed:
+                return [str(q).strip() for q in parsed[:3] if str(q).strip()]
+        except Exception as e:
+            logger.warning("Follow-up chip generation failed: %s", e)
+        return []
+
+    @staticmethod
+    def _parse_json_array(text: str) -> list | None:
+        if not text:
+            return None
+        cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", text.strip())
+        match = re.search(r"\[.*\]", cleaned, re.DOTALL)
+        try:
+            parsed = json.loads(match.group(0) if match else cleaned)
+        except (json.JSONDecodeError, AttributeError):
+            return None
+        return parsed if isinstance(parsed, list) else None
 
     def _copilot_refusal(self, key: str) -> str:
         from .copilot.strings import t

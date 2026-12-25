@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import { cityCache } from './cityNames'
-import { budgetTone, computePlanCost, computePlanCostBreakdown, countSelections, planBudgetStatus, planCostDetail, sameFlight, stopName, unknownNames, unplacedHotels, EMPTY_SELECTIONS } from './planHelpers'
+import { budgetTone, computePlanCost, computePlanCostBreakdown, countSelections, planBudgetStatus, planCostDetail, sameFlight, stopName, unknownNames, unplacedHotels, EMPTY_SELECTIONS, applyPlanAction } from './planHelpers'
 
 const legFlight = (legIndex, price, airline = 'TestAir', flightNumber = 'TA1') => ({
   leg_index: legIndex,
@@ -261,5 +261,36 @@ describe('from the independent review', () => {
   it('"cannot tell" has no pill colours', () => {
     expect(budgetTone('unknown')).not.toMatch(/bg-/)
     expect(budgetTone('unknown', true)).not.toMatch(/bg-/)
+  })
+
+  describe('applyPlanAction (shared co-pilot plan_action reducer)', () => {
+    it('sets a single-item field (hotel/flight/sim)', () => {
+      const out = applyPlanAction(EMPTY_SELECTIONS, { action: 'set', field: 'hotel', data: { name: 'Park' } })
+      expect(out.hotel).toEqual({ name: 'Park' })
+    })
+    it('adds to a list field and dedupes by name', () => {
+      let s = applyPlanAction(EMPTY_SELECTIONS, { action: 'add', field: 'activities', data: { name: 'Market tour' } })
+      expect(s.activities).toHaveLength(1)
+      s = applyPlanAction(s, { action: 'add', field: 'activities', data: { name: 'Market tour' } })
+      expect(s.activities).toHaveLength(1) // not added twice
+    })
+    it('dedupes tips by title and itinerary_slots by key', () => {
+      let s = applyPlanAction(EMPTY_SELECTIONS, { action: 'add', field: 'tips', data: { title: 'Carry cash' } })
+      s = applyPlanAction(s, { action: 'add', field: 'tips', data: { title: 'Carry cash' } })
+      expect(s.tips).toHaveLength(1)
+    })
+    it('removes a named item and clears a field or all', () => {
+      let s = { ...EMPTY_SELECTIONS, activities: [{ name: 'A' }, { name: 'B' }], hotel: { name: 'H' } }
+      s = applyPlanAction(s, { action: 'remove', field: 'activities', data: { name: 'A' } })
+      expect(s.activities).toEqual([{ name: 'B' }])
+      s = applyPlanAction(s, { action: 'clear', field: 'hotel' })
+      expect(s.hotel).toBeNull()
+      s = applyPlanAction(s, { action: 'clear', field: 'all' })
+      expect(s).toEqual(EMPTY_SELECTIONS)
+    })
+    it('returns the input unchanged for an unknown action', () => {
+      const s = { ...EMPTY_SELECTIONS }
+      expect(applyPlanAction(s, { action: 'nope', field: 'hotel' })).toBe(s)
+    })
   })
 })

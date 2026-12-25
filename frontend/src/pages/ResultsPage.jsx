@@ -18,7 +18,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { streamSearch, searchFlightsFiltered, searchHotelsFiltered, searchActivitiesFiltered, saveRecentSearch, recheckStressTest, getSerpapiConfigured, generatePlanNameRemote } from '../services/api'
 import { useAuth } from '../context/AuthContext'
 import { useSearchData } from '../context/SearchDataContext'
-import { generatePlanName, computePlanCost, planBudgetStatus, budgetTone, countSelections, sameFlight, EMPTY_SELECTIONS } from '../utils/planHelpers'
+import { generatePlanName, computePlanCost, planBudgetStatus, budgetTone, countSelections, sameFlight, EMPTY_SELECTIONS, applyPlanAction as applyPlanActionToSelections } from '../utils/planHelpers'
 import { clearPendingVerification, stripLinkEvidence } from '../utils/verification'
 import { enumLabel } from '../utils/enumLabel'
 import { REMIX_PRESETS, applyRemix, snapshotMetrics, diffMetrics, formatMetricValue } from '../utils/remix'
@@ -4050,10 +4050,28 @@ export default function ResultsPage() {
   }
 
 
-  // Keep the global Trip co-pilot aware of the trip the user is currently viewing.
+  // Keep the global Trip co-pilot aware of the trip the user is currently
+  // viewing: the search, the live sections, the current My Plan selections, the
+  // section open on screen (so answers are about what they're reading), and a
+  // callback that applies a co-pilot `plan_action` to the SAME selections the
+  // My Plan drawer reads (so "add X to my plan" through the co-pilot surfaces
+  // exactly as tapping Add does).
+  const lastOpenedSection = useMemo(() => {
+    const open = Object.keys(collapsedSections).filter((k) => collapsedSections[k] === false)
+    return open.length ? open[open.length - 1] : null
+  }, [collapsedSections])
+  const applyCoPilotPlanAction = useCallback((event) => {
+    setSelections(s => applyPlanActionToSelections(s, event))
+  }, [])
   useEffect(() => {
-    registerCoPilot({ searchData, selections, results })
-  }, [registerCoPilot, searchData, selections, results])
+    registerCoPilot({
+      searchData,
+      selections,
+      results,
+      activeSection: lastOpenedSection,
+      applyPlanAction: applyCoPilotPlanAction,
+    })
+  }, [registerCoPilot, searchData, selections, results, lastOpenedSection, applyCoPilotPlanAction])
 
   const arrangedItinerary = useMemo(
     () => arrangeItinerary(results.itinerary, selections.itinerary_layout, selections.itinerary_edits),
