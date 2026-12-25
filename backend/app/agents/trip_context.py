@@ -1,8 +1,8 @@
 """Trip settings → agent-specific prompt guidance (one place for every agent).
 
-The Search form's trip type, the Carbon footprint dial, the Carbon planner's
-targets and the Trip Optimization suggestions picked for a re-plan
-(``TravelSearchRequest.trip_type`` / ``carbon_appetite`` /
+The Search form's trip type, trip pace, the Carbon footprint dial, the Carbon
+planner's targets and the Trip Optimization suggestions picked for a re-plan
+(``TravelSearchRequest.trip_type`` / ``pace`` / ``carbon_appetite`` /
 ``carbon_target_kg`` / ``carbon_targets`` / ``optimizations``) must shape
 what every agent produces. Rather than editing each agent's prompt builder,
 ``trip_context_for(agent_name, request)`` writes the guidance that matters
@@ -15,9 +15,9 @@ from Preferences when the request has no budget) is added the same way, but
 as a hint beside the settings, never as one of the requirements.
 
 A request whose trip settings are all at their defaults (round trip,
-balanced dial, no targets, no optimizations, no spending style) gets ``None`` from every
-function here, so its prompts are byte-identical to before these fields
-existed. The guidance never asks a model to invent data: emissions are
+balanced pace, balanced dial, no targets, no optimizations, no spending style)
+gets ``None`` from every function here, so its prompts are byte-identical to
+before these fields existed. The guidance never asks a model to invent data: emissions are
 measured by the app from official factors, so the model is told to choose,
 rank and explain, never to state CO2 figures of its own.
 """
@@ -378,6 +378,41 @@ _STYLE_ASKS: dict[str, str] = {
 }
 
 
+# --- trip pace ---------------------------------------------------------------
+
+# The search ``itinerary`` agent reads ``request.pace`` directly in its own
+# prompt, so it is deliberately NOT here — adding it would double the guidance.
+# ``chat_itinerary`` plans a timeline too but has no direct handling, so it
+# gets the planning guidance here.
+_PACE_PLANNING_AGENTS = frozenset({"chat_itinerary"})
+# Agents that return a list of options the planner later schedules; pace shifts
+# how long a shortlist they should offer.
+_PACE_VOLUME_AGENTS = frozenset({"activities", "places", "walking_tours", "events"})
+
+_PACE_PLANNING: dict[str, str] = {
+    "relaxed": (
+        "RELAXED pace: at most one major activity per day plus one light slot; "
+        "build in free time, long meals and rest. Never schedule three big "
+        "attractions in a day."
+    ),
+    "packed": (
+        "PACKED pace: maximise sightseeing — fill morning, afternoon and evening "
+        "with substantial activities, minimise idle time."
+    ),
+}
+_PACE_VOLUME: dict[str, str] = {
+    "relaxed": (
+        "RELAXED pace: the traveller wants a calm trip — favour a short, "
+        "high-quality shortlist of the most rewarding, low-effort options over "
+        "sheer quantity."
+    ),
+    "packed": (
+        "PACKED pace: the traveller wants to do as much as possible — offer a "
+        "generous, varied set of options so there is plenty to fill busy days."
+    ),
+}
+
+
 def _spending_style(agent: str, request: Any) -> str | None:
     """The saved spending style, for the agents it concerns, and only when
     the traveller gave no budget (a typed budget is the wish)."""
@@ -385,6 +420,17 @@ def _spending_style(agent: str, request: Any) -> str | None:
         return None
     hint = spending_style_hint(getattr(request, "spending_style", None))
     return f"{hint} {_STYLE_ASKS[agent]}" if hint else None
+
+
+def _pace(agent: str, request: Any) -> str | None:
+    pace = getattr(request, "pace", "balanced")
+    if pace not in ("relaxed", "packed"):
+        return None  # balanced / missing = today's behaviour (prompts unchanged)
+    if agent in _PACE_PLANNING_AGENTS:
+        return _PACE_PLANNING[pace]
+    if agent in _PACE_VOLUME_AGENTS:
+        return _PACE_VOLUME[pace]
+    return None
 
 
 # --- public API --------------------------------------------------------------
@@ -407,6 +453,7 @@ def has_trip_settings(request: Any) -> bool:
         or getattr(request, "carbon_targets", None)
         or getattr(request, "optimizations", None)
         or getattr(request, "spending_style", None)
+        or getattr(request, "pace", "balanced") in ("relaxed", "packed")
     )
 
 
@@ -424,6 +471,7 @@ def trip_context_for(agent_name: str | None, request: Any) -> str | None:
         _carbon_dial(agent, request),
         _carbon_targets(agent, request),
         _optimizations(agent, request),
+        _pace(agent, request),
     ):
         if part:
             blocks.append(part)

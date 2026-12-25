@@ -52,5 +52,16 @@ and every pixel.
    the sensible call, keep moving, integrate, verify, and deploy — and raise only
    decisions that genuinely need the user.
 
+9. **One experience across the native app and the mobile web.** The mobile version
+   of the web app and the Android app must share the same look and feel, the same
+   UI, and the same UX. A user who moves between them should feel they are in the
+   same product — the same information architecture, the same components and
+   layout, the same interactions, defaults, and copy. This is a standing
+   responsibility and a duty we owe our users, not a nice-to-have: we will always
+   strive hard to maintain it. Parity here goes beyond feature parity (principle
+   4) — it is parity of _experience_. When one side changes a visible behaviour,
+   layout, default state, or interaction, bring the other side into line in the
+   same body of work, and treat any drift between the two as a defect.
+
 _Add to this document (never silently drop from it) as the project's principles
 evolve._
