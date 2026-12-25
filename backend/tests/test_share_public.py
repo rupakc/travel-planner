@@ -207,6 +207,40 @@ def test_urls_with_dates_dropped_hidden_and_month():
     assert "note" not in sp.scrub_selections(FLIGHT_SEL, "hidden")["hotel"]
 
 
+def test_layover_sources_and_guidance_survive_scrub():
+    """A shared layover keeps its generic guidance and its clean (dateless)
+    source URLs through the date-scrub in every mode; the ISO `as_of` date may
+    be scrubbed (acceptable), but the URL and text must not be."""
+    sel = {
+        "layovers": [
+            {
+                "airport_code": "ICN",
+                "leg_key": "out|JFK-ICN",
+                "title": "Layover at ICN (3h)",
+                "summary": "A 3h layover at Incheon.",
+                "bullets": ["Check bags are through-checked"],
+                "sources": [
+                    {
+                        "title": "Incheon Airport — Transit",
+                        "url": "https://www.airport.kr/transit",
+                        "publisher": "airport.kr",
+                        "as_of": "2026-01-15",
+                    }
+                ],
+            }
+        ]
+    }
+    for mode in ("hidden", "month", "exact"):
+        out = sp.scrub_selections(sel, mode, show_origin=True)
+        lo = out["layovers"][0]
+        assert lo["title"] == "Layover at ICN (3h)"
+        assert lo["summary"] == "A 3h layover at Incheon."
+        assert lo["bullets"] == ["Check bags are through-checked"]
+        # the clean source URL (no dates) always survives
+        assert lo["sources"][0]["url"] == "https://www.airport.kr/transit"
+        assert lo["sources"][0]["title"] == "Incheon Airport — Transit"
+
+
 def test_origin_scrubbed_in_every_mode():
     for mode in ("hidden", "month", "exact"):
         out = sp.scrub_selections(

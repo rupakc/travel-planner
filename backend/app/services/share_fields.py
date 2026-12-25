@@ -115,6 +115,15 @@ SELECTIONS = {
     },
     "getting_around": [dict.fromkeys(("name", "type", "city", "price_info"), _SCALAR)],
     "tips": [dict.fromkeys(("title", "body", "category"), _SCALAR)],
+    # Layover Details added to the plan: generic guidance + public source URLs
+    # only (no dates, origin or personal data), so whitelist-safe.
+    "layovers": [
+        {
+            **dict.fromkeys(("airport_code", "leg_key", "title", "summary"), _SCALAR),
+            "bullets": [_SCALAR],
+            "sources": [dict.fromkeys(("title", "url", "publisher", "as_of"), _SCALAR)],
+        }
+    ],
     "itinerary": {
         "total_estimated_cost_usd": _SCALAR,
         # "template" / "placeholder": the slot costs are fixed fillers, so

@@ -184,6 +184,34 @@ class TestGroundingHonesty:
             s["url"].startswith(("http://", "https://")) for s in data["sources"]
         )
 
+    def test_sources_without_snippets_do_not_ground(self):
+        # A retrieved LINK alone is not grounding: if no snippet reached the
+        # model (reference_text empty), every section must be general guidance,
+        # even the one the model marked grounded=true. The official-site search
+        # link is still appended.
+        from app.api.routes.layover import LayoverDetailsRequest
+        from app.services import layover_details
+
+        airport = {"code": "ICN", "name": "Incheon", "city": "Seoul", "country": "KR"}
+        body = LayoverDetailsRequest(airport_code="ICN")
+        out = layover_details.finalize(
+            dict(_MODEL_REPLY), airport, body, list(_REAL_SOURCES), reference_text=""
+        )
+        assert all(s["grounded"] is False for s in out["sections"])
+        assert any(s.get("official_search") for s in out["sources"])
+
+    def test_sources_with_snippets_can_ground(self):
+        from app.api.routes.layover import LayoverDetailsRequest
+        from app.services import layover_details
+
+        airport = {"code": "ICN", "name": "Incheon", "city": "Seoul", "country": "KR"}
+        body = LayoverDetailsRequest(airport_code="ICN")
+        out = layover_details.finalize(
+            dict(_MODEL_REPLY), airport, body, list(_REAL_SOURCES), reference_text="ref"
+        )
+        transit = next(s for s in out["sections"] if s["key"] == "transit_terminals")
+        assert transit["grounded"] is True
+
 
 class TestErrorsAndLocale:
     def test_spend_cap_passthrough(self, client):
@@ -264,6 +292,35 @@ class TestGatherSources:
             {"code": "ICN", "name": "Incheon", "city": "Seoul", "country": "KR"}
         )
         assert sources == [] and ref == ""
+
+    @pytest.mark.anyio
+    async def test_relevant_result_without_snippet_yields_no_reference_text(
+        self, monkeypatch
+    ):
+        # A relevant link with an EMPTY snippet is kept as a source (the user
+        # can click it) but contributes no reference text, so finalize will not
+        # let any section claim grounding.
+        from app.services import layover_details
+
+        raw = (
+            "Title: Incheon International Airport Transfer Guide\n"
+            "URL: https://www.airport.kr/transfer\n"
+            "Snippet: \n"
+            "\n"
+        )
+        monkeypatch.setattr(
+            "app.agents.web_tools.execute_tool", AsyncMock(return_value=raw)
+        )
+        sources, ref = await layover_details.gather_sources(
+            {
+                "code": "ICN",
+                "name": "Incheon International",
+                "city": "Seoul",
+                "country": "South Korea",
+            }
+        )
+        assert [s["url"] for s in sources] == ["https://www.airport.kr/transfer"]
+        assert ref == ""
 
 
 class TestMyPlanRoundTrip:

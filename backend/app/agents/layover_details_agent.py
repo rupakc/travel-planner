@@ -29,4 +29,4 @@ class LayoverDetailsAgent(BaseAgent):
         prompt = layover_details.build_prompt(airport, body, reference_text)
         locale = getattr(body, "locale", None)
         result = await self.execute(prompt, locale=locale)
-        return layover_details.finalize(result, airport, body, sources)
+        return layover_details.finalize(result, airport, body, sources, reference_text)

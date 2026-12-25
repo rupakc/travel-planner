@@ -325,16 +325,23 @@ def _plan_title(airport: dict, body) -> str:
     return f"Layover at {airport['code']}" + (f" — {city}" if city else "")
 
 
-def finalize(result: dict, airport: dict, body, sources: list[dict]) -> dict:
+def finalize(
+    result: dict, airport: dict, body, sources: list[dict], reference_text: str = ""
+) -> dict:
     """Assemble the honest response from the agent output + real retrieval.
 
     Guarantees: sources come only from ``sources`` (+ the official-site search
-    link); a section is ``grounded`` only if we retrieved ≥1 real source; the
-    section set and order are fixed; a ``plan`` always exists."""
+    link); a section is ``grounded`` only if we retrieved ≥1 real source AND
+    real reference text actually reached the model (a source with an empty
+    snippet gives the model nothing to ground on, so it cannot honestly claim a
+    grounded specific); the section set and order are fixed; a ``plan`` always
+    exists."""
     if not isinstance(result, dict) or result.get("error"):
         return result  # error/spend-cap passthrough (ai_limit etc.)
 
-    have_real_source = bool(sources)
+    # A retrieved link alone is not grounding: the model only saw facts if
+    # reference_text carried a snippet. Without it, force general guidance.
+    have_real_source = bool(sources) and bool(reference_text)
     raw_sections = {
         s.get("key"): s
         for s in result.get("sections", [])
