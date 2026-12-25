@@ -5,7 +5,7 @@ from urllib.parse import quote_plus, urlparse
 
 from ..core.config import settings
 from ..schemas.request import TravelSearchRequest
-from ..services import budget_fit
+from ..services import budget_fit, grounding
 from ..services.item_images import strip_model_images
 from ..services.must_include import merge_into_activities
 from .base_agent import ToolAgent, _URLSearchMixin, locale_kw, strip_link_verified
@@ -93,8 +93,14 @@ class ActivitiesAgent(ToolAgent, _URLSearchMixin):
             if request.return_date
             else 7
         )
-        prompt = (
+        ground = grounding.grounding_line(request)
+        where_line = (
             f"Find the best activities and experiences in {request.destination} (identify the country and use the full location, e.g. 'Tokyo, Japan').\n"
+            if ground is None
+            else f"Find the best activities and experiences in {request.destination}. {ground}\n"
+        )
+        prompt = (
+            f"{where_line}"
             f"Traveler interests: {interests_str}\n"
             f"Trip duration: {nights} nights\n"
             f"Number of travelers: {request.num_travelers}\n"
@@ -149,6 +155,10 @@ class ActivitiesAgent(ToolAgent, _URLSearchMixin):
         result = strip_link_verified(
             strip_model_images(await self.execute(prompt, **locale_kw(request)))
         )
+        # Grounding guard: drop any activity that clearly sits in a different
+        # country than the destination (applied to the model's own results,
+        # before imported must-include places are merged in below).
+        result = grounding.filter_section("activities", result, request)
         destination = request.destination
         # Store destination as metadata — travels to enrich(), popped there (not serialised)
         result["_destination"] = destination

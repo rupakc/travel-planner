@@ -9,7 +9,7 @@ import urllib.parse
 from ..core.cache import get_cache
 from ..core.config import settings
 from ..schemas.request import TravelSearchRequest
-from ..services import budget_fit
+from ..services import budget_fit, grounding
 from ..services.item_images import strip_model_images
 from ..services.places_url_resolver import SerperPlacesResolver, resolve_top_places
 from ..services.serper_places import SerperPlacesClient
@@ -78,9 +78,11 @@ class PlacesAgent(ToolAgent):
             if request.return_date and request.departure_date
             else 7
         )
+        ground = grounding.grounding_line(request)
         prompt = (
             f"Find the best places to see in {destination}.\n"
-            f"Traveler interests: {interests_str}. Trip duration: {nights} nights.\n"
+            + (f"{ground}\n" if ground else "")
+            + f"Traveler interests: {interests_str}. Trip duration: {nights} nights.\n"
             f"Traveler profile: {request.traveler_context}\n\n"
             f"=== GOOGLE SEARCH DATA ===\n{google_context}\n=========================\n\n"
             "Synthesise the Google data above with your knowledge. Return 8–12 must-see places. "
@@ -103,6 +105,10 @@ class PlacesAgent(ToolAgent):
         )
         if result.get("error"):
             return result
+
+        # Grounding guard: drop any place that clearly sits in a different
+        # country than the resolved destination.
+        result = grounding.filter_section("places_to_see", result, request)
 
         # Tier 1: match Serper /places official website to result items
         places_websites: dict[str, str] = {

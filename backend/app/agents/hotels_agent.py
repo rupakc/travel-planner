@@ -4,7 +4,7 @@ import time
 from urllib.parse import urlparse
 
 from ..schemas.request import TravelSearchRequest
-from ..services import budget_fit
+from ..services import budget_fit, grounding
 from ..services.item_images import strip_model_images
 from ..services.party import budget_line
 from ..services.trip_cost import stamp_hotel_stops
@@ -95,8 +95,14 @@ class HotelsAgent(ToolAgent, _URLSearchMixin):
             "Return 12 hotels across all four budget tiers (luxury, premium, "
             "mid-range, budget). Include source and source_snippet for each."
         )
-        prompt = (
+        ground = grounding.grounding_line(request)
+        where_line = (
             f"Find hotels in {request.destination} (identify the country and use the full location, e.g. 'Tokyo, Japan').\n"
+            if ground is None
+            else f"Find hotels in {request.destination}. {ground}\n"
+        )
+        prompt = (
+            f"{where_line}"
             f"{stay_lines}"
             f"Number of travelers: {request.num_travelers}\n"
             f"Budget: {budget_line(request)}\n"
@@ -206,6 +212,9 @@ class HotelsAgent(ToolAgent, _URLSearchMixin):
             request.destinations,
             [s["nights"] for s in stays] if stays else None,
         )
+        # Grounding guard: drop any hotel that clearly sits in a different
+        # country than the resolved destination (never trust the model).
+        data = grounding.filter_section("hotels", data, request)
         return budget_fit.mark_section("hotels", data, request)
 
     async def _ask_within_budget(

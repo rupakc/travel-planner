@@ -87,10 +87,21 @@ class TestWalkingToursAgent:
         assert "Never" in prompt and "URL" in prompt
 
     @pytest.mark.anyio
-    async def test_prompt_asks_for_country_when_unknown(self):
+    async def test_prompt_states_resolved_country_for_bare_city(self):
+        # A bare city that resolves locally now carries its country in the
+        # prompt, so the model never has to guess (grounding).
         agent = _agent({"recommendations": []})
         with patch(PATCH_FETCH, _crawl([_tour(1)])):
             await agent.run(TravelSearchRequest(**{**BASE, "destination": "Barcelona"}))
+        prompt = agent.execute.call_args[0][0]
+        assert "Barcelona, Spain" in prompt
+        assert "(identify the country)" not in prompt
+
+    @pytest.mark.anyio
+    async def test_prompt_asks_for_country_when_unresolvable(self):
+        agent = _agent({"recommendations": []})
+        with patch(PATCH_FETCH, _crawl([_tour(1)])):
+            await agent.run(TravelSearchRequest(**{**BASE, "destination": "Narnia"}))
         assert "(identify the country)" in agent.execute.call_args[0][0]
 
     @pytest.mark.anyio
