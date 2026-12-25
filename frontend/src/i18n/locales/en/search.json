@@ -340,7 +340,11 @@
     "plan_other": "Plan this trip ({{count}} places)"
   },
   "pace": {
-    "label": "Trip pace"
+    "label": "Trip pace",
+    "relaxed": "Relaxed",
+    "balanced": "Balanced",
+    "packed": "Packed",
+    "hint": "How full each day's plan feels — optional; leave it balanced if you're not sure."
   },
   "validation": {
     "required": "Choose where you fly from and to, and your nationality, then plan your trip.",

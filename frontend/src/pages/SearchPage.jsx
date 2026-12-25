@@ -27,7 +27,7 @@ import TripTypeToggle from '../components/search/TripTypeToggle'
 import CarbonAppetiteSlider from '../components/search/CarbonAppetiteSlider'
 import { useClientConfig, featureOn } from '../hooks/useClientConfig'
 import { spendingStyleHint, spendingStylePayload } from '../utils/spendingStyle'
-import { DEFAULT_CARBON_APPETITE, DEFAULT_TRIP_TYPE, normalizeCarbonAppetite, normalizeTripType, tripOptionsPayload } from '../utils/tripOptions'
+import { DEFAULT_CARBON_APPETITE, DEFAULT_PACE, DEFAULT_TRIP_TYPE, PACE_VALUES, normalizeCarbonAppetite, normalizePace, normalizeTripType, tripOptionsPayload } from '../utils/tripOptions'
 
 const INTEREST_IDS = ['food', 'history', 'adventure', 'culture', 'nature', 'shopping', 'nightlife', 'wellness', 'art', 'family']
 
@@ -187,6 +187,7 @@ export default function SearchPage() {
     adults: 1, children: 0, seniors: 0, infants: 0,
     accessibility_needs: [],
     serendipity: 0.5,
+    pace: DEFAULT_PACE,
     trip_type: DEFAULT_TRIP_TYPE,
     carbon_appetite: DEFAULT_CARBON_APPETITE,
   })
@@ -789,6 +790,25 @@ export default function SearchPage() {
                 <span>{t('dial.iconic')}</span>
                 <span>{t('dial.offBeaten')}</span>
               </div>
+            </div>
+
+            {/* Trip pace: how full each day's itinerary is (optional; parity with the mobile app) */}
+            <div>
+              <label className={labelClass} id="search-pace-label">{t('pace.label')}</label>
+              <div role="radiogroup" aria-labelledby="search-pace-label" className="flex flex-wrap gap-2 mt-1">
+                {PACE_VALUES.map((value) => {
+                  const selected = normalizePace(form.pace) === value
+                  return (
+                    <button key={value} type="button" role="radio" aria-checked={selected}
+                      data-tid={`search.pace-${value}`}
+                      onClick={() => setForm(f => ({ ...f, pace: value }))}
+                      className={`px-3 py-1.5 rounded-full text-sm font-medium border-2 transition-all min-h-[44px] inline-flex items-center ${selected ? 'bg-teal-700 border-teal-600 text-white shadow-sm ring-2 ring-teal-200 ring-offset-1' : 'bg-white border-gray-200 text-gray-600 hover:border-teal-300 hover:text-teal-600'}`}>
+                      {t(`pace.${value}`)}
+                    </button>
+                  )
+                })}
+              </div>
+              <p className="mt-1 text-[11px] text-gray-400">{t('pace.hint')}</p>
             </div>
 
             {/* Carbon footprint dial: shapes flights, stays, getting around and the itinerary */}

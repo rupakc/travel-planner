@@ -184,6 +184,9 @@ def test_has_trip_settings():
     assert has_trip_settings(_req(carbon_target_kg=0))
     assert has_trip_settings(_req(carbon_targets={"food": 10}))
     assert has_trip_settings(_req(optimizations=[{"title": "x"}]))
+    assert has_trip_settings(_req(pace="relaxed"))
+    assert has_trip_settings(_req(pace="packed"))
+    assert not has_trip_settings(_req(pace="balanced"))
 
 
 def test_one_way_guidance():
@@ -228,6 +231,40 @@ def test_flexible_guidance():
     assert "NOT A CONSTRAINT" in trip_context_for("flights", r)
     assert "NOT A CONSTRAINT" in trip_context_for("getting-around", r)
     assert trip_context_for("hotels", r) is None
+
+
+def test_pace_validated():
+    assert _req(pace="relaxed").pace == "relaxed"
+    assert _req().pace == "balanced"
+    with pytest.raises(ValidationError):
+        _req(pace="leisurely")
+
+
+def test_pace_guidance_per_agent():
+    # balanced (the default) produces no guidance anywhere
+    for agent in ("activities", "chat-itinerary", "itinerary", "hotels"):
+        assert trip_context_for(agent, _req(pace="balanced")) is None
+
+    relaxed = _req(pace="relaxed")
+    # The search itinerary agent reads request.pace directly, so trip_context
+    # stays silent for it (no double guidance)
+    assert trip_context_for("itinerary", relaxed) is None
+    # chat-itinerary has no direct handling, so it gets planning guidance
+    chat = trip_context_for("chat-itinerary", relaxed)
+    assert "RELAXED pace" in chat and "free time" in chat
+    assert chat == trip_context_for("chat_itinerary", relaxed)
+    # volume agents get shortlist guidance, wrapped like the other settings
+    for agent in ("activities", "places", "walking_tours", "events"):
+        text = trip_context_for(agent, relaxed)
+        assert "RELAXED pace" in text and "shortlist" in text
+        assert text.startswith("TRIP SETTINGS") and "Never invent" in text
+    # agents outside pace scope get nothing from pace alone
+    assert trip_context_for("flights", relaxed) is None
+    assert trip_context_for("hotels", relaxed) is None
+
+    packed = _req(pace="packed")
+    assert "PACKED pace" in trip_context_for("activities", packed)
+    assert "maximise sightseeing" in trip_context_for("chat-itinerary", packed)
 
 
 def test_carbon_targets_scoped_per_agent():

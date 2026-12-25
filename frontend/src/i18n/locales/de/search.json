@@ -340,7 +340,11 @@
     "plan_other": "Reise planen ({{count}} Orte)"
   },
   "pace": {
-    "label": "Reisetempo"
+    "label": "Reisetempo",
+    "relaxed": "Entspannt",
+    "balanced": "Ausgewogen",
+    "packed": "Vollgepackt",
+    "hint": "Wie voll jeder Tag ist — optional; lass es im Zweifel auf ausgewogen."
   },
   "validation": {
     "required": "Wähle, von wo und wohin du fliegst, und deine Nationalität, und plane dann deine Reise.",

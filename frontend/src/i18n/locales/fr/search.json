@@ -350,7 +350,11 @@
     "plan_many": "Planifier ce voyage ({{count}} lieux)"
   },
   "pace": {
-    "label": "Rythme du voyage"
+    "label": "Rythme du voyage",
+    "relaxed": "Détendu",
+    "balanced": "Équilibré",
+    "packed": "Chargé",
+    "hint": "À quel point chaque journée est remplie — facultatif ; laissez sur équilibré en cas de doute."
   },
   "validation": {
     "required": "Choisissez d'où et vers où vous volez, ainsi que votre nationalité, puis planifiez votre voyage.",
