@@ -355,7 +355,9 @@ class ChatAgent:
 
         # Co-pilot v2 (additive): assemble the bounded context digest so every
         # conversational/tool answer is aware of what the traveller is looking at
-        # (requirement 1). Flag-gated; empty for v1 clients and when off.
+        # (requirement 1). Gated on capability negotiation (not just the flag) so
+        # an old SPA (no client_capabilities) gets byte-identical v1 answers —
+        # the digest only reshapes answers for the v2 client that ships with it.
         self._context_digest = self._build_context_digest(selections, search_results)
 
         # Co-pilot v2 confirm turn: the user tapped a confirm chip. Verify the
@@ -442,11 +444,14 @@ class ChatAgent:
                 yield chunk
             return
 
-        # 0.95 Co-pilot v2 guardrail + tool branch (additive; flag + capability
-        # gated). The cheap scope classifier (fail-open) backs up the regex gate,
-        # then the tool planner may execute an app workflow for the user. If no
-        # tool is chosen, we fall through to today's routing unchanged.
-        if settings.copilot_v2_enabled:
+        # 0.95 Co-pilot v2 guardrail + tool branch (additive). Gated on capability
+        # negotiation (not just the flag) so an old SPA that did not declare v2
+        # support gets byte-identical v1 behaviour — no extra classify call, no
+        # new refusals, no reshaped answers. The guardrail and tools apply to the
+        # v2 client that ships in the same deploy. The cheap scope classifier
+        # (fail-open) backs up the regex gate; the tool planner may then execute
+        # an app workflow. If no tool is chosen, we fall through to v1 routing.
+        if self._copilot_v2_active():
             has_trip = bool(
                 self._session_context.get("destination")
                 or search_results
@@ -475,15 +480,14 @@ class ChatAgent:
                         yield chunk
                     return
 
-            if self._copilot_v2_active():
-                handled = False
-                async for chunk in self._run_copilot_tool(
-                    messages, preferences, selections, search_results
-                ):
-                    handled = True
-                    yield chunk
-                if handled:
-                    return
+            handled = False
+            async for chunk in self._run_copilot_tool(
+                messages, preferences, selections, search_results
+            ):
+                handled = True
+                yield chunk
+            if handled:
+                return
 
         # 1. Check for plan manipulation commands
         if _PLAN_PATTERNS.search(last_msg):
@@ -2427,7 +2431,6 @@ class ChatAgent:
     def _copilot_v2_active(self) -> bool:
         """v2 tool/chip paths run only with the flag AND a client that declared
         it can render them (capability negotiation keeps old SPAs unaffected)."""
-        from ..core.config import settings
 
         return bool(settings.copilot_v2_enabled and self._client_caps.get("tools"))
 
@@ -2455,9 +2458,9 @@ class ChatAgent:
         return trip or None
 
     def _build_context_digest(self, selections: dict, search_results: dict) -> str:
-        from ..core.config import settings
-
-        if not settings.copilot_v2_enabled:
+        # Capability-gated (not just flag-gated): a client that did not declare
+        # v2 support gets no digest, so a new backend + old SPA = v1 answers.
+        if not self._copilot_v2_active():
             return ""
         trip = self._copilot_trip()
         # Resolve missing context from the trip's saved plan (frozen §1.4).
@@ -2510,7 +2513,6 @@ class ChatAgent:
     ):
         """Pick a tool for the latest message and dispatch it; yields nothing
         (so the caller falls through) when no tool is chosen."""
-        from ..core.config import settings
         from .copilot import dispatch
         from .copilot.planner import select_tool
         from .copilot.registry import offered_tools
@@ -2533,7 +2535,6 @@ class ChatAgent:
         self, action, messages, preferences, selections, search_results
     ):
         """Verify a tapped confirm chip and execute (or refuse) its tool."""
-        from ..core.config import settings
         from .copilot import dispatch
         from .copilot.registry import offered_tools
 

@@ -89,12 +89,31 @@ def _confirm_placeholders(
         "n": args.get("n") or args.get("count") or "the",
         "route": str(args.get("route") or ""),
         "dates": str(args.get("dates") or ""),
-        "change": str(args.get("change") or args.get("changes") or "these changes"),
+        "change": _humanize_change(args.get("change") or args.get("changes")),
         "destination": str(args.get("destination") or "this destination"),
         "list": ", ".join(map(str, dests))
         if isinstance(dests, list)
         else str(dests or ""),
     }
+
+
+def _humanize_change(change) -> str:
+    """A readable change summary for a confirm_text (never a raw dict).
+    ``{"interests": ["food", "history"]}`` → ``"interests: food, history"``."""
+    if isinstance(change, dict) and change:
+        parts = []
+        for key, value in list(change.items())[:4]:
+            if isinstance(value, (list, tuple)):
+                val = ", ".join(str(v) for v in value[:6])
+            elif isinstance(value, dict):
+                val = ", ".join(str(k) for k in list(value)[:6])
+            else:
+                val = str(value)
+            parts.append(f"{key}: {val}" if val else str(key))
+        return "; ".join(parts) if parts else "these changes"
+    if isinstance(change, str) and change.strip():
+        return change.strip()
+    return "these changes"
 
 
 async def propose(ctx: ToolCtx, tool: CopilotTool, args: dict):

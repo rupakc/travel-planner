@@ -152,6 +152,18 @@ async def test_unit_costing_tool_checks_accounting_before_work(monkeypatch):
     assert any(e.get("text") == "limit" for e in events if e["type"] == "delta")
 
 
+async def test_update_preferences_confirm_text_is_readable_not_raw_dict():
+    events = await _run(
+        _agent(),
+        "set my interests to food and history",
+        tool="update_preferences",
+        args={"changes": {"interests": ["food", "history"]}},
+    )
+    cr = next(e for e in events if e["type"] == "confirm_required")
+    assert "interests: food, history" in cr["confirm_text"]
+    assert "{" not in cr["confirm_text"]  # never a raw dict/JSON
+
+
 async def test_invalid_args_falls_through_to_conversation():
     # add_to_plan with a wrong-typed arg → tool dropped → conversational answer.
     events = await _run(_agent(), "add it", tool="add_to_plan", args={"ref": 123})
