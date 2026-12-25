@@ -772,3 +772,95 @@ def test_the_search_tries_duckduckgo_before_serpapi(world, monkeypatch):
     (got,) = images("hotels", "Lumen Hotel")
     assert got["url"] == "https://blog.example/lumen.jpg"
     assert order == ["ddg", "serp"]
+
+
+# ── Diversity: one photo is shown once per trip (image ledger) ────────────────
+
+
+def test_image_ledger_claims_once_and_collapses_thumbnail_variants():
+    led = item_images.ImageLedger()
+    base = "https://upload.wikimedia.org/wikipedia/commons"
+    assert run(led.claim(f"{base}/thumb/a/ab/Foo.jpg/960px-Foo.jpg"))
+    # The same Commons file under a different thumb width is already taken.
+    assert not run(led.claim(f"{base}/thumb/a/ab/Foo.jpg/640px-Foo.jpg"))
+    # … and so is the full-resolution original of that file.
+    assert not run(led.claim(f"{base}/a/ab/Foo.jpg"))
+    # A different picture is free; releasing frees it for the next item.
+    assert run(led.claim("https://blog.example/bar.jpg?w=5"))
+    assert not run(led.claim("https://blog.example/bar.jpg?w=9"))  # query ignored
+    run(led.release("https://blog.example/bar.jpg"))
+    assert run(led.claim("https://blog.example/bar.jpg"))
+
+
+def test_the_same_area_photo_is_never_reused_across_sections(world):
+    # A city with four distinct scenes; two sections, two items each.
+    world.commons['"Lisbon" skyline'] = commons(
+        "Lisbon at dusk", "Lisbon rooftops", "Alfama Lisbon", "Belem Lisbon"
+    )
+    led = item_images.ImageLedger()
+    hotels = images("hotels", "No Show A", "No Show B", ledger=led)
+    acts = images("activities", "No Show C", "No Show D", ledger=led)
+    urls = [g["url"] for g in (*hotels, *acts) if g]
+    assert len(urls) == 4
+    assert len(set(urls)) == 4  # no repeat within OR across the two sections
+
+
+def test_distinct_area_photos_exhaust_rather_than_repeat(world):
+    # Only two scenes, but three items need the fallback: two get distinct
+    # photos, the third is left without one rather than repeating a photo.
+    world.commons['"Lisbon" skyline'] = commons("Lisbon one", "Lisbon two")
+    led = item_images.ImageLedger()
+    got = images("hotels", "No Show 1", "No Show 2", "No Show 3", ledger=led)
+    shown = [g["url"] for g in got if g]
+    assert len(shown) == len(set(shown))  # never the same photo twice
+    assert shown  # at least the distinct ones are shown
+
+
+# ── Off-topic area photos (money / map / flag / crest) are skipped ────────────
+
+
+@pytest.mark.parametrize(
+    "title,offtopic",
+    [
+        ("5000 won banknote of North Korea", True),
+        ("North Korean won currency", True),
+        ("Map of Pyongyang", True),
+        ("Flag of Valencia", True),
+        ("Coat of arms of Lisbon", True),
+        ("Portrait of a diplomat", True),
+        ("Postage stamp of Pyongyang", True),
+        ("Pyongyang skyline at dusk", False),
+        ("Old town street in Valencia", False),
+        ("Belem Tower panorama", False),
+    ],
+)
+def test_offtopic_area_titles(title, offtopic):
+    assert item_images._offtopic_area(title) is offtopic
+
+
+def test_area_fallback_skips_a_banknote_even_when_it_names_the_city(world):
+    pyongyang = SimpleNamespace(destination="Pyongyang", destinations=None)
+    world.commons['"Pyongyang" skyline'] = commons(
+        "5000 won Pyongyang banknote", "Pyongyang riverside panorama"
+    )
+    (got,) = images("hotels", "Ryugyong Hotel", request=pyongyang)
+    assert got is not None
+    assert "banknote" not in got["url"].lower() and "won" not in got["url"].lower()
+
+
+def test_quick_pass_budget_stays_within_the_sla():
+    # The first, user-facing image pass must resolve quickly; slow sources move
+    # to the background pass. Guards against a regression past the 3–5 s SLA.
+    assert item_images.SECTION_BUDGET_S <= 5.0
+    assert item_images.OG_REVIEW_S <= 3.0
+
+
+def test_a_remote_place_without_city_scenes_falls_back_to_its_country(world):
+    # A remote town the photo sites have nothing on: no city scene, but the
+    # country has one — shown labelled as the country, never as the item.
+    remote = SimpleNamespace(destination="Sanaa, Yemen", destinations=None)
+    world.commons['"Yemen" skyline'] = commons("Highlands of Yemen")
+    (got,) = images("places_to_see", "Obscure Ruin", request=remote)
+    assert got is not None
+    # Honest: labelled as a scene of the country, not passed off as the ruin.
+    assert got["depicts"] == got["alt"] == "Yemen"

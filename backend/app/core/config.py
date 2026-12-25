@@ -90,6 +90,10 @@ class Settings(BaseSettings):
     # (services/item_verification.py, emergency_verification.py). Kill
     # switches only: both on by default.
     item_images_enabled: bool = True
+    # Quick-pass image SLA (seconds): how long the first, user-facing image pass
+    # may take before the section streams; slower sources fill in afterwards.
+    item_images_quick_budget_s: float = 4.5
+    item_images_quick_review_s: float = 2.5
     item_verification_enabled: bool = True
     # Free walking tours: when a provider's description reached us cut off and
     # the tour's own page did not give the rest, one batched model call writes

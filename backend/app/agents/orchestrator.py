@@ -126,15 +126,19 @@ def _merge_images(imaged: dict, verified: dict) -> dict:
     return merged
 
 
-async def _post_process(name: str, data: dict, request) -> dict | None:
+async def _post_process(
+    name: str, data: dict, request, ledger: "item_images.ImageLedger | None" = None
+) -> dict | None:
     """Real images + independent multi-verifier checks for one section, run in
     parallel. Returns the processed section, or None when nothing applies or
-    both passes failed. Never raises (each service is itself never-raise)."""
+    both passes failed. Never raises (each service is itself never-raise).
+    ``ledger`` (one per search run) keeps a photo from being reused across
+    sections."""
     if not isinstance(data, dict) or data.get("error"):
         return None
     jobs: dict[str, object] = {}
     if _images_on() and name in _IMAGE_SECTIONS:
-        jobs["images"] = item_images.quick_images(name, data, request)
+        jobs["images"] = item_images.quick_images(name, data, request, ledger=ledger)
     if _verification_on():
         if name in _ITEM_VERIFY_SECTIONS:
             jobs["verify"] = item_verification.verify_section(name, data, request)
@@ -424,6 +428,9 @@ class TravelOrchestrator:
 
         # ── Phase 1: Parallel AI agents (fast — no web searches) ────────
         results = {}
+        # One image ledger for the whole search run: no photo (illustrative or
+        # the item's own) is shown twice within a section or across sections.
+        image_ledger = item_images.ImageLedger()
         queue: asyncio.Queue = asyncio.Queue()
         itinerary_task = None
         packing_list_task = None
@@ -531,7 +538,7 @@ class TravelOrchestrator:
                 out = None
             try:
                 processed = await _post_process(
-                    name, out if out is not None else data, request
+                    name, out if out is not None else data, request, ledger=image_ledger
                 )
                 if processed is not None:
                     out = processed
@@ -542,7 +549,9 @@ class TravelOrchestrator:
         async def finish_images(name: str, data: dict):
             """The slow half of the images (web search, vision check): the
             section re-streams once more when every item has one."""
-            out = await item_images.complete_images(name, data, request)
+            out = await item_images.complete_images(
+                name, data, request, ledger=image_ledger
+            )
             await enrich_queue.put((name, out if out is not data else None))
 
         for _ in range(len(phase1_tasks)):
