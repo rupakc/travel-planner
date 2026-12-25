@@ -3671,6 +3671,12 @@
 <td>The final audit (<a href="#the-trip-health-check-stress_test">shape below</a>). A revised plan is sent as <code>itinerary</code> right before it. The loop is bounded by <code>ITINERARY_MAX_REVISIONS</code> and <code>ITINERARY_REVIEW_BUDGET_S</code>; on error or at the outer deadline an error section is sent</td>
 </tr>
 <tr>
+<td><code>layover_details</code></td>
+<td>deferred (after flights)</td>
+<td>none</td>
+<td>Layover Details v2 (<a href="../Layover-Details/">Layover Details</a>): <code>{airports: [{airport_code, city, country, buckets: {&lt;short\|medium\|long\|extended&gt;: LayoverDetails}}]}</code>, one entry per distinct <code>(airport, duration bucket)</code> across all flight layovers (deduped), so the modal opens instantly. Each <code>LayoverDetails</code> carries the additive personalized <code>plan</code> mini-itinerary. Additive and optional (an older client ignores it); not sent when there are no layovers or the feature is off. Carries no verification badge</td>
+</tr>
+<tr>
 <td><code>done</code></td>
 <td>—</td>
 <td>—</td>
@@ -4032,7 +4038,7 @@
 </tr>
 <tr>
 <td><code>POST /api/layover/details</code></td>
-<td>Honest, source-grounded layover info for one airport (<code>airport_code</code> required; optional <code>airport_name</code>, <code>city</code>, <code>country</code>, <code>arrival_terminal</code>, <code>departure_terminal</code>, <code>layover_minutes</code>, <code>airline</code>, <code>locale</code>). <code>404 layover_details_disabled</code> when off. See <a href="../Layover-Details/">Layover Details</a></td>
+<td>Honest, source-grounded layover info for one airport <strong>plus a personalized mini-itinerary <code>plan</code></strong> (<code>airport_code</code> required; optional <code>airport_name</code>, <code>city</code>, <code>country</code>, <code>arrival_terminal</code>, <code>departure_terminal</code>, <code>layover_minutes</code>, <code>airline</code>, <code>locale</code>, and the v2 personalization context <code>interests</code>, <code>pace</code>, <code>budget_usd</code>, <code>num_travelers</code>, <code>accessibility_needs</code>, <code>trip_type</code>, <code>origin_city</code>, <code>destination_city</code>, <code>departure_date</code>, <code>return_date</code>). Cache-miss/saved-plan fallback — on a live search the details are pre-fetched and streamed with the results (<code>layover_details</code> SSE event, cached with the run) so the modal opens instantly. <code>404 layover_details_disabled</code> when off. See <a href="../Layover-Details/">Layover Details</a></td>
 </tr>
 <tr>
 <td><code>POST /api/stress-test</code></td>
