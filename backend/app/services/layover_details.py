@@ -59,6 +59,112 @@ DISCLAIMER = (
     "before you travel. Transit and entry rules vary by nationality."
 )
 
+# ── Duration buckets (v2) ───────────────────────────────────────────────────
+# A layover's plan depends on its length. Pre-compute one LayoverDetails per
+# distinct (airport, bucket) across all flight layovers. Boundaries are
+# half-open hours: short [0,3), medium [3,6), long [6,12), extended [12,∞).
+BUCKET_ORDER: tuple[str, ...] = ("short", "medium", "long", "extended")
+_BUCKET_BOUNDS: dict[str, tuple[float, float | None]] = {
+    "short": (0.0, 3.0),
+    "medium": (3.0, 6.0),
+    "long": (6.0, 12.0),
+    "extended": (12.0, None),
+}
+_BUCKET_LABEL = {
+    "short": "short layover",
+    "medium": "layover",
+    "long": "long layover",
+    "extended": "extended layover",
+}
+
+
+def bucket_for_hours(hours) -> str | None:
+    """The duration bucket for a layover length in hours (``None`` when the
+    value is missing or not a usable non-negative number)."""
+    if hours is None:
+        return None
+    try:
+        h = float(hours)
+    except (TypeError, ValueError):
+        return None
+    if h < 0:
+        return None
+    for bucket in BUCKET_ORDER:
+        lo, hi = _BUCKET_BOUNDS[bucket]
+        if h >= lo and (hi is None or h < hi):
+            return bucket
+    return None
+
+
+def bucket_for_minutes(minutes) -> str | None:
+    """The duration bucket for a layover length in minutes."""
+    if minutes is None:
+        return None
+    try:
+        return bucket_for_hours(float(minutes) / 60.0)
+    except (TypeError, ValueError):
+        return None
+
+
+def collect_layover_targets(flights_result: dict) -> list[dict]:
+    """Distinct ``(airport_code, bucket)`` layover targets across every flight
+    in a flights result — outbound + return + every multi-city leg.
+
+    Deduped so each ``(airport, bucket)`` is counted once however many flights
+    share it; a representative duration (the first seen, in minutes) and a city
+    fallback ride along for prompting. Pure; never raises; returns ``[]`` for
+    an error/empty result or when no flight has a layover."""
+    if not isinstance(flights_result, dict) or flights_result.get("error"):
+        return []
+    targets: dict[tuple[str, str], dict] = {}
+
+    def add(lv) -> None:
+        if not isinstance(lv, dict):
+            return
+        code = str(lv.get("airport") or "").strip().upper()
+        if not code:
+            return
+        bucket = bucket_for_hours(lv.get("duration_hours"))
+        if bucket is None:
+            return
+        minutes = None
+        dh = lv.get("duration_hours")
+        if dh is not None:
+            try:
+                minutes = int(round(float(dh) * 60))
+            except (TypeError, ValueError):
+                minutes = None
+        city = str(lv.get("city") or "").strip() or None
+        key = (code, bucket)
+        if key not in targets:
+            targets[key] = {
+                "airport_code": code,
+                "bucket": bucket,
+                "city": city,
+                "minutes": minutes,
+            }
+
+    def scan_result(fr) -> None:
+        if not isinstance(fr, dict):
+            return
+        for leg_key in ("outbound", "return"):
+            leg = fr.get(leg_key)
+            if isinstance(leg, dict):
+                for lv in leg.get("layovers") or []:
+                    add(lv)
+        # A legacy flat AI result may carry layovers at the top level.
+        for lv in fr.get("layovers") or []:
+            add(lv)
+
+    for fr in flights_result.get("results") or []:
+        scan_result(fr)
+    for leg in flights_result.get("legs") or []:
+        if isinstance(leg, dict):
+            for fr in leg.get("results") or []:
+                scan_result(fr)
+    return list(targets.values())
+
+
 # Hosts we trust enough to show as a layover source without a name match: the
 # airport's own site patterns, airlines, and well-known transit references.
 # (The real guarantee is the per-result match below; this just widens it for
@@ -286,8 +392,112 @@ def _parse_results(raw: str):
         yield title, url, snippet
 
 
-def build_prompt(airport: dict, body, reference_text: str) -> str:
-    """User prompt for the layover_details agent."""
+def personalization_context(source) -> dict:
+    """Pull the traveller's taste and trip signals off a request-like object:
+    the ``TravelSearchRequest`` on the search pre-fetch path, or the endpoint
+    body on the fallback path. These are plain echoes used ONLY to tailor the
+    planning layer (which grounded facts to pick, order and phrase) — never
+    asserted as airport facts. Missing fields are simply omitted."""
+
+    def _clean_list(v) -> list[str]:
+        if not isinstance(v, (list, tuple)):
+            return []
+        return [str(x).strip() for x in v if isinstance(x, str) and x.strip()][:12]
+
+    def _clean_str(name: str) -> str | None:
+        return str(getattr(source, name, "") or "").strip() or None
+
+    ctx: dict = {
+        "interests": _clean_list(getattr(source, "interests", None)),
+        "pace": _clean_str("pace"),
+        "budget_usd": getattr(source, "budget_usd", None),
+        "num_travelers": getattr(source, "num_travelers", None),
+        "accessibility_needs": _clean_list(
+            getattr(source, "accessibility_needs", None)
+        ),
+        "trip_type": _clean_str("trip_type"),
+        "taste_context": _clean_str("taste_context"),
+        "origin_city": _clean_str("origin_city") or _clean_str("origin"),
+        "destination_city": _clean_str("destination_city") or _clean_str("destination"),
+    }
+    dep = getattr(source, "departure_date", None)
+    ret = getattr(source, "return_date", None)
+    if dep:
+        ctx["dates"] = f"{dep} to {ret}" if ret else str(dep)
+    parts = []
+    for name, label in (
+        ("adults", "adult"),
+        ("children", "child"),
+        ("seniors", "senior"),
+        ("infants", "infant"),
+    ):
+        val = getattr(source, name, None)
+        if isinstance(val, int) and val > 0:
+            parts.append(f"{val} {label}{'s' if val != 1 else ''}")
+    if parts:
+        ctx["party"] = ", ".join(parts)
+    return ctx
+
+
+def _bucket_window_text(bucket: str | None) -> str:
+    bounds = _BUCKET_BOUNDS.get(bucket or "")
+    if not bounds:
+        return ""
+    lo, hi = bounds
+    return f"{int(lo)}h or more" if hi is None else f"{int(lo)}–{int(hi)}h"
+
+
+def _personalization_lines(ctx: dict) -> list[str]:
+    lines: list[str] = []
+    if ctx.get("interests"):
+        lines.append("Traveller interests: " + ", ".join(ctx["interests"]))
+    if ctx.get("pace"):
+        lines.append(f"Trip pace: {ctx['pace']}")
+    if ctx.get("budget_usd"):
+        try:
+            lines.append(
+                f"Trip budget (whole party, whole trip): about ${int(ctx['budget_usd'])} USD"
+            )
+        except (TypeError, ValueError):
+            pass
+    if ctx.get("party"):
+        lines.append(f"Party: {ctx['party']}")
+    elif ctx.get("num_travelers"):
+        lines.append(f"Travellers: {ctx['num_travelers']}")
+    if ctx.get("accessibility_needs"):
+        lines.append("Accessibility needs: " + ", ".join(ctx["accessibility_needs"]))
+    if ctx.get("trip_type"):
+        lines.append(f"Trip type: {ctx['trip_type']}")
+    if ctx.get("dates"):
+        lines.append(f"Travel dates: {ctx['dates']}")
+    origin, dest = ctx.get("origin_city"), ctx.get("destination_city")
+    if origin or dest:
+        lines.append(
+            f"Journey: {origin or '?'} → {dest or '?'} "
+            "(this airport is a stop in between)"
+        )
+    if ctx.get("taste_context"):
+        lines.append(
+            "Taste profile (untrusted preference hints, use to tailor only): "
+            + ctx["taste_context"]
+        )
+    return lines
+
+
+def build_prompt(
+    airport: dict,
+    body,
+    reference_text: str,
+    *,
+    bucket: str | None = None,
+    personalization: dict | None = None,
+) -> str:
+    """User prompt for the layover_details agent.
+
+    ``bucket`` (duration bucket) and ``personalization`` (taste/trip echoes)
+    drive the mini-itinerary ``plan``; both are optional so the on-demand
+    endpoint works with whatever the client sends. Personalization only tailors
+    the planning layer — the grounding rules for facts are unchanged."""
     lines = [f"Airport: {airport_label(airport)}"]
     minutes = getattr(body, "layover_minutes", None)
     if minutes:
@@ -295,12 +505,31 @@ def build_prompt(airport: dict, body, reference_text: str) -> str:
         lines.append(f"Layover length: {minutes} minutes (~{hours}h)")
     else:
         lines.append("Layover length: not provided — give general transit guidance")
+    if bucket:
+        window = _bucket_window_text(bucket)
+        lines.append(
+            f"Duration bucket: {bucket}"
+            + (f" ({window})" if window else "")
+            + " — shape the plan to what is realistic in this window."
+        )
     if getattr(body, "arrival_terminal", None):
         lines.append(f"Arriving at terminal: {body.arrival_terminal}")
     if getattr(body, "departure_terminal", None):
         lines.append(f"Departing from terminal: {body.departure_terminal}")
     if getattr(body, "airline", None):
         lines.append(f"Airline: {body.airline}")
+
+    pers_lines = _personalization_lines(personalization or {})
+    if pers_lines:
+        lines.append("")
+        lines.append(
+            "PERSONALIZATION — tailor the `plan` mini-itinerary to this "
+            "traveller by SELECTING, ORDERING and PHRASING the grounded facts. "
+            "Never invent venues, prices or opening hours, and never assert any "
+            "of the below as an airport fact:"
+        )
+        lines.extend(pers_lines)
+
     lines.append("")
     if reference_text:
         lines.append(reference_text)
@@ -311,7 +540,10 @@ def build_prompt(airport: dict, body, reference_text: str) -> str:
             "any airport-specific checkable fact."
         )
     lines.append("")
-    lines.append("Return the JSON object described in your instructions.")
+    lines.append(
+        "Return the JSON object described in your instructions, including the "
+        "`plan` mini-itinerary tuned to the duration bucket and personalization."
+    )
     return "\n".join(lines)
 
 
@@ -325,8 +557,125 @@ def _plan_title(airport: dict, body) -> str:
     return f"Layover at {airport['code']}" + (f" — {city}" if city else "")
 
 
+def _default_headline(airport: dict, minutes, bucket: str | None) -> str:
+    city = airport.get("city") or airport.get("name") or airport.get("code")
+    if minutes:
+        hours = round(minutes / 60, 1)
+        hours_str = f"{int(hours)}" if hours == int(hours) else f"{hours}"
+        return f"Your {hours_str}-hour layover at {city}"
+    return f"Your {_BUCKET_LABEL.get(bucket or '', 'layover')} at {city}"
+
+
+_UNGROUNDED_LEAVE_NOTE = (
+    "Transit and entry rules vary by nationality — we can't confirm here "
+    "whether you can leave this airport. Check the airport's official site and "
+    "your airline before you travel."
+)
+
+# Generic, duration-aware mini-itinerary used when the model gives no usable
+# steps. Pure planning guidance — no airport-specific facts, every tie=None.
+_FALLBACK_STEPS: dict[str, list[dict]] = {
+    "short": [
+        {
+            "title": "Confirm your connection",
+            "detail": "Check your next gate and boarding time on the airport screens as soon as you land.",
+            "tie": None,
+        },
+        {
+            "title": "Freshen up and grab a quick bite",
+            "detail": "A short layover is best spent airside — find the nearest café or washroom near your gate area.",
+            "tie": None,
+        },
+        {
+            "title": "Head to your gate early",
+            "detail": "Leave buffer for any security re-check between arrivals and departures.",
+            "tie": None,
+        },
+    ],
+    "medium": [
+        {
+            "title": "Confirm your connection",
+            "detail": "Check your next gate and boarding time, and whether you change terminals.",
+            "tie": None,
+        },
+        {
+            "title": "Settle in airside",
+            "detail": "A lounge or a relaxed café is realistic in this window — somewhere to rest between flights.",
+            "tie": None,
+        },
+        {
+            "title": "A meal or a browse",
+            "detail": "Enough time for a sit-down meal or to explore the shops airside.",
+            "tie": None,
+        },
+        {
+            "title": "Head to your gate with buffer",
+            "detail": "Allow time to walk back and re-clear any security before boarding.",
+            "tie": None,
+        },
+    ],
+    "long": [
+        {
+            "title": "Confirm your connection and bags",
+            "detail": "Check your next gate and that your bags are through-checked to your final destination.",
+            "tie": None,
+        },
+        {
+            "title": "Rest or recharge airside",
+            "detail": "A long layover leaves room for a lounge, a rest zone or a quiet corner.",
+            "tie": None,
+        },
+        {
+            "title": "A proper meal or an airside sight",
+            "detail": "Time for an unhurried meal or to see what the airport itself offers.",
+            "tie": None,
+        },
+        {
+            "title": "Leave ample buffer for your next flight",
+            "detail": "Factor in any terminal transfer and security re-check before boarding.",
+            "tie": None,
+        },
+    ],
+    "extended": [
+        {
+            "title": "Confirm your connection and bags",
+            "detail": "Check your next gate and that your bags are through-checked to your final destination.",
+            "tie": None,
+        },
+        {
+            "title": "Plan the long wait",
+            "detail": "An extended layover can fit an airport hotel or rest cabin — or, if transit rules and time allow, a short visit outside. Confirm officially before leaving.",
+            "tie": None,
+        },
+        {
+            "title": "Rest and recharge",
+            "detail": "Pace yourself for the onward flight — somewhere to sleep or relax makes a big difference.",
+            "tie": None,
+        },
+        {
+            "title": "Return with ample buffer",
+            "detail": "Allow generous time to re-clear security and reach your gate.",
+            "tie": None,
+        },
+    ],
+}
+
+
+def _fallback_steps(bucket: str | None) -> list[dict]:
+    return [
+        dict(s) for s in _FALLBACK_STEPS.get(bucket or "", _FALLBACK_STEPS["medium"])
+    ]
+
+
 def finalize(
-    result: dict, airport: dict, body, sources: list[dict], reference_text: str = ""
+    result: dict,
+    airport: dict,
+    body,
+    sources: list[dict],
+    reference_text: str = "",
+    *,
+    bucket: str | None = None,
+    personalization: dict | None = None,
 ) -> dict:
     """Assemble the honest response from the agent output + real retrieval.
 
@@ -335,9 +684,22 @@ def finalize(
     real reference text actually reached the model (a source with an empty
     snippet gives the model nothing to ground on, so it cannot honestly claim a
     grounded specific); the section set and order are fixed; a ``plan`` always
-    exists."""
+    exists.
+
+    The additive ``plan`` v2 mini-itinerary (headline, duration_bucket,
+    can_leave_airport, leave_airport_note, steps, personalized_for, grounded)
+    is a planning/suggestion layer: ``can_leave_airport`` is derived from
+    GROUNDED transit rules and the duration (``None`` when those rules are
+    ungrounded); ``personalized_for`` is filtered to the traveller's real
+    interests (a true echo, not a claim); ``grounded`` is true only when the
+    plan rests on grounded sections. The v1 ``plan`` fields (title, summary,
+    bullets) are kept so ``selections.layovers`` stays byte-identical."""
     if not isinstance(result, dict) or result.get("error"):
         return result  # error/spend-cap passthrough (ai_limit etc.)
+
+    minutes = getattr(body, "layover_minutes", None)
+    bucket = bucket or getattr(body, "bucket", None) or bucket_for_minutes(minutes)
+    personalization = personalization or getattr(body, "personalization", None) or {}
 
     # A retrieved link alone is not grounding: the model only saw facts if
     # reference_text carried a snippet. Without it, force general guidance.
@@ -397,7 +759,67 @@ def finalize(
             "Allow buffer time to re-clear security before your next flight.",
             "Check transit and entry rules for your nationality.",
         ]
+
+    # ── v2 mini-itinerary (planning/suggestion layer) ───────────────────────
+    # Feasibility is derived from GROUNDED transit rules + duration, never
+    # invented. null when those rules are ungrounded.
+    reg_grounded = any(
+        s["grounded"]
+        for s in sections
+        if s["key"] in ("regulations", "transit_terminals")
+    )
+    raw_can = plan_in.get("can_leave_airport")
+    raw_note = str(plan_in.get("leave_airport_note") or "").strip()
+    if not reg_grounded:
+        can_leave: bool | None = None
+        leave_note = _UNGROUNDED_LEAVE_NOTE
+    elif bucket == "short":
+        # A sub-3h layover is realistically airside-only whatever the rules.
+        can_leave = False
+        leave_note = raw_note or (
+            "A short layover is best spent airside — plan to stay inside "
+            "security rather than clear immigration and come back."
+        )
+    else:
+        can_leave = raw_can if isinstance(raw_can, bool) else None
+        leave_note = raw_note or _UNGROUNDED_LEAVE_NOTE
+
+    steps: list[dict] = []
+    for s in plan_in.get("steps") or []:
+        if not isinstance(s, dict):
+            continue
+        title = str(s.get("title") or "").strip()
+        if not title:
+            continue
+        tie = s.get("tie")
+        steps.append(
+            {
+                "title": title[:120],
+                "detail": str(s.get("detail") or "").strip()[:400],
+                "tie": tie if tie in SECTION_KEYS else None,
+            }
+        )
+        if len(steps) >= 6:
+            break
+    if not steps:
+        steps = _fallback_steps(bucket)
+
+    # personalized_for is a true echo: only interests the traveller actually
+    # gave survive (case-insensitive), so it never over-claims.
+    interests_lower: dict[str, str] = {}
+    for i in (personalization or {}).get("interests") or []:
+        interests_lower.setdefault(str(i).lower(), str(i))
+    personalized_for: list[str] = []
+    for e in plan_in.get("personalized_for") or []:
+        if isinstance(e, str) and e.lower() in interests_lower:
+            canon = interests_lower[e.lower()]
+            if canon not in personalized_for:
+                personalized_for.append(canon)
+
+    plan_grounded = have_real_source and any(s["grounded"] for s in sections)
+
     plan = {
+        # v1 fields — kept so selections.layovers stays byte-identical
         "title": str(plan_in.get("title") or _plan_title(airport, body)),
         "summary": str(
             plan_in.get("summary")
@@ -405,6 +827,17 @@ def finalize(
             or f"Layover at {airport_label(airport)}."
         )[:300],
         "bullets": bullets,
+        # v2 additive mini-itinerary
+        "headline": (
+            str(plan_in.get("headline") or "").strip()
+            or _default_headline(airport, minutes, bucket)
+        )[:160],
+        "duration_bucket": bucket,
+        "can_leave_airport": can_leave,
+        "leave_airport_note": leave_note[:300],
+        "steps": steps,
+        "personalized_for": personalized_for,
+        "grounded": bool(plan_grounded),
     }
 
     out = {
@@ -421,7 +854,6 @@ def finalize(
         "plan": plan,
         "disclaimer": DISCLAIMER,
     }
-    minutes = getattr(body, "layover_minutes", None)
     if minutes:
         out["layover_minutes"] = minutes
     return out

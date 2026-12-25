@@ -1,4 +1,5 @@
-from typing import Annotated
+from datetime import date
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, StringConstraints
@@ -7,6 +8,7 @@ from ...agents.layover_agent import LayoverAgent
 from ...agents.layover_details_agent import LayoverDetailsAgent
 from ...core.auth import get_optional_user
 from ...core.config import settings
+from ...db.taste_db import derive_taste_context
 from ...schemas.request import Tags
 
 router = APIRouter()
@@ -52,7 +54,13 @@ async def optimize_layover(request: LayoverRequest):
 
 class LayoverDetailsRequest(BaseModel):
     """What the client derives from a flight's existing layover object — send
-    whatever it has. Only the airport code is required."""
+    whatever it has. Only the airport code is required.
+
+    The optional personalization/context fields (v2) let the fallback path
+    return the same taste-tuned ``plan`` the search pre-fetch produces. They
+    only tailor the planning layer; ``taste_context`` is always overwritten
+    server-side from the signed-in user's Taste Graph (never trusted from the
+    client)."""
 
     airport_code: str = Field(..., min_length=3, max_length=4)
     airport_name: str | None = Field(None, max_length=200)
@@ -64,6 +72,20 @@ class LayoverDetailsRequest(BaseModel):
     airline: str | None = Field(None, max_length=200)
     locale: _Locale | None = None
 
+    # Personalization / search context (all optional, additive)
+    interests: Tags = Field(default_factory=list)
+    pace: str | None = Field(None, max_length=40)
+    budget_usd: float | None = Field(None, ge=0, le=10_000_000)
+    num_travelers: int | None = Field(None, ge=1, le=20)
+    accessibility_needs: Tags = Field(default_factory=list)
+    trip_type: Literal["round_trip", "one_way"] | None = None
+    origin_city: str | None = Field(None, max_length=200)
+    destination_city: str | None = Field(None, max_length=200)
+    departure_date: date | None = None
+    return_date: date | None = None
+    # Server-side only: overwritten from the user's Taste Graph, never trusted.
+    taste_context: str | None = None
+
 
 @router.post("/layover/details")
 async def layover_details(
@@ -72,10 +94,13 @@ async def layover_details(
 ):
     """Honest, source-grounded info for one airport layover (terminal
     transfers, rules, shopping & dining, lounges, amenities, accessibility)
-    for the Layover Details modal. Specifics are stated only when a real
-    retrieved source backs them; sources are never invented; the official-site
-    search link is always offered. See docs/Layover-Details.md."""
+    plus a personalized mini-itinerary ``plan``, for the Layover Details modal.
+    Specifics are stated only when a real retrieved source backs them; sources
+    are never invented; the official-site search link is always offered. See
+    docs/Layover-Details.md."""
     if not settings.layover_details_enabled:
         raise HTTPException(status_code=404, detail="layover_details_disabled")
+    # Never trust a client-supplied taste context: derive it from the user.
+    request.taste_context = derive_taste_context(user["username"]) if user else None
     agent = LayoverDetailsAgent(agents_dir=settings.agents_dir)
     return await agent.run(request)
