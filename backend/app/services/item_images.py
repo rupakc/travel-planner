@@ -274,6 +274,22 @@ def _city_name(place: str) -> str:
     return re.sub(r"^\s*[A-Z]{3}\s*[—–:-]\s*", "", name).strip()
 
 
+def _country(item: dict, dests: list[str]) -> str:
+    """The country (or region) for this item, used to pin an image search to
+    the right place and to give the subject check the destination's country
+    ("Kyoto, Japan" → "Japan"), so a Pyongyang sight never keeps a Seoul photo.
+    The item's own ``country`` wins, else the tail of the first destination that
+    carries one."""
+    own = _str(item.get("country"))
+    if own:
+        return own
+    for dest in dests:
+        parts = [p.strip() for p in _str(dest).split(",") if p.strip()]
+        if len(parts) >= 2:
+            return parts[-1]
+    return ""
+
+
 def _compact(text: str) -> str:
     """Letters and digits of any script, without case, accents or spaces."""
     norm = unicodedata.normalize("NFKD", text or "").casefold()
@@ -1227,7 +1243,13 @@ async def _drop_marked_og(
     ]
     verdicts = await _review([c for _, c in looked])
     for n, (i, _) in enumerate(looked):
-        if n in verdicts and not verdicts[n].clean:
+        verdict = verdicts.get(n)
+        # An og image from the item's own page is kept only if it passes the
+        # subject check: a clean photo the model agrees shows this item. A page's
+        # share image is often a logo or a generic banner, not a photo of the
+        # item. (When the model could not look, the page's own title-matched
+        # image stays, rather than losing the whole quick pass.)
+        if verdict is not None and (not verdict.clean or not verdict.same):
             del images[i]
     return {i for n, (i, _) in enumerate(looked) if n in verdicts and i in images}
 
@@ -1267,18 +1289,31 @@ class _Search:
     name: str
     cities: list[str]
     queries: list[str]
+    region: str = ""  # the destination country, for a stricter subject check
     scene: str = ""
     similar: dict | None = None  # clean, but not certainly this very item
 
+    @property
+    def place(self) -> str:
+        """City (and country, when known) shown to the subject check."""
+        return ", ".join(dict.fromkeys(c for c in [*self.cities, self.region] if c))
 
-def _first_queries(name: str, cities: list[str], item: dict) -> list[str]:
+
+def _first_queries(
+    name: str, cities: list[str], item: dict, country: str = ""
+) -> list[str]:
     city = cities[0] if cities else ""
     first = name if city and _compact(city) in _compact(name) else f"{name} {city}"
-    queries = [first.strip()]
+    first = first.strip()
+    # The country pins the search to the right place when two cities share a
+    # name, so the search is specific rather than a bare term (never generic).
+    if country and _compact(country) not in _compact(first):
+        first = f"{first} {country}".strip()
+    queries = [first]
     venue = _str(item.get("venue"))
     if venue and _compact(venue) not in _compact(name):
-        queries.append(f"{name} {venue}")
-    return queries
+        queries.append(f"{name} {venue} {city}".strip())
+    return [q for q in dict.fromkeys(queries) if q]
 
 
 async def _candidates(s: _Search, section: str, commons: bool) -> list[_Found]:
@@ -1366,7 +1401,7 @@ async def _round(
             Candidate(
                 section=section,
                 name=s.name,
-                place=", ".join(s.cities) or place,
+                place=s.place or place,
                 caption=f.caption,
                 site=f.site,
                 photo=f.photo,
@@ -1381,12 +1416,15 @@ async def _round(
         if s.idx in exact or f.url in used:
             continue
         verdict = verdicts.get(n)
-        if verdict is None:  # nobody looked: only what is safe unseen
-            if not (f.titled and f.known):
-                continue
-        elif not verdict.clean:
+        # The subject check is authoritative: a photo is shown as THIS item's
+        # own only when the model looked and agreed it depicts this very item
+        # (verdict.same). A caption that loosely names the item, even on a
+        # reputable host, is never enough on its own — captions match loosely and
+        # a site's picture may be a different subject. When the model could not
+        # look (verdict is None), we show no image rather than risk a wrong one.
+        if verdict is None or not verdict.clean:
             continue
-        elif not verdict.same:
+        if not verdict.same:
             # Labelled with what it is: the place, or the source's own caption.
             # Never another hotel or sight in place of this one.
             label = f.stands_for or (
@@ -1515,7 +1553,15 @@ async def _search_missing(
     searches: list[_Search] = []
     for idx, item in missing.items():
         name, cities = _str(item.get("name")), _city_names(item, dests)
-        s = _Search(idx, item, name, cities, _first_queries(name, cities, item))
+        country = _country(item, dests)
+        s = _Search(
+            idx,
+            item,
+            name,
+            cities,
+            _first_queries(name, cities, item, country),
+            region=country,
+        )
         kept = await _cached(_cache_key(section, item, cities))
         if kept and kept["url"] not in avoid and kept.get("depicts"):
             s.similar = kept
@@ -1657,7 +1703,11 @@ async def quick_images(
                 images[tasks[task]] = task.result()
         names = {i: _str(item.get("name")) for i, item in named.items()}
         _drop_shared_og(images, names)
-        place = _city_name(dests[0]) if dests else ""
+        place = (
+            ", ".join(c for c in [_city_name(dests[0]), _country({}, dests)] if c)
+            if dests
+            else ""
+        )
         fresh = {
             i: img
             for i, img in images.items()
