@@ -748,6 +748,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../Layover-Details/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Layover Details
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../Map-Tiles/" class="md-nav__link">
         
   
@@ -2756,7 +2784,7 @@
 </tr>
 <tr>
 <td>light_ai</td>
-<td><code>POST /api/flights</code>, <code>/hotels</code>, <code>/activities</code> and their <code>/filtered</code> variants, <code>/flights/fare-calendar</code>, <code>/visa</code>, <code>/sim</code>, <code>/tips</code>, <code>/getting-around</code>, <code>/forex</code>, <code>/itinerary</code>, <code>/events</code>, <code>/place-facts</code>, <code>/plan-name</code>, <code>/walking-tours</code>, <code>/layover</code>, <code>/stress-test</code>, <code>/nearby</code>, <code>/live-check</code>, <code>/fare-watches</code> (create), <code>/fare-watches/{id}/check</code>, <code>/price-watches</code> (create), <code>/price-watches/{id}/check</code>, <code>PUT /auth/email</code></td>
+<td><code>POST /api/flights</code>, <code>/hotels</code>, <code>/activities</code> and their <code>/filtered</code> variants, <code>/flights/fare-calendar</code>, <code>/visa</code>, <code>/sim</code>, <code>/tips</code>, <code>/getting-around</code>, <code>/forex</code>, <code>/itinerary</code>, <code>/events</code>, <code>/place-facts</code>, <code>/plan-name</code>, <code>/walking-tours</code>, <code>/layover</code>, <code>/layover/details</code>, <code>/stress-test</code>, <code>/nearby</code>, <code>/live-check</code>, <code>/fare-watches</code> (create), <code>/fare-watches/{id}/check</code>, <code>/price-watches</code> (create), <code>/price-watches/{id}/check</code>, <code>PUT /auth/email</code></td>
 <td>60</td>
 </tr>
 <tr>
@@ -3289,6 +3317,12 @@
 <td><code>/api/layover</code></td>
 <td>optional</td>
 <td>Layover mini-plan</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/api/layover/details</code></td>
+<td>optional</td>
+<td>Source-grounded layover info for the Layover Details modal (<a href="../Layover-Details/">Layover Details</a>)</td>
 </tr>
 <tr>
 <td>POST</td>
@@ -3995,6 +4029,10 @@
 <tr>
 <td><code>POST /api/layover</code></td>
 <td>Layover plan. Own body: <code>city</code>, <code>duration_hours</code> (&gt; 0, ≤ 48), <code>nationality</code>, optional <code>airport</code>, <code>arrival_time</code> (<code>HH:MM</code>) and <code>interests</code></td>
+</tr>
+<tr>
+<td><code>POST /api/layover/details</code></td>
+<td>Honest, source-grounded layover info for one airport (<code>airport_code</code> required; optional <code>airport_name</code>, <code>city</code>, <code>country</code>, <code>arrival_terminal</code>, <code>departure_terminal</code>, <code>layover_minutes</code>, <code>airline</code>, <code>locale</code>). <code>404 layover_details_disabled</code> when off. See <a href="../Layover-Details/">Layover Details</a></td>
 </tr>
 <tr>
 <td><code>POST /api/stress-test</code></td>
