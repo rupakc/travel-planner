@@ -850,9 +850,37 @@ def test_area_fallback_skips_a_banknote_even_when_it_names_the_city(world):
 
 def test_quick_pass_budget_stays_within_the_sla():
     # The first, user-facing image pass must resolve quickly; slow sources move
-    # to the background pass. Guards against a regression past the 3–5 s SLA.
-    assert item_images.SECTION_BUDGET_S <= 5.0
-    assert item_images.OG_REVIEW_S <= 3.0
+    # to the background pass. Lookups then the subject check run back to back, so
+    # their SUM is the SLA — guard against a regression past 5 s.
+    assert item_images.SECTION_BUDGET_S + item_images.OG_REVIEW_S <= 5.0
+
+
+def test_concurrent_sections_never_show_the_same_area_photo(world):
+    # Two sections' background passes run concurrently (as the orchestrator runs
+    # them), sharing one ledger, with a ONE-photo city pool. Exactly one section
+    # may show it; the other must go without rather than repeat it.
+    world.commons['"Lisbon" skyline'] = commons("Lisbon alone")
+    led = item_images.ImageLedger()
+
+    def section(name, *items):
+        data = {"results": [{"name": i} for i in items]}
+        return item_images.complete_images(name, data, REQ, ledger=led)
+
+    async def both():
+        return await asyncio.gather(
+            section("hotels", "No Show H"),
+            section("activities", "No Show A"),
+        )
+
+    hotels, acts = run(both())
+    urls = [
+        it["image"]["url"]
+        for sec in (hotels, acts)
+        for it in sec["results"]
+        if isinstance(it.get("image"), dict)
+    ]
+    assert len(urls) == len(set(urls))  # no repeat under concurrency
+    assert len(urls) == 1  # one photo, one winner; the other goes without
 
 
 def test_a_remote_place_without_city_scenes_falls_back_to_its_country(world):

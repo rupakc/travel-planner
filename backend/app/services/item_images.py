@@ -129,12 +129,14 @@ SOURCES = ("og", "wikimedia", "provider", "serp", "search")
 # more items, the area last-resort, wider crawling) runs in the background
 # ``complete_images`` pass, which re-streams the section when it finds more — so
 # a lower quick budget never loses an image, it only defers the slow ones.
-# Both are settings-tunable without a deploy.
+# Lookups then the subject check run back to back, so the two together are the
+# quick-pass SLA: 3.5 + 1.5 ≈ 5 s worst case before the section streams. Both
+# are settings-tunable without a deploy.
 SECTION_BUDGET_S = float(
-    getattr(settings, "item_images_quick_budget_s", 4.5)
+    getattr(settings, "item_images_quick_budget_s", 3.5)
 )  # quick_images
 OG_REVIEW_S = float(
-    getattr(settings, "item_images_quick_review_s", 2.5)
+    getattr(settings, "item_images_quick_review_s", 1.5)
 )  # … and then looking at the pages' own images
 COMPLETE_BUDGET_S = 50.0  # complete_images: runs behind the shown section
 ROUTE_BUDGET_S = 25.0  # … when someone waits for the answer
@@ -468,10 +470,10 @@ _AREA_OFFTOPIC = re.compile(
     r"banknote|bank note|currency|coin|won|dollar|euro|yuan|rupee|peso|franc|"
     r"stamp|postage|"
     r"\bmap\b|topographic|cartogram|locator|satellite|"
-    r"flag|coat of arms|crest|emblem|seal|insignia|logo|"
+    r"flag|coat of arms|emblem|insignia|logo|"
     r"diagram|chart|graph|schematic|timeline|infographic|"
     r"portrait|headshot|mugshot|"
-    r"document|certificate|passport|ticket|poster|leaflet|cover|"
+    r"document|certificate|passport|ticket|poster|leaflet|"
     r"screenshot|scan"
     r")s?(?![a-z])",
     re.I,
@@ -1761,8 +1763,9 @@ async def _search_missing(
     area_task = asyncio.create_task(_area_images([p for p in places if p]))
     # The country is prepared in a separate, Commons-only task, so a remote town
     # the photo sites have nothing on can still fall back to a scene of its
-    # country (labelled as such) — without blocking or competing with the
-    # per-item image searches.
+    # country (labelled as such). Commons-only (no image-search, no paid budget)
+    # keeps it off the per-item search engines; it still shares the small
+    # Wikimedia request semaphore, which is intended.
     countries = list(dict.fromkeys(s.region for s in searches if s.region))
     country_task = asyncio.create_task(
         _area_images([c for c in countries if c], web_fallback=False)
@@ -1837,10 +1840,18 @@ async def _search_missing(
                     for p in photos
                     if p["url"] not in used and not await ledger.taken(p["url"])
                 ]
-                if not free:
+                # Honour the claim result: ``taken`` and ``claim`` are both
+                # yield points, so two sections filling the same pool at once
+                # could pick the same photo — only the item whose atomic claim
+                # wins keeps it; the rest fall through to another photo/spot or
+                # go imageless, never repeating.
+                pick = None
+                for candidate in free:
+                    if await ledger.claim(candidate["url"]):
+                        pick = candidate
+                        break
+                if pick is None:
                     continue
-                pick = free[0]
-                await ledger.claim(pick["url"])
             elif photos:
                 unused = [p for p in photos if p["url"] not in used]
                 pick = unused[0] if unused else photos[n % len(photos)]
