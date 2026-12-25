@@ -4,7 +4,7 @@ from urllib.parse import urlparse
 
 from ..core.config import settings
 from ..schemas.request import TravelSearchRequest
-from ..services import budget_fit, flight_links, travel_impact
+from ..services import budget_fit, flight_links, grounding, travel_impact
 from ..services.party import budget_line
 from ..services.serp_flights import SerpAPIError, flight_return_date
 from ..services.serp_flights import search as serp_search
@@ -193,9 +193,16 @@ class FlightsAgent(ToolAgent, _URLSearchMixin):
         # the server (``budget_fit``); a live fare is never filtered away
         # here, because "no flight fits your budget" is true information
         # and an AI-written fare in its place would not be.
+        # Grounding guard: never show a flight that arrives in a different
+        # country than the resolved destination (an AI fallback "correcting"
+        # an unfamiliar route to a familiar neighbour). Live SerpAPI results
+        # already target the resolved airport, so only an invented route is
+        # ever dropped; if every flight is dropped the section is honestly
+        # empty and the client shows "No flights found".
+        grounded = grounding.filter_flights(await self._run(request, filters), request)
         return budget_fit.mark_section(
             "flights",
-            attach_booking_links(await self._run(request, filters), request),
+            attach_booking_links(grounded, request),
             request,
         )
 
@@ -266,6 +273,9 @@ class FlightsAgent(ToolAgent, _URLSearchMixin):
             )
         prompt += budget_fit.flights_rule(request)
         prompt += accessibility_clause(request)
+        ground = grounding.flights_grounding_line(request)
+        if ground:
+            prompt += ground
 
         if request.taste_context:
             prompt += (

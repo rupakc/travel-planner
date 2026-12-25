@@ -51,17 +51,29 @@ def _clean_reason(reason: object) -> str | None:
     return head.rstrip(" ,;:-–—") or None
 
 
+def _city_label(city: str) -> str:
+    """ "City, Country" for a walking-tour city, using the explicit country if
+    the string carries one, else the locally-resolved country, so the model
+    never has to guess an unfamiliar city's country."""
+    from ..services import grounding
+
+    name, country = split_city_country(city)
+    if country:
+        return f"{name}, {country}"
+    cc = grounding.country_of_text(name)
+    if cc:
+        from ..db.places_db import country_display_name
+
+        return f"{name}, {country_display_name(cc)}"
+    return f"{name} (identify the country)"
+
+
 def build_prompt(
     request: TravelSearchRequest, cities: list[str], tours: list[dict]
 ) -> str:
     """Prompt asking the LLM to pick from the crawled candidates by id."""
     interests = ", ".join(request.interests) if request.interests else "general travel"
-    labels = []
-    for city in cities:
-        name, country = split_city_country(city)
-        labels.append(
-            f"{name}, {country}" if country else f"{name} (identify the country)"
-        )
+    labels = [_city_label(city) for city in cities]
     lines = [
         f"Choose the best free walking tours in {' → '.join(labels)}.",
         f"Traveler interests: {interests}",

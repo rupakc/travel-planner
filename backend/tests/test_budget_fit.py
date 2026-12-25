@@ -197,11 +197,15 @@ async def test_without_a_budget_no_agent_hears_of_one(agent_cls, no_live_sources
 
 @pytest.mark.anyio
 async def test_hotels_prompt_without_a_budget_is_the_old_one(no_live_sources):
+    from app.services import grounding
+
     req = _req(budget_usd=None)
     (prompt,) = await _prompts(HotelsAgent, req)
+    # The destination resolves (Tokyo, Japan), so the where-line states the
+    # resolved country and forbids substitution (grounding); everything below
+    # it is unchanged, and no budget is mentioned.
     assert prompt == (
-        "Find hotels in Tokyo, Japan (identify the country and use the full "
-        "location, e.g. 'Tokyo, Japan').\n"
+        f"Find hotels in Tokyo, Japan. {grounding.grounding_line(req)}\n"
         "Check-in: 2027-04-01\n"
         "Check-out: 2027-04-08\n"
         "Number of nights: 7\n"

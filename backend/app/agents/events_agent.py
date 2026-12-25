@@ -2,7 +2,7 @@ import re
 from datetime import timedelta
 
 from ..schemas.request import TravelSearchRequest
-from ..services import budget_fit, crawler_client, crawler_facts
+from ..services import budget_fit, crawler_client, crawler_facts, grounding
 from ..services.item_images import strip_model_images
 from .base_agent import BaseAgent, locale_kw
 from .loader import load_agent_definition
@@ -91,10 +91,11 @@ class EventsAgent(BaseAgent):
             ", ".join(request.interests) if request.interests else "general travel"
         )
 
+        ground = grounding.grounding_line(request)
         prompt = (
-            f"Find local events in {request.destination_label} "
-            f"(identify the country).\n"
-            f"Trip dates: {dep} ({dep.strftime('%A')}) to {ret} ({ret.strftime('%A')})"
+            f"Find local events in {request.destination_label}"
+            + (f". {ground}\n" if ground else " (identify the country).\n")
+            + f"Trip dates: {dep} ({dep.strftime('%A')}) to {ret} ({ret.strftime('%A')})"
             f" — month: {dep.strftime('%B')}\n"
             f"Traveler interests: {interests_str}\n"
             f"Travelers: {request.traveler_context}\n"
@@ -115,8 +116,14 @@ class EventsAgent(BaseAgent):
         if not crawler_client.configured():
             return budget_fit.mark_section(
                 "events",
-                normalize_events(
-                    strip_model_images(await self.execute(prompt, **locale_kw(request)))
+                grounding.filter_section(
+                    "events",
+                    normalize_events(
+                        strip_model_images(
+                            await self.execute(prompt, **locale_kw(request))
+                        )
+                    ),
+                    request,
                 ),
                 request,
             )
@@ -126,8 +133,12 @@ class EventsAgent(BaseAgent):
         holidays = await crawler_facts.trip_holidays(request)
         if holidays:
             prompt += crawler_facts.holidays_prompt(holidays)
-        result = normalize_events(
-            strip_model_images(await self.execute(prompt, **locale_kw(request)))
+        result = grounding.filter_section(
+            "events",
+            normalize_events(
+                strip_model_images(await self.execute(prompt, **locale_kw(request)))
+            ),
+            request,
         )
         return budget_fit.mark_section(
             "events", crawler_facts.apply_holidays(result, holidays), request
