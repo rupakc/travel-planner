@@ -283,6 +283,7 @@
       "placeholder": "Demandez au copilote…",
       "send": "Envoyer",
       "openFull": "Ouvrir dans le chat complet",
+      "planElsewhere": "Pour l'enregistrer dans Mon plan, ouvrez le voyage dans vos résultats de recherche.",
       "quick": {
         "lighter": "Allège mon itinéraire",
         "rain": "Que faire s'il pleut ?",

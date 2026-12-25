@@ -121,6 +121,17 @@ describe('CoPilotDrawer', () => {
     expect(onPlanAction).toHaveBeenCalledWith(ev)
   })
 
+  it('shows a gentle hint when a plan_action arrives with no plan to write (no onPlanAction)', () => {
+    render({}) // no onPlanAction → surface with no live plan
+    act(() => q('workspace.copilot.quick-food').dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    const [, handlers] = streamCoPilot.mock.calls[0]
+    act(() => { handlers.onDelta('Added it.', false) })
+    act(() => handlers.onEvent({ type: 'plan_action', action: 'set', field: 'hotel', data: { name: 'Hotel A' } }))
+    act(() => handlers.onDone())
+    expect(q('workspace.copilot.plan-unsaved')).toBeTruthy()
+    expect(document.body.textContent).toContain('page.copilot.planElsewhere')
+  })
+
   it('sends active_section and trip in page_context (co-pilot v2 context)', () => {
     render({ activeSection: 'hotels' })
     act(() => q('workspace.copilot.quick-food').dispatchEvent(new MouseEvent('click', { bubbles: true })))
