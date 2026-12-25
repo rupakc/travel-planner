@@ -17,7 +17,7 @@ from ...core.config import settings
 from ...core.rate_limit import rate_limit
 from ...db import fare_watch_db
 from ...db.plans_db import get_plan
-from ...schemas.request import TravelSearchRequest
+from ...schemas.request import MAX_STOPS, PlaceName, TravelSearchRequest
 from ...services import alert_email, fare_watch, price_watch
 from ...services.serp_flights import google_flights_url
 
@@ -33,7 +33,7 @@ NO_LIVE_FARES = (
 class TripFields(BaseModel):
     origin: str | None = Field(None, max_length=200)
     destination: str | None = Field(None, max_length=200)
-    destinations: list[str] | None = None
+    destinations: list[PlaceName] | None = Field(None, max_length=MAX_STOPS)
     departure_date: date | None = None
     return_date: date | None = None
     num_travelers: int = Field(1, ge=1, le=20)
@@ -266,7 +266,7 @@ def list_fare_watches(user: dict = Depends(get_current_user)):
     return [serialize(w) for w in fare_watch_db.list_watches(user["id"])]
 
 
-@router.post("/fare-watches/match")
+@router.post("/fare-watches/match", dependencies=[Depends(rate_limit("watch_match"))])
 def match_fare_watch(trip: TripFields, user: dict = Depends(get_current_user)):
     """The user's watch for this search's trip, if any (no live lookups)."""
     try:

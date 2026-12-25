@@ -18,7 +18,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { streamSearch, searchFlightsFiltered, searchHotelsFiltered, searchActivitiesFiltered, saveRecentSearch, recheckStressTest, getSerpapiConfigured, generatePlanNameRemote } from '../services/api'
 import { useAuth } from '../context/AuthContext'
 import { useSearchData } from '../context/SearchDataContext'
-import { generatePlanName, computePlanCost, getBudgetStatus, countSelections, sameFlight, EMPTY_SELECTIONS } from '../utils/planHelpers'
+import { generatePlanName, computePlanCost, planBudgetStatus, budgetTone, countSelections, sameFlight, EMPTY_SELECTIONS } from '../utils/planHelpers'
 import { clearPendingVerification, stripLinkEvidence } from '../utils/verification'
 import { enumLabel } from '../utils/enumLabel'
 import { REMIX_PRESETS, applyRemix, snapshotMetrics, diffMetrics, formatMetricValue } from '../utils/remix'
@@ -26,6 +26,8 @@ import { track } from '../utils/analytics'
 import { buildBestValuePackage, applyPackage } from '../utils/bestValuePackage'
 import BestValuePackage from '../components/BestValuePackage'
 import BudgetPlanner from '../components/BudgetPlanner'
+import WithinBudget from '../components/WithinBudget'
+import { resultsWithinBudget } from '../utils/budgetFit'
 import { defaultAllocation, reallocate, withTotal, fitResults, capsFromFit, flightKey } from '../utils/budgetPlanner'
 import { cleanReplanPatch, mergeReplanPatch } from '../utils/replan'
 import { buildEmergencyCardHtml } from '../utils/emergencyCardPrint'
@@ -33,6 +35,7 @@ import WalkingToursSection, { WalkingTourPlanRow } from '../components/WalkingTo
 import PlaceFactsSection, { hasPlaceFacts, SelectedFact } from '../components/PlaceFactsSection'
 import ItemDetailModal from '../components/ItemDetailModal'
 import ItemHero from '../components/items/ItemHero'
+import ItemPhotoProvider from '../components/items/ItemPhotoProvider'
 import SectionFooter from '../components/SectionFooter'
 import { useAirportCities } from '../hooks/useAirportCities'
 import { mergeSlots, removeSlotsByKey } from '../utils/itineraryPlan'
@@ -45,6 +48,8 @@ import AirportSearch from '../components/ui/AirportSearch'
 import NationalitySearch from '../components/ui/NationalitySearch'
 import TagInput from '../components/ui/TagInput'
 import CostBreakdown from '../components/CostBreakdown'
+import { fareUnitLabel, faresForParty, partyUnitLabel, travellersOf } from '../utils/fareLabel'
+import { isPartyFare } from '../utils/tripCost'
 import CarbonFootprint from '../components/CarbonFootprint'
 import { selectionsHaveTravel } from '../utils/carbon'
 import PlanExport from '../components/PlanExport'
@@ -54,6 +59,7 @@ import TripTypeToggle from '../components/search/TripTypeToggle'
 import CarbonAppetiteSlider from '../components/search/CarbonAppetiteSlider'
 import { tripOptionsPayload, tripTypeForSearch } from '../utils/tripOptions'
 import { responseErrorMessage, axiosErrorDetail } from '../utils/httpError'
+import { saveFailure, isPlanLimit } from '../utils/planSave'
 import { snapshotFromResults, hasSnapshotData, searchMatchesPlan } from '../utils/tripSnapshot'
 import { putSnapshot } from '../services/tripsApi'
 import { useJourney } from '../hooks/useJourney'
@@ -66,12 +72,13 @@ import { tripPath } from '../journey/paths'
 import CompletenessMeter from '../components/trips/CompletenessMeter'
 import { buildStressTestPayload, recheckFingerprint, recheckErrorMessage } from '../utils/stressTestPayload'
 import PlanViewModal from '../components/PlanViewModal'
+import PlanInvites from '../components/PlanInvites'
 import ShareDialog from '../components/share/ShareDialog'
 import PublishIdeaButton from '../components/social/PublishIdeaButton'
 import { sharingEnabled } from '../utils/share'
 import { useClientConfig, featureOn } from '../hooks/useClientConfig'
 import ItinerarySection from '../components/ItinerarySection'
-import { StressTestSection } from '../components/results/TripOptimization'
+import { StressTestSection, ReviewProgress } from '../components/results/TripOptimization'
 import FromLinkChip, { InspiredBy } from '../components/FromLinkChip'
 import LinkPlanBanner from '../components/LinkPlanBanner'
 import { ensureMustInclude, cityForDay } from '../utils/mustInclude'
@@ -201,7 +208,7 @@ export function SectionHeader({ agent, status, isOpen, onToggle, actions, verifi
         </button>
       </h2>
       {actions}
-      <VerificationBadge verification={verification} showUnverified={agent === 'visa' || agent === 'emergency_card'} />
+      <VerificationBadge verification={verification} />
       {status === 'loading'   && <Loader2 size={15} className="animate-spin text-gray-400" />}
       {status === 'enhancing' && <span title={t('status.enhancingTitle')} className="flex items-center gap-1.5 text-xs bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded-full"><Loader2 size={11} className="animate-spin" /> {t('status.enhancing')}</span>}
       {status === 'done'      && <CheckCircle2 size={15} className="text-teal-500 opacity-70" />}
@@ -508,6 +515,15 @@ function OverBudgetTag({ children }) {
   return <span className="inline-flex px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">{children}</span>
 }
 
+// The plain sentence under a budget tag: what the verdict rests on. The pill
+// keeps its short words; a verdict on an AI-written price is "by estimates".
+function BudgetNote({ children }) {
+  return <p data-testid="budget-note" className="mt-1 text-[11px] leading-snug font-normal text-gray-600 text-left whitespace-normal">{children}</p>
+}
+
+// A live fare is an observed price; any other fare was written by AI
+const flightNote = (fare, t) => (isPartyFare(fare) ? null : <BudgetNote>{t('budget.noteEst')}</BudgetNote>)
+
 function HiddenByBudgetRow({ count, onShowAll }) {
   const { t } = useTranslation('results')
   if (!count) return null
@@ -532,11 +548,12 @@ function budgetView(items, budget, keyOf, isSelected) {
   return { shown, hidden }
 }
 
-function MultiCityFlightsSection({ legs, selections, onSelect, pricingData, departureDate, onLayover, budget = null }) {
+function MultiCityFlightsSection({ legs, selections, onSelect, pricingData, departureDate, onLayover, budget = null, travellers = 1 }) {
   const { t } = useTranslation('results')
   const [detail, setDetail] = useState(null)
   const chosen = selections.flights || []
-  const chosenTotal = chosen.reduce((sum, f) => sum + (Number(f.price_usd) || 0), 0)
+  // Each leg's fare for the whole party (a live fare as read, an AI fare × travellers)
+  const chosenTotal = faresForParty(chosen, travellers)
   const detailChosen = !!detail && chosen.some(x => sameFlight(x, detail))
   return (
     <div className="p-4 space-y-5">
@@ -547,7 +564,7 @@ function MultiCityFlightsSection({ legs, selections, onSelect, pricingData, depa
       {pricingData && <PricingAdvisorBanner data={pricingData} departureDate={departureDate} />}
       <div className="flex items-center justify-between bg-sky-50 border border-sky-200 rounded-lg px-3 py-2 text-sm">
         <span className="text-sky-800 font-medium">✈️ {t('flights.multiCity', { chosen: chosen.length, total: legs.length })}</span>
-        {chosenTotal > 0 && <span className="text-sky-700 font-bold">{t('total', { amount: `$${fmtNumber(chosenTotal)}` })}</span>}
+        {chosenTotal > 0 && <span className="text-sky-700 font-bold">{t('total', { amount: `$${fmtNumber(chosenTotal)}` })}{travellers > 1 && <span className="font-normal text-gray-600"> {partyUnitLabel(travellers)}</span>}</span>}
       </div>
       {legs.map((leg, li) => {
         const legDate = leg.date ? fmtDate(new Date(`${leg.date}T00:00:00`), { month: 'short', day: 'numeric' }) : null
@@ -572,7 +589,7 @@ function MultiCityFlightsSection({ legs, selections, onSelect, pricingData, depa
                     <div key={i}
                       onClick={() => onSelect('flights', f)}
                       className={`border rounded-xl p-3 cursor-pointer transition-all ${isSelected ? 'border-teal-400 ring-2 ring-teal-300 bg-teal-50' : 'border-gray-200 hover:shadow-md'} group/budget`}>
-                      {over && <div className="mb-2"><OverBudgetTag>{t('budget.overFlight')}</OverBudgetTag></div>}
+                      {over && <div className="mb-2"><OverBudgetTag>{t('budget.overFlight')}</OverBudgetTag>{flightNote(f, t)}</div>}
                       <div className={dim ? OVER_BUDGET_DIM : undefined}>
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex-1 min-w-0">
@@ -580,7 +597,7 @@ function MultiCityFlightsSection({ legs, selections, onSelect, pricingData, depa
                           </div>
                           <div className="text-right shrink-0">
                             <p className="text-base font-bold text-teal-700">{f.price_usd ? `$${fmtNumber(Number(f.price_usd))}` : '—'}</p>
-                            <p className="text-[10px] text-gray-400">{t('flights.perPerson')}</p>
+                            <p className="text-[10px] text-gray-500">{fareUnitLabel(f, travellers)}</p>
                           </div>
                         </div>
                         <div className="mt-2 pt-2 border-t border-gray-100 flex items-center justify-between">
@@ -611,9 +628,9 @@ function MultiCityFlightsSection({ legs, selections, onSelect, pricingData, depa
   )
 }
 
-export function FlightsSection({ data, selections, onSelect, pricingData, departureDate, fareCalendar = null, onLayover, budget = null }) {
+export function FlightsSection({ data, selections, onSelect, pricingData, departureDate, fareCalendar = null, onLayover, budget = null, travellers = 1 }) {
   if (data?.legs?.length) {
-    return <MultiCityFlightsSection legs={data.legs} selections={selections} onSelect={onSelect} pricingData={pricingData} departureDate={departureDate} onLayover={onLayover} budget={budget} />
+    return <MultiCityFlightsSection legs={data.legs} selections={selections} onSelect={onSelect} pricingData={pricingData} departureDate={departureDate} onLayover={onLayover} budget={budget} travellers={travellers} />
   }
   // The pricing banner, Google Flights' own price verdict (live data,
   // single-city only) and the opt-in fare calendar sit above the flights in
@@ -627,12 +644,12 @@ export function FlightsSection({ data, selections, onSelect, pricingData, depart
         <PriceInsightsChip insights={data?.price_insights} />
         {fareCalendar}
       </div>
-      <FlightResults data={data} selections={selections} onSelect={onSelect} onLayover={onLayover} budget={budget} hasHeader={hasHeader} />
+      <FlightResults data={data} selections={selections} onSelect={onSelect} onLayover={onLayover} budget={budget} hasHeader={hasHeader} travellers={travellers} />
     </div>
   )
 }
 
-function FlightResults({ data, selections, onSelect, onLayover, budget = null, hasHeader }) {
+function FlightResults({ data, selections, onSelect, onLayover, budget = null, hasHeader, travellers = 1 }) {
   const { t } = useTranslation('results')
   const [detail, setDetail] = useState(null)
   const flightModal = (isSel) => (
@@ -680,7 +697,7 @@ function FlightResults({ data, selections, onSelect, onLayover, budget = null, h
                     </div>
                   </td>
                   <td className={`px-4 py-3 font-medium${dimCell}`}>{f.airline} {f.flight_number && <span className="text-xs text-gray-400 ml-1">{f.flight_number}</span>}{f.emissions && <div className="mt-1"><EmissionsChip emissions={f.emissions} /></div>}</td>
-                  <td className="px-4 py-3 text-right font-bold text-teal-700"><span className={dimCell.trim() || undefined}>{f.price_usd ? `$${fmtNumber(f.price_usd)}` : '—'}</span>{over && <div className="font-normal"><OverBudgetTag>{t('budget.overFlight')}</OverBudgetTag></div>}</td>
+                  <td className="px-4 py-3 text-right font-bold text-teal-700"><span className={dimCell.trim() || undefined}>{f.price_usd ? `$${fmtNumber(f.price_usd)}` : '—'}</span>{over && <div className="font-normal"><OverBudgetTag>{t('budget.overFlight')}</OverBudgetTag>{flightNote(f, t)}</div>}</td>
                   <td className={`px-4 py-3 text-center${dimCell}`}>
                     <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${f.stops === 0 ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'}`}>
                       {f.stops === 0 ? t('flights.nonStop') : t('flights.stops', { count: f.stops })}
@@ -722,7 +739,7 @@ function FlightResults({ data, selections, onSelect, onLayover, budget = null, h
             onClick={() => onSelect('flight', isSelected ? null : f)}
             className={`border rounded-xl p-4 cursor-pointer transition-all ${isSelected ? 'border-teal-400 ring-2 ring-teal-300 bg-teal-50' : 'border-gray-200 hover:shadow-md'} group/budget`}
           >
-            {over && <div className="mb-2"><OverBudgetTag>{t('budget.overFlight')}</OverBudgetTag></div>}
+            {over && <div className="mb-2"><OverBudgetTag>{t('budget.overFlight')}</OverBudgetTag>{flightNote(f, t)}</div>}
             <div className={dim ? OVER_BUDGET_DIM : undefined}>
               <div className="flex items-start justify-between mb-3">
                 <div className="flex flex-wrap items-center gap-2">
@@ -738,7 +755,7 @@ function FlightResults({ data, selections, onSelect, onLayover, budget = null, h
                 </div>
                 <div className="text-right">
                   <p className="text-lg font-bold text-teal-700">{f.price_usd ? `$${fmtNumber(f.price_usd)}` : '—'}</p>
-                  <p className="text-xs text-gray-400">{isOneWay ? t('flights.perPerson') : t('flights.roundTripPerPerson')}</p>
+                  <p className="text-xs text-gray-500">{fareUnitLabel(f, travellers, { roundTrip: !isOneWay })}</p>
                 </div>
               </div>
 
@@ -968,7 +985,7 @@ export function HotelsSection({ data, selections, onSelect, budget = null, searc
             onClick={() => onSelect('hotel', isSelected ? null : h)}
             className={`border rounded-xl p-4 transition-all cursor-pointer min-w-0 ${isSelected ? 'border-purple-400 ring-2 ring-purple-300 bg-purple-50' : 'border-gray-200 hover:shadow-md'} group/budget`}>
             <ItemHero item={h} category="hotel" destination={h.city || destination} className="mb-3" />
-            {over && <div className="mb-2"><OverBudgetTag>{t('budget.overStay')}</OverBudgetTag></div>}
+            {over && <div className="mb-2"><OverBudgetTag>{t('budget.overStay')}</OverBudgetTag><BudgetNote>{t('budget.noteEst')}</BudgetNote></div>}
             <div className={dim ? OVER_BUDGET_DIM : undefined}>
               <div className="flex justify-between items-start mb-2">
                 <div className="flex-1 min-w-0 mr-2">
@@ -1204,7 +1221,7 @@ export function ActivitiesSection({ data, selections, onSelect, weatherData, bud
             onClick={() => onSelect('activities', a)}
             className={`border rounded-xl p-4 transition-all cursor-pointer min-w-0 group/budget ${isSelected ? 'border-green-400 ring-2 ring-green-300 bg-green-50' : a.from_link ? 'border-amber-200 bg-amber-50/30 hover:shadow-md' : 'border-gray-200 hover:shadow-md'}`}>
             <ItemHero item={a} category="activity" destination={a.city || destination} className="mb-3" />
-            {over && <div className="mb-2"><OverBudgetTag>{t('budget.overActivity')}</OverBudgetTag></div>}
+            {over && <div className="mb-2"><OverBudgetTag>{t('budget.overActivity')}</OverBudgetTag><BudgetNote>{t('budget.noteActivityOver')}</BudgetNote></div>}
             <div className={dim ? OVER_BUDGET_DIM : undefined}>
             <div className="flex justify-between items-start mb-2">
               <span className="flex flex-wrap items-start gap-1.5">
@@ -1241,6 +1258,8 @@ export function ActivitiesSection({ data, selections, onSelect, weatherData, bud
               {a.accessibility_features?.length > 0 && <span className="text-xs bg-purple-50 text-purple-600 border border-purple-200 rounded-full px-2 py-0.5">♿ {t('tags.accessible')}</span>}
               {isOutdoor && poorDays > 0 && <span className="text-xs bg-amber-50 text-amber-700 border border-amber-200 rounded-full px-2 py-0.5">⚠️ {t('tags.checkWeather')}</span>}
               {isOutdoor && poorDays === 0 && weatherLoaded && <span className="text-xs bg-green-50 text-green-600 border border-green-200 rounded-full px-2 py-0.5">☀️ {t('tags.goodWeather')}</span>}
+              {/* What the "Fits your budget" pill rests on, as a plain sentence under the row */}
+              {budget?.picked.has(a.name) && <p data-testid="budget-note" className="basis-full text-[11px] leading-snug text-gray-600">{t('budget.noteActivityFits')}</p>}
             </div>
             </div>
           </div>
@@ -2113,6 +2132,14 @@ function ConfidenceFactorDetail({ sub, colors }) {
 export function ConfidenceBanner({ data }) {
   const { t } = useTranslation('results')
   const [expanded, setExpanded] = useState(false)
+  const bannerRef = useRef(null)
+  // Collapse from the bottom button: also bring the (now short) banner back into
+  // view so the user isn't left staring at whatever scrolled up into its place —
+  // they no longer have to scroll all the way back up to hide the details.
+  const collapse = () => {
+    setExpanded(false)
+    bannerRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' })
+  }
   if (!data) return null
 
   const colors = confidenceColors(data.grade)
@@ -2129,7 +2156,7 @@ export function ConfidenceBanner({ data }) {
     : []
 
   return (
-    <div className={`rounded-xl border ${colors.bg} ${colors.border} p-4 mb-4`}>
+    <div ref={bannerRef} className={`rounded-xl border ${colors.bg} ${colors.border} p-4 mb-4`}>
       {/* Top row: score circle + title + grade badge. Always its own row so it
           never collides with the factors or the toggle at any width. */}
       <div className="flex items-center gap-3">
@@ -2245,6 +2272,18 @@ export function ConfidenceBanner({ data }) {
               {t('confidence.unknownDestinations', { list: unknown.join(', ') })}
             </p>
           )}
+
+          {/* Second "Hide details" control at the foot of the expanded panel, so a
+              user who has read to the end can collapse it without scrolling back
+              up to the top toggle. */}
+          <button
+            type="button"
+            onClick={collapse}
+            data-tid="results.confidence.hide"
+            className="w-full flex items-center justify-center gap-1 rounded-lg border border-gray-200 bg-white/60 py-1.5 text-xs font-medium text-gray-600 hover:bg-white hover:text-gray-800 transition-colors"
+          >
+            {t('toggle.hideDetails')}
+          </button>
         </div>
       )}
     </div>
@@ -2273,7 +2312,7 @@ function PricingSparkline({ trendData, daysUntilDeparture }) {
   const nowY = py(nowPoint.relative_price)
 
   return (
-    <svg width={W} height={H + 14} className="overflow-visible">
+    <svg width={W} height={H + 14} className="overflow-visible" role="img" aria-label={t('pricing.chartAria')}>
       <path d={pathD} fill="none" stroke="rgb(var(--c-sky-500))" strokeWidth="1.5" strokeLinecap="round" />
       <circle cx={nowX} cy={nowY} r="5" fill="rgb(var(--c-sky-500))" opacity="0.25" />
       <circle cx={nowX} cy={nowY} r="3" fill="rgb(var(--c-sky-500))" />
@@ -2304,19 +2343,30 @@ export function PricingAdvisorBanner({ data, departureDate }) {
   return (
     <div className={`rounded-xl border ${c.bg} ${c.border} px-4 py-3 mb-4`}>
       <div className="flex items-start gap-4 flex-wrap">
-        {/* Sparkline */}
-        <div className="shrink-0">
+        {/* Sparkline: the model's sketch of the usual shape, never measured
+            prices, so the caption under it says so (open decision 12). */}
+        <div className="shrink-0 w-[180px] max-w-full">
           <PricingSparkline trendData={data.trend_data} daysUntilDeparture={daysToDeparture} />
+          <p className="text-[11px] leading-snug text-gray-500 mt-1" data-testid="pricing-chart-caption">{t('pricing.chartCaption')}</p>
         </div>
-        {/* Text */}
-        <div className="flex-1 min-w-0">
+        {/* Text: wraps under the chart on a phone instead of squeezing beside it */}
+        <div className="flex-1 min-w-[14rem]">
           <div className="flex items-center gap-2 flex-wrap mb-1">
-            <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${c.badge}`}>
-              {data.price_status_label}
-            </span>
-            <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${recColors}`}>
-              {data.recommendation === 'book_now' ? `✓ ${t('pricing.bookNow')}` : `⏳ ${t('pricing.considerWaiting')}`}
-            </span>
+            {/* Our own words for the model's verdict, and only for a verdict it
+                gave: a missing or unknown price_status (no fare to judge) shows
+                nothing. Its free-text label could quote a figure ("15% above
+                the 90-day average") nobody measured, so it is never shown. */}
+            {statusColors[data.price_status] && (
+              <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${c.badge}`} data-testid="pricing-status">
+                {t(`pricing.status.${data.price_status}`)}
+              </span>
+            )}
+            {/* A tip only when the model gave one of the two we know: any other value is no tip */}
+            {(data.recommendation === 'book_now' || data.recommendation === 'wait') && (
+              <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${recColors}`}>
+                {data.recommendation === 'book_now' ? `✓ ${t('pricing.bookNow')}` : `⏳ ${t('pricing.considerWaiting')}`}
+              </span>
+            )}
             <span className="text-xs text-gray-400">{t('pricing.confidence', { level: enumLabel('level', data.confidence) })}</span>
           </div>
           {expanded && (
@@ -2334,7 +2384,8 @@ export function PricingAdvisorBanner({ data, departureDate }) {
       </div>
       <TypicalFares fares={data.typical_fares} />
       <p className="text-xs text-gray-400 mt-2 border-t border-gray-200 pt-2">
-        📊 {t('pricing.estimate', { disclaimer: data.disclaimer || '' })}
+        {/* The app's own sentence only: the model's free-text disclaimer is not shown */}
+        📊 {t('pricing.estimate')}
       </p>
     </div>
   )
@@ -2827,6 +2878,8 @@ export function MyPlanDrawer({ isOpen, onClose, selections, planName, onPlanName
   const [saving, setSaving]         = useState(false)
   const [saveMsg, setSaveMsg]       = useState('')
   const [savedPlans, setSavedPlans] = useState([])
+  // Saved plans keep their stops are kept as airport codes: look their cities up, so the money ledger can place a hotel by its city
+  useAirportCities(savedPlans.flatMap((p) => p?.search_data?.destinations || []))
   const [loadingPlans, setLoadingPlans] = useState(false)
   const [deletingId, setDeletingId] = useState(null)
   const [sharingId, setSharingId] = useState(null)
@@ -2841,7 +2894,7 @@ export function MyPlanDrawer({ isOpen, onClose, selections, planName, onPlanName
 
   const selectedCount = countSelections(selections) + Object.values(selections.itinerary_notes).filter(Boolean).length
   const estimatedCost = computePlanCost(selections, searchData)
-  const budget = getBudgetStatus(estimatedCost, searchData?.budget_usd)
+  const budget = planBudgetStatus(selections, searchData)
 
   const loadPlans = async () => {
     if (!token) return
@@ -2868,7 +2921,13 @@ export function MyPlanDrawer({ isOpen, onClose, selections, planName, onPlanName
     const days = liveItinerary?.days
     const saved = stripLinkEvidence(selections)
     if (!days?.length) return saved
-    return { ...saved, itinerary: { days, total_estimated_cost_usd: liveItinerary.total_estimated_cost_usd } }
+    // source / price_basis travel with the snapshot: they tell every later
+    // reader (plan view, share page, print, apps) that a template's slot
+    // costs are fillers and not to be shown as costs
+    const basis = {}
+    if (liveItinerary.source) basis.source = liveItinerary.source
+    if (liveItinerary.price_basis) basis.price_basis = liveItinerary.price_basis
+    return { ...saved, itinerary: { days, total_estimated_cost_usd: liveItinerary.total_estimated_cost_usd, ...basis } }
   }
 
   // After a save: remember the trip id for "Open trip" and send the offline
@@ -2911,7 +2970,7 @@ export function MyPlanDrawer({ isOpen, onClose, selections, planName, onPlanName
         setSavedTripId(journey.enabled ? tripId : null)
         if (alertsV2.on && tripId != null) setSuggestPlanId(tripId)
         setTimeout(() => { setSaveMsg(''); setSavedTripId(null) }, journey.enabled ? 8000 : 3000)
-      } else setSaveMsg('failed')
+      } else setSaveMsg(await saveFailure(res))
     } catch { setSaveMsg('failed') }
     finally { setSaving(false) }
   }
@@ -2962,7 +3021,7 @@ export function MyPlanDrawer({ isOpen, onClose, selections, planName, onPlanName
         onClearSelections()
         onPlanNameChange(t('drawer.defaultPlanName'))
         setTimeout(() => setSaveMsg(''), 3000)
-      } else setSaveMsg('failed')
+      } else setSaveMsg(await saveFailure(res))
     } catch { setSaveMsg('failed') }
     finally { setSaving(false) }
   }
@@ -2999,7 +3058,7 @@ export function MyPlanDrawer({ isOpen, onClose, selections, planName, onPlanName
             </div>
           </div>
           {budget && (
-            <div className={`mt-1.5 text-xs font-medium px-2.5 py-1 rounded-md inline-flex items-center gap-1.5 ${budget.status === 'under' ? 'bg-green-500/20 text-green-200' : 'bg-red-500/20 text-red-200'}`}>
+            <div className={`mt-1.5 text-xs font-medium px-2.5 py-1 rounded-md inline-flex items-center gap-1.5 ${budgetTone(budget.status, true)}`}>
               <DollarSign size={11} />
               {budget.label}
               {searchData?.budget_usd && <span className="text-white/50 ml-1">{t('drawer.budgetOf', { amount: `$${fmtNumber(searchData.budget_usd)}` })}</span>}
@@ -3051,12 +3110,12 @@ export function MyPlanDrawer({ isOpen, onClose, selections, planName, onPlanName
                 <>
                   <p className="text-xs text-gray-500 mb-0.5">{t('drawer.outbound')} <span className="font-medium text-gray-700">{selections.flight.outbound.airline}</span>{selections.flight.outbound.flight_number && <span className="text-gray-400 ml-1">{selections.flight.outbound.flight_number}</span>} · {selections.flight.outbound.origin} → {selections.flight.outbound.destination}</p>
                   {selections.flight.return && <p className="text-xs text-gray-500 mb-0.5">{t('drawer.return')} <span className="font-medium text-gray-700">{selections.flight.return.airline}</span>{selections.flight.return.flight_number && <span className="text-gray-400 ml-1">{selections.flight.return.flight_number}</span>} · {selections.flight.return.origin} → {selections.flight.return.destination}</p>}
-                  <p className="text-xs font-semibold text-sky-700 mt-1">{t(selections.flight.trip_type === 'round_trip' ? 'drawer.priceRound' : 'drawer.priceOneWay', { price: `$${fmtNumber(selections.flight.price_usd ?? 0)}` })}</p>
+                  <p className="text-xs font-semibold text-sky-700 mt-1">{t(selections.flight.trip_type === 'round_trip' ? 'drawer.priceRound' : 'drawer.priceOneWay', { price: selections.flight.price_usd > 0 ? `$${fmtNumber(selections.flight.price_usd)}` : '—' })}{selections.flight.price_usd > 0 && <span className="font-normal text-gray-600"> · {fareUnitLabel(selections.flight, travellersOf(searchData))}</span>}</p>
                 </>
               ) : (
                 <>
                   <p className="text-sm font-medium">{selections.flight.airline}{selections.flight.flight_number && <span className="text-xs text-gray-400 ml-1">{selections.flight.flight_number}</span>}</p>
-                  <p className="text-xs text-gray-500">{selections.flight.origin} → {selections.flight.destination} · ${fmtNumber(selections.flight.price_usd ?? 0)}</p>
+                  <p className="text-xs text-gray-500">{selections.flight.origin} → {selections.flight.destination}{selections.flight.price_usd > 0 && <> · ${fmtNumber(selections.flight.price_usd)} · {fareUnitLabel(selections.flight, travellersOf(searchData))}</>}</p>
                 </>
               )}
               {selections.flight.booking_url && (
@@ -3083,13 +3142,13 @@ export function MyPlanDrawer({ isOpen, onClose, selections, planName, onPlanName
                         <span className="font-medium text-gray-700">{f.outbound?.airline || f.airline}</span>
                         {(f.outbound?.flight_number || f.flight_number) && <span className="text-gray-400 ml-1">{f.outbound?.flight_number || f.flight_number}</span>}
                       </p>
-                      <p className="text-[11px] text-gray-500">{(f.leg_from || f.outbound?.origin || '').split(',')[0]} → {(f.leg_to || f.outbound?.destination || '').split(',')[0]}{f.leg_date ? ` · ${f.leg_date}` : ''} · <span className="font-semibold text-sky-700">${fmtNumber(Number(f.price_usd || 0))}</span></p>
+                      <p className="text-[11px] text-gray-500">{(f.leg_from || f.outbound?.origin || '').split(',')[0]} → {(f.leg_to || f.outbound?.destination || '').split(',')[0]}{f.leg_date ? ` · ${f.leg_date}` : ''}{f.price_usd > 0 && <> · <span className="font-semibold text-sky-700">${fmtNumber(Number(f.price_usd))}</span> · {fareUnitLabel(f, travellersOf(searchData))}</>}</p>
                     </div>
                     <button data-tid="drawer.remove.flights" onClick={() => onRemoveSelection('flights', f)} className="text-gray-400 hover:text-red-500 shrink-0"><X size={13}/></button>
                   </div>
                 ))}
               </div>
-              <p className="text-xs font-semibold text-sky-700 mt-2">{t('drawer.totalFlights', { amount: `$${fmtNumber(selections.flights.reduce((sum, f) => sum + (Number(f.price_usd) || 0), 0))}` })}</p>
+              <p className="text-xs font-semibold text-sky-700 mt-2">{t('drawer.totalFlights', { amount: `$${fmtNumber(faresForParty(selections.flights, travellersOf(searchData)))}` })} <span className="font-normal text-gray-600">{partyUnitLabel(travellersOf(searchData))}</span></p>
             </div>
           )}
 
@@ -3399,9 +3458,9 @@ export function MyPlanDrawer({ isOpen, onClose, selections, planName, onPlanName
             </button>
           )}
           {saveMsg && (
-            <p className={`text-sm text-center font-medium ${saveMsg === 'failed' ? 'text-red-600' : 'text-green-600'}`}>
-              {t(`drawer.msg.${saveMsg}`)}
-              {journey.enabled && savedTripId && saveMsg !== 'failed' && (
+            <p className={`text-sm text-center font-medium ${saveMsg === 'failed' || isPlanLimit(saveMsg) ? 'text-red-600' : 'text-green-600'}`}>
+              {isPlanLimit(saveMsg) ? t(`errors:${saveMsg}`) : t(`drawer.msg.${saveMsg}`)}
+              {journey.enabled && savedTripId && saveMsg !== 'failed' && !isPlanLimit(saveMsg) && (
                 <>{' '}<Link data-tid="drawer.open-trip" to={tripPath(savedTripId)} className="underline text-teal-700">{tj('saved.openTrip')}</Link></>
               )}
             </p>
@@ -3424,6 +3483,7 @@ export function MyPlanDrawer({ isOpen, onClose, selections, planName, onPlanName
             <h3 className={`text-xs font-semibold uppercase tracking-wide mb-2 px-2 py-1.5 rounded-lg transition-all ${isDragOverSaved ? 'bg-teal-100 text-teal-700 border-2 border-dashed border-teal-400' : 'text-gray-500'}`}>
               {isDragOverSaved ? t('drawer.dropHere') : t('drawer.savedPlans')}
             </h3>
+            {isOpen && <PlanInvites token={token} onAccepted={loadPlans} className="mb-2" />}
             {loadingPlans && <div className="text-xs text-gray-400 text-center py-2">{t('drawer.loading')}</div>}
             {savedPlans.length === 0 && !loadingPlans && !isDragOverSaved && (
               <p className="text-xs text-gray-300 text-center py-2">{t('drawer.noSaved')}</p>
@@ -3431,7 +3491,7 @@ export function MyPlanDrawer({ isOpen, onClose, selections, planName, onPlanName
             <div className="space-y-2">
               {savedPlans.map(plan => {
                 const planCost = computePlanCost(plan.selections, plan.search_data)
-                const planBudget = getBudgetStatus(planCost, plan.search_data?.budget_usd)
+                const planBudget = planBudgetStatus(plan.selections, plan.search_data)
                 const isLoaded = loadedPlanId === plan.id
                 return (
                   <div key={plan.id}
@@ -3449,7 +3509,7 @@ export function MyPlanDrawer({ isOpen, onClose, selections, planName, onPlanName
                           <p className="text-xs text-gray-400">{plan.created_at ? fmtDate(plan.created_at.slice(0, 10), { dateStyle: 'medium', timeZone: 'UTC' }) : ''}</p>
                           {planCost > 0 && <span className="text-xs font-medium text-teal-600">${fmtNumber(planCost, { maximumFractionDigits: 0 })}</span>}
                           {planBudget && (
-                            <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full ${planBudget.status === 'under' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                            <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full ${budgetTone(planBudget.status)}`}>
                               {planBudget.label}
                             </span>
                           )}
@@ -3817,6 +3877,10 @@ export default function ResultsPage() {
   // from the backend only replaces an untouched auto-generated one.
   const planNameAutoRef = useRef(true)
   const [statuses,   setStatuses]   = useState(() => Object.fromEntries(AGENT_ORDER.map(a => [a, 'waiting'])))
+  // What the itinerary review is doing right now (the stream's agent_status
+  // for stress_test: phase, round, max_rounds, high); null before its first
+  // round, after it ends and on an older backend.
+  const [reviewProgress, setReviewProgress] = useState(null)
   const [results,    setResults]    = useState({})
   // Place facts status: null until the (optional) section arrives
   const [factsStatus, setFactsStatus] = useState(null)
@@ -3858,6 +3922,8 @@ export default function ResultsPage() {
   // Trip details (dates, budget) of a saved plan loaded into the drawer — it
   // may be a different trip from the results on screen
   const [loadedPlanSearchData, setLoadedPlanSearchData] = useState(null)
+  // An opened plan keeps its own stops as airport codes: look their cities up for the money ledger
+  useAirportCities(loadedPlanSearchData?.destinations || [])
   const [isFlightFilterOpen, setIsFlightFilterOpen] = useState(false)
   const [isFlightFilterLoading, setIsFlightFilterLoading] = useState(false)
   const [activeFlightFilterCount, setActiveFlightFilterCount] = useState(0)
@@ -3931,7 +3997,8 @@ export default function ResultsPage() {
     setSelections({ ...EMPTY_SELECTIONS, ...(plan.selections || {}) })
     planNameAutoRef.current = false
     setPlanName(plan.name)
-    setLoadedPlanId(plan.id)
+    // a plan shared to view only is saved as a copy of one's own
+    setLoadedPlanId(plan.access === 'viewer' ? null : plan.id)
     setLoadedPlanSearchData(plan.search_data || null)
     setPackageUndo(null)
     setLayoutUndo([])
@@ -4007,7 +4074,7 @@ export default function ResultsPage() {
     if (recheckRun.running || !results.itinerary) return
     const seq = ++recheckSeq.current
     const forLayoutFingerprint = recheckFingerprint(results.itinerary, selections)
-    const payload = { ...buildStressTestPayload(searchData, results, selections), ...(loadedPlanId ? { plan_id: loadedPlanId } : {}) }
+    const payload = { ...buildStressTestPayload(searchData, affordable, selections), ...(loadedPlanId ? { plan_id: loadedPlanId } : {}) }
     setRecheckRun({ running: true, error: null })
     track('health_recheck_run', 'results', {})
     try {
@@ -4024,15 +4091,22 @@ export default function ResultsPage() {
       setRecheckRun({ running: false, error: recheckErrorMessage(err), forFingerprint: forLayoutFingerprint })
     }
   }
+  // With a budget, whatever alone costs more than the whole trip budget is
+  // left out of the default view (utils/budgetFit.js, <WithinBudget>). The
+  // helpers that count or pick for the traveller read the same lists: the
+  // Budget planner, carbon and the health check keep a list in which nothing
+  // fits as it is; the best-value package never picks from one.
+  const affordable = useMemo(() => resultsWithinBudget(results, searchData, { keepWhenAllOver: true }), [results, searchData])
+  const pickable = useMemo(() => resultsWithinBudget(results, searchData), [results, searchData])
   const defaultBudget = useMemo(
-    () => defaultAllocation(searchData, { flights: results.flights, hotels: results.hotels }),
-    [searchData, results.flights, results.hotels],
+    () => defaultAllocation(searchData, { flights: affordable.flights, hotels: affordable.hotels }),
+    [searchData, affordable.flights, affordable.hotels],
   )
   const budgetTouched = !!budgetEdit
   const budgetAllocation = budgetEdit || defaultBudget
   const budgetFit = useMemo(
-    () => (budgetAllocation ? fitResults(results, budgetAllocation, searchData) : null),
-    [budgetAllocation, results, searchData],
+    () => (budgetAllocation ? fitResults(affordable, budgetAllocation, searchData) : null),
+    [budgetAllocation, affordable, searchData],
   )
   const trackBudgetChange = (key) => {
     clearTimeout(budgetTrackTimer.current)
@@ -4110,9 +4184,9 @@ export default function ResultsPage() {
   const uiLanguage = i18n.language
   const bestValue = useMemo(
     () => (isDone
-      ? buildBestValuePackage(results, searchData, budgetTouched && budgetFit ? { caps: capsFromFit(budgetFit) } : undefined)
+      ? buildBestValuePackage(pickable, searchData, budgetTouched && budgetFit ? { caps: capsFromFit(budgetFit) } : undefined)
       : null),
-    [isDone, results, searchData, budgetTouched, budgetFit, uiLanguage],
+    [isDone, pickable, searchData, budgetTouched, budgetFit, uiLanguage],
   )
   const handleApplyPackage = () => {
     if (!bestValue) return
@@ -4134,6 +4208,7 @@ export default function ResultsPage() {
 
   const runSearch = (sd, preloadSelections = null) => {
     setStatuses(Object.fromEntries(AGENT_ORDER.map(a => [a, 'waiting'])))
+    setReviewProgress(null)
     setResults({})
     setFactsStatus(null)
     setIsDone(false)
@@ -4253,6 +4328,15 @@ export default function ResultsPage() {
           setPricingData(data)
           return
         }
+        if (type === 'agent_status') {
+          // Only the itinerary review reports its rounds; every other status
+          // event is a plain "searching", which the section states cover.
+          if (data?.agent === 'stress_test' && typeof data.phase === 'string') {
+            setReviewProgress({ phase: data.phase, round: data.round, max_rounds: data.max_rounds, high: data.high })
+          }
+          return
+        }
+        if (type === 'stress_test') setReviewProgress(null)
         // AI paused (monthly spend cap, billing off): one plain banner, not N failures
         if (data?.error_code === 'ai_limit' || data?.error_code === 'ai_billing') setError(data.error)
         if (type === 'facts') {
@@ -4297,6 +4381,7 @@ export default function ResultsPage() {
       }
     const finalize = () => {
         setIsDone(true)
+        setReviewProgress(null)
         setFactsStatus(prev => (prev ? 'done' : prev))
         // If itinerary never arrived, generate client-side fallback so section always renders
         setResults(prev => {
@@ -4331,6 +4416,7 @@ export default function ResultsPage() {
           // simply overwritten as fresh events arrive.
           interrupts += 1
           if (interrupts <= 1) {
+            setReviewProgress(null)
             startStream()
           } else {
             setStreamWarning(t('page.interrupted'))
@@ -4538,14 +4624,14 @@ export default function ResultsPage() {
     if (status === 'waiting') return null
     const data = results[agent]
     const renderers = {
-      flights:        () => <FlightsSection    data={data} {...sectionProps} pricingData={pricingData} departureDate={searchData.departure_date} onLayover={handleLayover} budget={flightBudget}
+      flights:        (d = data) => <FlightsSection    data={d} {...sectionProps} pricingData={pricingData} departureDate={searchData.departure_date} onLayover={handleLayover} budget={flightBudget} travellers={travellersOf(searchData)}
         fareCalendar={canShowFareCalendar && isFareCalendarOpen ? <FareCalendarStrip searchData={searchData} token={token} onReplan={handleFareReplan} /> : null} />,
       weather:        () => <WeatherSection    data={data} />,
-      hotels:         () => <HotelsSection     data={data} {...sectionProps} budget={hotelBudget} searchData={searchData} />,
-      activities:     () => <ActivitiesSection   data={data} {...sectionProps} weatherData={results.weather} budget={activityBudget} destination={searchData?.destination} />,
-      places_to_see:  () => <PlacesToSeeSection  data={data} {...sectionProps} weatherData={results.weather} destination={searchData?.destination} />,
+      hotels:         (d = data) => <HotelsSection     data={d} {...sectionProps} budget={hotelBudget} searchData={searchData} />,
+      activities:     (d = data) => <ActivitiesSection   data={d} {...sectionProps} weatherData={results.weather} budget={activityBudget} destination={searchData?.destination} />,
+      places_to_see:  (d = data) => <PlacesToSeeSection  data={d} {...sectionProps} weatherData={results.weather} destination={searchData?.destination} />,
       walking_tours:  () => <WalkingToursSection data={data} {...sectionProps} />,
-      events:         () => <EventsSection data={data} {...sectionProps} destination={searchData?.destination} />,
+      events:         (d = data) => <EventsSection data={d} {...sectionProps} destination={searchData?.destination} />,
       visa:           () => <VisaSection         data={data} />,
       sim:            () => <SimSection        data={data} {...sectionProps} />,
       tips:           () => <TipsSection       data={data} {...sectionProps} />,
@@ -4646,7 +4732,8 @@ export default function ResultsPage() {
             {filterErrors[agent] && (
               <p role="alert" className="mx-4 mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">{filterErrors[agent]}</p>
             )}
-            {status === 'loading' ? <Skeleton agent={agent} /> : data ? renderers[agent]() : <div className="p-4 text-sm text-gray-500">{t('page.noResults')}</div>}
+            {status === 'loading' && agent === 'stress_test' && <ReviewProgress progress={reviewProgress} className="px-4 pt-4" />}
+            {status === 'loading' ? <Skeleton agent={agent} /> : data ? <WithinBudget section={agent} data={data} searchData={searchData} selections={selections}>{(d) => renderers[agent](d)}</WithinBudget> : <div className="p-4 text-sm text-gray-500">{t('page.noResults')}</div>}
             <div className="px-4 pb-4">
               <SectionFooter onCollapse={() => toggleSection(agent)} onScrollTop={() => scrollSectionToTop(agent)} tidPrefix={`section.${agent}`} />
             </div>
@@ -4706,7 +4793,7 @@ export default function ResultsPage() {
       if (isDone) extras.push(
         <CollapsibleCard key="carbon" id="carbon" title={t('results:carbon.title')} Icon={Leaf} color="emerald"
           tid="results.carbon.toggle" isOpen={collapsedSections.carbon === false} onToggle={() => toggleSection('carbon')}>
-          <CarbonFootprint embedded mode="results" searchData={searchData} results={results} onReplan={handleReplanWith} onPendingChange={recordReplan} />
+          <CarbonFootprint embedded mode="results" searchData={searchData} results={affordable} onReplan={handleReplanWith} onPendingChange={recordReplan} />
         </CollapsibleCard>)
       return [
         <ItineraryStudio key="itinerary-studio" itineraryData={arrangedItinerary}
@@ -4714,7 +4801,12 @@ export default function ResultsPage() {
           itineraryEdits={selections.itinerary_edits}
           onAddItinerarySlot={(slot) => handleSlotPlan(slot.key, slot)}
           {...itineraryPlanProps}
-          stressTest={results.stress_test ? renderSectionCard('stress_test') : null} />,
+          stressTest={results.stress_test
+            ? renderSectionCard('stress_test')
+            // The review can take several rounds: say what it is doing, where its card will appear
+            : (statuses.stress_test === 'loading' && !isDone
+              ? <ReviewProgress key="review-progress" progress={reviewProgress} className="rounded-xl border border-gray-100 bg-white px-4 py-3 shadow-sm" />
+              : null)} />,
         ...extras,
       ]
     }
@@ -4770,6 +4862,7 @@ export default function ResultsPage() {
 
   return (
     <ActivityTripContext.Provider value={activityTrip}>
+    <ItemPhotoProvider token={token} ready={isDone}>
     <div className="min-h-screen bg-gray-50">
       {/* Sticky header: top bar + badges */}
       <div className="sticky top-14 z-30">
@@ -4869,7 +4962,7 @@ export default function ResultsPage() {
 
       {/* Floating plan button */}
       <button data-tid="page.my-plan" onClick={() => setIsPlanOpen(true)}
-        className="fixed bottom-20 sm:bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-3 bg-teal-700 text-white font-semibold rounded-full shadow-xl hover:shadow-2xl hover:bg-teal-800 transition-all">
+        className="fixed fab-level right-6 z-50 flex items-center gap-2 px-4 py-3 bg-teal-700 text-white font-semibold rounded-full shadow-xl hover:shadow-2xl hover:bg-teal-800 transition-all">
         <Bookmark size={16} />
         <span className="text-sm">{t('drawer.title')}</span>
         {selectedCount > 0 && (
@@ -4942,6 +5035,7 @@ export default function ResultsPage() {
         searchData={searchData}
       />
     </div>
+    </ItemPhotoProvider>
     </ActivityTripContext.Provider>
   )
 }

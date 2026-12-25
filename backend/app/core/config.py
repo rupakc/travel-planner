@@ -61,6 +61,26 @@ class Settings(BaseSettings):
     # Place facts section on Results + POST /api/place-facts
     # (docs/Place-Facts.md): crawler facts first, AI fills empty groups
     place_facts_enabled: bool = True
+    # The money and carbon ledgers (docs/Verification-Architecture.md, step
+    # 1b): the Trip Health Check carries a rule-based budget check
+    # (services/trip_cost.py) and POST /api/carbon/trip answers whether a
+    # re-plan met its carbon targets (services/carbon_targets.py). No model,
+    # no network. Off = neither is sent.
+    trip_ledgers_enabled: bool = True
+    # The adversarial review of the itinerary (services/itinerary_optimization
+    # .py): the plan is audited, revised and audited again until no high
+    # finding the itinerary can fix is left. At most this many revision
+    # rounds (0 = audit only, never revise); a clean first audit costs one
+    # model call whatever the value.
+    itinerary_max_revisions: int = 5
+    # Wall-clock budget of the whole review, in seconds; no new round starts
+    # with less than 8 s of it left. The search stream stays open for it
+    # (keepalives every sse_keepalive_seconds).
+    itinerary_review_budget_s: float = 300.0
+    # After the last round, try the rule-based fixes (move or drop the slot
+    # the auditor named) for plan faults the model did not fix, then audit
+    # once more.
+    itinerary_fallback_fixes_enabled: bool = True
     # Background passes after each search section (never block first paint):
     # real hero images (item page og:image, licensed Wikimedia photos —
     # services/item_images.py) and independent multi-verifier checks
@@ -68,6 +88,19 @@ class Settings(BaseSettings):
     # switches only: both on by default.
     item_images_enabled: bool = True
     item_verification_enabled: bool = True
+    # Free walking tours: when a provider's description reached us cut off and
+    # the tour's own page did not give the rest, one batched model call writes
+    # a fuller text from the tour's own record into the separate `about_ai`
+    # field (clients label it as "Written by AI"). OPT-IN, OFF BY DEFAULT: a
+    # content gate (`walking_tour_about_guard`) catches enumerated invented
+    # facts and multi-word proper nouns, but an LLM can still introduce
+    # open-ended specifics (a stop, a history claim, a distance) that are not
+    # in the record — which would break never-invent-data even behind the "AI"
+    # label — so the owner must enable it explicitly once the gate is proven.
+    # The PRIMARY fix (full provider text, trimmed only at a complete sentence,
+    # with the provider link and the "rest on their page" note) does NOT depend
+    # on this flag and is always on.
+    walking_tour_about_ai_enabled: bool = False
     # Map tiles for every client map (`map` block of /api/config;
     # services/map_tiles.py, docs/Map-Tiles.md). auto = Esri ArcGIS Static
     # Basemap Tiles (arcgis/navigation, English labels) when MAP_TILE_API_KEY
@@ -153,6 +186,7 @@ class Settings(BaseSettings):
     rate_limit_compare: int = 30  # /compare/destination
     rate_limit_discover: int = 10  # /discover
     rate_limit_light_ai: int = 60  # single-agent routes, /stress-test, /*/filtered
+    rate_limit_images: int = 40  # /item-images (photos for cards without one)
     rate_limit_import: int = 20  # /import/extract (plan from a link)
     rate_limit_share_public: int = 120  # public share page, JSON and card (per IP)
     rate_limit_share_manage: int = 30  # /shares create, list, revoke (per user)
@@ -177,6 +211,9 @@ class Settings(BaseSettings):
     rate_limit_oauth: int = 30
     rate_limit_refresh: int = 60
     rate_limit_account: int = 30
+    rate_limit_health: int = 30  # /health/agents (per IP)
+    rate_limit_watch_match: int = 240  # /fare-watches/match, /price-watches/match
+    rate_limit_collaborate: int = 20  # plan invitations sent (per user)
     # false = every AI route requires sign-in (production); true keeps the
     # anonymous /search, /discover and single-agent routes (local dev)
     allow_anonymous_ai: bool = True
@@ -240,8 +277,9 @@ class Settings(BaseSettings):
     apple_key_id: str = ""
     apple_private_key: str = ""
     apple_native_client_ids: list[str] = []
-    # "<base>/auth/callback" is always allowed in addition
-    oauth_mobile_redirects: list[str] = ["voyager://auth/callback"]
+    # Development builds only: any app can claim an address like "x://", so the
+    # default return goes through this site ("<base>/auth/app", always allowed)
+    oauth_mobile_redirects: list[str] = []
     # Daily AI quota per signed-in user (0 = unlimited)
     ai_daily_quota_enabled: bool = True
     ai_daily_quota_search: int = 20
@@ -250,6 +288,13 @@ class Settings(BaseSettings):
     ai_daily_quota_discover: int = 20
     ai_daily_quota_light_ai: int = 200
     ai_daily_quota_import: int = 20
+    # Daily AI use by weight (core/paid_usage.py), 0 = unlimited: per caller,
+    # and for the site, from half of which every caller's allowance shrinks
+    ai_daily_units_user: int = 3_000_000
+    ai_daily_units_site: int = 6_000_000
+    # SerpAPI calls per UTC day for searches (watches have their own budget)
+    serpapi_daily_call_budget: int = 100
+    serpapi_user_daily_calls: int = 25
     game_enabled: bool = True
     journey_ui_enabled: bool = True
     # Workspace v2 (4-tab results UI): groups the result sections into Discover /

@@ -12,13 +12,18 @@ import {
 } from 'lucide-react'
 import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from 'react-leaflet'
 import { useMapTiles } from '../hooks/useMapTiles'
+import { useAirportCities } from '../hooks/useAirportCities'
 import { tileLayerKey, tileLayerProps } from '../utils/mapTiles'
+import { withoutPlaceholderCosts } from '../utils/itineraryLayout'
+import { saveFailure, isPlanLimit } from '../utils/planSave'
 import '../components/mapLook.css'
 import L from 'leaflet'
 import markerIconUrl from 'leaflet/dist/images/marker-icon.png'
 import markerIcon2xUrl from 'leaflet/dist/images/marker-icon-2x.png'
 import markerShadowUrl from 'leaflet/dist/images/marker-shadow.png'
+import WithinBudget from '../components/WithinBudget'
 import PlanViewModal from '../components/PlanViewModal'
+import PlanInvites from '../components/PlanInvites'
 import { MarkdownContent } from '../components/MarkdownContent'
 import ShareDialog from '../components/share/ShareDialog'
 import PublishIdeaButton from '../components/social/PublishIdeaButton'
@@ -36,11 +41,12 @@ import { useAlertsV2 } from '../hooks/useAlertsV2'
 import { tripFromPlan, tripFromSearch } from '../utils/fareWatch'
 import TripMap from '../components/TripMap'
 import CostBreakdown from '../components/CostBreakdown'
+import { fareUnitLabel, travellersOf } from '../utils/fareLabel'
 import CarbonFootprint from '../components/CarbonFootprint'
 import { selectionsHaveTravel } from '../utils/carbon'
 import PlanExport from '../components/PlanExport'
 import { enumLabel } from '../utils/enumLabel'
-import { generatePlanName, computePlanCost, getBudgetStatus, countSelections, EMPTY_SELECTIONS } from '../utils/planHelpers'
+import { generatePlanName, computePlanCost, planBudgetStatus, budgetTone, countSelections, EMPTY_SELECTIONS } from '../utils/planHelpers'
 import { localeField, workerError } from '../services/api'
 import { buildApiHistory } from '../utils/chatHistory'
 import { track } from '../utils/analytics'
@@ -480,9 +486,11 @@ function ChatItinerarySection({ data, selections, onSelect }) {
   const { t } = useTranslation('chat')
   if (!data?.days?.length) return <p className="text-xs text-gray-500">{t('itinerary.none')}</p>
   const selectedSlots = selections?.itinerary_slots || []
+  // A template plan's filler costs are never shown or added to My Plan as costs
+  const shown = withoutPlaceholderCosts(data)
   return (
     <div className="space-y-2">
-      {data.days.map(day => (
+      {shown.days.map(day => (
         <div key={day.day_number} className="border border-gray-200 rounded-lg overflow-hidden">
           <div className={`${day.city ? 'bg-indigo-700' : 'bg-teal-700'} text-white px-3 py-1.5 text-xs font-semibold flex justify-between`}>
             <span>
@@ -536,9 +544,9 @@ function ChatSection({ section, data, status, selections, onSelect, searchContex
   const toggleExpand = () => setIsExpanded(v => !v)
 
   const renderers = {
-    flights:        () => <ChatFlightsSection data={data} selections={selections} onSelect={onSelect} isExpanded={isExpanded} onToggleExpand={toggleExpand} />,
-    hotels:         () => <ChatHotelsSection data={data} selections={selections} onSelect={onSelect} isExpanded={isExpanded} onToggleExpand={toggleExpand} searchContext={searchContext} />,
-    activities:     () => <ChatActivitiesSection data={data} selections={selections} onSelect={onSelect} isExpanded={isExpanded} onToggleExpand={toggleExpand} />,
+    flights:        (d = data) => <ChatFlightsSection data={d} selections={selections} onSelect={onSelect} isExpanded={isExpanded} onToggleExpand={toggleExpand} />,
+    hotels:         (d = data) => <ChatHotelsSection data={d} selections={selections} onSelect={onSelect} isExpanded={isExpanded} onToggleExpand={toggleExpand} searchContext={searchContext} />,
+    activities:     (d = data) => <ChatActivitiesSection data={d} selections={selections} onSelect={onSelect} isExpanded={isExpanded} onToggleExpand={toggleExpand} />,
     visa:           () => <ChatVisaSection data={data} />,
     sim:            () => <ChatSimSection data={data} selections={selections} onSelect={onSelect} isExpanded={isExpanded} onToggleExpand={toggleExpand} />,
     tips:           () => <ChatTipsSection data={data} selections={selections} onSelect={onSelect} isExpanded={isExpanded} onToggleExpand={toggleExpand} />,
@@ -560,7 +568,7 @@ function ChatSection({ section, data, status, selections, onSelect, searchContex
       </button>
       {open && (
         <div className="p-3">
-          {data ? (renderers[section] ? renderers[section]() : <pre className="text-xs">{JSON.stringify(data, null, 2)}</pre>) : (
+          {data ? (renderers[section] ? <WithinBudget section={section} data={data} searchData={searchContext} selections={selections} className="pb-2">{(d) => renderers[section](d)}</WithinBudget> : <pre className="text-xs">{JSON.stringify(data, null, 2)}</pre>) : (
             <div className="flex items-center gap-2 text-xs text-gray-400 py-2">
               <Loader2 size={13} className="animate-spin shrink-0" />
               <span>{t('section.building')}</span>
@@ -621,6 +629,8 @@ export function ChatPlanDrawer({ isOpen, onClose, selections, searchContext, pla
   const [saving, setSaving] = useState(false)
   const [saveMsg, setSaveMsg] = useState('')
   const [savedPlans, setSavedPlans] = useState([])
+  // Saved plans keep their stops are kept as airport codes: look their cities up, so the money ledger can place a hotel by its city
+  useAirportCities([...(searchContext?.destinations || []), ...savedPlans.flatMap((p) => p?.search_data?.destinations || [])])
   const [loadingPlans, setLoadingPlans] = useState(false)
   const [deletingId, setDeletingId] = useState(null)
   const [sharingId, setSharingId] = useState(null)
@@ -636,7 +646,7 @@ export function ChatPlanDrawer({ isOpen, onClose, selections, searchContext, pla
 
   const selectedCount = countSelections(selections)
   const estimatedCost = computePlanCost(selections, searchContext)
-  const budget = getBudgetStatus(estimatedCost, searchContext?.budget_usd)
+  const budget = planBudgetStatus(selections, searchContext)
 
   const loadPlans = async () => {
     if (!token) return
@@ -682,7 +692,7 @@ export function ChatPlanDrawer({ isOpen, onClose, selections, searchContext, pla
         : JSON.stringify({ name: planName, search_data: {}, selections: saved })
       const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body })
       if (res.ok) { const savedId = await saveTripSnapshot(res, isUpdate ? loadedPlanId : null); if (alertsV2.on && savedId != null) setSuggestPlanId(savedId); setSaveMsg(isUpdate ? 'updated' : 'saved'); loadPlans(); setTimeout(() => setSaveMsg(''), 3000) }
-      else setSaveMsg('failed')
+      else setSaveMsg(await saveFailure(res))
     } catch { setSaveMsg('failed') }
     finally { setSaving(false) }
   }
@@ -733,7 +743,7 @@ export function ChatPlanDrawer({ isOpen, onClose, selections, searchContext, pla
         onClearSelections()
         onPlanNameChange(t('plan.defaultName'))
         setTimeout(() => setSaveMsg(''), 3000)
-      } else setSaveMsg('failed')
+      } else setSaveMsg(await saveFailure(res))
     } catch { setSaveMsg('failed') }
     finally { setSaving(false) }
   }
@@ -762,7 +772,7 @@ export function ChatPlanDrawer({ isOpen, onClose, selections, searchContext, pla
             </div>
           </div>
           {budget && (
-            <div className={`mt-1.5 text-xs font-medium px-2.5 py-1 rounded-md inline-flex items-center gap-1.5 ${budget.status === 'under' ? 'bg-green-500/20 text-green-200' : 'bg-red-500/20 text-red-200'}`}>
+            <div className={`mt-1.5 text-xs font-medium px-2.5 py-1 rounded-md inline-flex items-center gap-1.5 ${budgetTone(budget.status, true)}`}>
               <DollarSign size={11} />
               {budget.label}
             </div>
@@ -805,12 +815,12 @@ export function ChatPlanDrawer({ isOpen, onClose, selections, searchContext, pla
                 <>
                   <p className="text-xs text-gray-500 mb-0.5">{t('drawer.outbound')} <span className="font-medium text-gray-700">{selections.flight.outbound.airline}</span>{selections.flight.outbound.flight_number && <span className="text-gray-400 ml-1">{selections.flight.outbound.flight_number}</span>} · {selections.flight.outbound.origin} → {selections.flight.outbound.destination}</p>
                   {selections.flight.return && <p className="text-xs text-gray-500 mb-0.5">{t('drawer.return')} <span className="font-medium text-gray-700">{selections.flight.return.airline}</span>{selections.flight.return.flight_number && <span className="text-gray-400 ml-1">{selections.flight.return.flight_number}</span>} · {selections.flight.return.origin} → {selections.flight.return.destination}</p>}
-                  <p className="text-xs font-semibold text-sky-700 mt-1">${fmtNumber(selections.flight.price_usd)} {selections.flight.trip_type === 'round_trip' ? t('drawer.roundTrip') : t('drawer.oneWay')}</p>
+                  <p className="text-xs font-semibold text-sky-700 mt-1">{selections.flight.price_usd > 0 ? `$${fmtNumber(selections.flight.price_usd)}` : '—'} {selections.flight.trip_type === 'round_trip' ? t('drawer.roundTrip') : t('drawer.oneWay')}{selections.flight.price_usd > 0 && <span className="font-normal text-gray-600"> · {fareUnitLabel(selections.flight, travellersOf(searchContext))}</span>}</p>
                 </>
               ) : (
                 <>
                   <p className="text-sm font-medium">{selections.flight.outbound?.airline || selections.flight.airline}</p>
-                  <p className="text-xs text-gray-500">${fmtNumber(selections.flight.price_usd)}</p>
+                  {selections.flight.price_usd > 0 && <p className="text-xs text-gray-500">${fmtNumber(selections.flight.price_usd)} · {fareUnitLabel(selections.flight, travellersOf(searchContext))}</p>}
                 </>
               )}
               {selections.flight.booking_url && <a href={selections.flight.booking_url} target="_blank" rel="noopener noreferrer" data-tid="chat.link-book" className="flex items-center gap-1 text-xs text-sky-600 hover:text-sky-800 font-medium mt-1"><ExternalLink size={10} /> {t('action.book')}</a>}
@@ -959,7 +969,7 @@ export function ChatPlanDrawer({ isOpen, onClose, selections, searchContext, pla
               <Bookmark size={12} /> {t('drawer.saveSend')}
             </button>
           )}
-          {saveMsg && <p className={`text-sm text-center font-medium ${saveMsg === 'failed' ? 'text-red-600' : 'text-green-600'}`}>{t(`drawer.msg.${saveMsg}`)}</p>}
+          {saveMsg && <p className={`text-sm text-center font-medium ${saveMsg === 'failed' || isPlanLimit(saveMsg) ? 'text-red-600' : 'text-green-600'}`}>{isPlanLimit(saveMsg) ? t(`errors:${saveMsg}`) : t(`drawer.msg.${saveMsg}`)}</p>}
 
           {/* Saved plans — drop zone for current plan */}
           <div
@@ -978,6 +988,7 @@ export function ChatPlanDrawer({ isOpen, onClose, selections, searchContext, pla
             <h3 className={`text-xs font-semibold uppercase tracking-wide mb-2 px-2 py-1.5 rounded-lg transition-all ${isDragOverSaved ? 'bg-teal-100 text-teal-700 border-2 border-dashed border-teal-400' : 'text-gray-500'}`}>
               {isDragOverSaved ? t('drawer.dropToSave') : t('drawer.savedPlans')}
             </h3>
+            {isOpen && <PlanInvites token={token} onAccepted={loadPlans} className="mb-2" />}
             {loadingPlans && <p className="text-xs text-gray-400 text-center py-2">{t('drawer.loading')}</p>}
             {savedPlans.length === 0 && !loadingPlans && !isDragOverSaved && (
               <p className="text-xs text-gray-300 text-center py-2">{t('drawer.noSaved')}</p>
@@ -985,7 +996,7 @@ export function ChatPlanDrawer({ isOpen, onClose, selections, searchContext, pla
             <div className="space-y-2">
               {savedPlans.map(plan => {
                 const planCost = computePlanCost(plan.selections, plan.search_data)
-                const planBudget = getBudgetStatus(planCost, plan.search_data?.budget_usd)
+                const planBudget = planBudgetStatus(plan.selections, plan.search_data)
                 const isLoaded = loadedPlanId === plan.id
                 return (
                   <div key={plan.id}
@@ -1000,7 +1011,7 @@ export function ChatPlanDrawer({ isOpen, onClose, selections, searchContext, pla
                           <p className="text-xs text-gray-400">{plan.created_at?.slice(0, 10)}</p>
                           {planCost > 0 && <span className="text-xs font-medium text-teal-600">${fmtNumber(planCost, { maximumFractionDigits: 0 })}</span>}
                           {planBudget && (
-                            <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full ${planBudget.status === 'under' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                            <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full ${budgetTone(planBudget.status)}`}>
                               {planBudget.label}
                             </span>
                           )}
@@ -1130,7 +1141,7 @@ function BudgetTracker({ selections, searchContext }) {
   if (!budget || budget <= 0) return null
   const cost = computePlanCost(selections, searchContext)
   if (cost <= 0) return null
-  const budgetStatus = getBudgetStatus(cost, budget)
+  const budgetStatus = planBudgetStatus(selections, searchContext)
   const pct = Math.min((cost / budget) * 100, 100)
   const barColor = budgetStatus?.status === 'over' ? 'bg-red-500' : pct >= 80 ? 'bg-amber-400' : 'bg-emerald-400'
   const textColor = budgetStatus?.status === 'over' ? 'text-red-700' : pct >= 80 ? 'text-amber-700' : 'text-emerald-700'
@@ -1148,6 +1159,9 @@ function BudgetTracker({ selections, searchContext }) {
       </div>
       {budgetStatus?.status === 'over' && (
         <p className="text-[10px] text-red-600 mt-1">{budgetStatus.label}</p>
+      )}
+      {budgetStatus?.status === 'unknown' && (
+        <p className="text-[10px] text-gray-600 mt-1">{budgetStatus.label}</p>
       )}
     </div>
   )
@@ -1287,7 +1301,8 @@ export default function ChatPage({ embedded = false, seed = null } = {}) {
   const handleLoadPlan = (plan) => {
     setSelections({ ...EMPTY_SELECTIONS, ...(plan.selections || {}) })
     setPlanName(plan.name)
-    setLoadedPlanId(plan.id)
+    // a plan shared to view only is saved as a copy of one's own
+    setLoadedPlanId(plan.access === 'viewer' ? null : plan.id)
     setLoadedPlanSearchData(plan.search_data || null)
   }
 
@@ -1871,6 +1886,12 @@ function DayCardSkeleton() {
   )
 }
 
+// The label under a chat plan's total. The server stamps a plan written under
+// the cost definition of chat-itinerary.md (per person, activities and meals
+// only); a plan from before it, restored from this browser or saved in a plan,
+// has no stamp and keeps the short label: we do not know what it covers.
+export const chatCostLabelKey = (summary) => (summary?.cost_covers === 'person_activities_meals' ? 'trip.estCovers' : 'trip.estPerPerson')
+
 function TripPlanView({ tripMap, itinerary, generating }) {
   const { t } = useTranslation('chat')
   const { tiles: mapTiles, ready: mapTilesReady } = useMapTiles()
@@ -2009,9 +2030,11 @@ function TripPlanView({ tripMap, itinerary, generating }) {
             </p>
           </div>
           {summary?.total_cost_usd > 0 && (
-            <div className="text-right shrink-0">
+            <div className="text-right shrink-0 max-w-[45%] sm:max-w-[14rem]">
               <p className="font-extrabold text-teal-300 text-xl">${fmtNumber(summary.total_cost_usd)}</p>
-              <p className="text-slate-400 text-[10px] mt-0.5">{t('trip.estPerPerson')}</p>
+              {/* What the figure covers is said only for a plan the server stamped as
+                  written under that definition; an older or restored plan keeps the short label */}
+              <p className="text-slate-400 text-[10px] leading-snug mt-0.5">{t(chatCostLabelKey(summary))}</p>
             </div>
           )}
         </div>

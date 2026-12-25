@@ -3,19 +3,29 @@ from pydantic import BaseModel, Field
 
 from ...agents.layover_agent import LayoverAgent
 from ...core.config import settings
+from ...schemas.request import Tags
 
 router = APIRouter()
 
 
 class LayoverRequest(BaseModel):
-    city: str = Field(..., min_length=2, description="Layover city, e.g. 'Doha, Qatar'")
+    city: str = Field(
+        ...,
+        min_length=2,
+        max_length=200,
+        description="Layover city, e.g. 'Doha, Qatar'",
+    )
     duration_hours: float = Field(..., gt=0, le=48, description="Layover length")
-    nationality: str = Field(..., min_length=2, description="Traveler nationality")
-    airport: str | None = Field(None, description="Airport IATA code, e.g. DOH")
+    nationality: str = Field(
+        ..., min_length=2, max_length=200, description="Traveler nationality"
+    )
+    airport: str | None = Field(
+        None, max_length=200, description="Airport IATA code, e.g. DOH"
+    )
     arrival_time: str | None = Field(
         None, pattern=r"^\d{2}:\d{2}$", description="Arrival time HH:MM (local)"
     )
-    interests: list[str] = Field(default_factory=list)
+    interests: Tags = Field(default_factory=list)
 
 
 @router.post("/layover")

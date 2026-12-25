@@ -24,6 +24,10 @@
     "resend": "Neuen Link senden",
     "resent": "Falls diese Adresse bestätigt werden muss, ist ein neuer Link unterwegs.",
     "invalid": "Dieser Link ist ungültig.",
-    "toSignup": "Konto erstellen"
+    "toSignup": "Konto erstellen",
+    "switchTitle": "Konto wechseln?",
+    "switchBody": "Dieser Link hat das Konto {{other}} bestätigt, du bist aber als {{current}} angemeldet. Zu {{other}} wechseln?",
+    "switchConfirm": "Abmelden und wechseln",
+    "switchCancel": "Angemeldet bleiben"
   }
 }

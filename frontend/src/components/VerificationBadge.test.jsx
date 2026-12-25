@@ -18,6 +18,7 @@ const v = (over = {}) => ({
   items_verified: null,
   items_total: null,
   pending: false,
+  rules: 2,
   ...over,
 })
 
@@ -40,38 +41,43 @@ describe('VerificationBadge', () => {
     container.remove()
   })
 
-  it.each([
-    ['verified', 'Verified', 'Verified', 'emerald'],
-    ['partial', 'Partly verified', 'Partly verified', 'amber'],
-    ['conflict', 'Check details', 'Check details', 'rose'],
-  ])('renders the %s chip', (level, label, text, colour) => {
-    render(<VerificationBadge verification={v({ level, label })} />)
-    expect(button().textContent).toBe(text)
-    expect(button().className).toContain(`text-${colour}-`)
-  })
-
-  // The chip now shows for EVERY level, unverified included, so travellers always
-  // see how trustworthy a section is (and its confidence).
-  it('renders the unverified chip too', () => {
-    render(<VerificationBadge verification={v({ level: 'unverified', label: 'AI-generated', confidence: 0 })} />)
-    expect(button()).not.toBeNull()
-    expect(button().textContent).toBe('AI-generated')
-  })
-
-  it('appends the confidence score to the chip for a partly-verified section', () => {
-    render(<VerificationBadge verification={v({ level: 'partial', label: 'Partly verified', confidence: 0.72 })} />)
-    expect(button().textContent).toBe('Partly verified · 0.72')
-  })
-
-  it('does not append confidence for a fully verified (1.0) section', () => {
-    render(<VerificationBadge verification={v({ level: 'verified', label: 'Verified', confidence: 1 })} />)
+  it('renders the verified chip (emerald)', () => {
+    render(<VerificationBadge verification={v({ level: 'verified', label: 'Verified' })} />)
     expect(button().textContent).toBe('Verified')
+    expect(button().className).toContain('text-emerald-')
   })
 
-  it('shows Checking… while pending for a shown level', () => {
-    render(<VerificationBadge verification={v({ level: 'partial', label: 'Partly verified', pending: true })} />)
-    expect(button().textContent).toBe('Checking…')
-    expect(button().querySelector('.animate-spin')).not.toBeNull()
+  it('renders an official chip with an "as of" date (teal), not the generic label', () => {
+    render(<VerificationBadge verification={v({ level: 'verified', authority: 'official', as_of: '2026-11-02' })} />)
+    expect(button().className).toContain('text-teal-')
+    expect(button().textContent).toContain('Official')
+    expect(button().textContent).toContain('2026')
+  })
+
+  // Positive-only: everything but Verified and Official shows NO chip at all,
+  // so a header stays calm and an absent chip never reads as "bad".
+  it.each([
+    ['partial', { level: 'partial', label: 'Partly verified' }],
+    ['one named source', { level: 'partial', basis: 'source' }],
+    ['our reference table', { level: 'partial', basis: 'reference' }],
+    ['unverified', { level: 'unverified', label: 'Not confirmed' }],
+    ['conflict', { level: 'conflict', label: 'Sources disagree' }],
+    ['pending', { level: 'unverified', pending: true }],
+    ['pending while verifying', { level: 'verified', label: 'Verified', pending: true }],
+    ['pending official', { level: 'verified', authority: 'official', pending: true }],
+    // judged by the old rules ("verified" on one source or on AI text)
+    ['a result saved before the honest rules', { rules: undefined, confidence: 1 }],
+    ['an official claim saved before them', { rules: undefined, authority: 'official' }],
+  ])('renders no chip for %s', (_name, over) => {
+    render(<VerificationBadge verification={v(over)} />)
+    expect(container.innerHTML).toBe('')
+  })
+
+  it('never prints a score, on the chip or in the details', () => {
+    render(<VerificationBadge verification={v({ confidence: 0.72 })} />)
+    expect(button().textContent).toBe('Verified')
+    act(() => button().click())
+    expect(popover().textContent).not.toMatch(/0\.72|confidence/i)
   })
 
   it('renders nothing without verification', () => {
@@ -192,7 +198,7 @@ describe('VerificationConflictBanner / FoundOnlineBadge', () => {
   it('banner shows the summary and the official link only for conflicts', () => {
     const conflict = v({
       level: 'conflict',
-      label: 'Check details',
+      label: 'Sources disagree',
       summary: 'AI says e-visa; our reference table says visa-free. Check the official site.',
       checks: [{ label: 'Official', status: 'fail', detail: '', url: 'https://official.gov/x' }],
     })

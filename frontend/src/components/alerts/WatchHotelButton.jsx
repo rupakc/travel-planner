@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import i18n from '../../i18n'
 import { useOptionalAuth } from '../../context/AuthContext'
 import { useAlerts, usePriceWatchFor } from '../../context/AlertsContext'
-import { hotelPreview, hotelWatchSpec } from '../../utils/hotelWatch'
+import { hotelPreview, hotelWatchSpec, legacyHotelWatchSpec } from '../../utils/hotelWatch'
 import { formatPrice, priceWatchLink } from '../../utils/priceWatch'
 import { loginPathFor } from '../../utils/returnPath'
 import { useAirportCities } from '../../hooks/useAirportCities'
@@ -47,12 +47,17 @@ export default function WatchHotelButton({ hotel, searchData, variant = 'inline'
   const { caps } = useAlerts()
   // the search stores airport codes ("LIS"): watch the city ("Lisbon")
   const name = useAirportCities([searchData?.destination, ...(searchData?.destinations || []), hotel?.city])
-  const spec = useMemo(() => name && hotelWatchSpec(
-    hotel?.city ? { ...hotel, city: name(hotel.city) } : hotel, withCityNames(searchData, name),
-  ), [hotel, searchData, name])
+  const [spec, olderSpec] = useMemo(() => {
+    if (!name) return [null, null]
+    const named = hotel?.city ? { ...hotel, city: name(hotel.city) } : hotel
+    const sd = withCityNames(searchData, name)
+    // olderSpec: the same stay under the dates a watch made before the trip
+    // was split like the server's would have (multi-city tie splits only)
+    return [hotelWatchSpec(named, sd), legacyHotelWatchSpec(named, sd)]
+  }, [hotel, searchData, name])
   if (!caps.fareWatch || !spec) return null
   if (!token) return <SignInToWatch hotel={hotel} variant={variant} />
-  return <ActiveHotelButton hotel={hotel} spec={spec} variant={variant} source={source} />
+  return <ActiveHotelButton hotel={hotel} spec={spec} olderSpec={olderSpec} variant={variant} source={source} />
 }
 
 function SignInToWatch({ hotel, variant }) {
@@ -69,11 +74,14 @@ function SignInToWatch({ hotel, variant }) {
   )
 }
 
-function ActiveHotelButton({ hotel, spec, variant, source }) {
+function ActiveHotelButton({ hotel, spec, olderSpec, variant, source }) {
   const { t } = useTranslation('alerts')
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
-  const [watch, setWatch] = usePriceWatchFor('hotel', spec)
+  const [current, setWatch] = usePriceWatchFor('hotel', spec)
+  // An existing watch of this property whose stay moved by a day is still this card's watch
+  const [older] = usePriceWatchFor('hotel', olderSpec, !current)
+  const watch = current || older
   const style = STYLES[variant] || STYLES.inline
   const watching = watch && watch.status !== 'expired'
 

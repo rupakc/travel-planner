@@ -314,6 +314,26 @@ def host_of(url: str) -> str:
     return host[4:] if host.startswith("www.") else host
 
 
+# Second-level labels that are part of the public suffix under a ccTLD
+# (bbc.co.uk, travel.gc.ca), so the site is the last three labels.
+_SECOND_LEVEL = frozenset(
+    "ac co com edu go gob gouv gov govt gc gv ne net or org".split()
+)
+
+
+def site_of(host: str) -> str:
+    """The registered domain: one website, however many hosts it uses. Two
+    pages of one site are one witness, not two."""
+    labels = _labels(host[4:] if host.startswith("www.") else host)
+    n = (
+        3
+        if len(labels) >= 3 and len(labels[-1]) == 2 and labels[-2] in _SECOND_LEVEL
+        else 2
+    )
+    site = labels[-n:]
+    return "google" if site and site[0] == "google" else ".".join(site)
+
+
 def _labels(host: str) -> list[str]:
     return [p for p in host.split(".") if p]
 
@@ -350,10 +370,10 @@ def is_official(host: str) -> bool:
     )
 
 
-def _is_reputable(host: str, own_hosts: set[str], table=_REPUTABLE) -> bool:
+def _is_reputable(host: str, table=_REPUTABLE) -> bool:
     if not host or is_unreliable(host):
         return False
-    if host in own_hosts or is_official(host):
+    if is_official(host):
         return True
     return any(lab in table for lab in _labels(host))
 
@@ -398,14 +418,24 @@ class _Unit:
     cached: bool = False
 
 
-def _v(vid: str, status: str, detail: str, url: str | None = None) -> dict:
-    return {
+def _v(
+    vid: str,
+    status: str,
+    detail: str,
+    url: str | None = None,
+    sites: list[str] | None = None,
+) -> dict:
+    out = {
         "id": vid,
         "label": _LABELS[vid],
         "status": status,
         "detail": detail,
         "url": url if isinstance(url, str) and url.startswith("http") else None,
     }
+    if sites is not None:
+        # The distinct websites behind a pass: what "verified" counts
+        out["sites"] = sites
+    return out
 
 
 def _str(value) -> str:
@@ -444,7 +474,9 @@ def _listing_unit(section: str, item: dict, request) -> _Unit | None:
         return None
     city = _item_city(item, request)
     details = f"City: {city}"
-    key: tuple = (section, fold_place(name), fold_place(city))
+    url = _item_url(section, item)
+    # The link is part of what was checked: another link is checked again
+    key: tuple = (section, fold_place(name), fold_place(city), url)
     query = f"{name} {city}".strip()
     if section == "events":
         start, end = _str(item.get("start_date")), _str(item.get("end_date"))
@@ -465,7 +497,7 @@ def _listing_unit(section: str, item: dict, request) -> _Unit | None:
         section=section,
         name=name,
         city=city,
-        url=_item_url(section, item),
+        url=url,
         query=query,
         details=details,
     )
@@ -656,10 +688,13 @@ async def _link_check(unit: _Unit, deps: Deps) -> dict | None:
         return _v("link", "info", "The site did not let us read the page", unit.url)
     text = f"{page.get('title') or ''}\n{(page.get('text') or '')[:30000]}"
     if _names_item(unit, text):
-        # A live own page on a government/embassy/tourism-board host is an
-        # official source; otherwise it is an ordinary "own page" confirmation.
-        vid = "official_source" if is_official(host_of(unit.url)) else "link"
-        return _v(vid, "pass", "Its own page is live and names it", unit.url)
+        return _v(
+            "link",
+            "pass",
+            "Its own page is live and names it",
+            unit.url,
+            [site_of(host_of(unit.url))],
+        )
     return _v("link", "info", "The page is live but does not name it", unit.url)
 
 
@@ -682,7 +717,7 @@ def _airline_host(unit: _Unit, host: str) -> bool:
     return any(len(w) >= 4 and w in flat for w in distinctive_words(unit.airline))
 
 
-async def _search_check(unit: _Unit, deps: Deps, own_hosts: set[str]) -> dict:
+async def _search_check(unit: _Unit, deps: Deps) -> dict:
     try:
         hits = await deps.search(unit.query)
     except Exception as exc:
@@ -701,51 +736,56 @@ async def _search_check(unit: _Unit, deps: Deps, own_hosts: set[str]) -> dict:
     # The link pass already covers the item's own page; a search hit on that
     # same host is not a second, independent confirmation, so it can't count
     # toward "verified".
-    own_url_host = host_of(unit.url) if unit.url else ""
+    own_site = site_of(host_of(unit.url)) if unit.url else ""
+    sites: list[str] = []
+    first_url = None
     for hit in related:
         host = host_of(hit.get("url"))
-        if not (_is_reputable(host, own_hosts, table) or _airline_host(unit, host)):
+        if not (_is_reputable(host, table) or _airline_host(unit, host)):
             continue
-        same_as_link = bool(own_url_host) and host == own_url_host
-        if unit.section == "flights":
-            ok = True  # title + snippet already name airline and both airports
-        else:
-            ok = _names_item(unit, hit.get("title") or "") and _mentions_city(unit, hit)
-        if not ok:
+        # Flights: title + snippet already name the airline and both airports
+        if unit.section != "flights":
+            if not (
+                _names_item(unit, hit.get("title") or "") and _mentions_city(unit, hit)
+            ):
+                continue
+            if _CLOSED_RE.search(
+                f"{hit.get('title') or ''} {hit.get('snippet') or ''}"
+            ):
+                return _v(
+                    "web_search",
+                    "fail",
+                    f"A result on {host} says it has closed",
+                    hit.get("url"),
+                )
+        site = site_of(host)
+        if site == own_site or site in sites:
             continue
-        if unit.section != "flights" and _CLOSED_RE.search(
-            f"{hit.get('title') or ''} {hit.get('snippet') or ''}"
-        ):
-            return _v(
-                "web_search",
-                "fail",
-                f"A result on {host} says it has closed",
-                hit.get("url"),
-            )
-        if same_as_link:
-            # Same host as the item's own page — keep looking for an
-            # independent source before counting this as a confirmation.
-            continue
+        sites.append(site)
+        first_url = first_url or hit.get("url")
+    if sites:
+        sites = sites[:3]
         what = (
             "names the airline and both airports"
             if unit.section == "flights"
             else "names it"
         )
-        # A matching result on a government/embassy/tourism-board host is an
-        # official source; otherwise it is an ordinary web-search confirmation.
-        vid = "official_source" if is_official(host) else "web_search"
-        return _v(vid, "pass", f"A result on {host} {what}", hit.get("url"))
+        detail = (
+            f"A result on {sites[0]} {what}"
+            if len(sites) == 1
+            else f"Results on {', '.join(sites[:-1])} and {sites[-1]} "
+            f"{what.replace('names', 'name', 1)}"
+        )
+        return _v("web_search", "pass", detail, first_url, sites)
     if related:
         return _v("web_search", "info", "Only unconfirmed sources mention it")
     return _v("web_search", "info", "No search result clearly names it")
 
 
-async def _check_unit(
-    unit: _Unit, deps: Deps, sem: asyncio.Semaphore, own_hosts: set[str]
-) -> None:
+async def _check_unit(unit: _Unit, deps: Deps, sem: asyncio.Semaphore) -> None:
     async with sem:
         link, search = await asyncio.gather(
-            _link_check(unit, deps), _search_check(unit, deps, own_hosts)
+            _link_check(unit, deps), _search_check(unit, deps)
         )
     if link is not None:
         unit.verifiers["link"] = link
@@ -824,31 +864,34 @@ _RANK = {"verified": 0, "partial": 1, "unverified": 2, "conflict": 3}
 
 
 def _status(verifiers: list[dict], conflict: bool) -> str:
-    if conflict:
+    """Verified = two different outside websites. An AI check reads the same
+    search results, so its agreement never counts; its objection, like a dead
+    link, only caps the status."""
+    if conflict or any(
+        v["id"] == "web_search" and v["status"] == "fail" for v in verifiers
+    ):
         return "conflict"
-    passes = [v for v in verifiers if v["status"] == "pass"]
-    fails = [v for v in verifiers if v["status"] == "fail"]
-    non_ai = [v for v in passes if v["id"] != "ai_crosscheck"]
-    if len(passes) >= 2 and non_ai and not fails:
+    sites = {
+        s
+        for v in verifiers
+        if v["status"] == "pass" and v["id"] != "ai_crosscheck"
+        for s in v.get("sites") or []
+    }
+    if len(sites) >= 2 and not any(v["status"] == "fail" for v in verifiers):
         return "verified"
-    return "partial" if passes else "unverified"
+    return "partial" if sites else "unverified"
 
 
 def _object(verifiers: list[dict], conflict: bool) -> dict:
+    # Never `authority: official` from a web address: a search hit or a page on
+    # a government host is one website. Official needs the authority's record.
     verifiers = sorted(verifiers, key=lambda v: _ORDER.index(v["id"]))
-    status = _status(verifiers, conflict)
-    obj = {
-        "status": status,
+    return {
+        "status": _status(verifiers, conflict),
         "passed": sum(1 for v in verifiers if v["status"] == "pass"),
         "total": len(verifiers),
         "verifiers": verifiers,
     }
-    # Additive "Official source" signal: a verified item confirmed by at least
-    # one official-source verifier carries authority="official" (the frontend
-    # already recognises the `official_source` verifier id).
-    if status == "verified" and any(v["id"] == "official_source" for v in verifiers):
-        obj["authority"] = "official"
-    return obj
 
 
 _NOT_CHECKED = {"status": "unverified", "passed": 0, "total": 0, "verifiers": []}
@@ -874,7 +917,13 @@ def _flight_verification(item: dict, units: list[_Unit | None]) -> dict:
                 for u, p in zip(checked, parts)
             )
             url = next((p["url"] for p in parts if p.get("url")), None)
-            out.append(_v(vid, status, detail, url))
+            # Every leg needs its own two websites: the weakest leg decides
+            sites = (
+                min((p.get("sites") or [] for p in parts), key=len)
+                if status == "pass" and vid == "web_search"
+                else None
+            )
+            out.append(_v(vid, status, detail, url, sites))
     if live:
         out.append(
             _v(
@@ -887,7 +936,13 @@ def _flight_verification(item: dict, units: list[_Unit | None]) -> dict:
     if not out:
         return dict(_NOT_CHECKED)
     conflict = (not live) and any(u is not None and u.conflict for u in checked)
-    return _object(out, conflict)
+    obj = _object(out, conflict)
+    if live:
+        # The label speaks for the fare: read from one named source (Google
+        # Flights), which is good evidence but not two independent ones.
+        obj["status"] = "partial"
+        obj["basis"] = "source"
+    return obj
 
 
 # ── Main ──────────────────────────────────────────────────────────────────
@@ -941,10 +996,6 @@ async def _run(section: str, data: dict, request, deps: Deps, budget_s: float) -
                 mine.append(units.get(u.key))
             item_units.append((item, mine))
 
-    own_hosts = {
-        host_of(u.url) for u in units.values() if u.url and not is_search_url(u.url)
-    }
-    own_hosts.discard("")
     todo = []
     for u in units.values():
         hit = _cache.get(u.key)
@@ -956,9 +1007,7 @@ async def _run(section: str, data: dict, request, deps: Deps, budget_s: float) -
 
     if todo:
         sem = asyncio.Semaphore(CONCURRENCY)
-        tasks = [
-            asyncio.create_task(_check_unit(u, deps, sem, own_hosts)) for u in todo
-        ]
+        tasks = [asyncio.create_task(_check_unit(u, deps, sem)) for u in todo]
         _done, pending = await asyncio.wait(tasks, timeout=budget_s * _SEARCH_SHARE)
         for t in pending:
             t.cancel()
@@ -1022,6 +1071,11 @@ async def _run(section: str, data: dict, request, deps: Deps, budget_s: float) -
             conflict_reason = u.conflict if u is not None else None
         item["verification"] = ver
         if ver["status"] == "conflict":
+            # A contradicted item must not still say "found online"
+            item.pop("link_verified", None)
+        # Removed only on corroborated evidence (`unit.conflict`); a single
+        # unconfirmed report keeps the item, sorted last
+        if ver["status"] == "conflict" and conflict_reason:
             drop.add(id(item))
             removed.append(
                 {

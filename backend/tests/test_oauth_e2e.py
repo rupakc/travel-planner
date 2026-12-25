@@ -20,6 +20,7 @@ from fastapi.testclient import TestClient
 
 from app.core.config import settings
 from app.core.urls import public_url
+from app.db import users_db
 from app.db.database import get_connection
 from app.services.oauth import base, jwks, registry
 from app.services.oauth.base import pkce_challenge
@@ -424,8 +425,11 @@ def test_facebook_web_flow_untrusted_email(c, facebook, side_effects):
     out = _complete(c, body)
     me = _me(c, out["session"])
     # FACEBOOK_EMAIL_TRUSTED=false: the address must be verified by mail, and
-    # is not the account's email until then (it stays on the identity)
-    assert me["email"] is None and me["email_verified"] is False
+    # is not the account's email until then (shown as the pending one)
+    assert me["email_verified"] is False
+    assert me["email"] == email
+    stored = users_db.get_user_by_id(me["id"])
+    assert stored["email"] is None and stored["pending_email"] == email
     assert _identity("facebook", fid)["email"] == email
     assert side_effects["mail"] == [{"kind": "verify", "to": email}]
     assert side_effects["photos"] == []  # silhouettes are not imported

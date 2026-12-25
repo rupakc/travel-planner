@@ -1,3 +1,4 @@
+import secrets
 from datetime import UTC, datetime, timedelta
 
 import jwt
@@ -11,6 +12,8 @@ from .errors import ApiError
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_HOURS = 24
 MIN_PASSWORD_LENGTH = 8
+# How long after signing in a session counts as a fresh sign-in
+FRESH_LOGIN_S = 15 * 60
 
 _bearer = HTTPBearer(auto_error=False)
 
@@ -28,7 +31,8 @@ def create_access_token(data: dict, *, minutes: int | None = None) -> str:
         if minutes is not None
         else timedelta(hours=ACCESS_TOKEN_EXPIRE_HOURS)
     )
-    payload = {**data, "iat": now, "exp": now + life}
+    # jti: two sign-ins in the same second are still two sessions
+    payload = {**data, "iat": now, "exp": now + life, "jti": secrets.token_hex(8)}
     return jwt.encode(payload, _secret(), algorithm=ALGORITHM)
 
 
@@ -46,12 +50,13 @@ def _session_revoked() -> ApiError:
     )
 
 
-def _user_for(payload: dict) -> dict:
+def _user_for(token: str, payload: dict) -> dict:
     """The live user a decoded token belongs to, or raise.
 
     Tokens carry ``uid`` (new) or only ``sub`` (old); a missing ``tv`` counts
     as token_version 0. A pending (unverified) account has no session.
     """
+    from ..db.sessions_db import access_revoked
     from ..db.users_db import get_user_by_id, get_user_by_username
 
     uid = payload.get("uid")
@@ -68,6 +73,8 @@ def _user_for(payload: dict) -> dict:
         raise _session_revoked()
     if tv != int(user.get("token_version") or 0):
         raise _session_revoked()
+    if access_revoked(token):  # signed out
+        raise _session_revoked()
     return user
 
 
@@ -78,7 +85,8 @@ def get_current_user(
     inactive/pending, and ``401 session_revoked`` when the token's version is stale."""
     if not credentials:
         raise HTTPException(status_code=401, detail="Not authenticated")
-    return _user_for(decode_token(credentials.credentials))
+    token = credentials.credentials
+    return _user_for(token, decode_token(token))
 
 
 def get_optional_user(
@@ -92,9 +100,44 @@ def get_optional_user(
         return None
     try:
         payload = jwt.decode(credentials.credentials, _secret(), algorithms=[ALGORITHM])
-        return _user_for(payload)
+        return _user_for(credentials.credentials, payload)
     except (PyJWTError, HTTPException, ApiError):
         return None
+
+
+def end_session(
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
+) -> None:
+    """Signs out the access token this request carries, if it is a valid one."""
+    from ..db.sessions_db import revoke_access
+
+    if not credentials:
+        return
+    try:
+        payload = jwt.decode(credentials.credentials, _secret(), algorithms=[ALGORITHM])
+    except PyJWTError:
+        return
+    revoke_access(
+        credentials.credentials, datetime.fromtimestamp(payload["exp"], tz=UTC)
+    )
+
+
+def fresh_login(
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
+) -> bool:
+    """Whether this session began with a sign-in in the last few minutes. A
+    refreshed session keeps no sign-in time, so it never counts."""
+    if not credentials:
+        return False
+    try:
+        at = jwt.decode(credentials.credentials, _secret(), algorithms=[ALGORITHM]).get(
+            "auth_time"
+        )
+    except PyJWTError:
+        return False
+    if not isinstance(at, int | float):
+        return False
+    return 0 <= datetime.now(UTC).timestamp() - at + 60 <= FRESH_LOGIN_S + 60
 
 
 def require_admin(user: dict = Depends(get_current_user)) -> dict:

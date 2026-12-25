@@ -6,7 +6,7 @@ import { SectionHeader, sectionBodyId } from './ResultsPage'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
-const verification = { level: 'verified', label: 'Verified', summary: 'ok', checks: [], pending: false }
+const verification = { level: 'verified', rules: 2, label: 'Verified', summary: 'ok', checks: [], pending: false }
 
 describe('SectionHeader collapse toggle', () => {
   let container, root

@@ -21,6 +21,7 @@
       "flights_other": "航班（{{count}} 段）",
       "hotel": "酒店",
       "activities": "活动（{{count}}）",
+      "placesToSee": "景点（{{count}}）",
       "sim": "SIM 卡",
       "gettingAround": "当地交通（{{count}}）",
       "tips": "贴士（{{count}}）",
@@ -65,6 +66,10 @@
       "activity": "活动",
       "note": "备注",
       "notePlaceholder": "添加备注…"
+    },
+    "place": {
+      "info": "详情",
+      "free": "免费"
     }
   },
   "export": {
@@ -84,13 +89,36 @@
     },
     "transportNote": "未包含当地交通——费用因行程而异。",
     "total": "合计",
-    "budget": "预算：{{amount}}"
+    "budget": "预算：{{amount}}",
+    "party_other": "全部 {{count}} 位旅客的总价。",
+    "perPerson": "每人 {{amount}}",
+    "byEstimates": "按估算：这些价格由 AI 写出，并非实时价格。",
+    "unknown_other": "{{count}} 项没有价格，未计入：{{names}}。",
+    "stayIn": "{{city}}的住宿（未选酒店）",
+    "stayInStop": "{{city}}的住宿，行程第 {{stop}} 站（未选酒店）",
+    "stayNoHotel": "住宿（未选酒店）",
+    "hotelCity": "无法判断{{name}}位于本次行程的哪座城市，因此不知道该按几晚计算。",
+    "assume": {
+      "rooms_other": "我们按 {{count}} 间房计算：每两位旅客一间。",
+      "children": "儿童按全价计算。",
+      "liveAdults": "实时票价把每位旅客都按成人计算。",
+      "travellers": "我们不知道出行人数，因此价格按一位旅客计算。"
+    },
+    "notIncluded": "不含餐饮和当地交通。",
+    "how": {
+      "flightParty": "实时票价，已含全部旅客",
+      "perPerson": "每人价格 × {{n}}",
+      "flightMixed": "实时票价按原价；其他票价为每人价格 × 人数",
+      "hotel": "每晚价格 × 晚数（{{nights}}）× 房间数（{{rooms}}）",
+      "hotelCity": "每晚价格 × 在{{city}}的晚数（{{nights}}）× 房间数（{{rooms}}）",
+      "hotelCityStop": "每晚价格 × 在{{city}}（行程第 {{stop}} 站）的晚数（{{nights}}）× 房间数（{{rooms}}）"
+    },
+    "someEstimates": "其中部分价格由 AI 写出，并非实时价格。"
   },
   "budget": {
     "title": "预算规划",
     "subtitle": "分配预算，看看哪些选项合适",
     "total": "总预算",
-    "perPerson": "每人",
     "reset": "重置",
     "resetDone": "预算分配已重置为建议比例",
     "totalSet": "总预算 {{amount}}",
@@ -122,14 +150,17 @@
       "activities_other": "可安排 {{count}} 项活动（{{spent}}）"
     },
     "replan": "重新规划行程",
-    "replanHint": "使用您调整后的预算重新搜索"
+    "replanHint": "使用您调整后的预算重新搜索",
+    "forParty_other": "全部 {{count}} 位旅客合计",
+    "eachPerson": "每人 {{amount}}",
+    "basis_other": "是否在预算内，是按全部 {{count}} 位旅客合计、根据结果中的价格算出的。酒店和活动的价格由 AI 撰写，未标注为实时的票价也是如此，因此这是按估算得出的。",
+    "unpriced_other": "有 {{count}} 个选项没有价格，因此无法判断是否在预算内。"
   },
   "best": {
     "title": "超值套餐",
     "subtitle": "从你的结果中挑选的性价比最佳组合",
     "total": "套餐总价",
     "myPlanTotal": "我的计划合计：{{amount}}",
-    "perPerson": "航班价格均为每人价格",
     "add": "全部加入我的计划",
     "added": "已加入我的计划",
     "undo": "撤销",
@@ -158,8 +189,10 @@
       "freeEntry": "免费入场",
       "coversTrip": "覆盖你的 {{days}} 天行程",
       "cheapestPlan": "最便宜的套餐",
-      "cheaperStay": "更便宜的住宿，符合你的预算"
-    }
+      "cheaperStay": "更便宜的住宿：按估算套餐超出预算，因此选它"
+    },
+    "partyTotal_other": "全部 {{count}} 位旅客的总价。AI 写出的价格为估算。",
+    "rowsNote": "列表中的价格按原样显示：AI 写出的航班和活动为每人价格，实时票价已含所有人。"
   },
   "print": {
     "defaultName": "旅行计划",
@@ -201,7 +234,10 @@
     "budgetUnder": "低于预算 {{amount}}",
     "budgetOver": "超出预算 {{amount}}",
     "hours": "{{n}} 小时",
-    "minutes": "{{n}} 分钟"
+    "minutes": "{{n}} 分钟",
+    "budgetUnderEst": "按估算低于预算 {{amount}}",
+    "budgetOverEst": "按估算超出预算 {{amount}}",
+    "budgetUnknown_other": "预算：尚无法判断，有 {{count}} 项没有价格"
   },
   "collab": {
     "title": "协作者",
@@ -212,7 +248,25 @@
     "inviteFailed": "无法添加该用户。",
     "removeFailed": "无法移除该用户。",
     "remove": "移除协作者",
-    "leave": "退出此行程"
+    "leave": "退出此行程",
+    "pending": "已邀请",
+    "withdraw": "撤回邀请",
+    "invites": {
+      "title": "行程邀请",
+      "text": "{{user}} 邀请你一起编辑“{{plan}}”。",
+      "accept": "接受",
+      "decline": "拒绝",
+      "failed": "无法回复该邀请，它可能已被撤回。",
+      "textView": "{{user}} 邀请你查看“{{plan}}”。"
+    },
+    "role": {
+      "label": "对方的权限",
+      "for": "{{user}} 的权限",
+      "editor": "可编辑",
+      "viewer": "可查看"
+    },
+    "roleFailed": "无法更改，请重试。",
+    "linkReplaced": "此行程的公开链接已更换，旧链接不再有效。"
   },
   "trust": {
     "heading": "信任与验证",

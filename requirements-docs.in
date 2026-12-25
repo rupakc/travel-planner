@@ -1,0 +1,4 @@
+# The docs site's build packages, locked in requirements-docs.txt by deploy/ci/lock-python.sh
+mkdocs
+mkdocs-material
+mkdocstrings[python]

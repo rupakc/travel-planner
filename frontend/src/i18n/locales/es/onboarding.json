@@ -33,7 +33,7 @@
       }
     },
     "budget": {
-      "title": "¿Cuál es tu presupuesto habitual?",
+      "title": "¿Cuál es tu estilo de gasto habitual?",
       "options": {
         "shoestring": "Muy ajustado",
         "mid_range": "Intermedio",
@@ -155,7 +155,7 @@
     "explore": "Solo explorar",
     "saving": "Guardando…",
     "syncFailed": "No se pudieron guardar tus preferencias en tu cuenta",
-    "syncFailedBody": "Tus respuestas se quedan en este dispositivo. Tus intereses, presupuesto, grupo de viaje y pasaporte no llegaron a tu cuenta.",
+    "syncFailedBody": "Tus respuestas se quedan en este dispositivo. Tus intereses, estilo de gasto, grupo de viaje y pasaporte no llegaron a tu cuenta.",
     "retry": "Reintentar",
     "continueWithoutSync": "Continuar sin sincronizar"
   },

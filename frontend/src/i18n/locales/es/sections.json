@@ -28,7 +28,54 @@
     "iterations_many": "Refinado en {{count}} rondas de revisión adversarial",
     "iterations_one": "Refinado en {{count}} ronda de revisión adversarial",
     "iterations_other": "Refinado en {{count}} rondas de revisión adversarial",
-    "allClear": "No queda nada por ajustar: todos los problemas de alto riesgo ya están corregidos."
+    "allClear": "No queda nada por ajustar: todos los problemas de alto riesgo ya están corregidos.",
+    "budget": {
+      "within": "Control de presupuesto: unos {{amount}} para todo el grupo, dentro de tu presupuesto de {{limit}}. Son estimaciones.",
+      "depends": "Control de presupuesto: {{amount}} para todo el grupo, según el vuelo y el hotel que elijas. Tu presupuesto es {{limit}}. Son estimaciones.",
+      "mayBeOver": "Control de presupuesto: incluso las opciones más baratas suman unos {{amount}} para todo el grupo. Tu presupuesto es {{limit}}. Son estimaciones.",
+      "over": "Control de presupuesto: solo las tarifas en vivo ya superan tu presupuesto de {{limit}}. Las opciones más baratas cuestan {{amount}} para todo el grupo.",
+      "cannotTell": "Control de presupuesto: no podemos saber si esto cabe en tu presupuesto de {{limit}}, porque una parte del viaje no tiene precio.",
+      "cannotTellParts_one": "Control de presupuesto: no podemos saber si esto cabe en tu presupuesto de {{limit}}, porque esta parte del viaje no tiene precio: {{parts}}.",
+      "cannotTellParts_many": "Control de presupuesto: no podemos saber si esto cabe en tu presupuesto de {{limit}}, porque estas partes del viaje no tienen precio: {{parts}}.",
+      "cannotTellParts_other": "Control de presupuesto: no podemos saber si esto cabe en tu presupuesto de {{limit}}, porque estas partes del viaje no tienen precio: {{parts}}.",
+      "part": {
+        "flights": "los vuelos",
+        "hotel": "el hotel",
+        "stayIn": "el alojamiento en {{city}}",
+        "stayInStop": "el alojamiento en {{city}} (parada {{stop}} del viaje)",
+        "activities": "las actividades y las comidas"
+      }
+    },
+    "engine": {
+      "overBudget": {
+        "titleSure": "El viaje cuesta más que tu presupuesto",
+        "titleMaybe": "El viaje puede costar más que tu presupuesto",
+        "detail": "Incluso las opciones más baratas suman unos {{total}} para todo el grupo; tu presupuesto es {{limit}}."
+      }
+    },
+    "review": {
+      "progress": {
+        "start": "Revisando los riesgos de tu itinerario…",
+        "revising_one": "Ronda de revisión {{round}} de un máximo de {{max}}: corrigiendo {{count}} riesgo alto",
+        "revising_many": "Ronda de revisión {{round}} de un máximo de {{max}}: corrigiendo {{count}} riesgos altos",
+        "revising_other": "Ronda de revisión {{round}} de un máximo de {{max}}: corrigiendo {{count}} riesgos altos",
+        "checking": "Ronda de revisión {{round}} de un máximo de {{max}}: comprobando el plan revisado",
+        "fallback": "Último paso de la revisión: aplicando una corrección directa y comprobando el plan una vez más"
+      },
+      "open_one": "{{count}} problema sigue abierto: nuestra revisión no pudo corregirlo en el plan. Aparece primero más abajo.",
+      "open_many": "{{count}} problemas siguen abiertos: nuestra revisión no pudo corregirlos en el plan. Aparecen primero más abajo.",
+      "open_other": "{{count}} problemas siguen abiertos: nuestra revisión no pudo corregirlos en el plan. Aparecen primero más abajo.",
+      "openNote": "Nuestra revisión no pudo corregir este punto. Selecciónalo y replanifica, o cambia tú esta parte del plan y vuelve a comprobarlo.",
+      "advisoryTitle": "Solo tú puedes resolver esto",
+      "advisoryBlurb": "Ningún cambio en el plan diario lo resuelve, así que nuestra revisión dejó el plan como está. Ocúpate de ello antes de reservar.",
+      "advisoryDo": "Qué hacer:",
+      "planClear": "No queda nada por corregir en el plan en sí.",
+      "fix": {
+        "moved": "Se movió «{{activity}}» del día {{from}} al día {{to}}.",
+        "swapped": "Se intercambió «{{activity}}» (día {{from}}) con «{{other}}» (día {{to}}).",
+        "removed": "Se quitó «{{activity}}» del día {{from}}."
+      }
+    }
   },
   "clientItinerary": {
     "airport": "Aeropuerto",

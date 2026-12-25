@@ -77,6 +77,13 @@ NPA = _hit(
 )
 
 
+JNTO = _hit(
+    "Emergency | Japan Tourism",
+    "https://www.mlit.go.jp/kankocho/emergency",
+    "Police: 110. Fire and ambulance: 119.",
+)
+
+
 def _card(**numbers):
     return {
         "emergency_numbers": numbers
@@ -92,8 +99,16 @@ def _run(fn, data, search, **kw):
 # ── emergency numbers ────────────────────────────────────────────────────
 
 
-def test_reference_plus_official_page_verifies_each_number():
+def test_table_plus_one_page_is_partial():
+    # Our own table is not an outside source, so this is one witness
     out = _run(ev.verify_emergency, _card(), _search({"emergency": [NPA]}))
+    assert checks_status(out["verified_by"]["police"])["status"] == "partial"
+    sec = out["verification"]
+    assert sec["level"] == "partial" and "basis" not in sec
+
+
+def test_two_government_sites_verify_each_number():
+    out = _run(ev.verify_emergency, _card(), _search({"emergency": [NPA, JNTO]}))
     vb = out["verified_by"]
     assert set(vb) == {"police", "ambulance", "fire"}
     for checks in vb.values():
@@ -103,7 +118,7 @@ def test_reference_plus_official_page_verifies_each_number():
         assert st["passed"] == 2
         assert {c["label"] for c in checks} == {"Reference table", "Official web page"}
         for c in checks:
-            assert set(c) == {"label", "status", "detail", "url"}
+            assert set(c) - {"sites"} == {"id", "label", "status", "detail", "url"}
     # Values stay plain strings
     assert out["emergency_numbers"] == {
         "police": "110",
@@ -117,12 +132,13 @@ def test_reference_plus_official_page_verifies_each_number():
     assert '"error"' not in json.dumps(sec)
 
 
-def test_one_source_is_only_partial():
+def test_table_only_is_reference():
     out = _run(
         ev.verify_emergency, _card(), _search({"emergency": RuntimeError("down")})
     )
-    assert checks_status(out["verified_by"]["police"])["status"] == "partial"
+    assert checks_status(out["verified_by"]["police"])["basis"] == "reference"
     assert out["verification"]["level"] == "partial"
+    assert out["verification"]["basis"] == "reference"
 
 
 def test_unofficial_pages_do_not_count():
@@ -170,25 +186,56 @@ def test_official_page_alone_cannot_contradict():
     assert checks_status(out["verified_by"]["police"])["status"] == "unverified"
 
 
-def test_crawler_official_numbers_win_over_a_stale_table():
-    card = _card(police="110", ambulance="118", fire="119")
+def _official_card(fields, as_of="2026-11-01", **numbers):
+    card = _card(**numbers)
     card["emergency_numbers_source"] = {
         "name": "Official list",
         "url": "https://gov.example.gov/n",
+        "as_of": as_of,
+        "fields": fields,
     }
+    return card
+
+
+ALL = ["police", "ambulance", "fire"]
+
+
+def test_crawler_official_numbers_win_over_a_stale_table():
+    card = _official_card(ALL, police="110", ambulance="118", fire="119")
     out = _run(ev.verify_emergency, card, _search({"emergency": [NPA]}))
     amb = {c["label"]: c["status"] for c in out["verified_by"]["ambulance"]}
     assert amb["Official source"] == "pass" and amb["Reference table"] == "info"
-    assert checks_status(out["verified_by"]["ambulance"])["status"] == "partial"
-    assert checks_status(out["verified_by"]["police"])["status"] == "verified"
+    assert checks_status(out["verified_by"]["ambulance"])["authority"] == "official"
+
+
+def test_official_record_keeps_authority_after_background_checks():
+    out = _run(ev.verify_emergency, _official_card(ALL), _search({}))
+    sec = out["verification"]
+    assert (sec["level"], sec["authority"]) == ("verified", "official")
+    assert sec["as_of"] == "2026-11-01"
+
+
+def test_ai_number_cannot_inherit_official():
+    # The official list gave the police number only
+    out = _run(ev.verify_emergency, _official_card(["police"]), _search({}))
+    vb = out["verified_by"]
+    assert checks_status(vb["police"])["authority"] == "official"
+    assert checks_status(vb["ambulance"])["basis"] == "reference"
+    assert "authority" not in out["verification"]
     assert out["verification"]["level"] == "partial"
+
+
+def test_undated_official_record_is_one_website():
+    out = _run(ev.verify_emergency, _official_card(ALL, as_of=None), _search({}))
+    assert checks_status(out["verified_by"]["police"])["status"] == "partial"
+    assert "authority" not in out["verification"]
 
 
 def test_embassy_phone_from_an_official_page():
     card = _card()
     card["embassy"] = {"name": "U.S. Embassy Tokyo", "phone": "+81-3-3224-5000"}
     hits = {
-        "emergency": [NPA],
+        "emergency": [NPA, JNTO],
         "embassy": [
             _hit(
                 "U.S. Embassy Tokyo",
@@ -224,7 +271,7 @@ def test_multi_city_entries():
             {"city": "Xyzzyville", "emergency_numbers": {"police": "999"}},
         ]
     }
-    out = _run(ev.verify_emergency, data, _search({"Japan emergency": [NPA]}))
+    out = _run(ev.verify_emergency, data, _search({"Japan emergency": [NPA, JNTO]}))
     assert (
         checks_status(out["cities"][0]["verified_by"]["police"])["status"] == "verified"
     )
@@ -232,7 +279,7 @@ def test_multi_city_entries():
         checks_status(out["cities"][1]["verified_by"]["police"])["status"]
         == "unverified"
     )
-    assert out["verification"]["level"] == "partial"
+    assert out["verification"]["level"] == "unverified"  # the weakest city
 
 
 def test_emergency_failure_safety_and_no_mutation():
@@ -259,38 +306,10 @@ def test_search_results_are_cached():
     assert len(calls) == 1
 
 
-def test_legacy_emergency_label_unchanged_without_verified_by():
+def test_emergency_label_without_verified_by_is_reference():
     v = section_label("emergency_card", _card(), REQ)
-    assert v["level"] == "verified"
-    assert v["summary"] == "Emergency numbers match our reference table."
-
-
-# ── confidence (0.0–1.0, from the per-number tallies) ─────────────────────
-
-
-def test_emergency_confidence_full_vs_single_source():
-    verified = _run(ev.verify_emergency, _card(), _search({"emergency": [NPA]}))
-    assert verified["verification"]["level"] == "verified"
-    assert verified["verification"]["confidence"] == 1.0
-    ev.clear_cache()  # the two sub-cases reuse the same search query
-    # every number confirmed by one source only → partial, half-weight each
-    partial = _run(
-        ev.verify_emergency, _card(), _search({"emergency": RuntimeError("down")})
-    )
-    assert partial["verification"]["level"] == "partial"
-    assert partial["verification"]["confidence"] == 0.5
-
-
-def test_emergency_confidence_conflict_is_agreeing_fraction():
-    out = _run(
-        ev.verify_emergency,
-        _card(police="911", ambulance="119", fire="119"),
-        _search({"emergency": [NPA]}),
-    )
-    sec = out["verification"]
-    assert sec["level"] == "conflict"
-    # ambulance + fire agree (pass), police conflicts (fail) → 2 of 3
-    assert sec["confidence"] == 0.67
+    assert (v["level"], v["basis"]) == ("partial", "reference")
+    assert "match our reference table" in v["summary"]
 
 
 # ── visa ─────────────────────────────────────────────────────────────────
@@ -302,12 +321,25 @@ MOFA = _hit(
 )
 
 
+STATE = _hit(
+    "Japan | Travel.State.Gov",
+    "https://travel.state.gov/japan",
+    "Citizens of the United States do not need a visa for Japan for 90 days.",
+)
+
+
 def _visa(vtype="visa-free"):
     return {"requirement": {"visa_type": vtype, "max_stay_days": 90}}
 
 
-def test_visa_reference_plus_official_page_is_verified():
+def test_visa_table_plus_one_page_is_partial():
     out = _run(ev.verify_visa, _visa(), _search({"visa requirements": [MOFA]}))
+    assert out["visa_type_verification"]["status"] == "partial"
+    assert out["verification"]["level"] == "partial"
+
+
+def test_visa_two_government_sites_are_verified():
+    out = _run(ev.verify_visa, _visa(), _search({"visa requirements": [MOFA, STATE]}))
     ver = out["visa_type_verification"]
     assert ver["status"] == "verified" and ver["passed"] == 2
     assert ver["visa_type"] == "visa-free"
@@ -329,24 +361,11 @@ def test_visa_page_about_another_nationality_does_not_confirm():
     assert out["verification"]["level"] == "partial"
 
 
-def test_visa_one_source_is_partial():
+def test_visa_table_only_is_reference():
     out = _run(ev.verify_visa, _visa(), _search({"visa requirements": []}))
     assert out["visa_type_verification"]["status"] == "partial"
     assert out["verification"]["level"] == "partial"
-    assert out["verification"]["confidence"] == 0.5
-
-
-def test_visa_confidence_verified_and_conflict():
-    ok = _run(ev.verify_visa, _visa(), _search({"visa requirements": [MOFA]}))
-    assert ok["verification"]["level"] == "verified"
-    assert ok["verification"]["confidence"] == 1.0
-    ev.clear_cache()  # the two sub-cases reuse the same search query
-    bad = _run(
-        ev.verify_visa, _visa("visa-required"), _search({"visa requirements": [MOFA]})
-    )
-    assert bad["verification"]["level"] == "conflict"
-    # one source disagrees (reference), one matches → agreeing fraction 0.5
-    assert bad["verification"]["confidence"] == 0.5
+    assert out["verification"]["basis"] == "reference"
 
 
 def test_visa_crawler_official_entry_counts_and_wins():
@@ -359,6 +378,7 @@ def test_visa_crawler_official_entry_counts_and_wins():
                     "source": {
                         "name": "Immigration Bureau",
                         "url": "https://isa.go.jp/x",
+                        "as_of": "2026-10-01",
                     },
                 }
             ]
@@ -368,7 +388,9 @@ def test_visa_crawler_official_entry_counts_and_wins():
     by = {v["id"]: v["status"] for v in out["visa_type_verification"]["verifiers"]}
     # Table says visa-free, the official rule (ETA = e-visa family) wins
     assert by == {"official_source": "pass", "reference": "info", "web_search": "info"}
-    assert out["verification"]["level"] == "partial"
+    sec = out["verification"]
+    assert (sec["level"], sec["authority"]) == ("verified", "official")
+    assert sec["as_of"] == "2026-10-01"
 
 
 def test_visa_contradiction_is_conflict():
@@ -385,7 +407,7 @@ def test_visa_without_type_and_legacy_label():
     out = _run(ev.verify_visa, {"requirement": {}}, _search({}))
     assert "visa_type_verification" not in out
     v = section_label("visa", _visa(), REQ)
-    assert v["summary"] == "Visa type matches our reference table."
+    assert "matches our reference table" in v["summary"]
 
 
 def test_pending_visa_and_emergency_labels():

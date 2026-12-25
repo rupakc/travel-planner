@@ -1,7 +1,7 @@
 import json
 
 from ..schemas.request import TravelSearchRequest
-from ..services import crawler_client, crawler_facts
+from ..services import budget_fit, crawler_client, crawler_facts
 from ..services.itinerary_optimization import selected_optimizations
 from ..services.must_include import ensure_must_include, itinerary_prompt_block
 from .base_agent import BaseAgent, locale_kw
@@ -69,8 +69,12 @@ def _compact_previous(itinerary: dict) -> str:
 
 def revision_block(must_fix: list[dict] | None, previous: dict | None) -> str:
     """Revision mode: the previous draft plus the stress test's HIGH findings
-    the new version must fix (empty when not revising)."""
-    fixes = [f for f in must_fix or [] if isinstance(f, dict)]
+    the new version must fix (empty when not revising). Entries marked
+    ``avoid: true`` are not in the draft: they are the new problems an
+    earlier, rejected attempt at this revision introduced."""
+    entries = [f for f in must_fix or [] if isinstance(f, dict)]
+    fixes = [f for f in entries if not f.get("avoid")]
+    avoid = [f for f in entries if f.get("avoid")]
     if not fixes:
         return ""
     brief = [
@@ -89,6 +93,22 @@ def revision_block(must_fix: list[dict] | None, previous: dict | None) -> str:
         "without breaking any other requirement above or introducing new "
         "problems:\n" + json.dumps(brief, ensure_ascii=False)
     )
+    if avoid:
+        out += (
+            "\n\nAn earlier attempt at this revision was rejected because it "
+            "introduced these NEW problems. Fix the must-fix items another "
+            "way, so that none of these appears:\n"
+            + json.dumps(
+                [
+                    {
+                        "problem": f.get("detail") or f.get("issue") or f.get("title"),
+                        "day_number": f.get("day_number"),
+                    }
+                    for f in avoid[:8]
+                ],
+                ensure_ascii=False,
+            )
+        )
     if previous and previous.get("days"):
         out += (
             "\n\nPrevious draft (keep everything that is not part of a fix):\n"
@@ -129,7 +149,10 @@ class ItineraryAgent(BaseAgent):
 
         activities_summary = ""
         if activities and activities.get("results"):
-            top = activities["results"][: 12 + len(request.must_include or [])]
+            # An activity that alone costs more than the whole budget is
+            # never offered to the planner (no-op without a budget)
+            usable = budget_fit.affordable(activities["results"])
+            top = usable[: 12 + len(request.must_include or [])]
             brief = [
                 {
                     "name": a.get("name"),
@@ -144,7 +167,12 @@ class ItineraryAgent(BaseAgent):
 
         hotel_name = "your hotel"
         if hotels and hotels.get("results"):
-            hotel_name = hotels["results"][0].get("name", "your hotel")
+            # The first hotel that does not cost more than the whole budget
+            # (the list leads with the dearest tier); without a budget, the
+            # first hotel as before
+            hotel_name = budget_fit.cheapest_first_if_all_over(hotels["results"])[
+                0
+            ].get("name", "your hotel")
 
         is_multi = bool(destinations and len(destinations) > 1)
 
@@ -220,6 +248,7 @@ class ItineraryAgent(BaseAgent):
                 f"\n{request.taste_context}\n"
                 "Lean the day plans toward this profile where it fits the destination."
             )
+        prompt += budget_fit.itinerary_rule(request)
         prompt += itinerary_prompt_block(request)
         prompt += optimizations_block(request)
         prompt += revision_block(must_fix, previous_itinerary)

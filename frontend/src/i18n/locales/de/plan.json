@@ -23,6 +23,7 @@
       "flights_other": "Flüge ({{count}} Etappen)",
       "hotel": "Hotel",
       "activities": "Aktivitäten ({{count}})",
+      "placesToSee": "Sehenswürdigkeiten ({{count}})",
       "sim": "SIM-Karte",
       "gettingAround": "Fortbewegung ({{count}})",
       "tips": "Tipps ({{count}})",
@@ -69,6 +70,10 @@
       "activity": "Aktivität",
       "note": "Notiz",
       "notePlaceholder": "Notiz hinzufügen…"
+    },
+    "place": {
+      "info": "Details",
+      "free": "Kostenlos"
     }
   },
   "export": {
@@ -88,13 +93,39 @@
     },
     "transportNote": "Lokale Verkehrsmittel sind nicht enthalten – die Preise variieren je nach Reise.",
     "total": "Gesamt",
-    "budget": "Budget: {{amount}}"
+    "budget": "Budget: {{amount}}",
+    "party_one": "Gesamtpreis für {{count}} Reisenden.",
+    "party_other": "Gesamtpreis für alle {{count}} Reisenden.",
+    "perPerson": "{{amount}} pro Person",
+    "byEstimates": "Nach Schätzungen: Diese Preise hat die KI geschrieben, es sind keine Live-Preise.",
+    "unknown_one": "{{count}} Posten hat keinen Preis und wird nicht mitgezählt: {{names}}.",
+    "unknown_other": "{{count}} Posten haben keinen Preis und werden nicht mitgezählt: {{names}}.",
+    "stayIn": "Unterkunft in {{city}} (kein Hotel gewählt)",
+    "stayInStop": "Unterkunft in {{city}}, Stopp {{stop}} der Reise (kein Hotel gewählt)",
+    "stayNoHotel": "eine Unterkunft ohne gewähltes Hotel",
+    "hotelCity": "Wir können nicht sagen, in welcher Stadt dieser Reise {{name}} liegt, und wissen daher nicht, wie viele Nächte zu zählen sind.",
+    "assume": {
+      "rooms_one": "Wir haben {{count}} Zimmer angenommen: eines für je zwei Reisende.",
+      "rooms_other": "Wir haben {{count}} Zimmer angenommen: eines für je zwei Reisende.",
+      "children": "Kinder werden zum vollen Preis gezählt.",
+      "liveAdults": "Der Live-Tarif berechnet alle Reisenden als Erwachsene.",
+      "travellers": "Wir wissen nicht, wie viele Personen reisen; die Preise gelten für eine Person."
+    },
+    "notIncluded": "Mahlzeiten und lokale Verkehrsmittel sind nicht enthalten.",
+    "how": {
+      "flightParty": "Live-Tarif, bereits für alle Reisenden",
+      "perPerson": "Preis pro Person × {{n}}",
+      "flightMixed": "Live-Tarife wie angezeigt; andere Tarife pro Person × Reisende",
+      "hotel": "Preis pro Nacht × Nächte ({{nights}}) × Zimmer ({{rooms}})",
+      "hotelCity": "Preis pro Nacht × Nächte in {{city}} ({{nights}}) × Zimmer ({{rooms}})",
+      "hotelCityStop": "Preis pro Nacht × Nächte in {{city}}, Stopp {{stop}} der Reise ({{nights}}) × Zimmer ({{rooms}})"
+    },
+    "someEstimates": "Einige dieser Preise hat die KI geschrieben, es sind keine Live-Preise."
   },
   "budget": {
     "title": "Budgetplaner",
     "subtitle": "Teile dein Budget auf und sieh, was passt",
     "total": "Gesamtbudget",
-    "perPerson": "pro Person",
     "reset": "Zurücksetzen",
     "resetDone": "Budgetaufteilung auf die empfohlenen Anteile zurückgesetzt",
     "totalSet": "Gesamtbudget {{amount}}",
@@ -129,14 +160,20 @@
       "activities_other": "Reicht für {{count}} Aktivitäten ({{spent}})"
     },
     "replan": "Reise neu planen",
-    "replanHint": "Startet eine neue Suche mit deinem angepassten Budget"
+    "replanHint": "Startet eine neue Suche mit deinem angepassten Budget",
+    "forParty_one": "für {{count}} Reisenden",
+    "forParty_other": "für alle {{count}} Reisenden zusammen",
+    "eachPerson": "{{amount}} pro Person",
+    "basis_one": "Was passt, wird für {{count}} Reisenden aus den Preisen deiner Ergebnisse berechnet. Hotel- und Aktivitätspreise hat die KI geschrieben, ebenso jeden Flugpreis ohne Live-Kennzeichnung: Das ist eine Rechnung laut Schätzungen.",
+    "basis_other": "Was passt, wird für alle {{count}} Reisenden zusammen aus den Preisen deiner Ergebnisse berechnet. Hotel- und Aktivitätspreise hat die KI geschrieben, ebenso jeden Flugpreis ohne Live-Kennzeichnung: Das ist eine Rechnung laut Schätzungen.",
+    "unpriced_one": "{{count}} Option hat keinen Preis, daher können wir nicht sagen, ob sie passt.",
+    "unpriced_other": "{{count}} Optionen haben keinen Preis, daher können wir nicht sagen, ob sie passen."
   },
   "best": {
     "title": "Bestes Preis-Leistungs-Paket",
     "subtitle": "Unsere Auswahl mit dem besten Preis-Leistungs-Verhältnis aus deinen Ergebnissen",
     "total": "Paketpreis",
     "myPlanTotal": "Gesamt in Mein Plan: {{amount}}",
-    "perPerson": "Flugpreise gelten pro Person",
     "add": "Alles zu Mein Plan",
     "added": "Zu Mein Plan hinzugefügt",
     "undo": "Rückgängig",
@@ -165,8 +202,11 @@
       "freeEntry": "Freier Eintritt",
       "coversTrip": "Deckt deine {{days}}-tägige Reise ab",
       "cheapestPlan": "Günstigster Tarif",
-      "cheaperStay": "Günstigere Unterkunft, die zu deinem Budget passt"
-    }
+      "cheaperStay": "Günstigere Unterkunft, gewählt, weil das Paket laut Schätzungen über deinem Budget lag"
+    },
+    "partyTotal_one": "Gesamtpreis für {{count}} Reisenden. Von der KI geschriebene Preise sind Schätzungen.",
+    "partyTotal_other": "Gesamtpreis für alle {{count}} Reisenden. Von der KI geschriebene Preise sind Schätzungen.",
+    "rowsNote": "Die Preise in der Liste sind wie angegeben: pro Person bei von der KI geschriebenen Flügen und Aktivitäten, bei Live-Tarifen bereits für alle."
   },
   "print": {
     "defaultName": "Reiseplan",
@@ -209,7 +249,11 @@
     "budgetUnder": "{{amount}} unter dem Budget",
     "budgetOver": "{{amount}} über dem Budget",
     "hours": "{{n}} Std.",
-    "minutes": "{{n}} Min."
+    "minutes": "{{n}} Min.",
+    "budgetUnderEst": "{{amount}} unter dem Budget, nach Schätzungen",
+    "budgetOverEst": "{{amount}} über dem Budget, nach Schätzungen",
+    "budgetUnknown_one": "Budget: noch unklar, {{count}} Posten hat keinen Preis",
+    "budgetUnknown_other": "Budget: noch unklar, {{count}} Posten haben keinen Preis"
   },
   "collab": {
     "title": "Mitbearbeitende",
@@ -220,7 +264,25 @@
     "inviteFailed": "Diese Person konnte nicht hinzugefügt werden.",
     "removeFailed": "Diese Person konnte nicht entfernt werden.",
     "remove": "Mitbearbeitenden entfernen",
-    "leave": "Diesen Plan verlassen"
+    "leave": "Diesen Plan verlassen",
+    "pending": "Eingeladen",
+    "withdraw": "Einladung zurückziehen",
+    "invites": {
+      "title": "Einladungen zu Plänen",
+      "text": "{{user}} hat dich eingeladen, „{{plan}}“ gemeinsam zu bearbeiten.",
+      "accept": "Annehmen",
+      "decline": "Ablehnen",
+      "failed": "Die Einladung konnte nicht beantwortet werden. Vielleicht wurde sie zurückgezogen.",
+      "textView": "{{user}} hat dich eingeladen, „{{plan}}“ anzusehen."
+    },
+    "role": {
+      "label": "Was die Person darf",
+      "for": "Was {{user}} darf",
+      "editor": "Kann bearbeiten",
+      "viewer": "Kann ansehen"
+    },
+    "roleFailed": "Das konnte nicht geändert werden. Bitte versuche es erneut.",
+    "linkReplaced": "Der öffentliche Link dieses Plans wurde ersetzt. Der alte Link funktioniert nicht mehr."
   },
   "trust": {
     "heading": "Vertrauen & Verifizierung",

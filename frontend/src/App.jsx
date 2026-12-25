@@ -28,6 +28,7 @@ import CheckEmailPage      from './pages/CheckEmailPage'
 import ForgotPasswordPage  from './pages/ForgotPasswordPage'
 import ResetPasswordPage   from './pages/ResetPasswordPage'
 import OAuthCallbackPage   from './pages/OAuthCallbackPage'
+import AppReturnPage       from './pages/AppReturnPage'
 import ChooseUsernamePage  from './pages/ChooseUsernamePage'
 import AccountPage         from './pages/AccountPage'
 import SettingsSync        from './components/account/SettingsSync'
@@ -142,6 +143,12 @@ function JourneyCoach({ visible }) {
   return <JourneyTour username={user?.username} visible={visible} onboardingDone={done} />
 }
 
+// A new Layout, with empty search, results and chat state, for each account.
+function UserLayout() {
+  const { user } = useAuth()
+  return <Layout key={user?.id ?? user?.username} />
+}
+
 function Layout() {
   const location = useLocation()
   const navigate = useNavigate()
@@ -175,7 +182,7 @@ function Layout() {
   return (
     <SearchDataProvider>
      <AlertsProvider onOpenLink={openAlert}>
-      <CoPilotProvider>
+      <CoPilotProvider searchShown={showSearch}>
       <div className={`min-h-screen bg-gradient-to-br from-sky-100 via-teal-50 to-emerald-100${journeyOn ? ' pb-[calc(4rem+env(safe-area-inset-bottom))] sm:pb-0' : ''}`}>
         <SettingsSync />
         <NavBar />
@@ -246,13 +253,14 @@ export default function App() {
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password"  element={<ResetPasswordPage />} />
       <Route path="/auth/callback"   element={<OAuthCallbackPage />} />
+      <Route path="/auth/app"        element={<AppReturnPage />} />
       <Route path="/auth/username"   element={<ChooseUsernamePage />} />
       {/* Public share link — works without login */}
       <Route path="/share/:token"    element={<SharePage />} />
       <Route path="/change-password" element={<RequireAuth><ChangePasswordPage /></RequireAuth>} />
       {/* Journey onboarding: full screen, outside the Layout (no nav) */}
       <Route path="/onboarding"      element={<RequireAuth><JourneyOnly><OnboardingPage /></JourneyOnly></RequireAuth>} />
-      <Route path="/*"               element={<RequireAuth><Layout /></RequireAuth>} />
+      <Route path="/*"               element={<RequireAuth><UserLayout /></RequireAuth>} />
     </Routes>
     <ConsentPrompt />
     </>

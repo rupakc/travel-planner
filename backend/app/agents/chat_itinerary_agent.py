@@ -3,6 +3,7 @@ import logging
 
 from ..core import llm
 from ..schemas.request import TravelSearchRequest
+from ..services.party import budget_line
 from .base_agent import (
     _MAX_RETRIES,
     BaseAgent,
@@ -18,6 +19,23 @@ from .loader import load_agent_definition
 _MAX_TOKENS = 8192
 
 logger = logging.getLogger(__name__)
+
+
+# What the plan's cost figures cover, as chat-itinerary.md defines them: per
+# person, activities and meals only. Stamped by the server, never the model,
+# so a client labels the total that way only for a plan written under this
+# definition (a plan saved or restored from before it carries no stamp).
+COST_COVERS = "person_activities_meals"
+
+
+def stamp_costs(result):
+    if (
+        isinstance(result, dict)
+        and not result.get("error")
+        and isinstance(result.get("trip_summary"), dict)
+    ):
+        result["trip_summary"]["cost_covers"] = COST_COVERS
+    return result
 
 
 class ChatItineraryAgent(BaseAgent):
@@ -139,11 +157,7 @@ class ChatItineraryAgent(BaseAgent):
                 f"Dates: {request.departure_date} → {request.return_date}\n"
                 f"Travelers: {request.num_travelers}\n"
                 f"Interests: {interests_str}\n"
-                + (
-                    f"Budget: ${request.budget_usd}/person\n"
-                    if request.budget_usd
-                    else ""
-                )
+                + (f"Budget: {budget_line(request)}\n" if request.budget_usd else "")
                 + "\nCITY PLAN (TSP-optimized order — follow exactly):\n"
                 + "\n".join(city_lines)
                 + "\n\nMANDATORY RULES:\n"
@@ -167,11 +181,7 @@ class ChatItineraryAgent(BaseAgent):
                 f"Dates: {request.departure_date} → {request.return_date} ({nights} nights)\n"
                 f"Travelers: {request.num_travelers}\n"
                 f"Interests: {interests_str}\n"
-                + (
-                    f"Budget: ${request.budget_usd}/person\n"
-                    if request.budget_usd
-                    else ""
-                )
+                + (f"Budget: {budget_line(request)}\n" if request.budget_usd else "")
                 + "\nMANDATORY RULES:\n"
                 "1. Day 1: arrival, check-in, gentle intro. Last day: departure.\n"
                 "2. Include hotel on Day 1 only.\n"
@@ -184,4 +194,5 @@ class ChatItineraryAgent(BaseAgent):
                 "6. Keep activity descriptions under 20 words.\n"
             )
 
-        return await self.execute(prompt, **locale_kw(request))
+        result = await self.execute(prompt, **locale_kw(request))
+        return stamp_costs(result)

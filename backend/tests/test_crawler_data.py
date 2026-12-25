@@ -360,7 +360,9 @@ class TestForex:
         crawler_on(FakeCrawler(observations=FX))
         result, _, _ = forex_run(monkeypatch, req())
         v = attach_verification("forex", result, req())["verification"]
-        assert v["level"] == "partial"
+        # the ECB publishes its own rates: official, with its date
+        assert (v["level"], v["authority"]) == ("verified", "official")
+        assert v["as_of"] == "2026-11-17"
         assert "European Central Bank" in v["checks"][0]["detail"]
 
     def test_flag_off_and_crawler_down_are_identical_to_today(
@@ -521,7 +523,10 @@ class TestEmergencyCard:
         assert emb["source"]["attribution"] == OGL["attribution"]
         assert emb["source"]["as_of"] == "2026-11-01"
         # Numbers from the official, open-licence record (with its source)
-        assert card["emergency_numbers_source"]["source_id"] == "fcdo-content-api"
+        src = card["emergency_numbers_source"]
+        assert src["source_id"] == "fcdo-content-api"
+        # only the numbers it supplied may ever look official
+        assert src["fields"] and set(src["fields"]) <= set(card["emergency_numbers"])
         # Official medical list, in the trip's city first, with its age
         med = card["medical_facilities"]
         assert med[0]["name"] == "Tokyo Medical and Surgical Clinic"

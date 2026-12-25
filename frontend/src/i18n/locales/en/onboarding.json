@@ -33,7 +33,7 @@
       }
     },
     "budget": {
-      "title": "What's your typical budget?",
+      "title": "What's your usual spending style?",
       "options": {
         "shoestring": "Shoestring",
         "mid_range": "Mid-range",
@@ -154,7 +154,7 @@
     "explore": "Just explore",
     "saving": "Saving…",
     "syncFailed": "Couldn't save your preferences to your account",
-    "syncFailedBody": "Your answers are kept on this device. Your interests, budget, travel group and passport didn't reach your account.",
+    "syncFailedBody": "Your answers are kept on this device. Your interests, spending style, travel group and passport didn't reach your account.",
     "retry": "Retry",
     "continueWithoutSync": "Continue without syncing"
   },

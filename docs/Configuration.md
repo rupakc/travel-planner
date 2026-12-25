@@ -14,6 +14,9 @@ Settings are read from the process environment and from a `.env` file in the **w
 | `CORS_ORIGINS` | `["http://localhost:5174","http://localhost:5173"]` | Allowed browser origins, as a JSON list. |
 | `AGENTS_DIR` | `<repo>/.agents` | Directory of the agent definition files. A relative path that does not exist falls back to `<repo>/.agents`. |
 | `AGENT_MAX_CONCURRENCY` | `6` | Global cap on concurrent model calls across all agents. |
+| `ITINERARY_MAX_REVISIONS` | `5` | The itinerary review loop ([Agent System](Agent-System.md#the-itinerary-review-loop)): at most this many revision rounds after the first audit, each one itinerary call and one audit call. The loop stops earlier when no high finding that the plan can fix is left, after two rounds running that fix nothing, or at the time budget. `0` audits only and never revises. Kept within 0–12. A plan whose first audit is clean costs one model call whatever the value. |
+| `ITINERARY_REVIEW_BUDGET_S` | `300` | Wall-clock budget of the whole review, in seconds (kept within 30–900). No round starts with less than 8 s left; single calls keep their own ceilings (audit 90 s, revision 60 s). The search stream stays open for it, with a keepalive every `SSE_KEEPALIVE_SECONDS` and one `agent_status` event per model call of a round. The stream gives the review up 50 s after the budget (40 s for the audit of a rule-based fix, 10 s of margin). |
+| `ITINERARY_FALLBACK_FIXES_ENABLED` | `true` | When a plan fault survives the last round and the auditor named the slot and the change, make that change by rule (`services/itinerary_fixes.py`: move, swap or drop one slot; never a place the traveller required, never travel or hotel logistics) and audit once more. Off: the fault is reported as an open issue straight away. |
 | `CACHE_TTL_SECONDS` | `1800` | TTL of the in-memory result cache. |
 | `CACHE_MAXSIZE` | `500` | Maximum entries in that cache. |
 
@@ -94,9 +97,11 @@ The Place facts section on Results and `POST /api/place-facts`: sourced facts fr
 
 | Variable | Default | Description |
 |---|---|---|
+| `TRIP_LEDGERS_ENABLED` | `true` | The money and carbon ledgers (`features.trip_ledgers` in `/api/config`). On: the Trip Health Check (`/api/search`, `POST /api/stress-test`) carries `budget_check` and, when even the cheapest options exceed the budget, an `over_budget` finding; `POST /api/carbon/trip` answers `target_check` when the request carries targets. Pure arithmetic, no model and no network. Off: neither is sent. The derived Trip Health score and the party-total arithmetic of My Plan are not behind this switch. |
 | `PLACE_FACTS_ENABLED` | `true` | Feature flag (`features.place_facts` in `/api/config`). Off: `/api/search` sends no `facts` events, no model call is made, and `POST /api/place-facts` answers `404 place_facts_disabled`. |
-| `ITEM_IMAGES_ENABLED` | `true` | Background hero images for hotels, activities, places to see and events (`services/item_images.py`: the item page's og:image or a licensed Wikimedia photo, 24 h cache). Off: no image lookups; clients draw their labelled illustration. |
+| `ITEM_IMAGES_ENABLED` | `true` | Photos for hotels, activities, places to see and events (`services/item_images.py`). A quick pass uses the item's own page, Wikipedia and Wikimedia Commons; a second one searches the web (DuckDuckGo, then SerpAPI with a key), checks each candidate with the agent model (watermark, right item), lets the model widen the search, and ends with a labelled photo of the area. Finds are kept in `$DATA_DIR/image_cache.sqlite` (30 days; safe to delete, not backed up). Off: no image lookups, and cards have no photo. |
 | `ITEM_VERIFICATION_ENABLED` | `true` | Background per-item verification (flights, activities, places to see, events) and visa/emergency-card checks (`services/item_verification.py`, `services/emergency_verification.py`). Off: sections stream once with section-level verification only. |
+| `WALKING_TOUR_ABOUT_AI_ENABLED` | `false` | **Opt-in, off by default.** Free walking tours: when a provider's description reached us cut off and the tour's own page did not give the rest, one batched model call per search (`walking_tour_about` agent, 25 s cap) writes a fuller text from the tour's own record into the separate `about_ai` field, which clients label "Written by AI". A content gate (`walking_tour_about_guard`) rejects enumerated invented facts (times, schedules, ratings, free/tip claims, languages, named guides, meeting points, wrong cities/countries) and any multi-word proper-noun phrase not in the record, but an LLM can still introduce **out-of-category specifics** (an extra stop, a history or distance claim) that are not in the record, which would break never-invent-data even behind the label — so this stays off until the gate is proven; the owner may set it `true`. The **primary** fix (full provider text, trimmed only at a complete sentence, with the provider link and the "rest on their page" note) does not depend on this flag and is always on. |
 
 ### Map tiles (optional)
 
@@ -140,7 +145,7 @@ Fare watch re-checks watched fares in the background and needs `SERPAPI_KEY`. Pr
 | `FARE_WATCH_ENABLED` | `true` | Starts the fare-watch scheduler at startup (only when `SERPAPI_KEY` is set). `false` stops background checks and hides "Watch fare" (`GET /health` reports `fare_watch_available`). The test suite sets it to `false`. |
 | `FARE_WATCH_TICK_SECONDS` | `300` | How often the scheduler looks for watches that are due. |
 | `FARE_WATCH_INTERVAL_HOURS` | `12` | Time between two checks of one watch, ±10 % jitter. |
-| `FARE_WATCH_DAILY_CALL_BUDGET` | `200` | SerpAPI calls per UTC day that all watches (fare, hotel, activity and trip) may spend together (scheduled checks, baselines and "Check now"). A fare check costs 1 call for exact dates or up to 7 with nearby dates; a hotel or activity check 1, a trip check up to 8; creating a price watch holds its worst case (hotel 2, activity 2, trip 10) and gives back what it didn't spend. Answers cached in the last 30 min cost nothing. When spent, remaining checks move to the next day and "Check now" answers `429`. Searches and the fare calendar are not counted. |
+| `FARE_WATCH_DAILY_CALL_BUDGET` | `200` | SerpAPI calls per UTC day that all watches (fare, hotel, activity and trip) may spend together (scheduled checks, baselines and "Check now"). A fare check costs 1 call for exact dates or up to 7 with nearby dates; a hotel or activity check 1, a trip check up to 8; creating a price watch holds its worst case (hotel 2, activity 2, trip 10) and gives back what it didn't spend. Answers cached in the last 30 min cost nothing. When spent, remaining checks move to the next day and "Check now" answers `429`. Searches and the fare calendar have their own budget (`SERPAPI_DAILY_CALL_BUDGET`). |
 | `FARE_WATCH_MAX_ACTIVE_PER_USER` | `10` | Active watches per user, of every kind together (paused and ended ones don't count). |
 | `FARE_WATCH_USER_DAILY_SHARE` | `0.3` | Largest share of `FARE_WATCH_DAILY_CALL_BUDGET` one user's watches may spend per UTC day (at least 1 call), so one account can't use up everyone's checks. Over it, that user's checks wait for the next day and their "Check now" answers `429`. |
 | `SMTP_HOST` | `""` | SMTP server for alert emails. Empty disables email (`GET /health` reports `email_alerts_available`). |
@@ -227,7 +232,7 @@ A provider is on only when **all** its credentials are non-empty; otherwise its 
 | `FACEBOOK_EMAIL_TRUSTED` | `false` | Treat Facebook's email as verified. Off by default, so a Facebook email never auto-links to an existing account. |
 | `APPLE_SERVICES_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` | `""` | Sign in with Apple: Services ID, team, key ID and the `.p8` key contents. |
 | `APPLE_NATIVE_CLIENT_IDS` | `[]` | JSON list of iOS bundle IDs accepted by `POST /api/auth/oauth/apple/id-token`. |
-| `OAUTH_MOBILE_REDIRECTS` | `["voyager://auth/callback"]` | Exact-match allow-list of mobile `redirect_uri` values (`<base>/auth/callback` is always allowed). |
+| `OAUTH_MOBILE_REDIRECTS` | `[]` | Development builds only: extra mobile `redirect_uri` values that get the sign-in code directly. Leave it empty in production, because any app can claim an address like `x://`. `<base>/auth/app` and `<base>/auth/callback` are always allowed. |
 
 ### Daily AI quota and game
 
@@ -236,12 +241,16 @@ A signed-in user who has not verified their email cannot use AI routes (`403 ema
 | Variable | Default | Meaning |
 |---|---|---|
 | `AI_DAILY_QUOTA_ENABLED` | `true` | Master switch for the daily quota. |
-| `AI_DAILY_QUOTA_SEARCH` | `20` | Per day: `/api/search`, `/api/search/sync` and chat full plans. |
+| `AI_DAILY_QUOTA_SEARCH` | `20` | Per day: `/api/search`, `/api/search/sync`, and chat answers that make a full plan or search flights. |
 | `AI_DAILY_QUOTA_CHAT` | `100` | Per day: `/api/chat`. |
 | `AI_DAILY_QUOTA_COMPARE` | `40` | Per day: `/api/compare/destination`. |
 | `AI_DAILY_QUOTA_DISCOVER` | `20` | Per day: `/api/discover`. |
 | `AI_DAILY_QUOTA_LIGHT_AI` | `200` | Per day: the light-AI routes. |
 | `AI_DAILY_QUOTA_IMPORT` | `20` | Per day: `/api/import/extract`. |
+| `AI_DAILY_UNITS_USER` | `3000000` | Per day and caller: AI use by weight, whatever the route. A token read counts 1, a token generated 6 and a grounded web search 30,000. Over it, new AI requests answer the same `429 ai_daily_quota`. |
+| `AI_DAILY_UNITS_SITE` | `6000000` | The site's daily AI use by weight. From half of it on, every caller's allowance shrinks, down to a tenth, so the heaviest callers stop first. The site itself is never cut off here; the spend cap does that. |
+| `SERPAPI_DAILY_CALL_BUDGET` | `100` | SerpAPI calls per day for searches, the fare calendar, photos and booking links together. Photos and links stop at half, the rest is kept for fares. Over it, flights fall back to AI estimates. Watches have their own budget (`FARE_WATCH_DAILY_CALL_BUDGET`). A round trip reserves 4 calls. |
+| `SERPAPI_USER_DAILY_CALLS` | `25` | One caller's share of it. |
 | `GAME_ENABLED` | `true` | XP, badges, levels and streaks (`GET /api/game/*` answer 404 when off). |
 | `GAME_RULES_PATH` | `""` | Alternative rules file; empty uses `backend/app/game/rules.json`. |
 
@@ -267,10 +276,11 @@ AI-calling endpoints are rate-limited per signed-in user, or per client IP for a
 |---|---|---|
 | `RATE_LIMIT_ENABLED` | `true` | Master switch. The test suite sets it to `false`. |
 | `RATE_LIMIT_WINDOW_SECONDS` | `600` | Window length. |
-| `RATE_LIMIT_SEARCH` | `10` | `/api/search`, `/api/search/sync`, and full trip plans started from chat (`/api/chat` also charges its own bucket) |
+| `RATE_LIMIT_SEARCH` | `10` | `/api/search`, `/api/search/sync`, and full trip plans and flight searches started from chat (`/api/chat` also charges its own bucket) |
 | `RATE_LIMIT_CHAT` | `30` | `/api/chat` |
 | `RATE_LIMIT_COMPARE` | `30` | `/api/compare/destination` |
 | `RATE_LIMIT_DISCOVER` | `10` | `/api/discover` |
+| `RATE_LIMIT_IMAGES` | `40` | `/api/item-images` (photos for cards without one; not counted in the daily AI quota) |
 | `RATE_LIMIT_IMPORT` | `20` | `/api/import/extract` (plan from a link, text or screenshots) |
 | `RATE_LIMIT_TELEMETRY` | `120` | `POST /api/telemetry` (batches per caller; a real web client sends about 40 per 10 minutes; not an AI route, so never behind `ALLOW_ANONYMOUS_AI`). The total across callers is bounded by `TELEMETRY_MAX_DB_MB` and `TELEMETRY_MAX_EVENTS_PER_DAY`. |
 | `RATE_LIMIT_TRIPADVISOR` | `10` | `POST /api/tripadvisor/attractions` per signed-in user (each lookup is billed by Tripadvisor; not an AI route). |
@@ -290,9 +300,12 @@ AI-calling endpoints are rate-limited per signed-in user, or per client IP for a
 | `RATE_LIMIT_SIGNUP` | `5` | `/api/auth/signup` per client IP |
 | `RATE_LIMIT_OAUTH` | `30` | `/api/auth/oauth/*` per client IP |
 | `RATE_LIMIT_REFRESH` | `60` | `/api/auth/refresh` per client IP |
-| `RATE_LIMIT_ACCOUNT` | `30` | Account writes: profile, settings, onboarding, avatar, delete |
+| `RATE_LIMIT_ACCOUNT` | `30` | Account writes: profile, settings, onboarding, avatar, password change, delete. Wrong passwords given to the last two also count as failed logins. |
+| `RATE_LIMIT_COLLABORATE` | `20` | Invitations to co-edit a plan, per user |
+| `RATE_LIMIT_WATCH_MATCH` | `240` | `/api/fare-watches/match` and `/api/price-watches/match`, per user |
+| `RATE_LIMIT_HEALTH` | `30` | `/health/agents` per caller |
 
-Counters live in process memory: they reset on restart and are not shared between processes or instances, so a multi-instance deployment would need a shared store. Anonymous callers are keyed by the connecting address; behind a reverse proxy all anonymous traffic shares one key unless the proxy address is replaced (for example with uvicorn `--proxy-headers`).
+Counters live in process memory (at most 50,000 keys, the least recently used go first): they reset on restart and are not shared between processes or instances, so a multi-instance deployment would need a shared store. Anonymous callers are keyed by the connecting address; behind a reverse proxy all anonymous traffic shares one key unless the proxy address is replaced (for example with uvicorn `--proxy-headers`).
 
 ## Production (container entrypoint)
 
@@ -307,7 +320,7 @@ The image starts with `python -m app.entrypoint`, which execs uvicorn (one worke
 | `SSE_KEEPALIVE_SECONDS` | `15` | `/api/search` and `/api/chat` send a `: keepalive` comment after this much silence. When the client disconnects, every task the stream started is cancelled. |
 | `PORT`, `GRACEFUL_SHUTDOWN_SECONDS` | `8001`, `5` | uvicorn port and graceful-shutdown timeout. |
 
-The entrypoint refuses to start when `JWT_SECRET_KEY` is empty after the secrets are read.
+After the secrets are read, the app refuses to start when `JWT_SECRET_KEY` is empty, shorter than 32 bytes or an example value, or when `ADMIN_PASSWORD` is an example value or shorter than 8 characters (`backend/app/core/startup_secrets.py`). `uvicorn` started by hand checks the same. One exception keeps a running site up: a short value that comes from Secret Manager is logged as an error instead.
 
 ## Logging
 
@@ -335,8 +348,8 @@ Browser storage used by the app: `tp_token` (login token), `tp_recent_searches_o
 ANTHROPIC_API_KEY=sk-ant-...
 # …or Gemini on Vertex AI (after `gcloud auth application-default login`):
 # GCP_PROJECT=voyager-prod-ohzkl
-JWT_SECRET_KEY=3f0c...   # 64 hex characters
-ADMIN_PASSWORD=LocalDevPassword123
+JWT_SECRET_KEY=   # python3 -c "import secrets; print(secrets.token_hex(32))"
+ADMIN_PASSWORD=   # your choice, at least 8 characters
 # Optional
 SERPAPI_KEY=
 SERPER_KEY=
@@ -345,6 +358,6 @@ RATE_LIMIT_ENABLED=false
 LOG_FORMAT=text
 ```
 
-Values set by `docker-compose.yml`: `LLM_PROVIDER` (default `auto`), `GCP_PROJECT`, `GCP_LOCATION` (default `global`), `ANTHROPIC_API_KEY`, `JWT_SECRET_KEY` (default `change-me-in-compose`), `ADMIN_PASSWORD` (default `admin-dev-password`), `DATA_DIR=/data`, `BACKUP_BUCKET=` (empty) and `CORS_ORIGINS=http://localhost:8080` for the backend, and `BACKEND_URL=http://backend:8001` for the frontend.
+Values set by `docker-compose.yml`: `LLM_PROVIDER` (default `auto`), `GCP_PROJECT`, `GCP_LOCATION` (default `global`), `ANTHROPIC_API_KEY`, `JWT_SECRET_KEY` and `ADMIN_PASSWORD` (both required), `BIND_ADDRESS` (default `127.0.0.1`: only this computer), `DATA_DIR=/data`, `BACKUP_BUCKET=` (empty) and `CORS_ORIGINS=http://localhost:8080` for the backend, and `BACKEND_URL=http://backend:8001` for the frontend.
 
 Production on the VM (see [Deployment on GCP](Deployment-GCP.md)): `deploy/gcp/compose.yaml` sets `DATA_DIR=/data` (the disk), `BACKUP_MODE=vm`, `BACKUP_EXPORT_DIR=/tmp` (tmpfs), `AGENTS_DIR`, `FORWARDED_ALLOW_IPS=172.30.0.0/24` and `LOG_FORMAT=json`. Everything else is in `/opt/voyager/app.env` (`deploy/gcp/app.env.example`): `SECRET_MANAGER_SECRETS`, `BACKUP_BUCKET`, `ALLOW_ANONYMOUS_AI=false`, `FCM_USE_ADC=true`, `LLM_PROVIDER=gemini`, `GCP_PROJECT`, `GCP_LOCATION`, the SMTP settings and `FARE_WATCH_DAILY_CALL_BUDGET=6`.

@@ -13,9 +13,10 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends libfribidi0 \
     && rm -rf /var/lib/apt/lists/*
 
-# Install deps first for layer caching
+# Install deps first for layer caching: the locked versions, each checked
+# against its hash, prebuilt only (no package code runs while installing)
 COPY backend/requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir --require-hashes --only-binary=:all: -r requirements.txt
 
 # Copy application code
 COPY backend/ ./

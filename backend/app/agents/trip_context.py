@@ -10,10 +10,14 @@ to that agent, and ``BaseAgent.execute`` appends it to the system prompt
 (like the language instruction) when the agent's ``locale_kw(request)``
 carries a :class:`TripGuidance`.
 
+The traveller's saved spending style (``spending_style``, set server-side
+from Preferences when the request has no budget) is added the same way, but
+as a hint beside the settings, never as one of the requirements.
+
 A request whose trip settings are all at their defaults (round trip,
-balanced pace, balanced dial, no targets, no optimizations) gets ``None``
-from every function here, so its prompts are byte-identical to before these
-fields existed. The guidance never asks a model to invent data: emissions are
+balanced pace, balanced dial, no targets, no optimizations, no spending style)
+gets ``None`` from every function here, so its prompts are byte-identical to
+before these fields existed. The guidance never asks a model to invent data: emissions are
 measured by the app from official factors, so the model is told to choose,
 rank and explain, never to state CO2 figures of its own.
 """
@@ -22,6 +26,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Any
+
+from ..services.party import spending_style_hint
 
 # Carbon planner categories in display order (TravelSearchRequest.carbon_targets)
 _TARGET_LABELS = {
@@ -350,6 +356,28 @@ def _optimizations(agent: str, request: Any) -> str | None:
     return None
 
 
+# --- saved spending style (a hint) ------------------------------------------
+
+# Agents whose choices a spending style can shape. The stress test and the
+# pricing advisor are left out on purpose: a hint is never audited.
+_STYLE_ASKS: dict[str, str] = {
+    "hotels": (
+        "Still cover every budget tier and keep the usual order; make sure the "
+        "tier that matches this style is well represented."
+    ),
+    "activities": "Lean the selection towards this style; keep a mix.",
+    "events": "Lean the selection towards this style; keep a mix.",
+    "getting_around": "Put the options that suit this style first.",
+    "itinerary": (
+        "Let it guide which of the given hotels and activities you favour, "
+        "and the kind of meals you suggest."
+    ),
+    "chat_itinerary": (
+        "Let it guide the kind of stays, meals and activities you suggest."
+    ),
+}
+
+
 # --- trip pace ---------------------------------------------------------------
 
 # The search ``itinerary`` agent reads ``request.pace`` directly in its own
@@ -385,6 +413,15 @@ _PACE_VOLUME: dict[str, str] = {
 }
 
 
+def _spending_style(agent: str, request: Any) -> str | None:
+    """The saved spending style, for the agents it concerns, and only when
+    the traveller gave no budget (a typed budget is the wish)."""
+    if agent not in _STYLE_ASKS or getattr(request, "budget_usd", None):
+        return None
+    hint = spending_style_hint(getattr(request, "spending_style", None))
+    return f"{hint} {_STYLE_ASKS[agent]}" if hint else None
+
+
 def _pace(agent: str, request: Any) -> str | None:
     pace = getattr(request, "pace", "balanced")
     if pace not in ("relaxed", "packed"):
@@ -415,6 +452,7 @@ def has_trip_settings(request: Any) -> bool:
         or getattr(request, "carbon_target_kg", None) is not None
         or getattr(request, "carbon_targets", None)
         or getattr(request, "optimizations", None)
+        or getattr(request, "spending_style", None)
         or getattr(request, "pace", "balanced") in ("relaxed", "packed")
     )
 
@@ -437,10 +475,14 @@ def trip_context_for(agent_name: str | None, request: Any) -> str | None:
     ):
         if part:
             blocks.append(part)
+    # The spending style is a hint, so it stands apart from the settings
+    # above, which are requirements.
+    style = _spending_style(agent, request)
     if not blocks:
-        return None
+        return style
     body = "\n".join(f"- {b}" for b in blocks)
-    return f"{_HEADER}\n{body}\n{_NO_INVENTION}"
+    settings_text = f"{_HEADER}\n{body}\n{_NO_INVENTION}"
+    return f"{settings_text}\n\n{style}" if style else settings_text
 
 
 @dataclass(frozen=True)

@@ -4,7 +4,7 @@ import logging
 import sqlite3
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 from ...core.auth import require_admin
 from ...core.errors import ApiError
@@ -24,9 +24,9 @@ router = APIRouter()
 
 
 class CreateUserRequest(BaseModel):
-    username: str
-    password: str
-    email: str | None = None
+    username: str = Field(max_length=254)
+    password: str = Field(max_length=1024)
+    email: str | None = Field(None, max_length=254)
     is_admin: bool = False
 
     @field_validator("email", mode="before")
@@ -44,7 +44,7 @@ class CreateUserRequest(BaseModel):
 
 
 class ResetPasswordRequest(BaseModel):
-    new_password: str
+    new_password: str = Field(max_length=1024)
 
 
 def _check_password(password: str, *, username: str, email: str | None) -> None:
@@ -142,5 +142,8 @@ def admin_reset_password_endpoint(
 
 
 def _safe(user: dict) -> dict:
-    """Strip password_hash before returning to client."""
-    return {k: v for k, v in user.items() if k != "password_hash"}
+    """The row without its secrets; an unconfirmed address shows as the email."""
+    hidden = ("password_hash", "signup_binding_hash")
+    out = {k: v for k, v in user.items() if k not in hidden}
+    out["email"] = user.get("email") or user.get("pending_email")
+    return out

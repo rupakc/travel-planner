@@ -1,6 +1,8 @@
 {
   "detailAbout": {
-    "summary": "我们为何推荐"
+    "summary": "我们为何推荐",
+    "aiNote": "由 AI 根据以上信息撰写；请以提供方页面为准。",
+    "partialNote": "这只是提供方介绍的开头，其余内容请见其页面。"
   },
   "weatherForecast": {
     "tempUnit": "温度单位为 °C",
@@ -211,7 +213,8 @@
   "toggle": {
     "less": "收起 ▲",
     "details": "详情 ▼",
-    "why": "为什么？▼"
+    "why": "为什么？▼",
+    "hideDetails": "隐藏详情 ▲"
   },
   "filter": {
     "any": "不限",
@@ -227,7 +230,10 @@
     "overFlight": "超出机票预算",
     "overStay": "超出住宿预算",
     "hiddenShowAll": "已隐藏 {{count}} 项，显示全部",
-    "overActivity": "超出活动预算"
+    "overActivity": "超出活动预算",
+    "noteEst": "按估算：此价格由 AI 撰写，并非实时价格。",
+    "noteActivityOver": "按估算：不在预算活动份额内的入选活动之列。价格由 AI 撰写。",
+    "noteActivityFits": "按估算：在预算的活动份额之内。价格由 AI 撰写。"
   },
   "weather": {
     "estimate": "基于历史气候的估算，实际天气可能有所不同",
@@ -276,7 +282,10 @@
     "numStops": "中转次数",
     "maxPrice": "最高价格（每人）",
     "departureTime": "出发时间",
-    "arrivalTime": "到达时间"
+    "arrivalTime": "到达时间",
+    "partyTotal_other": "{{count}} 位旅客合计",
+    "roundTripPartyTotal_other": "往返，{{count}} 位旅客合计",
+    "forTravellers_other": "共 {{count}} 位旅客"
   },
   "hotels": {
     "none": "没有找到酒店，请放宽预算或清除筛选",
@@ -417,11 +426,18 @@
   "pricing": {
     "now": "现在",
     "days90": "90天",
-    "bookNow": "立即预订",
-    "considerWaiting": "建议再等等",
-    "confidence": "可信度：{{level}}",
+    "bookNow": "AI 建议：现在预订",
+    "considerWaiting": "AI 建议：可以再等等",
+    "confidence": "AI 自评把握：{{level}}",
     "bestWindow": "最佳时段：{{window}}",
-    "estimate": "基于历史规律的估算，并非实时市场数据。{{disclaimer}}"
+    "estimate": "这是 AI 根据票价一般走势的常识作出的估计，不是这条航线的历史价格，也不是实时价格。",
+    "chartCaption": "AI 勾勒的出发前票价一般走势，不是这条航线的历史价格。",
+    "chartAria": "AI 勾勒的出发前数周的一般票价水平，已标出今天。并非实测价格。",
+    "status": {
+      "above_average": "AI 估计：高于一般水平",
+      "below_average": "AI 估计：低于一般水平",
+      "average": "AI 估计：与一般水平相当"
+    }
   },
   "emergency": {
     "numbers": "紧急电话",
@@ -565,6 +581,28 @@
       "activities_unmodelled": "涉及飞行的活动未计入（没有因子）：{{count}} 项。",
       "hotel_grid": "{{city}} 没有酒店住宿因子：按该国电网（{{g_per_kwh}} g CO₂e/kWh）× 每间夜 {{kwh}} kWh 当量计算。",
       "factors_newer": "有较新 DESNZ {{year}} 数值的因子采用该数值（来自 Voyager 爬虫）；其余来自内置表。"
+    },
+    "check": {
+      "met": "你的目标是 {{target}} kg。此方案为 {{actual}} kg：按我们的估算，目标已达成。",
+      "missed": "你的目标是 {{target}} kg。此方案为 {{actual}} kg：超出 {{over}} kg。",
+      "cannotTell": "我们无法按你的 {{target}} kg 目标衡量此方案。",
+      "catMissed": "{{name}}：{{actual}} kg，比 {{target}} kg 的目标多 {{over}} kg。",
+      "levers": "能达成目标的最小改动：{{levers}}。",
+      "leverItem": "{{name}}（−{{kg}} kg）",
+      "unreachable": "用我们能衡量的改动无法达成这个目标。我们能衡量的最低值约为 {{floor}} kg。",
+      "leftOut": "行程的某些部分未计入这个数字。",
+      "mixedFlights": "航班用两种不同方法衡量，因此其合计为近似值。",
+      "lever": {
+        "economy_cabin": "乘坐经济舱",
+        "nonstop": "乘坐直飞航班",
+        "rail": "乘火车代替飞行",
+        "share_rooms": "合住房间",
+        "public_transport": "乘坐公共交通",
+        "walk_cycle": "步行或骑车",
+        "intercity_rail": "城市之间乘火车",
+        "diet": "餐饮：{{diet}}",
+        "skip_motorised": "不参加游船、大巴游和自驾"
+      }
     }
   },
   "facts": {
@@ -589,6 +627,7 @@
   },
   "itemHero": {
     "credit": "照片：{{credit}}",
+    "illustrative": "示意图片：{{credit}}",
     "photoAlt": "照片"
   },
   "detail": {
@@ -653,5 +692,26 @@
     "note": {
       "hotel_country_average": "酒店排放系数是国家平均值，因此换酒店不会降低此估算。"
     }
+  },
+  "budgetFit": {
+    "hidden": {
+      "flights_other": "有 {{count}} 个航班的全员票价超过了整个行程预算 {{budget}}，已隐藏。",
+      "hotels_other": "有 {{count}} 家酒店的全程住宿费用超过了整个行程预算 {{budget}}，已隐藏。",
+      "activities_other": "有 {{count}} 项活动的全员费用超过了整个行程预算 {{budget}}，已隐藏。",
+      "places_to_see_other": "有 {{count}} 个景点的全员门票超过了整个行程预算 {{budget}}，已隐藏。",
+      "events_other": "有 {{count}} 场活动演出的全员票价超过了整个行程预算 {{budget}}，已隐藏。"
+    },
+    "shown": {
+      "flights_other": "此列表中有 {{count}} 个航班的全员票价超过了整个行程预算 {{budget}}。",
+      "hotels_other": "此列表中有 {{count}} 家酒店的全程住宿费用超过了整个行程预算 {{budget}}。",
+      "activities_other": "此列表中有 {{count}} 项活动的全员费用超过了整个行程预算 {{budget}}。",
+      "places_to_see_other": "此列表中有 {{count}} 个景点的全员门票超过了整个行程预算 {{budget}}。",
+      "events_other": "此列表中有 {{count}} 场活动演出的全员票价超过了整个行程预算 {{budget}}。"
+    },
+    "noneFitsCheapest": "这里找到的选项都超出了整个行程预算 {{budget}}。以下是最便宜的几个。",
+    "noneFits": "这里找到的选项都超出了整个行程预算 {{budget}}。",
+    "showThem": "显示它们",
+    "showAll": "全部显示",
+    "hideThem": "隐藏它们"
   }
 }

@@ -64,7 +64,7 @@ When nothing was awarded: `{"xp": <total>, "awards": [], "badges": [], "level_up
 |---|---|---|---|---|
 | `POST /auth/signup` | — | `{"username", "email", "password", "display_name"?, "invite_code"?, "locale"?, "client"?}` | `202 {"status": "verification_sent", "email": "<as given, lower-cased>", "expires_in": 1800}`. The same response when the email already belongs to an active account: that owner gets an "already registered" email instead, and nothing is created | `409 username_taken`, `422 username_invalid`, `422 username_reserved`, `422 email_invalid`, `422 password_too_short`, `422 password_too_long`, `422 password_common`, `422 password_matches_identity`, `422 display_name_invalid`, `403 invite_required`, `403 invite_invalid`, `503 email_unavailable`, `429 rate_limited` |
 | `POST /auth/verify-email/resend` | — | `{"email", "locale"?}` | `202 {"status": "verification_sent"}`, always (no enumeration) | `429 rate_limited`, `503 email_unavailable` |
-| `POST /auth/verify-email` | — | `{"token", "client"?, "device_name"?}` | `200 {"status": "verified", "session": Session \| null, "game": GameDelta}`. `session` is set when the token activated a pending account and `null` when it confirmed an email on an already active account | `400 token_invalid`, `410 token_expired`, `409 token_used`, `409 email_changed` (the account's email is no longer the one the token was issued for) |
+| `POST /auth/verify-email` | optional | `{"token", "password"?, "client"?, "device_name"?}` | `200 {"status": "verified", "session": Session \| null, "game": GameDelta}`. `session` is set when the token activated a pending account and `null` when it confirmed an email on an already active account | `400 token_invalid`, `410 token_expired`, `409 token_used`, `409 email_changed` (the account isn't waiting for this address any more, or another account has confirmed it), `403 confirm_password_required` / `403 password_incorrect` / `403 confirm_sign_in_required` (the link is still good, see [Whose address it is](#whose-address-it-is)) |
 | `POST /auth/password-reset/request` | — | `{"email", "locale"?}` | `202 {"status": "reset_sent"}`, always | `429 rate_limited`, `503 email_unavailable` |
 | `POST /auth/password-reset/confirm` | — | `{"token", "new_password", "client"?, "device_name"?}` | `200 {"status": "password_reset", "session": Session}`. It bumps `token_version` and revokes every refresh token. A pending account becomes active and verified (the email is proven) | `400 token_invalid`, `410 token_expired`, `409 token_used`, the password errors above |
 | `POST /account/email/verify` | yes | `{"locale"?}` | `202 {"status": "verification_sent", "email": "…", "expires_in": 1800}` | `409 already_verified`, `422 no_email`, `503 email_unavailable`, `429 rate_limited` |
@@ -77,13 +77,13 @@ Username rule: lower-cased, then `^[a-z0-9_]{3,20}$`, not in `RESERVED_USERNAMES
 |---|---|---|---|---|
 | `POST /auth/login` (additive) | — | `{"username", "password", "client"?, "device_name"?}`. `username` may also be the account's email | `200 Session`, with the legacy keys kept: `user.username`, `user.is_admin`, `user.requires_password_change`, `user.email` | `401` (unchanged text) for bad credentials, `403 {"error_code": "account_pending", "email_hint": "j•••@example.com"}` only when the password was right, `429` |
 | `POST /auth/refresh` | — | `{"refresh_token"}` | `200 {"access_token", "token_type": "bearer", "expires_in": 3600, "refresh_token": "rt_…"}`, rotated | `401 refresh_stale` (an already-rotated token reused ≤ 30 s after rotation; the family is kept), `401 refresh_invalid` (unknown, expired, revoked, user inactive, or reused after the grace window, which revokes the family), `429` |
-| `POST /auth/logout` | optional | `{"refresh_token"?}` | `204`, and revokes that refresh token's family | — |
+| `POST /auth/logout` | optional | `{"refresh_token"?}` | `204`. Ends the session of the access token in `Authorization` (it answers `401 session_revoked` from then on) and revokes that refresh token's family | — |
 | `POST /auth/logout-all` | yes | — | `204`; bumps `token_version` and revokes every refresh token | — |
 | `GET /auth/sessions` (additive, 2026-11-12) | yes | optional header `X-Refresh-Token: rt_…` (never logged) | `200 {"sessions": [{"id", "client", "device_name", "created_at", "last_used_at", "current"}]}`: the caller's live refresh-token families (one per mobile sign-in; web logins have none), most recently used first. `id` is the family id and stays the same across refreshes. `current` is true for the family the `X-Refresh-Token` belongs to. Revoked and expired families are not listed. Bucket `account` | `401`, `429` |
 | `DELETE /auth/sessions/{id}` (additive, 2026-11-12) | yes | — | `204`, revokes that whole family (its next refresh answers `401 refresh_invalid`) | `404 session_not_found` (unknown, already revoked, or another user's), `429` |
 | `POST /auth/change-password` (additive) | yes | `{"current_password", "new_password", "client"?}`. `current_password` may be `""` when `has_password` is false | `200 {"access_token", "token_type", "expires_in"}`, plus `refresh_token` for mobile. Bumps `token_version`, revokes every refresh token, and the new token keeps this session alive | `400` "Current password is incorrect" (unchanged), the password errors above as `400` with `error_code` |
 | `GET /auth/me` (additive) | yes | — | `User` | `401 session_revoked` when `tv` is stale |
-| `PUT /auth/email` (additive) | yes | unchanged | `{"email", "email_verified": false, "verification_sent": bool}`. A changed email starts unverified, and a link is sent when email is available | unchanged |
+| `PUT /auth/email` (additive) | yes | `{"email", "password"?}` | `{"email", "email_verified", "pending_email", "verification_sent": bool}`. The new address waits for its link; a confirmed one stays in use until then | `403 reauth_required`, `403 password_incorrect`, `403 fresh_login_required`, `409` when another account has confirmed the address |
 
 Any authenticated route answers `401 {"error_code": "session_revoked"}` when the JWT's `tv` ≠ `users.token_version`.
 
@@ -97,11 +97,11 @@ Any authenticated route answers `401 {"error_code": "session_revoked"}` when the
 | `GET`/`POST /auth/oauth/<p>/callback` | — (provider redirect; Apple uses POST `form_post`) | the provider's `code`, `state`, `error`, Apple's `user` | `302` to `<final>?code=<handoff>` | `302` to `<final>?error=<code>` |
 | `POST /auth/oauth/exchange` | — (web also sends the `tp_oauth` cookie) | `{"code", "verifier"?, "device_name"?}` (the client type is the one given at start) | one of the three results below | `400 code_invalid` (unknown, expired, used, or the cookie/verifier doesn't match) |
 | `POST /auth/oauth/complete` | — | `{"signup_token", "username", "display_name"?, "invite_code"?, "client"?, "device_name"?, "locale"?}` | `201 {"status": "signed_in", "session": Session, "game": GameDelta}` | `400 signup_token_invalid`, `409 username_taken`, `422 username_invalid`, `422 username_reserved`, `403 invite_required`, `403 invite_invalid` |
-| `POST /auth/oauth/link-ticket` | yes | `{"provider", "client"?}` | `200 {"start_url": "/api/auth/oauth/<p>/start?link=<ticket>&client=web"}` (the ticket lasts 5 min and is single use) | `404 provider_unknown`, `409 provider_unavailable` |
+| `POST /auth/oauth/link-ticket` | yes | `{"provider", "client"?, "password"?}` | `200 {"start_url": "/api/auth/oauth/<p>/start?link=<ticket>&client=web"}` (the ticket lasts 5 min and is single use) | `404 provider_unknown`, `409 provider_unavailable`, `403 reauth_required`, `403 password_incorrect`, `403 fresh_login_required` |
 | `POST /auth/oauth/<p>/id-token` (apple, google) | — | `{"id_token", "nonce"?, "authorization_code"? (apple), "display_name"?, "client": "ios"\|"android", "device_name"?}` | the same results as exchange | `404` when native is not configured for `<p>`, `400 id_token_invalid` |
 | `DELETE /account/identities/<p>` | yes | — | `204` | `404 identity_not_found`, `409 last_sign_in_method` |
 
-`<final>` is `<base>/auth/callback` for web, or the client's `redirect_uri` for mobile. `redirect_uri` must exactly match one entry of `OAUTH_MOBILE_REDIRECTS` (default `["voyager://auth/callback", "<base>/auth/callback"]`). Callback error codes: `cancelled`, `state_invalid`, `provider_error`, `provider_unavailable`, `email_in_use_unverified`, `identity_in_use`, `account_inactive`, `bad_request`. The handoff code lasts 120 s and is single use. Web exchange needs the `tp_oauth` cookie whose hash was stored at start. Mobile exchange needs `verifier`, with `b64url(sha256(verifier)) == challenge`.
+`<final>` is `<base>/auth/callback` for web and `<base>/auth/app` for the apps, which send `redirect_uri=<base>/auth/app` or `voyager://auth/callback`: both end at `<base>/auth/app`, because any app on a phone can claim a `voyager://` address. Any other `redirect_uri` is refused (`OAUTH_MOBILE_REDIRECTS` adds some for development builds). Callback error codes: `cancelled`, `state_invalid`, `provider_error`, `provider_unavailable`, `email_in_use_unverified`, `identity_in_use`, `account_inactive`, `bad_request`. The handoff code lasts 120 s and is single use. Web exchange needs the `tp_oauth` cookie whose hash was stored at start. Mobile exchange needs `verifier`, with `b64url(sha256(verifier)) == challenge`.
 
 Exchange / id-token results:
 ```json
@@ -125,7 +125,7 @@ Exchange / id-token results:
 | `DELETE /account/avatar` | yes | — | `200 {"avatar_url": null}` | — |
 | `GET /avatars/<user_id>.webp` | — | — | `image/webp`, `Cache-Control: public, max-age=31536000, immutable` | `404` |
 | `GET /account/export` | yes | — | `200 application/json` with `Content-Disposition: attachment; filename="voyager-export-<username>-<YYYY-MM-DD>.json"`: `{"format": "voyager-export", "version": 1, "exported_at", "account", "identities", "settings", "onboarding", "preferences", "plans", "recent_searches", "taste", "feedback", "fare_watches", "price_watches", "notifications", "devices", "notification_settings", "notify_log", "game"}` (`notify_log`, additive: the user's notification delivery log) | `429` |
-| `DELETE /account` | yes | `{"password"}` when `has_password`, else `{"confirm_username"}` | `204`. Deletes everything the export lists, the avatar file and the user's telemetry rows, and revokes Apple tokens | `403 password_incorrect`, `400 confirmation_mismatch`, `409 last_admin` |
+| `DELETE /account` | yes | `{"password"}` when `has_password`, else `{"confirm_username"}` | `204`. Deletes everything the export lists, the avatar file and the user's telemetry rows, and revokes Apple tokens. The day's AI usage counts stay until the next daily clean-up under a keyed hash of the sign-in identities and email, so a new account with one of them doesn't start the day at zero | `403 password_incorrect`, `400 confirmation_mismatch`, `403 fresh_login_required` (no password), `409 last_admin` |
 | `GET /account/quota` | yes | — | `{"day": "2026-11-11", "resets_at": "2026-11-12T00:00:00Z", "buckets": {"search": {"used": 3, "limit": 20}, "chat": …, "compare": …, "discover": …, "light_ai": …, "import": …}}`. `limit` is `null` when unlimited (admin, or quotas off) | — |
 
 `Onboarding`: `{"step": 0, "done": false, "skipped": false, "traveller_type": null, "completed_at": null}`. Once `done` is true it stays true, and starter XP is awarded once, when `done && !skipped`.
@@ -195,8 +195,8 @@ Use `ASWebAuthenticationSession` on iOS and Custom Tabs on Android.
 1. Generate a random `verifier` (43 to 128 URL-safe characters, per RFC 7636) and keep it in memory. Compute `challenge = base64url(sha256(verifier))` without padding.
 2. Open the system browser at:
    `<base>/api/auth/oauth/github/start?client=ios&challenge=<challenge>&redirect_uri=voyager%3A%2F%2Fauth%2Fcallback`
-   `redirect_uri` must exactly match an allow-listed entry (default `voyager://auth/callback` or `<base>/auth/callback`).
-3. The provider flow ends with a redirect to `voyager://auth/callback?code=<handoff>` (or `?error=<code>`, for example `cancelled`). The handoff code lasts 120 s and is single use.
+   `redirect_uri` must be this one or `<base>/auth/app`.
+3. The provider flow ends at `<base>/auth/app?code=<handoff>` (or `?error=<code>`, for example `cancelled`). Android opens that address in the app directly, because `<base>/.well-known/assetlinks.json` names the app's package and signing certificate. Where that doesn't happen, the page shows **Open the Voyager app**, which opens `voyager://auth/callback?code=…` in that package only. The app accepts both forms, and only while a sign-in it started is pending. The handoff code lasts 120 s and is single use.
 4. Exchange it:
 
 ```http
@@ -249,7 +249,7 @@ POST /api/auth/logout
 204
 ```
 
-This revokes that refresh token's family. Clear local tokens regardless of the response. `POST /auth/logout-all` (authenticated) revokes every device.
+This ends the access token's session and revokes that refresh token's family. Clear local tokens regardless of the response. `POST /auth/logout-all` (authenticated) revokes every device.
 
 ## Contract notes
 
@@ -260,7 +260,27 @@ Clarifications of behaviour the frozen contract left implicit. None changes a re
 - **Unverified or untrusted provider email.** A provider email that is unverified, or verified but not trusted (Facebook, unless `FACEBOOK_EMAIL_TRUSTED=true`), never deletes and never links to an existing account. If it matches an existing account that has no verified email (for example an admin-created one), the callback answers `email_in_use_unverified`. Only a pending native account is replaced, and only by a trusted, verified provider email.
 - **Password reset goes only to a proven address.** `POST /auth/password-reset/request` sends a link only when the address is the account's verified email, or the account is pending (a reset then activates and verifies it, as above). For an active account's unverified email it sends nothing and answers the same `202`, so `POST /auth/password-reset/confirm` never marks an active account's unverified email verified.
 - **Sign-up needs the operator's opt-in.** `signup_available` is true only when email delivery is available *and* the server sets `SIGNUP_ENABLED=true`; otherwise `POST /auth/signup` answers `503 email_unavailable`. OAuth sign-up is not gated by it.
-- **An untrusted provider email is not the account's email until confirmed.** After an OAuth sign-up whose provider email is unverified or untrusted, `User.email` is `null` and `email_verified` false; the verify link goes to the provider address, and redeeming it sets `email` (and `email_verified: true`) unless another account holds that address by then (`409 email_changed`). `needs_username.email` still shows the provider address. While `email` is `null`, `POST /account/email/verify` re-sends the link to that pending address (`email` in the `202` is that address); it answers `422 no_email` only when there is no pending address.
+- **A sign-in on a new phone is reported by email.** A sign-in with `client` `ios` or `android` under a `device_name` the account has no session for sends an email to the confirmed address (not for the account's first sign-in, and only when email sending is set up).
+- **An untrusted provider email is not the account's email until confirmed.** After an OAuth sign-up whose provider email is unverified or untrusted, the address is a pending one: `User.email` shows it with `email_verified` false, and using its link confirms it unless another account has confirmed it by then (`409 email_changed`). `POST /account/email/verify` re-sends the link (`email` in the `202` is that address); it answers `422 no_email` only when there is no pending address.
+
+
+## Whose address it is
+
+An address belongs to one account once it is **confirmed**. Before that it is only asked for (`pending_email`), any number of sign-ups or accounts can ask for the same one, and the first to confirm it gets it.
+
+Confirming takes the link *and* proof that the account belongs to whoever opened it. One of these is enough:
+
+- the browser that signed up (an `HttpOnly` cookie, `tp_signup`);
+- `Authorization` with a session of that account, when the password (or a fresh sign-in) was given while asking for the address;
+- `password` in the body.
+
+Without it `POST /auth/verify-email` answers `403 confirm_password_required` (ask for the password and send it with the same token) or, for an account without a password, `403 confirm_sign_in_required`. The link is not used up by a refusal. Wrong passwords count as failed logins.
+
+**Sensitive changes** (replacing or removing a confirmed address, adding a sign-in method, deleting the account) need the password. An account without one needs a session that began with a sign-in in the last 15 minutes; a refreshed session doesn't count. Setting a first password needs that too.
+
+**Undo.** When a confirmed address is replaced or removed, it gets an email with a link to `/reset-password?token=…` that works for 7 days. `POST /auth/password-reset/confirm` with that token puts the address back, sets the new password, removes sign-in methods under other addresses and signs out every device.
+
+**Links.** The last 3 links sent to an address keep working until one is used. Changing the password cancels every reset link.
 
 ## Changelog
 

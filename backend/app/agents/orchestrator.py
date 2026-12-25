@@ -3,15 +3,18 @@ import logging
 from datetime import timedelta
 
 from ..core.config import settings
-from ..schemas.request import TravelSearchRequest
+from ..schemas.request import MAX_TRIP_DAYS, TravelSearchRequest
 from ..services import (
+    budget_fit,
     carbon_daily,
     emergency_verification,
     item_images,
     item_verification,
     itinerary_optimization,
+    trip_checks,
 )
 from ..services.must_include import ensure_must_include
+from ..services.party import party_size
 from ..services.verification import attach_verification
 from .activities_agent import ActivitiesAgent
 from .base_agent import ToolAgent
@@ -25,7 +28,7 @@ from .itinerary_agent import ItineraryAgent
 from .packing_list_agent import PackingListAgent
 from .place_facts_agent import PlaceFactsAgent, crawler_section
 from .places_agent import PlacesAgent
-from .pricing_advisor_agent import PricingAdvisorAgent
+from .pricing_advisor_agent import PricingAdvisorAgent, fares_per_person, is_showable
 from .sim_agent import SimAgent
 from .stress_test_agent import StressTestAgent
 from .tips_agent import TipsAgent
@@ -131,7 +134,7 @@ async def _post_process(name: str, data: dict, request) -> dict | None:
         return None
     jobs: dict[str, object] = {}
     if _images_on() and name in _IMAGE_SECTIONS:
-        jobs["images"] = item_images.attach_images(name, data, request)
+        jobs["images"] = item_images.quick_images(name, data, request)
     if _verification_on():
         if name in _ITEM_VERIFY_SECTIONS:
             jobs["verify"] = item_verification.verify_section(name, data, request)
@@ -234,6 +237,12 @@ class TravelOrchestrator:
         places_to_see = safe(phase1_results[8], {"results": []})
         events = safe(phase1_results[9], {"results": []})
         walking_tours = safe(phase1_results[10], {"results": []})
+        # The streaming path re-streams `about_ai` from `enrich`; the sync path
+        # has no re-stream, so fill it inline (the orchestrator agent is per
+        # request, so `run` already stashed the locale on it).
+        walking_tours = (
+            await self.walking_tours.enrich(walking_tours)
+        ) or walking_tours
         facts = phase1_results[11]
 
         # Phase 2: Itinerary uses activities + hotels
@@ -283,12 +292,18 @@ class TravelOrchestrator:
         return None if agent is None else await agent.run(request)
 
     async def _optimize_plan(
-        self, request: TravelSearchRequest, itinerary: dict | None, results: dict
+        self,
+        request: TravelSearchRequest,
+        itinerary: dict | None,
+        results: dict,
+        on_progress=None,
     ) -> "itinerary_optimization.OptimizationOutcome":
-        """Stress-test ``itinerary``; while it has HIGH findings, let the
-        itinerary agent revise it with them as must-fix constraints and
-        re-check (``services/itinerary_optimization.py``: at most 2 rounds,
-        bounded time; a clean plan costs one stress-test call)."""
+        """Stress-test ``itinerary``; while it has HIGH findings the plan can
+        fix, let the itinerary agent revise it with them as must-fix
+        constraints and re-check (``services/itinerary_optimization.py``:
+        until none is left, at most ``ITINERARY_MAX_REVISIONS`` rounds within
+        ``ITINERARY_REVIEW_BUDGET_S``; a clean plan costs one stress-test
+        call). ``on_progress`` hears about every round."""
 
         async def run_stress(itin: dict, prior: list[dict] | None):
             kw = {
@@ -296,6 +311,7 @@ class TravelOrchestrator:
                 "flights": results.get("flights"),
                 "visa": results.get("visa"),
                 "weather": results.get("weather"),
+                "hotels": results.get("hotels"),
             }
             if prior:
                 kw["prior_findings"] = prior
@@ -312,7 +328,11 @@ class TravelOrchestrator:
             )
 
         return await itinerary_optimization.optimize(
-            itinerary, run_stress, run_revision
+            itinerary,
+            run_stress,
+            run_revision,
+            check=trip_checks.for_search(request, results),
+            on_progress=on_progress,
         )
 
     async def stream_run(self, request: TravelSearchRequest):
@@ -330,10 +350,15 @@ class TravelOrchestrator:
         Phase 2 (itinerary):
             Wait for the itinerary agent with keepalive pings; fall back to
             the template builder after 60 s. The itinerary streams at once;
-            the stress test then audits it, and HIGH findings trigger up to
-            two bounded revisions (``services/itinerary_optimization.py``).
+            the stress test then audits it, and HIGH findings the plan can
+            fix trigger revision rounds until none is left
+            (``services/itinerary_optimization.py``, bounded by
+            ``ITINERARY_MAX_REVISIONS`` and ``ITINERARY_REVIEW_BUDGET_S``).
+            Every round is announced with an ``agent_status`` event for
+            ``stress_test`` (``phase``, ``round``, ``max_rounds``, ``high``).
             A revised plan re-streams as ``itinerary`` right before the final
-            ``stress_test`` (medium/low findings, ``mitigated``, ``iterations``).
+            ``stress_test`` (medium/low findings, advisories, open issues,
+            ``mitigated``, ``iterations``, ``rounds``, ``resolved``).
         """
         import json
 
@@ -487,6 +512,7 @@ class TravelOrchestrator:
         enrich_tasks = []
         # Sections yielded with verification.pending=True awaiting a re-yield
         awaiting_enrichment: set[str] = set()
+        images_finished: set[str] = set()  # second image pass started
         # Source label for a re-yield ("static" when the retained Phase-0 data
         # of a static-backed section is what got verified)
         enrich_source: dict[str, str] = {}
@@ -512,6 +538,12 @@ class TravelOrchestrator:
             except Exception as e:  # pragma: no cover - services never raise
                 logger.warning(f"Post-processing failed for {name}: {e}")
             await enrich_queue.put((name, out))
+
+        async def finish_images(name: str, data: dict):
+            """The slow half of the images (web search, vision check): the
+            section re-streams once more when every item has one."""
+            out = await item_images.complete_images(name, data, request)
+            await enrich_queue.put((name, out if out is not data else None))
 
         for _ in range(len(phase1_tasks)):
             name, result = await queue.get()
@@ -636,18 +668,13 @@ class TravelOrchestrator:
                 and "flights" in results
                 and not flights_result.get("error")
                 and len(flights_result.get("results", [])) >= 3
+                # No priced fare, no advisor: it would have nothing to judge.
+                # The agent works out the per-person average itself.
+                and fares_per_person(flights_result, party_size(request))
             ):
-                prices = [
-                    f["price_usd"]
-                    for f in flights_result.get("results", [])
-                    if f.get("price_usd")
-                ]
-                avg_price = sum(prices) / len(prices) if prices else None
                 logger.info("Starting pricing_advisor agent")
                 pricing_advisor_task = asyncio.create_task(
-                    self.pricing_advisor.run(
-                        request, flights=flights_result, avg_price=avg_price
-                    )
+                    self.pricing_advisor.run(request, flights=flights_result)
                 )
 
         # ── Phase 2: Drain remaining enrichments + itinerary + deferred ─────────────
@@ -671,21 +698,12 @@ class TravelOrchestrator:
                 )
             )
 
-        if pricing_advisor_task is None:
-            prices = [
-                f["price_usd"]
-                for f in results.get("flights", {}).get("results", [])
-                if f.get("price_usd")
-            ]
-            if prices:
-                avg_price = sum(prices) / len(prices)
-                pricing_advisor_task = asyncio.create_task(
-                    self.pricing_advisor.run(
-                        request,
-                        flights=results.get("flights"),
-                        avg_price=avg_price,
-                    )
-                )
+        if pricing_advisor_task is None and fares_per_person(
+            results.get("flights"), party_size(request)
+        ):
+            pricing_advisor_task = asyncio.create_task(
+                self.pricing_advisor.run(request, flights=results.get("flights"))
+            )
 
         if travel_ease_task is None:
             travel_ease_task = asyncio.create_task(
@@ -706,17 +724,23 @@ class TravelOrchestrator:
         # travel_ease makes two serial model calls (draft + self-critique), so it
         # gets a slightly larger budget than the single-call deferred agents.
         travel_ease_timeout = 150
-        # The stress test now runs the adversarial optimisation loop (stress
-        # test → revise on high findings → re-check), which bounds each call
-        # itself (90 s stress, 60 s revision, TOTAL_BUDGET overall); this
-        # outer deadline is only a safety net.
-        stress_timeout = itinerary_optimization.TOTAL_BUDGET + 10
+        # The stress test runs the adversarial review loop (stress test →
+        # revise on high findings → re-check, until none is left), which
+        # bounds each call itself (90 s stress, 60 s revision) and the whole
+        # review (ITINERARY_REVIEW_BUDGET_S); this outer deadline is only a
+        # safety net.
+        stress_timeout = itinerary_optimization.outer_deadline()
         timer_start = asyncio.get_event_loop().time()
+        # What the review loop is doing, for the traveller: one agent_status
+        # event per model call of a round (drained by the loop below).
+        review_progress: list[dict] = []
 
         def start_stress_test(itinerary_data: dict):
             nonlocal stress_test_task, stress_started_at
             stress_test_task = asyncio.create_task(
-                self._optimize_plan(request, itinerary_data, results)
+                self._optimize_plan(
+                    request, itinerary_data, results, review_progress.append
+                )
             )
             stress_started_at = asyncio.get_event_loop().time()
 
@@ -730,6 +754,10 @@ class TravelOrchestrator:
         ):
             now = asyncio.get_event_loop().time()
             elapsed = now - timer_start
+
+            while review_progress and not stress_done:
+                step = review_progress.pop(0)
+                yield f"data: {json.dumps({'type': 'agent_status', 'agent': 'stress_test', 'status': 'searching', **step})}\n\n"
 
             if not itinerary_done and elapsed > itinerary_timeout:
                 itinerary_task.cancel()
@@ -855,7 +883,10 @@ class TravelOrchestrator:
                 except Exception as e:
                     logger.warning(f"Pricing advisor agent failed: {e}")
                     pricing_result = {"error": str(e)}
-                if not pricing_result.get("error"):
+                # Sent only with both verdicts known (is_showable): the web app
+                # from before this rule draws a status and a tip whatever
+                # it is sent
+                if is_showable(pricing_result):
                     yield f"data: {json.dumps({'type': 'pricing_advisor', 'data': _attach_verification('pricing_advisor', pricing_result, request), 'source': 'ai'})}\n\n"
                 pricing_done = True
                 continue
@@ -893,6 +924,17 @@ class TravelOrchestrator:
                     section = _attach_verification(name, results[name], request)
                     yield f"data: {json.dumps({'type': name, 'data': section, 'source': 'ai'})}\n\n"
                 awaiting_enrichment.discard(name)
+                shown = enriched if enriched is not None else results.get(name)
+                if (
+                    _images_on()
+                    and name in _IMAGE_SECTIONS
+                    and name not in images_finished
+                ):
+                    images_finished.add(name)
+                    if item_images.missing_images(name, shown):
+                        enrich_tasks.append(
+                            asyncio.create_task(finish_images(name, shown))
+                        )
             except TimeoutError:
                 yield ": keepalive\n\n"
 
@@ -999,11 +1041,18 @@ class TravelOrchestrator:
             if request.return_date
             else 7
         )
+        nights = min(nights, MAX_TRIP_DAYS)
+        # Like the itinerary agent: nothing that alone costs more than the
+        # whole budget is scheduled (no-op without a budget)
         activity_list = [
-            a for a in (activities.get("results") or []) if not a.get("error")
+            a
+            for a in budget_fit.affordable(activities.get("results") or [])
+            if not a.get("error")
         ]
         hotel_name = (
-            hotels.get("results", [{}])[0].get("name", "your hotel")
+            budget_fit.cheapest_first_if_all_over(hotels["results"])[0].get(
+                "name", "your hotel"
+            )
             if hotels.get("results")
             else "your hotel"
         )
@@ -1122,5 +1171,11 @@ class TravelOrchestrator:
                 }
             )
 
-        itinerary = {"days": days, "total_estimated_cost_usd": round(total_cost, 2)}
+        # The slot costs here are fixed placeholders, not prices for this
+        # trip: "price_basis" tells the money ledger not to count them.
+        itinerary = {
+            "days": days,
+            "total_estimated_cost_usd": round(total_cost, 2),
+            "price_basis": "placeholder",
+        }
         return ensure_must_include(itinerary, request)

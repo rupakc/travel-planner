@@ -51,8 +51,9 @@
       "pace": "Trip pace"
     },
     "budget": {
-      "section": "Travel Budget",
-      "category": "Budget Category",
+      "section": "Spending style",
+      "category": "Your usual spending style",
+      "help": "A hint for the kind of stays, food and activities we suggest. It is not an amount of money: you set a budget on each search, for the whole trip and everyone travelling.",
       "low": {
         "label": "Budget",
         "desc": "Hostels, street food, public transport"

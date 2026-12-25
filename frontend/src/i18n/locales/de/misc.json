@@ -16,7 +16,7 @@
     "numberNote": "Mit offiziellen und staatlichen Quellen abgeglichen.",
     "unverifiedNote": "Wir konnten das noch nicht unabhängig bestätigen – bitte vor dem Buchen oder Hingehen prüfen.",
     "conflictNote": "Die Quellen widersprechen sich – prüfe die Details, bevor du dich darauf verlässt.",
-    "independentNote": "Jede Prüfung lief unabhängig; eine KI-Prüfung allein markiert nie etwas als verifiziert.",
+    "independentNote": "Verifiziert heißt: Mindestens zwei verschiedene Websites bestätigen es. Eine KI-Prüfung zählt nie.",
     "verifier": {
       "link": "Eigene Website",
       "web_search": "Unabhängige Websuche",
@@ -72,8 +72,8 @@
     "level": {
       "verified": "Geprüft",
       "partial": "Teils geprüft",
-      "unverified": "KI-generiert",
-      "conflict": "Details prüfen"
+      "unverified": "Nicht bestätigt",
+      "conflict": "Quellen widersprechen sich"
     },
     "checking": "Prüfe …",
     "checkingAria": "Quellen werden geprüft",
@@ -156,7 +156,18 @@
     "missing": "Fehlt: {{list}}",
     "duration": "{{h}} Std. {{m}} Min.",
     "errorCheck": "Bitte prüfe die Reisedaten",
-    "errorUnavailable": "Dienst nicht verfügbar – versuche es erneut"
+    "errorUnavailable": "Dienst nicht verfügbar – versuche es erneut",
+    "estimateNote": "Die geschätzten Reisekosten sind eine Schätzung, kein Angebot; jede Spalte sagt, was sie addiert. Ein als „Schätzung“ markierter Flugpreis wurde von der KI geschrieben. Dein Budget wird mit den Kosten für alle Reisenden verglichen.",
+    "byEstimate": "Budgetvergleich laut dieser Schätzung, keine Tatsache.",
+    "made": {
+      "flightDaily": "Addiert den unten gezeigten Flugpreis und unsere Referenz-Tagesausgaben (Unterkunft inklusive) für jeden Tag.",
+      "daily": "Nur unsere Referenz-Tagesausgaben (Unterkunft inklusive) für jeden Tag. Es wurde kein Flugpreis gefunden, der Flug ist also nicht enthalten.",
+      "flightStay": "Addiert den unten gezeigten Flugpreis und einen typischen Hotelpreis für den Aufenthalt. Essen, Nahverkehr und Aktivitäten sind nicht enthalten.",
+      "flight": "Nur der unten gezeigte Flugpreis. Unterkunft und Tagesausgaben sind nicht enthalten.",
+      "stay": "Nur ein typischer Hotelpreis für den Aufenthalt. Es wurde kein Flugpreis gefunden; Essen, Nahverkehr und Aktivitäten sind ebenfalls nicht enthalten."
+    },
+    "byEstimateParty_one": "Budgetvergleich laut dieser Schätzung, keine Tatsache. Etwa {{amount}} für {{count}} Reisenden.",
+    "byEstimateParty_other": "Budgetvergleich laut dieser Schätzung, keine Tatsache. Etwa {{amount}} für alle {{count}} Reisenden."
   },
   "nearby": {
     "title": "In der Nähe",
@@ -253,7 +264,7 @@
     "hours": "{{n}} Std.",
     "perNight": "{{amount}}/Nacht",
     "total": "{{amount}} gesamt",
-    "totalFlights": "{{amount}} Flüge gesamt / Person",
+    "totalFlights": "{{amount}} Flüge gesamt",
     "dayN": "Tag {{n}}",
     "alsoFromLink": "Auch aus deinem Link: {{names}}",
     "estCost": "Geschätzte Kosten des Reiseverlaufs: {{amount}} / Person",

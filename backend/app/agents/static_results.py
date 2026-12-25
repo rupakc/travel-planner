@@ -1464,9 +1464,15 @@ def _city_country(city: str | None) -> str | None:
     return None
 
 
+# A place name is far shorter than this. The phrase count grows with the
+# square of the word count, so both are bounded.
+_MAX_PLACE_CHARS = 300
+_MAX_SEGMENT_WORDS = 16
+
+
 def _word_phrases(segment: str) -> list[str]:
     """Every run of whole words in a segment, longest first."""
-    words = segment.split()
+    words = segment.split()[:_MAX_SEGMENT_WORDS]
     return [
         " ".join(words[i : i + n])
         for n in range(len(words), 0, -1)
@@ -1482,7 +1488,8 @@ def normalise_place(destination: str) -> dict:
     country None. Country names are returned as table keys ("United
     Kingdom" → "uk"). ``tokens`` holds every whole word and phrase.
     """
-    text = CODE_PREFIX_RE.sub("", destination or "", count=1)
+    destination = (destination or "")[:_MAX_PLACE_CHARS]
+    text = CODE_PREFIX_RE.sub("", destination, count=1)
     segments = [seg for seg in (_clean_place(s) for s in text.split(",")) if seg]
     tokens = {phrase for seg in segments for phrase in _word_phrases(seg)}
     if not segments:
@@ -1816,32 +1823,44 @@ def _visa_sub(request: TravelSearchRequest, dest_key: str) -> dict:
 def _cost_sub(request: TravelSearchRequest, dest_key: str, days: int) -> dict:
     """cost_vs_budget ``score``, personalised ``note`` and a deterministic ``tip``.
 
-    The per-day budget (total budget ÷ trip days) is compared against the
-    destination's typical all-in daily spend, so multi-city destinations are
-    judged on the same per-day budget while single-city behaviour is unchanged.
+    The budget is for the whole party; the destination's typical all-in daily
+    spend is per person. So the budget per person and day (total ÷ travellers
+    ÷ trip days) is what is compared, and multi-city destinations are judged
+    on the same per-day figure.
     """
     daily_cost = _DESTINATION_SCORES[dest_key]["avg_daily_cost_usd"]
     if request.budget_usd:
-        cost_ratio = request.budget_usd / (days * daily_cost)
+        per_person = request.budget_usd / max(1, request.num_travelers)
+        cost_ratio = per_person / (days * daily_cost)
         score = max(0, min(20, int(cost_ratio * 10)))
-        days_covered = int(request.budget_usd / daily_cost)
+        days_covered = int(per_person / daily_cost)
+        # The daily figure is our own reference estimate, and the budget must
+        # also pay for the flights, which this comparison leaves out: say both,
+        # so "covers N days" is never read as "the trip fits the budget".
         note = (
-            f"~${daily_cost}/day typical all-in spend; your budget covers "
-            f"~{days_covered} day{'s' if days_covered != 1 else ''} here."
+            f"Our estimate of a typical all-in day here is about ${daily_cost} "
+            "per person (not a quote). Before flights, your budget would pay for "
+            f"about {days_covered} such day{'s' if days_covered != 1 else ''}"
+            + (
+                f" for {request.num_travelers} travellers."
+                if request.num_travelers > 1
+                else "."
+            )
         )
         tip = (
-            "Your budget is tight for this trip length — consider fewer days, "
-            "cheaper lodging, or a lower-cost destination."
+            "By this estimate your budget does not stretch to every day of the "
+            "trip, even before flights — consider fewer days, cheaper lodging, "
+            "or a lower-cost destination."
             if days_covered < days
             else None
         )
     else:
         score = 12
         note = (
-            f"~${daily_cost}/day typical all-in spend; add a budget for a "
-            "personalised cost score."
+            f"Our estimate of a typical all-in day here is about ${daily_cost} "
+            "per person (not a quote); add a budget for a personalised cost score."
         )
-        tip = "Set a trip budget to see how many days it comfortably covers here."
+        tip = "Set a trip budget to see how far it goes here, by our estimate."
     return {"score": score, "note": note, "tip": tip}
 
 

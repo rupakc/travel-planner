@@ -11,6 +11,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.agents.chat_agent import ChatAgent
+from app.api.routes import auth as auth_routes
 from app.core import ai_quota
 from app.core.auth import create_access_token
 from app.core.errors import ApiError
@@ -84,7 +85,7 @@ def test_account_routes_run_off_the_loop(client, monkeypatch):
 
 def test_delete_account_runs_bcrypt_and_sqlite_off_the_loop(client, monkeypatch):
     calls: list = []
-    _spy(monkeypatch, users_db, "authenticate_user", calls)
+    _spy(monkeypatch, auth_routes, "authenticate_user", calls)
     _spy(monkeypatch, users_db, "count_active_admins", calls)
     _spy(monkeypatch, account_data, "delete_rows", calls)
     u, h = _user()

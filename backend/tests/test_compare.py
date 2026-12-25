@@ -68,6 +68,8 @@ class TestSummarize:
             "duration_minutes": 900,
             "airline": "ANA",
             "source": "google_flights",
+            "price_covers": "person",
+            "per_person_usd": 700,
         }
         assert s["label"] == "Tokyo"
 
@@ -241,7 +243,9 @@ class TestSummarize:
         }
         assert stay == {1: 700, 2: 350, 3: pytest.approx(466.67, abs=0.01), 4: 350}
 
-    def test_rooms_come_from_adults_and_seniors(self):
+    def test_rooms_follow_the_one_room_rule(self):
+        """One room per two travellers, whoever they are: the same rooms as
+        My Plan's cost, the carbon footprint and the price watches."""
         hotels = {"results": [_hotel(100, 3)]}
 
         def stay(**kw):
@@ -249,15 +253,14 @@ class TestSummarize:
                 "estimate"
             ]["stay_usd"]
 
-        # 2 adults + 2 children share one room: 700 / 4 travellers
-        assert stay(num_travelers=4, adults=2, children=2) == 175
+        # 4 travellers, two rooms: 1400 / 4
+        assert stay(num_travelers=4, adults=2, children=2) == 350
         # 3 adults need two rooms: 1400 / 3
         assert stay(num_travelers=3, adults=3) == pytest.approx(466.67, abs=0.01)
-        # 1 adult + 1 senior + 1 infant: one room over 3 travellers
+        # 3 travellers, two rooms, whatever their ages
         assert stay(num_travelers=3, adults=1, seniors=1, infants=1) == pytest.approx(
-            233.33, abs=0.01
+            466.67, abs=0.01
         )
-        # adults/seniors explicitly zero -> fall back to num_travelers
         assert stay(num_travelers=4, adults=0, seniors=0, children=4) == 350
 
     def test_partial_budget_status(self):

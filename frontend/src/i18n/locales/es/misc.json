@@ -16,7 +16,7 @@
     "numberNote": "Comprobado con fuentes oficiales y gubernamentales.",
     "unverifiedNote": "Aún no hemos podido confirmarlo de forma independiente: compruébalo antes de reservar o ir.",
     "conflictNote": "Las fuentes no coinciden: revisa los detalles antes de fiarte.",
-    "independentNote": "Cada comprobación se hizo de forma independiente; una comprobación de IA por sí sola nunca marca algo como verificado.",
+    "independentNote": "Verificado significa que al menos dos sitios web distintos lo confirman. Una comprobación de IA nunca cuenta.",
     "verifier": {
       "link": "Su propio sitio web",
       "web_search": "Búsqueda web independiente",
@@ -73,8 +73,8 @@
     "level": {
       "verified": "Verificado",
       "partial": "Verificado en parte",
-      "unverified": "Generado por IA",
-      "conflict": "Revisa los datos"
+      "unverified": "Sin confirmar",
+      "conflict": "Las fuentes no coinciden"
     },
     "checking": "Comprobando…",
     "checkingAria": "Comprobando fuentes",
@@ -163,7 +163,19 @@
     "missing": "Falta: {{list}}",
     "duration": "{{h}} h {{m}} min",
     "errorCheck": "Revisa los datos del viaje",
-    "errorUnavailable": "Servicio no disponible: inténtalo de nuevo"
+    "errorUnavailable": "Servicio no disponible: inténtalo de nuevo",
+    "estimateNote": "El coste estimado del viaje es una estimación, no un precio en firme; cada columna indica qué suma. Una tarifa marcada «estimación» la escribió la IA. Tu presupuesto se compara con el coste para todos los viajeros.",
+    "byEstimate": "Presupuesto comparado según esta estimación, no es un hecho.",
+    "made": {
+      "flightDaily": "Suma el precio del vuelo que se muestra abajo y nuestro gasto diario de referencia (alojamiento incluido) por cada día.",
+      "daily": "Solo nuestro gasto diario de referencia (alojamiento incluido) por cada día. No se encontró precio de vuelo, así que el vuelo no está incluido.",
+      "flightStay": "Suma el precio del vuelo que se muestra abajo y una tarifa de hotel típica para la estancia. No incluye comida, transporte local ni actividades.",
+      "flight": "Solo el precio del vuelo que se muestra abajo. No incluye alojamiento ni gastos diarios.",
+      "stay": "Solo una tarifa de hotel típica para la estancia. No se encontró precio de vuelo; tampoco incluye comida, transporte local ni actividades."
+    },
+    "byEstimateParty_one": "Presupuesto comparado según esta estimación, no es un hecho. Unos {{amount}} para {{count}} viajero.",
+    "byEstimateParty_many": "Presupuesto comparado según esta estimación, no es un hecho. Unos {{amount}} para los {{count}} viajeros.",
+    "byEstimateParty_other": "Presupuesto comparado según esta estimación, no es un hecho. Unos {{amount}} para los {{count}} viajeros."
   },
   "nearby": {
     "title": "Cerca de mí",
@@ -271,7 +283,7 @@
     "hours": "{{n}} h",
     "perNight": "{{amount}}/noche",
     "total": "{{amount}} en total",
-    "totalFlights": "{{amount}} en vuelos en total / persona",
+    "totalFlights": "{{amount}} en vuelos en total",
     "dayN": "Día {{n}}",
     "alsoFromLink": "También de tu enlace: {{names}}",
     "estCost": "Coste estimado del itinerario: {{amount}} / persona",

@@ -249,6 +249,15 @@ function Row({ row, theme }) {
     )
   }
 
+  // A plain, muted sentence about the block next to it (e.g. who wrote the
+  // text below). Text only — never a badge, chip or pill.
+  if (row.type === 'note') {
+    if (!row.text) return null
+    return (
+      <p data-testid="item-modal-note" className="text-xs leading-relaxed text-gray-500 dark:text-gray-400 break-words">{row.text}</p>
+    )
+  }
+
   if (row.type === 'bullets') {
     const items = Array.isArray(row.items) ? row.items.filter(Boolean) : []
     if (items.length === 0) return null

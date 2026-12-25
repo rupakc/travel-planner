@@ -24,7 +24,51 @@
     "fixedChip_other": "{{count}} hohe Risiken behoben",
     "iterations_one": "In {{count}} Runde kritischer Prüfung verfeinert",
     "iterations_other": "In {{count}} Runden kritischer Prüfung verfeinert",
-    "allClear": "Nichts mehr anzupassen – alle Probleme mit hohem Risiko sind bereits behoben."
+    "allClear": "Nichts mehr anzupassen – alle Probleme mit hohem Risiko sind bereits behoben.",
+    "budget": {
+      "within": "Budget-Prüfung: etwa {{amount}} für die ganze Gruppe, innerhalb deines Budgets von {{limit}}. Das sind Schätzungen.",
+      "depends": "Budget-Prüfung: {{amount}} für die ganze Gruppe, je nach gewähltem Flug und Hotel. Dein Budget ist {{limit}}. Das sind Schätzungen.",
+      "mayBeOver": "Budget-Prüfung: Selbst die günstigsten Optionen kosten etwa {{amount}} für die ganze Gruppe. Dein Budget ist {{limit}}. Das sind Schätzungen.",
+      "over": "Budget-Prüfung: Schon die Live-Tarife liegen über deinem Budget von {{limit}}. Die günstigsten Optionen kosten {{amount}} für die ganze Gruppe.",
+      "cannotTell": "Budget-Prüfung: Wir können nicht sagen, ob das in dein Budget von {{limit}} passt, weil ein Teil der Reise keinen Preis hat.",
+      "cannotTellParts_one": "Budget-Prüfung: Wir können nicht sagen, ob das in dein Budget von {{limit}} passt, weil dieser Teil der Reise keinen Preis hat: {{parts}}.",
+      "cannotTellParts_other": "Budget-Prüfung: Wir können nicht sagen, ob das in dein Budget von {{limit}} passt, weil diese Teile der Reise keinen Preis haben: {{parts}}.",
+      "part": {
+        "flights": "die Flüge",
+        "hotel": "das Hotel",
+        "stayIn": "die Unterkunft in {{city}}",
+        "stayInStop": "die Unterkunft in {{city}} (Stopp {{stop}} der Reise)",
+        "activities": "Aktivitäten und Mahlzeiten"
+      }
+    },
+    "engine": {
+      "overBudget": {
+        "titleSure": "Die Reise kostet mehr als dein Budget",
+        "titleMaybe": "Die Reise könnte mehr kosten als dein Budget",
+        "detail": "Selbst die günstigsten Optionen kosten etwa {{total}} für die ganze Gruppe; dein Budget ist {{limit}}."
+      }
+    },
+    "review": {
+      "progress": {
+        "start": "Deine Reiseroute wird auf Risiken geprüft …",
+        "revising_one": "Prüfrunde {{round}} von höchstens {{max}}: {{count}} hohes Risiko wird behoben",
+        "revising_other": "Prüfrunde {{round}} von höchstens {{max}}: {{count}} hohe Risiken werden behoben",
+        "checking": "Prüfrunde {{round}} von höchstens {{max}}: Der überarbeitete Plan wird geprüft",
+        "fallback": "Letzter Schritt der Prüfung: direkte Korrektur, dann wird der Plan noch einmal geprüft"
+      },
+      "open_one": "{{count}} Problem ist noch offen: Unsere Prüfung konnte es im Plan nicht beheben. Es steht unten an erster Stelle.",
+      "open_other": "{{count}} Probleme sind noch offen: Unsere Prüfung konnte sie im Plan nicht beheben. Sie stehen unten an erster Stelle.",
+      "openNote": "Unsere Prüfung konnte das nicht beheben. Wähle es aus und plane neu, oder ändere diesen Teil des Plans selbst und prüfe erneut.",
+      "advisoryTitle": "Das kannst nur du klären",
+      "advisoryBlurb": "Keine Änderung am Tagesplan behebt das, deshalb hat unsere Prüfung den Plan so gelassen. Bitte kümmere dich darum, bevor du buchst.",
+      "advisoryDo": "Was zu tun ist:",
+      "planClear": "Am Plan selbst ist nichts mehr zu beheben.",
+      "fix": {
+        "moved": "„{{activity}}“ von Tag {{from}} auf Tag {{to}} verschoben.",
+        "swapped": "„{{activity}}“ (Tag {{from}}) mit „{{other}}“ (Tag {{to}}) getauscht.",
+        "removed": "„{{activity}}“ von Tag {{from}} entfernt."
+      }
+    }
   },
   "clientItinerary": {
     "airport": "Flughafen",

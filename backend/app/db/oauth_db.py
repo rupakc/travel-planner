@@ -11,6 +11,7 @@ import secrets
 import sqlite3
 from datetime import UTC, datetime, timedelta
 
+from ..core import paid_usage
 from .database import get_connection
 
 KINDS = ("state", "handoff", "signup", "link")
@@ -160,6 +161,9 @@ def add_identity(
             (user_id, provider, subject, email, int(email_verified), display_name,
              picture_url, secret_enc, now, now),
         )  # fmt: skip
+        paid_usage.restore_for_identity(
+            conn, user_id, paid_usage.identity_of(provider, subject)
+        )
 
 
 def touch_identity(

@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest'
 import {
   TIMES, slotKey, itineraryFingerprint, activeLayout, arrangeItinerary, moveTargets,
   moveSlot, removeSlot, restoreSlot, layoutChangeCount, syncPlannedSlots, citiesCompatible,
+  hasPlaceholderCosts, withoutPlaceholderCosts,
 } from './itineraryLayout'
 import { EMPTY_SELECTIONS } from './planHelpers'
 
@@ -243,6 +244,55 @@ describe('costs', () => {
     expect(a.changed).toBe(false)
     expect(a.days[0].daily_estimated_cost_usd).toBe(60)
     expect(a.total_estimated_cost_usd).toBe(180)
+  })
+})
+
+describe('placeholder costs and edited costs', () => {
+  it('a template plan (from the app or the server) has its filler costs taken out everywhere', () => {
+    for (const mark of [{ source: 'template' }, { price_basis: 'placeholder' }]) {
+      const it0 = { ...itinerary(), ...mark }
+      expect(hasPlaceholderCosts(it0)).toBe(true)
+      const a = arrangeItinerary(it0, null, {})
+      // the old arrangement passed the fillers through: $60 a day, $180 in all
+      expect(a.total_estimated_cost_usd).toBeNull()
+      expect(a.days.every((d) => d.daily_estimated_cost_usd === null)).toBe(true)
+      expect(a.days.flatMap((d) => d.slots).every((s) => s.estimated_cost_usd === null)).toBe(true)
+      // the marker travels on, and the source object is not changed
+      expect(hasPlaceholderCosts(a)).toBe(true)
+      expect(it0.days[0].slots[0].estimated_cost_usd).toBe(10)
+    }
+  })
+
+  it('a template plan shows no day or trip total, with or without a typed cost and a moved slot', () => {
+    const it0 = { ...itinerary(), source: 'template' }
+    const l = moveSlot(it0, null, '1-evening', 1, 'morning')
+    const edits = { '1-evening': { cost: 100 } }
+    const a = arrangeItinerary(it0, l, edits)
+    // the day header showed the typed $100 while the section total was hidden: now one rule for both
+    expect(a.days.every((d) => d.daily_estimated_cost_usd === null)).toBe(true)
+    expect(a.total_estimated_cost_usd).toBeNull()
+    expect(a.cost_includes_edits).toBe(false)
+    expect(a.changed).toBe(true)
+    // the typed cost itself is untouched: it lives in the edits and is shown on its slot
+    expect(edits['1-evening'].cost).toBe(100)
+  })
+
+  it('an itinerary with real estimates is returned as it is', () => {
+    const it0 = itinerary()
+    expect(hasPlaceholderCosts(it0)).toBe(false)
+    expect(withoutPlaceholderCosts(it0)).toBe(it0)
+    expect(hasPlaceholderCosts(null)).toBe(false)
+  })
+
+  it('says when the total includes a cost the traveller typed', () => {
+    const it0 = itinerary()
+    const l = moveSlot(it0, null, '1-evening', 1, 'morning')
+    // "AI estimate" was the label even with the traveller's own $100 in the sum
+    expect(arrangeItinerary(it0, l, { '1-evening': { cost: 100 } }).cost_includes_edits).toBe(true)
+    expect(arrangeItinerary(it0, l, {}).cost_includes_edits).toBe(false)
+    // an edit on a day the total was not re-added for is not in the total
+    expect(arrangeItinerary(it0, l, { '3-morning': { cost: 100 } }).cost_includes_edits).toBe(false)
+    expect(arrangeItinerary(it0, null, { '1-evening': { cost: 100 } }).cost_includes_edits).toBeUndefined()
   })
 })
 

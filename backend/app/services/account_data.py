@@ -16,6 +16,7 @@ import sqlite3
 from datetime import UTC, datetime
 from typing import Literal
 
+from ..core import paid_usage
 from ..core.session_payload import user_payload
 from ..db import fare_watch_db, game_db, price_watch_db, telemetry_db, users_db
 from ..db import user_settings_db as sdb
@@ -34,6 +35,7 @@ logger = logging.getLogger(__name__)
 USER_TABLES: dict[str, tuple[str, Literal["id", "username"]]] = {
     "plans": ("username", "username"),
     "plan_collaborators": ("username", "username"),
+    "plan_invites": ("invitee", "username"),
     "preferences": ("username", "username"),
     "recent_searches": ("username", "username"),
     "taste_signals": ("username", "username"),
@@ -50,6 +52,7 @@ USER_TABLES: dict[str, tuple[str, Literal["id", "username"]]] = {
     "notify_prefs": ("user_id", "id"),
     "notify_log": ("user_id", "id"),
     "account_tokens": ("user_id", "id"),
+    "email_undo_tokens": ("user_id", "id"),
     "refresh_tokens": ("user_id", "id"),
     "user_identities": ("user_id", "id"),
     "oauth_tickets": ("user_id", "id"),
@@ -69,6 +72,7 @@ USER_TABLES: dict[str, tuple[str, Literal["id", "username"]]] = {
     "comments": ("author_id", "id"),
     "reports": ("reporter_id", "id"),
     "restrictions": ("user_id", "id"),
+    "takedowns": ("user_id", "id"),
 }
 
 # child table → WHERE clause over its parent; the one parameter is the user id
@@ -111,6 +115,8 @@ KEYED_TABLES: dict[str, str] = {
         for t in ("idea_likes", "idea_saves", "comments")
     },
     "h2h_matches": "? IN (creator_id, opponent_id)",
+    # invitations to the user's own plans (the ones sent to them: USER_TABLES)
+    "plan_invites": _USER_PLANS,
 }
 
 # rows that outlive the user, with the reference cleared: table → column
@@ -312,6 +318,7 @@ def delete_rows(user: dict) -> list[tuple[str, str]]:
                 (uid,),
             )
         ]
+        paid_usage.keep_for_identities(conn, uid)
         for table, where in {**CHILD_TABLES, **KEYED_TABLES}.items():
             conn.execute(f"DELETE FROM {table} WHERE {where}", (uid,))  # nosec B608
         for table, (col, key) in USER_TABLES.items():

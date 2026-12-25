@@ -24,7 +24,51 @@
     "fixedChip_other": "{{count}} high risks fixed",
     "iterations_one": "Refined in {{count}} round of adversarial review",
     "iterations_other": "Refined in {{count}} rounds of adversarial review",
-    "allClear": "Nothing left to tweak — every high-risk issue has already been fixed."
+    "allClear": "Nothing left to tweak — every high-risk issue has already been fixed.",
+    "budget": {
+      "within": "Budget check: about {{amount}} for the whole party, within your {{limit}} budget. These are estimates.",
+      "depends": "Budget check: {{amount}} for the whole party, depending on the flight and hotel you pick. Your budget is {{limit}}. These are estimates.",
+      "mayBeOver": "Budget check: even the cheapest options come to about {{amount}} for the whole party. Your budget is {{limit}}. These are estimates.",
+      "over": "Budget check: the live fares alone come to more than your {{limit}} budget. The cheapest options cost {{amount}} for the whole party.",
+      "cannotTell": "Budget check: we cannot tell whether this fits your {{limit}} budget, because part of the trip has no price.",
+      "cannotTellParts_one": "Budget check: we cannot tell whether this fits your {{limit}} budget, because this part of the trip has no price: {{parts}}.",
+      "cannotTellParts_other": "Budget check: we cannot tell whether this fits your {{limit}} budget, because these parts of the trip have no price: {{parts}}.",
+      "part": {
+        "flights": "the flights",
+        "hotel": "the hotel",
+        "stayIn": "the stay in {{city}}",
+        "stayInStop": "the stay in {{city}} (stop {{stop}} of the trip)",
+        "activities": "activities and meals"
+      }
+    },
+    "engine": {
+      "overBudget": {
+        "titleSure": "The trip costs more than your budget",
+        "titleMaybe": "The trip may cost more than your budget",
+        "detail": "Even the cheapest options come to about {{total}} for the whole party; your budget is {{limit}}."
+      }
+    },
+    "review": {
+      "progress": {
+        "start": "Reviewing your itinerary for risks…",
+        "revising_one": "Review round {{round}} of up to {{max}}: fixing {{count}} high risk",
+        "revising_other": "Review round {{round}} of up to {{max}}: fixing {{count}} high risks",
+        "checking": "Review round {{round}} of up to {{max}}: checking the revised plan",
+        "fallback": "Last step of the review: making a direct fix and checking the plan once more"
+      },
+      "open_one": "{{count}} issue is still open: our review could not fix it in the plan. It is listed first below.",
+      "open_other": "{{count}} issues are still open: our review could not fix them in the plan. They are listed first below.",
+      "openNote": "Our review could not fix this one. Select it and re-plan, or change this part of the plan yourself and re-check.",
+      "advisoryTitle": "Only you can act on these",
+      "advisoryBlurb": "No change to the day plan fixes these, so our review left the plan as it is. Please deal with them before you book.",
+      "advisoryDo": "What to do:",
+      "planClear": "Nothing left to fix in the plan itself.",
+      "fix": {
+        "moved": "Moved “{{activity}}” from Day {{from}} to Day {{to}}.",
+        "swapped": "Swapped “{{activity}}” (Day {{from}}) with “{{other}}” (Day {{to}}).",
+        "removed": "Removed “{{activity}}” from Day {{from}}."
+      }
+    }
   },
   "clientItinerary": {
     "airport": "Airport",

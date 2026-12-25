@@ -70,17 +70,30 @@ describe('BestValuePackage', () => {
     expect(text).toContain('Free')
   })
 
-  it('shows the total, budget chip and per-person flight note', () => {
+  it('shows the total, budget chip and who the total is for', () => {
     render()
     expect(document.body.textContent).toContain(`$${pkg.total.toLocaleString(undefined, { maximumFractionDigits: 0 })}`)
     expect(document.body.textContent).toContain(pkg.budget.label)
-    expect(document.body.textContent).toContain('Flight prices are per person')
+    expect(document.body.textContent).toContain('Prices written by AI are estimates')
   })
 
-  it('omits the flight note when there is no flight', () => {
+  it('says who the total is for with or without a flight, never "per person"', () => {
     const noFlight = buildBestValuePackage({ hotels: results.hotels }, searchData)
     render({ pkg: noFlight })
-    expect(document.body.textContent).not.toContain('Flight prices are per person')
+    expect(document.body.textContent).toContain('Prices written by AI are estimates')
+    expect(document.body.textContent).not.toContain('per person')
+  })
+
+  it('says what the total does not count, and how the rows are priced (independent review)', () => {
+    const multi = { ...searchData, destinations: ['Tokyo', 'Kyoto'], num_travelers: 2 }
+    const pkgMulti = buildBestValuePackage(results, multi)
+    render({ pkg: pkgMulti, searchData: multi })
+    if (pkgMulti.selections.hotel) {
+      expect(document.querySelector('[data-testid="package-unknown"]').textContent).toMatch(/has no price and is not counted|have no price and are not counted/)
+    }
+    expect(document.body.textContent).toContain('Prices in the list are as listed')
+    // "cannot tell" is a sentence, never a pill
+    expect([...document.querySelectorAll('span.rounded-full')].some((el) => /cannot tell/.test(el.textContent))).toBe(false)
   })
 
   it('calls onApply once on click', () => {
@@ -165,6 +178,24 @@ describe('BestValuePackage', () => {
     expect(dialog.textContent).toContain(pkg.items[0].item.name || 'TestAir')
     act(() => dialog.querySelector('[data-tid="modal.add-to-plan"]').click())
     expect(onSelect).toHaveBeenCalledWith(pkg.items[0].type, pkg.items[0].item)
+  })
+
+  it('a walking tour in the package shows the same complete About as its section', () => {
+    const full = 'The whole provider text from the tour page. It has several sentences. THE-END'
+    const withTour = {
+      ...results,
+      walking_tours: { results: [{ ...results.walking_tours.results[0], description: 'Teaser', about: full, about_truncated: true, about_ai: 'A fuller AI text.' }] },
+    }
+    const p2 = buildBestValuePackage(withTour, searchData)
+    render({ pkg: p2 })
+    const i = p2.items.findIndex((e) => e.type === 'walking_tours')
+    expect(i).toBeGreaterThanOrEqual(0)
+    act(() => document.body.querySelectorAll('[data-tid="plan.best-details"]')[i].click())
+    const dialog = document.body.querySelector('[role="dialog"]')
+    expect(dialog.textContent).toContain(full)
+    expect(dialog.textContent).toContain('A fuller AI text.')
+    expect(dialog.querySelector('[data-testid="item-modal-note"]').textContent)
+      .toBe("Written by AI from the details above; check the provider's page.")
   })
 
   it('keeps the live region mounted', () => {

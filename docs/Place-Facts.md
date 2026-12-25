@@ -100,7 +100,7 @@ These follow the rules in [Crawler Data](Crawler-Data.md#licences):
 
 `scope` is `city`, `place` (a curated destination that is not one of our towns; `geonames_id` is set when it is a known feature), `region` or `country`. Two cities in one country share one country entry. AI fact ids are a hash of the place, group and text. Crawler fact ids are `c:` plus the crawler's record id.
 
-**Verification chip** (`services/verification.py`): a fact counts as sourced only when it is a crawler fact with a source link (`citation.url`) and no `conflict`. `verified` when every fact is sourced, `partial` when some are, `unverified` when none are (AI-suggested, or a source without a link such as a Factbook fact).
+**Verification chip** (`services/verification.py`): a fact counts as sourced only when it is a crawler fact with a source link (`citation.url`) and no `conflict`. `partial` when at least one is (each cites one source, so never `verified`), `unverified` when none are (AI-suggested, or a source without a link such as a Factbook fact).
 
 ## API
 

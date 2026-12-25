@@ -2,9 +2,12 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { fmtNumber } from '../i18n/format'
 import { Package, Plane, Hotel, MapPin, Smartphone, Footprints, Landmark, Check, Undo2, Info } from 'lucide-react'
+import { useAirportCities } from '../hooks/useAirportCities'
 import { safeUrl } from '../utils/planPrint'
-import { computePlanCost, sameFlight } from '../utils/planHelpers'
+import { computePlanCost, planCostDetail, sameFlight, unknownNames } from '../utils/planHelpers'
+import { partySize } from '../utils/tripCost'
 import { isPackageApplied, packageConflicts } from '../utils/bestValuePackage'
+import { tourAboutRows } from '../utils/tourAbout'
 import ItemDetailModal from './ItemDetailModal'
 
 const usd = (n) => fmtNumber(Number(n), { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
@@ -130,8 +133,13 @@ function entryModalContent(entry, t, tr) {
   if (facts.length) rows.push({ type: 'facts', items: facts })
   if (it.amenities?.length) rows.push({ type: 'chips', title: tr('detail.amenities'), items: it.amenities })
   if (it.highlights?.length) rows.push({ type: 'bullets', title: tr('detail.highlights'), items: it.highlights })
-  const desc = it.description || it.why_pick || it.why_visit
-  if (desc) rows.push({ type: 'paragraph', title: tr('detail.about'), text: desc })
+  if (entry.type === 'walking_tours') {
+    // Same complete About as the Walking tours section (full page text, labelled AI text).
+    rows.push(...tourAboutRows(it, tr, { summary: false }))
+  } else {
+    const desc = it.description || it.why_pick || it.why_visit
+    if (desc) rows.push({ type: 'paragraph', title: tr('detail.about'), text: desc })
+  }
   if (entry.reason) rows.push({ type: 'paragraph', title: tr('detail.whyPick'), text: entry.reason })
   const informational = entry.type === 'places_to_see' || entry.type === 'sim'
   return {
@@ -190,14 +198,18 @@ export default function BestValuePackage({ pkg, selections, searchData, onApply,
   const { t } = useTranslation('plan')
   const { t: tr } = useTranslation('results')
   const [detail, setDetail] = useState(null)
+  // Stops are kept as airport codes: a city without a hotel is named as a city
+  const cityOf = useAirportCities(searchData?.destinations || [])
   if (!pkg) return null
   const applied = isPackageApplied(selections, pkg)
   const conflicts = applied ? [] : packageConflicts(selections, pkg)
-  const hasFlight = pkg.items.some((i) => i.type === 'flight' || i.type === 'flights')
   const disabled = applied || !!disabledReason
   const planTotal = applied ? computePlanCost(selections, searchData) : null
   const showPlanTotal = planTotal !== null && Math.round(planTotal) !== Math.round(pkg.total)
   const over = pkg.budget?.status === 'over'
+  const travellers = partySize(searchData).travellers
+  // What the package total does not count (an item without a price is never $0)
+  const uncounted = planCostDetail(pkg.selections, searchData).unknown
 
   // Toggle one package entry into My Plan. Single-slot kinds (flight/hotel/sim)
   // take an explicit null to deselect; list kinds toggle internally.
@@ -243,7 +255,7 @@ export default function BestValuePackage({ pkg, selections, searchData, onApply,
       <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="text-xs text-gray-500">{t('best.total')}</span>
         <span className="text-base font-bold text-gray-900">{usd(pkg.total)}</span>
-        {pkg.budget && (
+        {pkg.budget && pkg.budget.status !== 'unknown' && (
           <span
             className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${
               over ? 'bg-red-50 text-red-700 border-red-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'
@@ -254,7 +266,14 @@ export default function BestValuePackage({ pkg, selections, searchData, onApply,
         )}
       </div>
       {showPlanTotal && <p className="text-xs text-gray-600 mt-1">{t('best.myPlanTotal', { amount: usd(planTotal) })}</p>}
-      {hasFlight && <p className="text-xs text-gray-500 mt-1">{t('best.perPerson')}</p>}
+      {pkg.budget?.status === 'unknown' && <p className="text-xs text-gray-700 mt-1">{pkg.budget.label}</p>}
+      <p className="text-xs text-gray-600 mt-1">{t('best.partyTotal', { count: travellers })}</p>
+      {uncounted.length > 0 && (
+        <p className="text-xs text-gray-800 mt-1" data-testid="package-unknown">
+          {t('cost.unknown', { count: uncounted.length, names: unknownNames(uncounted, t, cityOf).join(', ') })}
+        </p>
+      )}
+      {travellers > 1 && <p className="text-xs text-gray-600 mt-1">{t('best.rowsNote')}</p>}
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <button

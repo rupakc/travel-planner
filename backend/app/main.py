@@ -5,6 +5,7 @@ import tempfile
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
@@ -40,6 +41,7 @@ from .api.routes.events import router as events_router
 from .api.routes.fare_watches import router as fare_watches_router
 from .api.routes.feedback import router as feedback_router
 from .api.routes.game import router as game_router
+from .api.routes.item_images import router as item_images_router
 from .api.routes.layover import router as layover_router
 from .api.routes.link_import import router as link_import_router
 from .api.routes.live_check import router as live_check_router
@@ -76,23 +78,34 @@ from .api.routes.trips import router as trips_router
 from .api.routes.walking_tours import router as walking_tours_router
 from .core import sse as _sse
 from .core.ai_quota import daily_quota
-from .core.body_limit import BodySizeLimit
+from .core.auth import get_optional_user
+from .core.body_limit import KB, MB, BodyRule, BodySizeLimits
 from .core.config import settings as _settings
 from .core.errors import ApiError
+from .core.json_guard import clean_text
 from .core.logging_config import configure_logging
 from .core.rate_limit import rate_limit, require_ai_access
+from .core.startup_secrets import problems as secret_problems
 from .db import vm_backup
 from .db.backup import backup_to_gcs, restore_from_gcs, start_periodic_backup
 from .db.database import create_tables
 from .db.plan_collaborators_db import create_plan_collaborators_table
-from .db.plans_db import create_plans_table
+from .db.plan_invites_db import create_plan_invites_table
+from .db.plans_db import MAX_PLANS, PlanLimitError, create_plans_table
 from .db.preferences_db import create_preferences_table
 from .db.recent_searches_db import create_recent_searches_table
 from .db.seed_airports import seed as seed_airports
 from .db.seed_nationalities import seed as seed_nationalities
 from .middleware.analytics import AnalyticsMiddleware
 from .middleware.request_id import RequestIdMiddleware
-from .services import alert_delivery, crawler_client, fare_watch, price_watch, push
+from .services import (
+    alert_delivery,
+    crawler_client,
+    disk_space,
+    fare_watch,
+    price_watch,
+    push,
+)
 from .services.account_maintenance import account_maintenance
 from .services.activity_url_resolver import close_client as _close_activity_client
 from .services.serp_flights import close_client as _close_serp_client
@@ -105,6 +118,12 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     vm_mode = _settings.backup_mode == "vm"
+    # The container's entrypoint checked these already; this covers uvicorn
+    # started by hand (start.sh)
+    if not vm_mode and (
+        found := secret_problems(_settings.jwt_secret_key, _settings.admin_password)
+    ):
+        raise RuntimeError(" ".join(found))
     export_dir = _settings.backup_export_dir or tempfile.gettempdir()
     if vm_mode:
         # The disk is authoritative: guard + restore only if the DB is missing.
@@ -120,6 +139,7 @@ async def lifespan(app: FastAPI):
     create_tables()
     create_plans_table()
     create_plan_collaborators_table()
+    create_plan_invites_table()
     create_preferences_table()
     create_recent_searches_table()
     from .db.accounts_schema import create_account_tables
@@ -243,38 +263,102 @@ app.add_middleware(
 )
 app.add_middleware(AnalyticsMiddleware)
 
-# Plan-from-a-link bodies carry screenshots (4 × ≤5 MB base64); refuse anything
-# bigger (declared or streamed) before FastAPI reads and parses it. Keep in step
-# with nginx's client_max_body_size (frontend/nginx.conf.template).
+# Largest request body per route; everything else gets the small default
+# (core/body_limit.py). Keep the largest in step with deploy/gcp/Caddyfile and
+# frontend/nginx.conf.template.
 app.add_middleware(
-    BodySizeLimit,
-    prefix="/api/import/",
-    max_bytes=30 * 1024 * 1024,
-    message="That upload is too big — use up to 4 screenshots of 5 MB or less.",
-)
-
-
-app.add_middleware(
-    BodySizeLimit,
-    prefix="/api/carbon/",
-    max_bytes=512 * 1024,
-    message="That trip is too big to work out — send fewer results.",
-)
-
-app.add_middleware(
-    BodySizeLimit,
-    prefix="/api/account/avatar",
-    max_bytes=2 * 1024 * 1024 + 64 * 1024,
-    message="That image is too big — use one under 2 MB.",
-    error_code="avatar_too_large",
+    BodySizeLimits,
+    rules=[
+        # Plan from a link: up to 4 screenshots of 5 MB, as base64
+        BodyRule(
+            r"/api/import/",
+            30 * MB,
+            "That upload is too big — use up to 4 screenshots of 5 MB or less.",
+        ),
+        BodyRule(
+            r"/api/account/avatar",
+            2 * MB + 64 * KB,
+            "That image is too big — use one under 2 MB.",
+            "avatar_too_large",
+        ),
+        # The chat gets the search results on screen; a plan holds its picks
+        BodyRule(r"/api/chat", 2 * MB, "That trip is too big to chat about."),
+        BodyRule(r"/api/plans", 2 * MB, "That plan is too big to save."),
+        BodyRule(
+            r"/api/trips/[^/]+/snapshot",
+            1 * MB,
+            "Snapshot is too large",
+            "snapshot_too_large",
+        ),
+        # Open to signed-out callers where the server allows them
+        BodyRule(
+            r"/api/carbon/",
+            512 * KB,
+            "That trip is too big to work out — send fewer results.",
+            signed_in=False,
+        ),
+        BodyRule(
+            r"/api/stress-test",
+            1 * MB,
+            "That itinerary is too big to check.",
+            signed_in=False,
+        ),
+    ],
 )
 
 app.add_middleware(RequestIdMiddleware)
 
 
+_PLAN_LIMITS = {
+    "plan_too_large": (422, "That plan is too big to save."),
+    "plan_limit": (
+        409,
+        f"You can keep up to {MAX_PLANS} saved plans. Delete one to save another.",
+    ),
+    "plan_storage_full": (
+        409,
+        "Your saved plans use all the space they can. Delete one to save another.",
+    ),
+}
+
+
+@app.exception_handler(PlanLimitError)
+async def _plan_limit(_request, exc: PlanLimitError) -> JSONResponse:
+    status, detail = _PLAN_LIMITS[exc.code]
+    return JSONResponse(ApiError(status, exc.code, detail).body(), status_code=status)
+
+
 @app.exception_handler(ApiError)
 async def _api_error_handler(request: Request, exc: ApiError) -> JSONResponse:
     return JSONResponse(exc.body(), status_code=exc.status, headers=exc.headers)
+
+
+MAX_REPORTED_ERRORS = 20
+
+
+@app.exception_handler(RequestValidationError)
+async def _validation_error_handler(
+    request: Request, exc: RequestValidationError
+) -> JSONResponse:
+    """FastAPI's 422 body without the rejected input, which can be large,
+    private or impossible to send back as JSON."""
+
+    def part(value):
+        return value if isinstance(value, int) else clean_text(str(value))[:100]
+
+    return JSONResponse(
+        {
+            "detail": [
+                {
+                    "type": e["type"],
+                    "loc": [part(p) for p in e["loc"]],
+                    "msg": clean_text(e["msg"])[:300],
+                }
+                for e in exc.errors()[:MAX_REPORTED_ERRORS]
+            ]
+        },
+        status_code=422,
+    )
 
 
 def _limited(bucket: str) -> list:
@@ -420,6 +504,14 @@ app.include_router(devices_router, prefix="/api", tags=["devices"])
 app.include_router(
     nearby_router, prefix="/api", tags=["nearby"], dependencies=_limited("light_ai")
 )
+# Fills in photos behind the page, without the user asking: rate limited, but
+# never taken from their daily AI allowance
+app.include_router(
+    item_images_router,
+    prefix="/api",
+    tags=["item_images"],
+    dependencies=[Depends(require_ai_access), Depends(rate_limit("images"))],
+)
 app.include_router(
     live_check_router,
     prefix="/api",
@@ -458,19 +550,41 @@ app.include_router(
 )
 
 
-@app.get("/health/agents")
-async def health_agents():
+# One model check at a time: callers that arrive during it share its answer
+_agents_check = asyncio.Lock()
+
+
+@app.get("/health/agents", dependencies=[Depends(rate_limit("health"))])
+async def health_agents(user: dict | None = Depends(get_optional_user)):
     """Deep health: verifies the LLM pipeline actually works from this
-    instance (one tiny call to the configured provider, cached 5 min so it
-    can't be abused). Lets operators distinguish 'backend up' from 'agents
-    can run'."""
-    from .core import llm as llm_client
+    instance (one tiny call to the configured provider, cached 5 min and never
+    run twice at once). Lets operators distinguish 'backend up' from 'agents
+    can run'. Only an admin sees which error it was and how the provider was
+    chosen."""
+    result = await _agents_health()
+    if user and user.get("is_admin"):
+        return result
+    public = {k: v for k, v in result.items() if k != "llm_provider_reason"}
+    public["llm"] = result["llm"].split(":")[0]
+    return public
+
+
+async def _agents_health() -> dict:
     from .core.cache import get_cache
 
     cache = get_cache()
-    cached = cache.get("health:agents")
-    if cached:
+    if cached := cache.get("health:agents"):
         return cached
+    async with _agents_check:
+        if cached := cache.get("health:agents"):
+            return cached
+        result = cache["health:agents"] = await _check_agents()
+        return result
+
+
+async def _check_agents() -> dict:
+    from .core import llm as llm_client
+
     try:
         resp = await llm_client.generate(
             [{"role": "user", "content": "Reply with the word OK"}],
@@ -485,15 +599,13 @@ async def health_agents():
             llm_client.SPEND_CAP_CODE: "spend-cap",
             llm_client.BILLING_CODE: "billing-disabled",
         }.get(e.user_code) or f"error: {type(e.__cause__ or e).__name__}"
-    result = {
+    return {
         "llm": llm,
         "llm_provider": llm_client.provider(),
         "llm_provider_reason": llm_client.provider_reason(),
         "serpapi_configured": bool(_settings.serpapi_key),
         "backup_configured": bool(_settings.backup_bucket),
     }
-    cache["health:agents"] = result
-    return result
 
 
 def _tripadvisor_health() -> dict:
@@ -547,11 +659,16 @@ async def health():
         # Crawler read API (docs/Crawler-Data.md): configured + answering
         "crawler": await crawler_client.health(),
     }
-    # VM backups: the uptime check content-matches "backup_ok":true
+    disk_ok = disk_space.ok()
+    body["disk_ok"] = disk_ok
+    # VM backups: the uptime check content-matches "backup_ok":true. A disk
+    # that is nearly full alerts through it too: the next copy may not fit.
     backup = vm_backup.status()
     if backup is not None:
-        body["backup_ok"] = backup["ok"]
-        body["backup"] = backup
+        body["backup_ok"] = backup["ok"] and disk_ok
+        # The kind of error only; its text (names, paths) is in the server log
+        error = backup["error"]
+        body["backup"] = {**backup, "error": error and error.split(":")[0]}
     return body
 
 

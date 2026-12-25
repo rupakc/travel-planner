@@ -4,6 +4,8 @@ import { loadClientConfig } from '../hooks/useClientConfig'
 import { clearUser } from '../offline/packStore'
 import { clearOutbox, startAutoFlush } from '../offline/outbox'
 import { disableOffline } from '../offline/registerSW'
+import { endSession } from '../services/authApi'
+import { clearTabData, clearUserData, clearUserMemory, dataOwner, setDataOwner } from '../utils/userData'
 
 const AuthContext = createContext(null)
 
@@ -23,8 +25,8 @@ const dropStoredToken = (value) => { if (value && readStoredToken() === value) w
 const USER_CACHE_KEY = 'tp_user_cache'
 
 // The token's claims (uid: user id, sub: username), unverified: only used to
-// check that the cached user belongs to this token.
-function tokenClaims(tok) {
+// tell whose token this is on this device.
+export function tokenClaims(tok) {
   try {
     const part = String(tok || '').split('.')[1]
     if (!part) return {}
@@ -59,9 +61,10 @@ function readUserCache(tok) {
   } catch { return null }
 }
 
-// Deletes the signed-out user's offline packs and queued writes, and the user cache.
-function clearOfflineData(userId) {
-  removeUserCache()
+// Deletes everything this browser keeps about a person: stored and cached
+// values, offline packs and queued writes.
+function deleteUserData(userId) {
+  clearUserData()
   if (userId === null || userId === undefined) return Promise.resolve()
   return Promise.all([clearUser(userId), clearOutbox(userId)]).then(() => {}, () => {})
 }
@@ -89,6 +92,38 @@ export function AuthProvider({ children }) {
   const epoch = useRef(0)
   const setToken = useCallback((value) => { tokenRef.current = value; setTokenState(value) }, [])
 
+  // The one way out of a session, whatever ended it: nothing of the person
+  // stays in memory, and with `forget` nothing stays in the browser either.
+  // An expired session keeps the stored data (chat, offline packs) for the same
+  // person's next sign-in; `takeOver` deletes it if somebody else comes first.
+  const endLocalSession = useCallback(({ forget, reason = null }) => {
+    const uid = userRef.current?.id ?? tokenClaims(tokenRef.current).uid
+    epoch.current += 1
+    userRef.current = null
+    setToken(null)
+    setUser(null)
+    setPreferences(null)
+    setOffline(false)
+    setLoading(false)
+    setSignOutReason(reason)
+    if (forget) return deleteUserData(uid)
+    clearUserMemory()
+    removeUserCache()
+    return Promise.resolve()
+  }, [setToken])
+
+  // Called with every session that starts here: another person's data goes
+  // first. At a `signIn`, data without a known owner counts as another's.
+  const takeOver = useCallback((uid, { signIn = false } = {}) => {
+    if (uid === null || uid === undefined) return
+    const before = dataOwner() ?? userRef.current?.id ?? null
+    if (before === null ? signIn : String(before) !== String(uid)) {
+      setPreferences(null)
+      deleteUserData(before)
+    }
+    setDataOwner(uid)
+  }, [])
+
   // Loads the user (and preferences) for `tok`. When /auth/me never answers
   // (offline) the session is kept: the token stays and the user comes from
   // tp_user_cache. Any HTTP failure (401, 403, …) signs this tab out without
@@ -103,11 +138,11 @@ export function AuthProvider({ children }) {
         if (r.ok) return r.json()
         const body = r.status === 401 ? await r.json().catch(() => ({})) : {}
         revoked = body?.error_code === 'session_revoked'
-        if (revoked && epoch.current === mine) setSignOutReason('session_revoked')
         return Promise.reject()
       })
       .then(u => {
         if (epoch.current !== mine) return
+        takeOver(u.id)
         setUser(u)
         setOffline(false)
         writeUserCache(u)
@@ -126,15 +161,44 @@ export function AuthProvider({ children }) {
           setOffline(true)
           return
         }
-        const uid = userRef.current?.id ?? tokenClaims(tok).uid
-        if (revoked) clearOfflineData(uid)
-        else removeUserCache()
         dropStoredToken(tok)
-        setToken(null)
-        setUser(null)
-        setOffline(false)
+        endLocalSession({ forget: revoked, reason: revoked ? 'session_revoked' : null })
       })
-  }, [setToken])
+  }, [endLocalSession, takeOver])
+
+  // A token another tab stored becomes this tab's. Another person's page must
+  // not stay up meanwhile, so it is taken down until their account is loaded.
+  const adoptToken = useCallback((stored) => {
+    const { uid } = tokenClaims(stored)
+    const current = userRef.current
+    const samePerson = current && uid !== undefined && String(uid) === String(current.id)
+    if (current && !samePerson) {
+      clearTabData()
+      userRef.current = null
+      setUser(null)
+      setPreferences(null)
+    }
+    if (!samePerson) setLoading(true)
+    setToken(stored)
+    setSignOutReason(null)
+    const pending = loadSession(stored)
+    const mine = epoch.current
+    pending.finally(() => { if (epoch.current === mine) setLoading(false) })
+  }, [loadSession, setToken])
+
+  // All tabs follow the stored token: signing out in one signs out the others.
+  useEffect(() => {
+    const onStorage = (e) => {
+      if (e.key !== null && e.key !== 'tp_token') return // null: storage was cleared
+      const stored = readStoredToken()
+      if (stored === tokenRef.current) return
+      if (stored) adoptToken(stored)
+      // The tab that signed out has removed the owner; an expired session keeps it.
+      else if (tokenRef.current) endLocalSession({ forget: dataOwner() === null })
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [adoptToken, endLocalSession])
 
   // While offline, check the session again as soon as the network is back
   // (`online`), or when the tab is shown again: the server may have been the
@@ -188,25 +252,19 @@ export function AuthProvider({ children }) {
     if (!current || (used && used !== current)) return
     const stored = readStoredToken()
     if (stored && stored !== current) {
-      setToken(stored)
-      loadSession(stored)
+      adoptToken(stored)
       return
     }
-    epoch.current += 1
-    clearOfflineData(userRef.current?.id ?? tokenClaims(current).uid)
     dropStoredToken(current)
-    setToken(null)
-    setUser(null)
-    setOffline(false)
-    setLoading(false)
-    setSignOutReason('session_revoked')
-  }), [loadSession, setToken])
+    endLocalSession({ forget: true, reason: 'session_revoked' })
+  }), [adoptToken, endLocalSession])
 
   // Adopts a Session ({access_token, user}): stores the token, sets the user,
   // loads preferences. Used by login and every sign-up / OAuth / reset flow.
   const applySession = useCallback(async (session) => {
     const accessToken = session.access_token
-    epoch.current += 1
+    const mine = ++epoch.current
+    takeOver(session.user?.id ?? tokenClaims(accessToken).uid, { signIn: true })
     writeStoredToken(accessToken)
     setToken(accessToken)
     setUser(session.user)
@@ -217,12 +275,13 @@ export function AuthProvider({ children }) {
     if (!session.user?.requires_password_change) {
       try {
         const prefsRes = await fetch('/api/preferences', { headers: { Authorization: `Bearer ${accessToken}` } })
-        if (prefsRes.ok) setPreferences(await prefsRes.json())
+        const prefs = prefsRes.ok ? await prefsRes.json() : null
+        if (prefs && epoch.current === mine) setPreferences(prefs)
       } catch {}
     }
     telemetry((m) => m.setUserPresent(true))
     return session.user
-  }, [setToken])
+  }, [setToken, takeOver])
 
   const login = async (username, password) => {
     const res = await fetch('/api/auth/login', {
@@ -247,6 +306,7 @@ export function AuthProvider({ children }) {
       const r = await fetch('/api/auth/me', { headers: { Authorization: `Bearer ${token}` } })
       if (r.ok) {
         const u = await r.json()
+        if (tokenRef.current !== token) return // signed out, or another account, meanwhile
         setUser(u)
         writeUserCache(u)
       }
@@ -264,26 +324,25 @@ export function AuthProvider({ children }) {
     writeUserCache(next)
   }
 
-  const setUserEmail = (email) => setUser(u => (u ? { ...u, email } : u))
+  // `res`: the PUT /auth/email answer (an older backend sends only the email).
+  const setUserEmail = (email, res) => setUser(u => (u
+    ? { ...u, email, email_verified: res?.email_verified ?? u.email_verified, pending_email: res?.pending_email ?? null }
+    : u))
 
-  // Signs out and deletes this user's offline packs and queued writes
-  // (resolves when they are gone).
-  const logout = () => {
-    const uid = userRef.current?.id ?? tokenClaims(tokenRef.current).uid
-    epoch.current += 1
+  // Signs out here, in every other tab and on the server, and deletes what this
+  // browser keeps about the person (resolves when it is gone). `ended`: the
+  // server has ended the session already.
+  const logout = ({ ended = false } = {}) => {
+    if (tokenRef.current && ended !== true) endSession(tokenRef.current)
     writeStoredToken(null)
-    setToken(null)
-    setUser(null)
-    setOffline(false)
-    setLoading(false)
-    return clearOfflineData(uid)
+    return endLocalSession({ forget: true })
   }
 
   const refreshPreferences = useCallback(() => {
     if (!token) return Promise.resolve()
     return fetch('/api/preferences', { headers: { Authorization: `Bearer ${token}` } })
       .then(r => r.ok ? r.json() : null)
-      .then(p => { if (p) setPreferences(p) })
+      .then(p => { if (p && tokenRef.current === token) setPreferences(p) })
   }, [token])
 
   const updatePreferences = useCallback((prefs) => {
@@ -294,7 +353,7 @@ export function AuthProvider({ children }) {
       body: JSON.stringify(prefs),
     })
       .then(r => r.ok ? r.json() : null)
-      .then(p => { if (p) setPreferences(p) })
+      .then(p => { if (p && tokenRef.current === token) setPreferences(p) })
   }, [token])
 
   return (

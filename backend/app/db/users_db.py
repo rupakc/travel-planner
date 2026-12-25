@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 
 import bcrypt
 
+from ..core import paid_usage
 from ..core.config import settings
 from .database import get_connection
 
@@ -175,7 +176,8 @@ def set_email(username: str, email: str | None) -> None:
             conn.execute(
                 """UPDATE users SET
                        email_verified = CASE WHEN email IS ? THEN email_verified ELSE 0 END,
-                       email = ?, updated_at = ? WHERE username = ?""",
+                       email = ?, pending_email = NULL, pending_email_authed = 0,
+                       updated_at = ? WHERE username = ?""",
                 (email, email, now, username),
             )
     except sqlite3.IntegrityError as exc:
@@ -202,13 +204,21 @@ def _set_password(
     username: str, new_password: str, *, force_change: bool, bump: bool = False
 ) -> None:
     now = datetime.now(UTC).isoformat()
+    pw_hash = _hash(new_password)
     with get_connection() as conn:
         conn.execute(
             """UPDATE users
                SET password_hash = ?, is_first_login = ?, updated_at = ?,
                    token_version = token_version + ?
                WHERE username = ?""",
-            (_hash(new_password), int(force_change), now, int(bump), username),
+            (pw_hash, int(force_change), now, int(bump), username),
+        )
+        # a link sent before the change must not undo it
+        conn.execute(
+            """DELETE FROM account_tokens WHERE purpose = 'reset_password'
+               AND used_at IS NULL
+               AND user_id = (SELECT id FROM users WHERE username = ?)""",
+            (username,),
         )
 
 
@@ -256,8 +266,21 @@ def get_user_by_email(email: str) -> dict | None:
     return _row_to_dict(row) if row else None
 
 
+_PENDING_BY_EMAIL = """SELECT * FROM users
+    WHERE lower(pending_email) = ? AND account_status = 'pending'
+    ORDER BY created_at DESC"""
+
+
+def pending_signups(email: str) -> list[dict]:
+    """The unconfirmed sign-ups waiting on ``email``, newest first."""
+    with get_connection() as conn:
+        rows = conn.execute(_PENDING_BY_EMAIL, (email.strip().lower(),)).fetchall()
+    return [_row_to_dict(r) for r in rows]
+
+
 def get_user_by_login(identifier: str) -> dict | None:
-    """Exact username, else case-insensitive username, else lower-cased email."""
+    """Exact username, else case-insensitive username, else lower-cased email
+    (a confirmed account's before an unconfirmed sign-up's)."""
     ident = (identifier or "").strip()
     if not ident:
         return None
@@ -270,12 +293,14 @@ def get_user_by_login(identifier: str) -> dict | None:
             or conn.execute(
                 "SELECT * FROM users WHERE lower(email) = ?", (ident.lower(),)
             ).fetchone()
+            or conn.execute(_PENDING_BY_EMAIL, (ident.lower(),)).fetchone()
         )
     return _row_to_dict(row) if row else None
 
 
 def _delete_user_rows(conn: sqlite3.Connection, user_id: str) -> None:
     conn.execute("DELETE FROM account_tokens WHERE user_id = ?", (user_id,))
+    conn.execute("DELETE FROM email_undo_tokens WHERE user_id = ?", (user_id,))
     conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
 
 
@@ -321,84 +346,169 @@ def create_pending_user(
     display_name: str | None,
     locale: str | None,
     invite_id: int | None,
+    *,
+    replaces: str | None = None,
+    binding_hash: str | None = None,
 ) -> dict:
-    """Self-service sign-up row (unverified). Replaces a pending row with the
-    same email; raises UsernameTakenError / EmailInUseError."""
+    """Self-service sign-up row (unconfirmed). The address stays in
+    ``pending_email``: until its link is used it isn't the account's, and other
+    people can still sign up with it. ``replaces`` is the id of the caller's
+    own earlier sign-up. Raises UsernameTakenError / EmailInUseError."""
     email = email.strip().lower()
     now = datetime.now(UTC)
     pw_hash = _hash(password)
     uid = str(uuid.uuid4())
     with get_connection() as conn:
         conn.execute("BEGIN IMMEDIATE")
-        for row in conn.execute(
-            "SELECT id FROM users WHERE lower(email) = ? AND account_status = 'pending'",
-            (email,),
-        ).fetchall():
-            _delete_user_rows(conn, row["id"])
+        if (
+            replaces
+            and conn.execute(
+                "SELECT 1 FROM users WHERE id = ? AND account_status = 'pending'",
+                (replaces,),
+            ).fetchone()
+        ):
+            _delete_user_rows(conn, replaces)
         if _holder_blocks(conn, username, now):
             raise UsernameTakenError
-        if conn.execute(
-            "SELECT 1 FROM users WHERE lower(email) = ?", (email,)
-        ).fetchone():
+        if _owned_by_other(conn, email, uid):
             raise EmailInUseError
         conn.execute(
             """INSERT INTO users
-               (id, username, email, password_hash, is_admin, is_first_login, is_active,
-                created_at, updated_at, signup_method, account_status, email_verified,
-                display_name, locale, invite_id)
-               VALUES (?, ?, ?, ?, 0, 0, 1, ?, ?, 'password', 'pending', 0, ?, ?, ?)""",
+               (id, username, email, pending_email, password_hash, is_admin,
+                is_first_login, is_active, created_at, updated_at, signup_method,
+                account_status, email_verified, display_name, locale, invite_id,
+                signup_binding_hash)
+               VALUES (?, ?, NULL, ?, ?, 0, 0, 1, ?, ?, 'password', 'pending', 0,
+                       ?, ?, ?, ?)""",
             (uid, username, email, pw_hash, now.isoformat(), now.isoformat(),
-             display_name, locale, invite_id),
+             display_name, locale, invite_id, binding_hash),
         )  # fmt: skip
     return get_user_by_id(uid)
 
 
-def activate_user(user_id: str, email: str) -> None:
-    now = _now_iso()
+def _owned_by_other(conn: sqlite3.Connection, email: str, user_id: str) -> bool:
+    """Whether another account owns ``email``: it confirmed the address, or it
+    is deactivated (which must not free the address up)."""
+    return bool(
+        conn.execute(
+            "SELECT 1 FROM users WHERE lower(email) = ? AND id != ?"
+            " AND (email_verified = 1 OR is_active = 0)",
+            (email, user_id),
+        ).fetchone()
+    )
+
+
+def email_owned_by_other(email: str, user_id: str) -> bool:
+    with get_connection() as conn:
+        return _owned_by_other(conn, email.strip().lower(), user_id)
+
+
+def set_pending_email(user_id: str, email: str, *, authed: bool) -> None:
+    """Ask for ``email``. A confirmed address stays the account's until the new
+    one is confirmed; an unconfirmed one is replaced right away."""
     with get_connection() as conn:
         conn.execute(
-            """UPDATE users SET account_status = 'active', email_verified = 1,
-                   verified_at = COALESCE(verified_at, ?), updated_at = ?
-               WHERE id = ?""",
-            (now, now, user_id),
+            """UPDATE users SET pending_email = ?, pending_email_authed = ?,
+                   email = CASE WHEN email_verified = 1 THEN email END,
+                   updated_at = ? WHERE id = ?""",
+            (email.strip().lower(), int(authed), _now_iso(), user_id),
         )
 
 
-def mark_email_verified(user_id: str, email: str) -> bool:
-    """False when the account's email is no longer ``email``."""
-    now = _now_iso()
+def drop_pending_email(user_id: str) -> None:
     with get_connection() as conn:
-        cur = conn.execute(
-            """UPDATE users SET email_verified = 1,
-                   verified_at = COALESCE(verified_at, ?), updated_at = ?
-               WHERE id = ? AND lower(email) = ?""",
-            (now, now, user_id, email.strip().lower()),
+        conn.execute(
+            """UPDATE users SET pending_email = NULL, pending_email_authed = 0,
+                   updated_at = ? WHERE id = ?""",
+            (_now_iso(), user_id),
         )
-    return cur.rowcount > 0
 
 
-def claim_verified_email(user_id: str, email: str) -> bool:
-    """Set a proven ``email`` on an account that has none (an OAuth sign-up
-    whose provider email was untrusted), marked verified. False when the
-    account already has an email or another account holds this one."""
-    email = email.strip().lower()
-    now = _now_iso()
-    try:
-        with get_connection() as conn:
-            conn.execute("BEGIN IMMEDIATE")
-            if conn.execute(
-                "SELECT 1 FROM users WHERE lower(email) = ?", (email,)
-            ).fetchone():
-                return False
-            cur = conn.execute(
-                """UPDATE users SET email = ?, email_verified = 1,
-                       verified_at = COALESCE(verified_at, ?), updated_at = ?
-                   WHERE id = ? AND email IS NULL""",
-                (email, now, now, user_id),
-            )
-    except sqlite3.IntegrityError:
+def awaits_email(user: dict, email: str) -> bool:
+    """Whether ``user`` is waiting to confirm ``email`` (or has confirmed it).
+    A social account from before ``pending_email`` existed has neither."""
+    current = (user.get("email") or "").lower()
+    pending = (user.get("pending_email") or "").lower()
+    return email in (current, pending) if current or pending else True
+
+
+def _take_email(conn: sqlite3.Connection, user_id: str, email: str) -> bool:
+    """Give a proven ``email`` to the account inside the caller's transaction.
+    An account that never confirmed it gives it up; False when it is owned."""
+    if _owned_by_other(conn, email, user_id):
         return False
-    return cur.rowcount > 0
+    now = _now_iso()
+    conn.execute(
+        """UPDATE users SET pending_email = COALESCE(pending_email, email),
+               email = NULL, updated_at = ? WHERE lower(email) = ? AND id != ?""",
+        (now, email, user_id),
+    )
+    conn.execute(
+        """UPDATE users SET email = ?, email_verified = 1, email_bound = 1,
+               account_status = 'active', pending_email = NULL,
+               pending_email_authed = 0, signup_binding_hash = NULL,
+               verified_at = COALESCE(verified_at, ?), updated_at = ?
+           WHERE id = ?""",
+        (email, now, now, user_id),
+    )
+    return True
+
+
+def confirm_email(user_id: str, email: str) -> bool:
+    """Make a proven ``email`` the account's confirmed address (this also
+    activates a pending sign-up). False when the account isn't waiting for it
+    any more or another account owns it by now."""
+    email = email.strip().lower()
+    with get_connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+        if row is None or not awaits_email(dict(row), email):
+            return False
+        if not _take_email(conn, user_id, email):
+            return False
+        paid_usage.restore_for_identity(
+            conn, user_id, paid_usage.identity_of("email", email)
+        )
+        return True
+
+
+def restore_email(user_id: str, email: str) -> bool:
+    """Undo an email change: ``email`` is the account's again. Sign-in methods
+    under any other address are removed. False when another account owns it."""
+    email = email.strip().lower()
+    with get_connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        if not _take_email(conn, user_id, email):
+            return False
+        conn.execute(
+            """DELETE FROM user_identities
+               WHERE user_id = ? AND lower(COALESCE(email, '')) != ?""",
+            (user_id, email),
+        )
+        conn.execute(
+            "DELETE FROM account_tokens WHERE user_id = ? AND used_at IS NULL",
+            (user_id,),
+        )
+    return True
+
+
+def drop_password(user_id: str) -> None:
+    """Remove the password and end every session."""
+    with get_connection() as conn:
+        conn.execute(
+            """UPDATE users SET password_hash = '!', is_first_login = 0,
+                   token_version = token_version + 1, updated_at = ? WHERE id = ?""",
+            (_now_iso(), user_id),
+        )
+        conn.execute(
+            "DELETE FROM account_tokens WHERE user_id = ? AND used_at IS NULL",
+            (user_id,),
+        )
+
+
+def mark_email_bound(user_id: str) -> None:
+    with get_connection() as conn:
+        conn.execute("UPDATE users SET email_bound = 1 WHERE id = ?", (user_id,))
 
 
 def bump_token_version(user_id: str) -> int:

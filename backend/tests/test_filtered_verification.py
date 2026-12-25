@@ -32,7 +32,7 @@ def _mock_agent(cls_path: str, run_result: dict, enrich_result: dict):
             "/api/hotels/filtered",
             "app.api.routes.hotels.HotelsAgent",
             {"results": [{"name": "A", "link_verified": True}]},
-            "verified",
+            "partial",
             (1, 1),
         ),
         (
@@ -44,14 +44,14 @@ def _mock_agent(cls_path: str, run_result: dict, enrich_result: dict):
                     {"name": "B", "link_checked": True},
                 ]
             },
-            "partial",
+            "unverified",
             (1, 2),
         ),
         (
             "/api/flights/filtered",
             "app.api.routes.flights.FlightsAgent",
             {"results": [{"airline": "JAL", "live_fare": True}]},
-            "verified",
+            "partial",
             (1, 1),
         ),
     ],

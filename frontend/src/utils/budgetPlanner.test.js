@@ -8,6 +8,7 @@ import {
   withTotal,
   fitResults,
   capsFromFit,
+  fitBasis,
 } from './budgetPlanner'
 import { buildBestValuePackage } from './bestValuePackage'
 
@@ -22,12 +23,12 @@ const activity = (name, price, score, over = {}) => ({ name, price_usd: price, s
 const sum = (a) => a.flights + a.stay + a.activities + a.other
 
 describe('tripNights', () => {
-  it('counts nights from dates, minimum 1, default 7', () => {
+  it('counts nights from dates, minimum 1; seven nights are never assumed', () => {
     expect(tripNights(sd())).toBe(7)
     expect(tripNights(sd({ return_date: '2026-04-01' }))).toBe(1)
-    expect(tripNights({})).toBe(7)
-    expect(tripNights(null)).toBe(7)
-    expect(tripNights(sd({ return_date: 'nope' }))).toBe(7)
+    expect(tripNights({})).toBeNull()
+    expect(tripNights(null)).toBeNull()
+    expect(tripNights(sd({ return_date: 'nope' }))).toBeNull()
   })
 })
 
@@ -227,6 +228,36 @@ describe('fitResults', () => {
     expect(fit.flights.total).toBe(2)
   })
 
+  it('counts what "fits" rests on: unpriced options and AI-written prices', () => {
+    const live = flight('LIVE', 600, { live_fare: true })
+    const ai = flight('AI', 300) // per person, written by AI
+    const junk = flight('J', 'tbd')
+    const r = {
+      flights: { results: [live, ai, junk] },
+      hotels: { results: [hotel('Cheap', 100), hotel('Junk', 'varies'), hotel('', 90)] },
+      activities: { results: [activity('Walk', 0, 0.9), activity('Tour', 40, 0.8), activity('Mystery', 'varies', 0.7)] },
+    }
+    const fit = fitResults(r, alloc, sd({ num_travelers: 2 }))
+    // flights: the live fare is observed; the AI fare is an estimate; one has no price
+    expect([fit.flights.total, fit.flights.estimated, fit.flights.unknown]).toEqual([2, 1, 1])
+    // hotels: every judged rate is AI-written; no price and no name are unknown
+    expect([fit.hotels.total, fit.hotels.estimated, fit.hotels.unknown]).toEqual([1, 1, 2])
+    // activities: two priced (a free one is still an AI-written price), one unknown
+    expect([fit.activities.estimated, fit.activities.unknown]).toEqual([2, 1])
+    expect(fitBasis(fit)).toEqual({ unknown: 4, estimated: 4, judged: 5 })
+    // A fit from before these counts existed claims nothing
+    expect(fitBasis({ hotels: { total: 3 }, flights: { total: 2 }, activities: { picked: new Set(), over: new Set() } }))
+      .toEqual({ unknown: 0, estimated: 0, judged: 5 })
+    expect(fitBasis(null)).toEqual({ unknown: 0, estimated: 0, judged: 0 })
+  })
+
+  it('a leg with no priced fare is unknown as a whole', () => {
+    const r = { flights: { legs: [{ results: [flight('A', 100, { leg_index: 0 })] }, { results: [flight('B', 'tbd', { leg_index: 1 }), flight('C', null, { leg_index: 1 })] }] } }
+    const fit = fitResults(r, alloc, sd())
+    expect(fit.flights.unknown).toBe(2)
+    expect(fit.flights.total).toBe(1)
+  })
+
   it('multi-city: each leg gets the flights share in proportion to its cheapest fare', () => {
     // cheapest: leg0 300, leg1 100 → total 400; share 600 → leg0 cap 450, leg1 cap 150
     const a0 = flight('A0', 300, { leg_index: 0 })
@@ -285,7 +316,8 @@ describe('fitResults', () => {
     expect(fit.hotels).toMatchObject({ count: 0, total: 0 })
     expect(fit.flights).toMatchObject({ count: 0, total: 0 })
     expect(fit.activities.spent).toBe(0)
-    expect(fit.nights).toBe(7)
+    expect(fit.nights).toBeNull()
+    expect(fit).toMatchObject({ travellers: 1, rooms: 1 })
   })
 })
 

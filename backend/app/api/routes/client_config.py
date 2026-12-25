@@ -58,6 +58,8 @@ def client_config(response: Response) -> dict:
             "carbon": 1 if settings.carbon_footprint_enabled else 0,
             # Place facts section + POST /place-facts (docs/Place-Facts.md)
             "place_facts": 1 if settings.place_facts_enabled else 0,
+            # Budget check on the Trip Health Check + carbon target check
+            "trip_ledgers": 1 if settings.trip_ledgers_enabled else 0,
             # Search request fields + re-plan buttons (TravelSearchRequest:
             # trip_type, carbon_appetite, carbon_target_kg/targets, optimizations)
             "trip_type": True,
@@ -67,6 +69,11 @@ def client_config(response: Response) -> dict:
             # Catchy auto plan name, POST /plan-name (always available: the
             # route has a deterministic non-AI fallback).
             "plan_namer": True,
+            # The saved Preferences spending style (budget_category) reaches
+            # the agents as a hint when a search has no budget; it is never
+            # turned into an amount. Clients say so on the Search form only
+            # when this is set.
+            "spending_style": True,
         },
         # Price alerts 2.0 discovery block (additive; docs/Alerts-API.md).
         # Self-contained so a client can render the full Alerts UI for all

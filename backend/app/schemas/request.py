@@ -1,7 +1,44 @@
 from datetime import date, timedelta
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
+
+from ..core.places import MAX_PLACE_LENGTH
+
+# Longest trip we plan. Far past any real search, and every per-day loop
+# (itinerary, weather, budget) stays small.
+MAX_TRIP_DAYS = 366
+_FIRST_DATE, _LAST_DATE = date(1900, 1, 1), date(2100, 12, 31)
+MAX_STOPS = 20
+MAX_TAGS = 50
+MAX_TAG_LENGTH = 200
+MAX_TRAVELERS = 99
+
+
+def _clip_tags(value):
+    """Interests, visas, permits…: at most MAX_TAGS entries of MAX_TAG_LENGTH
+    characters. Cut, not refused, so an old profile never blocks a search."""
+    if not isinstance(value, list):
+        return value
+    return [v[:MAX_TAG_LENGTH] if isinstance(v, str) else v for v in value[:MAX_TAGS]]
+
+
+def _check_trip_length(start: date, end: date | None) -> None:
+    if not all(_FIRST_DATE <= day <= _LAST_DATE for day in (start, end or start)):
+        raise ValueError("trip dates must be between 1900 and 2100")
+    if end and (end - start).days > MAX_TRIP_DAYS:
+        raise ValueError(f"a trip can be at most {MAX_TRIP_DAYS} days long")
+
+
+Tags = Annotated[list[str], BeforeValidator(_clip_tags)]
+PlaceName = Annotated[str, StringConstraints(max_length=MAX_PLACE_LENGTH)]
 
 
 def _resolve_iata(value: str) -> str:
@@ -148,45 +185,61 @@ def allocate_city_days(
 
 
 class TravelSearchRequest(BaseModel):
-    origin: str = Field(..., description="Origin airport or city code (e.g. NYC, LHR)")
-    destination: str = Field(
+    origin: PlaceName = Field(
+        ..., description="Origin airport or city code (e.g. NYC, LHR)"
+    )
+    destination: PlaceName = Field(
         ..., description="Destination airport or city (e.g. Tokyo, Paris)"
     )
     departure_date: date = Field(..., description="Departure date")
     return_date: date | None = Field(None, description="Return date for round trips")
-    interests: list[str] = Field(
+    interests: Tags = Field(
         default_factory=list,
         description="Traveler interests e.g. food, history, adventure",
     )
-    nationality: str = Field(
+    nationality: PlaceName = Field(
         ..., description="Traveler's nationality/citizenship (e.g. American, Indian)"
     )
-    residence_permits: list[str] = Field(
+    residence_permits: Tags = Field(
         default_factory=list,
         description="Any residence permits held (e.g. Schengen, UK, UAE)",
     )
-    existing_visas: list[str] = Field(
+    existing_visas: Tags = Field(
         default_factory=list,
         description="Any existing visas held (e.g. US, Japan, Canada)",
     )
-    budget_usd: float | None = Field(None, description="Total trip budget in USD")
+    budget_usd: float | None = Field(
+        None,
+        allow_inf_nan=False,
+        description="Trip budget in USD for the whole party (all travellers)",
+    )
     num_travelers: int = Field(1, ge=1, le=20, description="Number of travelers")
-    adults: int = Field(default=1, ge=0, description="Number of adults (18-64)")
-    children: int = Field(default=0, ge=0, description="Number of children (5-17)")
-    seniors: int = Field(default=0, ge=0, description="Number of seniors (65+)")
-    infants: int = Field(default=0, ge=0, description="Number of infants (0-4)")
-    accessibility_needs: list[str] = Field(
+    adults: int = Field(
+        default=1, ge=0, le=MAX_TRAVELERS, description="Number of adults (18-64)"
+    )
+    children: int = Field(
+        default=0, ge=0, le=MAX_TRAVELERS, description="Number of children (5-17)"
+    )
+    seniors: int = Field(
+        default=0, ge=0, le=MAX_TRAVELERS, description="Number of seniors (65+)"
+    )
+    infants: int = Field(
+        default=0, ge=0, le=MAX_TRAVELERS, description="Number of infants (0-4)"
+    )
+    accessibility_needs: Tags = Field(
         default_factory=list,
         description="Accessibility requirements e.g. wheelchair, visual_impairment, hearing_impairment, cognitive_disability",
     )
-    destinations: list[str] | None = Field(
+    destinations: list[PlaceName] | None = Field(
         None,
+        max_length=MAX_STOPS,
         description="Ordered journey list for multi-city trips, e.g. "
         "['Paris', 'Rome', 'Barcelona']. Intermediate stops come first and the "
         "FINAL destination (the 'To' field, i.e. `destination` above) is last.",
     )
     destination_nights: list[int | None] | None = Field(
         None,
+        max_length=MAX_STOPS,
         description="Optional nights per city, aligned with `destinations`. "
         "None entries (and any leftover days) are split automatically. "
         "Ignored for single-city trips.",
@@ -312,10 +365,28 @@ class TravelSearchRequest(BaseModel):
         None, description="The link or text the trip was imported from"
     )
 
+    # Server-set from the authenticated user's saved Preferences (never
+    # client input): the spending style, a hint and never an amount. Only
+    # "low" or "high", and only when the request has no budget_usd
+    # (services/party.apply_spending_style).
+    spending_style: Literal["low", "high"] | None = Field(
+        None,
+        description="Saved spending style (a hint, not a budget). Set "
+        "server-side by /search and chat from the caller's Preferences when "
+        "no budget_usd is given (a client's value is overwritten there); any "
+        "value other than low or high is dropped.",
+    )
+
+    @field_validator("spending_style", mode="before")
+    @classmethod
+    def _known_spending_style(cls, v):
+        return v if v in ("low", "high") else None
+
     # Server-set from the authenticated user's Taste Graph (never client input).
     # Included in serialisation so cached search results are per-profile.
     taste_context: str | None = Field(
         None,
+        max_length=8000,
         description="Learned taste profile summary injected into agent prompts. "
         "Overwritten server-side; client-supplied values are ignored.",
     )
@@ -484,6 +555,7 @@ class TravelSearchRequest(BaseModel):
 
     @model_validator(mode="after")
     def resolve_iata_codes(self) -> "TravelSearchRequest":
+        _check_trip_length(self.departure_date, self.return_date)
         # Codes for live flight search: typed codes as-is, typed cities
         # ("Berlin", "BER — Berlin, Germany") via the local airports DB
         self.origin_iata = _airport_codes(self.origin)
@@ -507,7 +579,7 @@ class FlightFilteredSearchRequest(TravelSearchRequest):
         None, ge=0, le=2, description="Maximum stops (0=non-stop)"
     )
     max_price_usd: float | None = Field(
-        None, ge=0, description="Maximum price per person in USD"
+        None, ge=0, allow_inf_nan=False, description="Maximum price per person in USD"
     )
     departure_time_earliest: str | None = Field(
         None, pattern=r"^\d{2}:\d{2}$", description="Earliest departure time HH:MM"
@@ -528,13 +600,16 @@ class HotelFilteredSearchRequest(TravelSearchRequest):
 
     num_beds: int | None = Field(None, ge=1, le=4, description="Number of beds in room")
     max_price_per_night_usd: float | None = Field(
-        None, ge=0, description="Maximum price per night in USD"
+        None, ge=0, allow_inf_nan=False, description="Maximum price per night in USD"
     )
     wifi_quality: str | None = Field(
         None, pattern=r"^(basic|good|excellent)$", description="Minimum WiFi quality"
     )
     max_distance_from_center_km: float | None = Field(
-        None, ge=0, description="Maximum distance from city center in km"
+        None,
+        ge=0,
+        allow_inf_nan=False,
+        description="Maximum distance from city center in km",
     )
     private_washroom: bool | None = Field(
         None, description="Require private washroom/bathroom"
@@ -544,11 +619,14 @@ class HotelFilteredSearchRequest(TravelSearchRequest):
 class ActivityFilteredSearchRequest(TravelSearchRequest):
     """Activity search with additional filters for interests, price, dates, and rating."""
 
-    filter_interests: list[str] = Field(
+    filter_interests: Tags = Field(
         default_factory=list, description="Interest categories to focus on"
     )
     max_price_usd: float | None = Field(
-        None, ge=0, description="Maximum activity price per person in USD"
+        None,
+        ge=0,
+        allow_inf_nan=False,
+        description="Maximum activity price per person in USD",
     )
     available_from: date | None = Field(None, description="Earliest availability date")
     available_to: date | None = Field(None, description="Latest availability date")
@@ -560,19 +638,35 @@ class ActivityFilteredSearchRequest(TravelSearchRequest):
 class DiscoveryRequest(BaseModel):
     """Request for destination discovery used when user uses the surprise me mode in Search tab ('Surprise Me' mode)."""
 
-    origin: str = Field(..., description="Departure city or airport")
-    budget_usd: float | None = Field(None, ge=0, description="Total budget in USD")
+    origin: PlaceName = Field(..., description="Departure city or airport")
+    budget_usd: float | None = Field(
+        None,
+        ge=0,
+        allow_inf_nan=False,
+        description="Budget in USD for the whole party (all travellers)",
+    )
     departure_date: date = Field(..., description="Departure date")
     return_date: date | None = Field(None, description="Return date")
-    nationality: str = Field(..., description="Traveler nationality")
-    interests: list[str] = Field(default_factory=list)
+    nationality: PlaceName = Field(..., description="Traveler nationality")
+    interests: Tags = Field(default_factory=list)
     locale: Literal["en", "es", "de", "fr", "hi", "zh", "bn"] | None = None
-    adults: int = Field(default=1, ge=1)
-    children: int = Field(default=0, ge=0)
-    seniors: int = Field(default=0, ge=0)
-    infants: int = Field(default=0, ge=0)
+    # 0 adults is a valid party (two seniors), as on TravelSearchRequest; the
+    # party as a whole must have someone (checked below).
+    adults: int = Field(default=1, ge=0, le=MAX_TRAVELERS)
+    children: int = Field(default=0, ge=0, le=MAX_TRAVELERS)
+    seniors: int = Field(default=0, ge=0, le=MAX_TRAVELERS)
+    infants: int = Field(default=0, ge=0, le=MAX_TRAVELERS)
+
+    @property
+    def num_travelers(self) -> int:
+        """Everyone travelling. The budget is for all of them
+        (``services.party.budget_line`` reads this name)."""
+        return self.adults + self.children + self.seniors + self.infants
 
     @model_validator(mode="after")
     def resolve_origin_iata(self) -> "DiscoveryRequest":
+        if self.adults + self.children + self.seniors + self.infants < 1:
+            raise ValueError("At least one traveller is required")
+        _check_trip_length(self.departure_date, self.return_date)
         self.origin = _resolve_iata(self.origin)
         return self

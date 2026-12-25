@@ -1,10 +1,16 @@
+# For trying the app on your own computer. Put these in a .env file next to this
+# one (docs/Setup-and-Installation.md, Option C); nothing starts without them:
+#   JWT_SECRET_KEY=<python3 -c "import secrets; print(secrets.token_hex(32))">
+#   ADMIN_PASSWORD=<choose one>
+# Only this computer can reach the ports. BIND_ADDRESS=0.0.0.0 opens them to your
+# network, without encryption: use a reverse proxy with TLS for anything real.
 services:
   backend:
     build:
       context: .
       dockerfile: backend/Dockerfile
     ports:
-      - "8001:8001"
+      - "${BIND_ADDRESS:-127.0.0.1}:8001:8001"
     environment:
       # LLM: auto = Gemini when GCP_PROJECT is set (needs ADC in the container),
       # otherwise Claude with ANTHROPIC_API_KEY
@@ -12,8 +18,8 @@ services:
       - GCP_PROJECT=${GCP_PROJECT:-}
       - GCP_LOCATION=${GCP_LOCATION:-global}
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
-      - JWT_SECRET_KEY=${JWT_SECRET_KEY:-change-me-in-compose}
-      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-admin-dev-password}
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY:?set JWT_SECRET_KEY in .env (python3 -c "import secrets; print(secrets.token_hex(32))")}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
       - DATA_DIR=/data
       - BACKUP_BUCKET=
       - CORS_ORIGINS=http://localhost:8080
@@ -29,7 +35,7 @@ services:
   frontend:
     build: ./frontend
     ports:
-      - "8080:8080"
+      - "${BIND_ADDRESS:-127.0.0.1}:8080:8080"
     environment:
       - BACKEND_URL=http://backend:8001
     depends_on:

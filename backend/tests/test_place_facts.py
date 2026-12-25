@@ -892,7 +892,7 @@ def _orchestrator(facts_agent):
         setattr(orch, attr, _Fake({"results": []}))
     orch.itinerary = _Fake({"days": [{"day": 1}]})
     orch.packing_list = _Fake({"categories": []})
-    orch.stress_test = _Fake({"overall": "ok"})
+    orch.stress_test = _Fake({"overall": "ok", "findings": []})
     orch.travel_ease = _Fake({"results": []})
     if facts_agent is not None:
         orch.place_facts = facts_agent
@@ -1054,10 +1054,8 @@ class TestVerification:
 
     def test_levels(self):
         r = req()
-        assert (
-            verify_section("facts", self._section(["crawler"]), r)["level"]
-            == "verified"
-        )
+        v = verify_section("facts", self._section(["crawler"]), r)
+        assert (v["level"], v["basis"]) == ("partial", "source")
         assert (
             verify_section("facts", self._section(["crawler", "ai"]), r)["level"]
             == "partial"

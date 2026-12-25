@@ -12,6 +12,7 @@ const api = vi.hoisted(() => ({
   getPlanCollaborators: vi.fn(),
   addPlanCollaborator: vi.fn(),
   removePlanCollaborator: vi.fn(),
+  setPlanCollaboratorRole: vi.fn(),
 }))
 vi.mock('../services/api', () => api)
 
@@ -46,6 +47,17 @@ describe('PlanCollaborators', () => {
     expect(q('plan.collaborator-input')).toBeTruthy()
   })
 
+  it('marks someone who has not accepted yet', async () => {
+    api.getPlanCollaborators.mockResolvedValue({
+      owner: 'owner',
+      collaborators: [{ username: 'friend', status: 'accepted' }, { username: 'newbie', status: 'pending' }],
+    })
+    await render()
+    expect(qa('plan.collaborator-pending')).toHaveLength(1)
+    expect(qa('plan.collaborator')[1].textContent).toContain('collab.pending')
+    expect(qa('plan.collaborator-remove')[1].getAttribute('aria-label')).toBe('collab.withdraw')
+  })
+
   it('owner invites by username and reloads', async () => {
     await render()
     const input = q('plan.collaborator-input')
@@ -53,7 +65,7 @@ describe('PlanCollaborators', () => {
     act(() => { setter.call(input, 'newbie'); input.dispatchEvent(new Event('input', { bubbles: true })) })
     await act(async () => { q('plan.collaborator-invite').closest('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })) })
     await flush()
-    expect(api.addPlanCollaborator).toHaveBeenCalledWith(1, 'newbie', 't')
+    expect(api.addPlanCollaborator).toHaveBeenCalledWith(1, 'newbie', 't', 'editor')
     expect(api.getPlanCollaborators).toHaveBeenCalledTimes(2) // initial + after invite
   })
 
@@ -62,6 +74,36 @@ describe('PlanCollaborators', () => {
     await render()
     expect(q('plan.collaborator-input')).toBeNull() // not owner → no invite
     expect(q('plan.collaborator-remove')).toBeTruthy() // can remove self (leave)
+  })
+
+  it('lets the owner invite someone to view only, and change it later', async () => {
+    api.setPlanCollaboratorRole.mockResolvedValue({})
+    await render()
+    const pick = async (el, value) => { await act(async () => { el.value = value; el.dispatchEvent(new Event('change', { bubbles: true })) }); await flush() }
+    await pick(q('plan.collaborator-role'), 'viewer')
+    expect(api.setPlanCollaboratorRole).toHaveBeenCalledWith(1, 'friend', 'viewer', 't')
+    await pick(q('plan.collaborator-invite-role'), 'viewer')
+    const input = q('plan.collaborator-input')
+    act(() => { Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(input, 'newbie'); input.dispatchEvent(new Event('input', { bubbles: true })) })
+    await act(async () => { input.closest('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })) })
+    expect(api.addPlanCollaborator).toHaveBeenCalledWith(1, 'newbie', 't', 'viewer')
+  })
+
+  it('says when removing someone replaced the public link', async () => {
+    api.removePlanCollaborator.mockResolvedValue({ success: true, share_link_replaced: true })
+    await render()
+    expect(q('plan.collaborator-link-replaced')).toBeNull()
+    await act(async () => { q('plan.collaborator-remove').click() })
+    await flush()
+    expect(q('plan.collaborator-link-replaced')).toBeTruthy()
+  })
+
+  it('shows a viewer their role without a way to change it', async () => {
+    auth.value = { user: { username: 'friend' } }
+    api.getPlanCollaborators.mockResolvedValue({ owner: 'owner', collaborators: [{ username: 'friend', role: 'viewer' }] })
+    await render()
+    expect(q('plan.collaborator-viewer')).toBeTruthy()
+    expect(q('plan.collaborator-role')).toBeNull()
   })
 
   it('hides itself when the backend does not support collaborators (404)', async () => {

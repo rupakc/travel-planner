@@ -7,10 +7,12 @@ from pydantic import Field
 from ...agents.stress_test_agent import StressTestAgent
 from ...core.auth import get_optional_user
 from ...core.config import settings
+from ...core.json_guard import JsonObject
 from ...db import plans_db, trip_prep_db
 from ...game import trip_hooks
 from ...schemas.request import TravelSearchRequest
-from ...services import trip_prep
+from ...services import trip_checks, trip_prep
+from ...services.itinerary_optimization import optimize
 
 logger = logging.getLogger(__name__)
 
@@ -20,10 +22,15 @@ router = APIRouter()
 class StressTestRequest(TravelSearchRequest):
     """Stress-test the assembled plan: itinerary plus optional context."""
 
-    itinerary: dict = Field(..., description="Itinerary with days/slots to audit")
-    flights: dict | None = Field(None, description="Flight results for timing checks")
-    visa: dict | None = Field(None, description="Visa requirement context")
-    weather: dict | None = Field(None, description="Weather forecast context")
+    itinerary: JsonObject = Field(..., description="Itinerary with days/slots to audit")
+    flights: JsonObject | None = Field(
+        None, description="Flight results for timing checks"
+    )
+    hotels: JsonObject | None = Field(
+        None, description="Hotel results, so the budget check can price the stay"
+    )
+    visa: JsonObject | None = Field(None, description="Visa requirement context")
+    weather: JsonObject | None = Field(None, description="Weather forecast context")
     plan_id: int | None = Field(None, description="Trip whose prep to update")
 
 
@@ -64,13 +71,36 @@ async def stress_test(
     request: StressTestRequest, user: dict | None = Depends(get_optional_user)
 ):
     agent = StressTestAgent(settings.agents_dir)
-    result = await agent.run(
-        request,
-        itinerary=request.itinerary,
-        flights=request.flights,
-        visa=request.visa,
-        weather=request.weather,
+    results = {"flights": request.flights, "hotels": request.hotels}
+
+    async def run_stress(itinerary: dict, _prior):
+        return await agent.run(
+            request,
+            itinerary=itinerary,
+            flights=request.flights,
+            visa=request.visa,
+            weather=request.weather,
+            hotels=request.hotels,
+            fares_fresh=False,
+        )
+
+    async def no_revision(itinerary: dict, _must_fix):
+        return None
+
+    # The review loop of a full search, with the same rule-based checks (the
+    # budget check), the same classes of finding and the same final shape,
+    # but with no revision round: this plan is the traveller's own edit, and
+    # we do not rewrite it behind their back. A fault found here is reported
+    # as an open issue; "Re-plan" runs the full loop.
+    outcome = await optimize(
+        request.itinerary,
+        run_stress,
+        no_revision,
+        max_rounds=0,
+        fallback=False,
+        check=lambda itin: trip_checks.run(request, results, itin, fares_fresh=False),
     )
+    result = outcome.stress
     if request.plan_id is not None and user:
         _record_progress(request.plan_id, user, result)
     return result

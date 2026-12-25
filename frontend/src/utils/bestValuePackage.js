@@ -1,6 +1,7 @@
 import i18n from '../i18n'
 import { fmtNumber } from '../i18n/format'
-import { computePlanCost, getBudgetStatus, sameFlight } from './planHelpers'
+import { computePlanCost, planBudgetStatus, sameFlight } from './planHelpers'
+import { defaultRooms, partySize, stayForParty, tripNights } from './tripCost'
 
 const tt = (key, opts) => i18n.t(`plan:${key}`, opts)
 
@@ -299,8 +300,17 @@ export function buildBestValuePackage(results, searchData, { caps } = {}) {
 
   // Budget fit: only the hotel is ever swapped
   const budget = num(searchData?.budget_usd)
-  if (hotel && budget > 0 && total > budget) {
-    const cost = (h) => computePlanCost({ hotel: h }, searchData)
+  // The stay as the ledger prices it. On a multi-city trip the plan holds one
+  // hotel, priced for its own city's nights only, and the other cities' stays
+  // have no price. So that the package still leaves room for them, the swap
+  // below reckons every night of the trip at this hotel's rate; that figure
+  // only decides the swap and is never shown.
+  const party = partySize(searchData).travellers
+  const counted = (h) => computePlanCost({ hotel: h }, searchData)
+  const allNights = (h) => stayForParty(h, tripNights(searchData), defaultRooms(party)) || 0
+  const cost = (h) => counted(h) || allNights(h)
+  const uncounted = hotel ? Math.max(0, allNights(hotel.item) - counted(hotel.item)) : 0
+  if (hotel && budget > 0 && total + uncounted > budget) {
     const cheaper = sortBy(
       hotelCands.filter((h) => review(h) === null || review(h) >= MIN_CHEAP_HOTEL_REVIEW),
       byAsc(cost),
@@ -321,7 +331,7 @@ export function buildBestValuePackage(results, searchData, { caps } = {}) {
   places.forEach((p) => items.push({ type: 'places_to_see', ...p, city: p.item.city }))
   if (sim) items.push({ type: 'sim', ...sim })
 
-  return { items, selections, total, budget: getBudgetStatus(total, searchData?.budget_usd) }
+  return { items, selections, total, budget: planBudgetStatus(selections, searchData) }
 }
 
 // ---- apply / compare ----

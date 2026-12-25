@@ -50,7 +50,7 @@ def get_account(user: dict = Depends(get_current_user)):
 
 
 class ProfilePatch(BaseModel):
-    display_name: str
+    display_name: str = Field(max_length=1000)
 
 
 @router.patch("/account", dependencies=[Depends(rate_limit("account"))])

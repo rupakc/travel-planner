@@ -55,7 +55,9 @@ export function streamSearch(searchData, onResult, onDone, onError, token = null
       onDone()
       worker.terminate()
     } else {
-      onResult(data.type, data.data, data.source)
+      // `agent_status` carries its fields on the event itself (agent, status
+      // and, for the itinerary review, phase/round/max_rounds/high)
+      onResult(data.type, data.type === 'agent_status' ? data : data.data, data.source)
     }
   }
 
@@ -114,6 +116,17 @@ export async function searchHotelsFiltered(searchData, filters, token = null) {
   }
   const res = await api.post('/hotels/filtered', payload, token ? authHeaders(token) : undefined)
   return res.data
+}
+
+/**
+ * Photos for cards without one (or whose photo didn't load): the image, or
+ * null, per item in order. `failedUrls` are never answered again.
+ */
+export async function fetchItemImages({ section, destination, items, failedUrls = [] }, token = null) {
+  const res = await api.post('/item-images', {
+    section, destination, items, failed_urls: failedUrls,
+  }, token ? authHeaders(token) : undefined)
+  return Array.isArray(res.data?.images) ? res.data.images : []
 }
 
 export async function searchActivitiesFiltered(searchData, filters, token = null) {
@@ -205,21 +218,44 @@ export async function createShare(token, body) {
   return res.data
 }
 
-/** Collaborators on a saved plan → { owner, collaborators: [{username, role, invited_by, created_at}] }. */
+/** Collaborators on a saved plan → { owner, collaborators: [{username, role, invited_by, created_at, status}] };
+ *  status 'pending' = invited, not accepted yet (only the owner sees those). */
 export async function getPlanCollaborators(planId, token) {
   const res = await api.get(`/plans/${encodeURIComponent(planId)}/collaborators`, authHeaders(token))
   return res.data
 }
 
-/** Invite a user (by username) to co-edit a plan (owner only). */
-export async function addPlanCollaborator(planId, username, token) {
-  const res = await api.post(`/plans/${encodeURIComponent(planId)}/collaborators`, { username }, authHeaders(token))
+/** Invite a user (by username) to edit or only view a plan (owner only). They join once they accept. */
+export async function addPlanCollaborator(planId, username, token, role = 'editor') {
+  const res = await api.post(`/plans/${encodeURIComponent(planId)}/collaborators`, { username, role }, authHeaders(token))
   return res.data
 }
 
-/** Remove a collaborator (owner removes anyone; a collaborator can remove themselves). */
+/** Let a collaborator edit (`editor`) or only view (`viewer`). Owner only. */
+export async function setPlanCollaboratorRole(planId, username, role, token) {
+  const res = await api.put(`/plans/${encodeURIComponent(planId)}/collaborators/${encodeURIComponent(username)}`, { role }, authHeaders(token))
+  return res.data
+}
+
+/** Remove a collaborator (owner removes anyone; a collaborator can remove themselves).
+ *  `share_link_replaced`: the plan's public link changed, the old one stopped working. */
 export async function removePlanCollaborator(planId, username, token) {
-  await api.delete(`/plans/${encodeURIComponent(planId)}/collaborators/${encodeURIComponent(username)}`, authHeaders(token))
+  const res = await api.delete(`/plans/${encodeURIComponent(planId)}/collaborators/${encodeURIComponent(username)}`, authHeaders(token))
+  return res?.data || {}
+}
+
+/** Plans other people asked the caller to co-edit → { invites: [{plan_id, plan_name, invited_by, created_at}] }. */
+export async function getPlanInvites(token) {
+  const res = await api.get('/plan-invites', authHeaders(token))
+  return res.data
+}
+
+export async function acceptPlanInvite(planId, token) {
+  await api.post(`/plan-invites/${encodeURIComponent(planId)}/accept`, null, authHeaders(token))
+}
+
+export async function declinePlanInvite(planId, token) {
+  await api.delete(`/plan-invites/${encodeURIComponent(planId)}`, authHeaders(token))
 }
 
 /** Stop a legacy plan share: DELETE /plans/{id}/share (204). */
@@ -362,8 +398,9 @@ export async function markNotificationsRead(ids, token) {
   return (await api.post('/notifications/read', body, authHeaders(token))).data
 }
 
-export async function updateAccountEmail(email, token) {
-  return (await api.put('/auth/email', { email }, authHeaders(token))).data
+/** `password` is needed to replace or remove a confirmed address (403 reauth_required). */
+export async function updateAccountEmail(email, token, password) {
+  return (await api.put('/auth/email', { email, ...(password ? { password } : {}) }, authHeaders(token))).data
 }
 
 /** Admin analytics: daily users/sessions/events, top events and screens (days 1-90). */

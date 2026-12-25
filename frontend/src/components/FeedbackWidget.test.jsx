@@ -36,12 +36,14 @@ describe('FeedbackWidget', () => {
     expect(cls).toContain('bg-teal-700')
     expect(cls).not.toContain('slate-700')
   })
-  it('clears the mobile tab bar and aligns with My Plan on desktop', () => {
-    // Same vertical level as the My Plan pill on every size: bottom-20 on mobile
-    // (above the bottom tab bar), bottom-6 on desktop. Static, so it never drifts.
-    const cls = tid('feedback.toggle').className
-    expect(cls).toContain('bottom-20')
-    expect(cls).toContain('sm:bottom-6')
+  it('sits on the shared floating-button level in the left corner', () => {
+    // Heights live in index.css (.fab-level); see CoPilotProvider.test.jsx.
+    const cls = tid('feedback.toggle').className.split(/\s+/)
+    expect(cls).toContain('fab-level')
     expect(cls).toContain('left-6')
+  })
+  it('opens its panel above the button, from the same level', () => {
+    act(() => { tid('feedback.toggle').click() })
+    expect(tid('feedback.send').closest('.fixed').className.split(/\s+/)).toContain('fab-panel')
   })
 })

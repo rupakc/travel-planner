@@ -1,7 +1,26 @@
 from ..schemas.request import DiscoveryRequest
+from ..services.party import budget_line, party_size
 from .base_agent import BaseAgent, locale_kw
 from .loader import load_agent_definition
 from .static_results import find_visa_row
+
+
+def _label_costs(result, travellers: int) -> None:
+    """Say what each cost range covers, so no client has to guess.
+
+    The range is written by the model (``cost_basis: "agent"``: an estimate,
+    never an observed price) and the prompt asks for the whole party's trip,
+    flights included (``cost_covers: "party"``, ``cost_travelers``). Set here,
+    never by the model: anything it wrote under these names is replaced.
+    """
+    if not isinstance(result, dict) or not isinstance(result.get("destinations"), list):
+        return
+    for dest in result["destinations"]:
+        if not isinstance(dest, dict):
+            continue
+        dest["cost_basis"] = "agent"
+        dest["cost_covers"] = "party"
+        dest["cost_travelers"] = travellers
 
 
 class DiscoveryAgent(BaseAgent):
@@ -16,6 +35,7 @@ class DiscoveryAgent(BaseAgent):
             if request.return_date
             else 7
         )
+        travellers = party_size(request)
         interest_str = (
             ", ".join(request.interests) if request.interests else "general tourism"
         )
@@ -23,20 +43,26 @@ class DiscoveryAgent(BaseAgent):
             f"Traveler profile:\n"
             f"  Departure city: {request.origin}\n"
             f"  Nationality: {request.nationality}\n"
-            f"  Budget: {'$' + str(int(request.budget_usd)) if request.budget_usd else 'flexible'}\n"
+            f"  Budget: {budget_line(request)}\n"
             f"  Trip duration: {trip_days} nights ({request.departure_date} to {request.return_date or 'open-ended'})\n"
             f"  Travelers: {request.adults} adult(s)"
             + (f", {request.children} child(ren)" if request.children else "")
             + (f", {request.seniors} senior(s)" if request.seniors else "")
+            + (f", {request.infants} infant(s)" if request.infants else "")
             + "\n"
             f"  Interests: {interest_str}\n\n"
             + (f"{taste_context}\n" if taste_context else "")
-            + "Suggest 5 destinations that best match this profile. Vary by region when possible."
+            + "Suggest 5 destinations that best match this profile. Vary by region when possible.\n"
+            f"estimated_cost_usd_low/high: the whole trip for ALL {travellers} "
+            "traveller(s) together, flights included."
         )
         result = await self.execute(prompt, **locale_kw(request))
+        _label_costs(result, travellers)
 
         # Override LLM visa guesses with authoritative _VISA_TABLE data
         for dest in result.get("destinations", []):
+            if not isinstance(dest, dict):
+                continue  # model junk: never a crash
             place = ", ".join(p for p in (dest.get("city"), dest.get("country")) if p)
             visa_info = find_visa_row(request.nationality, place)
             if visa_info:

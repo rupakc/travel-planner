@@ -14,26 +14,11 @@ from __future__ import annotations
 import re
 from datetime import UTC, date, datetime
 
+from .share_fields import public_search, public_selections
+
 KINDS = ("plan", "recap", "savings", "quiz", "status")
 DATE_MODES = ("hidden", "month", "exact")
 DEFAULT_OPTIONS = {"dates": "hidden", "show_origin": False, "show_name": False}
-
-# search_data fields safe to expose on a public share link. Personal fields
-# (nationality, visas, permits, accessibility) are never listed.
-PUBLIC_SEARCH_FIELDS = (
-    "origin",
-    "destination",
-    "destinations",
-    "departure_date",
-    "return_date",
-    "interests",
-    "num_travelers",
-    "adults",
-    "children",
-    "seniors",
-    "infants",
-    "pace",
-)
 
 _STAT_SOURCES = {
     "plan": (
@@ -270,7 +255,10 @@ def sanitize_plan(plan: dict, options: dict | None, owner_name: str | None) -> d
     """Public JSON of a plan share: legacy keys with the options applied."""
     opts = normalize_options(options)
     search = plan.get("search_data") or {}
-    public = {k: v for k, v in search.items() if k in PUBLIC_SEARCH_FIELDS}
+    public = public_search(search)
+    if opts["dates"] != "exact":
+        # how long each city's stay is belongs with the dates
+        public.pop("destination_nights", None)
     if opts["dates"] == "hidden":
         public.pop("departure_date", None)
         public.pop("return_date", None)
@@ -290,7 +278,7 @@ def sanitize_plan(plan: dict, options: dict | None, owner_name: str | None) -> d
         "updated_at": _stamp(plan.get("updated_at"), opts["dates"]),
         "search_data": public,
         "selections": scrub_selections(
-            plan.get("selections") or {},
+            public_selections(plan.get("selections")),
             opts["dates"],
             show_origin=opts["show_origin"],
             origin=search.get("origin"),
@@ -300,6 +288,23 @@ def sanitize_plan(plan: dict, options: dict | None, owner_name: str | None) -> d
     if imp:
         public["import_source"] = imp
     return out
+
+
+def sanitize_legacy_plan(plan: dict) -> dict:
+    """Public JSON behind a link from ``POST /plans/{id}/share``: the same
+    fields as a new share, with the dates and origin such a link always showed."""
+    search = plan.get("search_data") or {}
+    public = public_search(search)
+    imp = public_import_source(search.get("import_source"))
+    if imp:
+        public["import_source"] = imp
+    return {
+        "name": plan.get("name"),
+        "created_at": plan.get("created_at"),
+        "updated_at": plan.get("updated_at"),
+        "search_data": public,
+        "selections": public_selections(plan.get("selections")),
+    }
 
 
 def _money(amount: float) -> str:

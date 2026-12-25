@@ -25,6 +25,7 @@
       "flights_other": "Vuelos ({{count}} tramos)",
       "hotel": "Hotel",
       "activities": "Actividades ({{count}})",
+      "placesToSee": "Lugares para visitar ({{count}})",
       "sim": "Tarjeta SIM",
       "gettingAround": "Cómo moverse ({{count}})",
       "tips": "Consejos ({{count}})",
@@ -73,6 +74,10 @@
       "activity": "Actividad",
       "note": "Nota",
       "notePlaceholder": "Añadir una nota…"
+    },
+    "place": {
+      "info": "Detalles",
+      "free": "Gratis"
     }
   },
   "export": {
@@ -92,13 +97,42 @@
     },
     "transportNote": "El transporte local no está incluido: las tarifas varían según el viaje.",
     "total": "Total",
-    "budget": "Presupuesto: {{amount}}"
+    "budget": "Presupuesto: {{amount}}",
+    "party_one": "Total para {{count}} viajero.",
+    "party_many": "Total para los {{count}} viajeros.",
+    "party_other": "Total para los {{count}} viajeros.",
+    "perPerson": "{{amount}} por persona",
+    "byEstimates": "Según estimaciones: estos precios los escribió la IA y no son precios en vivo.",
+    "unknown_one": "{{count}} elemento no tiene precio y no se cuenta: {{names}}.",
+    "unknown_many": "{{count}} elementos no tienen precio y no se cuentan: {{names}}.",
+    "unknown_other": "{{count}} elementos no tienen precio y no se cuentan: {{names}}.",
+    "stayIn": "alojamiento en {{city}} (sin hotel elegido)",
+    "stayInStop": "alojamiento en {{city}}, parada {{stop}} del viaje (sin hotel elegido)",
+    "stayNoHotel": "un alojamiento sin hotel elegido",
+    "hotelCity": "No podemos saber en qué ciudad de este viaje está {{name}}, así que no sabemos cuántas noches contar.",
+    "assume": {
+      "rooms_one": "Supusimos {{count}} habitación: una por cada dos viajeros.",
+      "rooms_many": "Supusimos {{count}} habitaciones: una por cada dos viajeros.",
+      "rooms_other": "Supusimos {{count}} habitaciones: una por cada dos viajeros.",
+      "children": "Los niños se cuentan a precio completo.",
+      "liveAdults": "La tarifa en vivo cuenta a cada viajero como adulto.",
+      "travellers": "No sabemos cuántas personas viajan, así que los precios son para un viajero."
+    },
+    "notIncluded": "Las comidas y el transporte local no están incluidos.",
+    "how": {
+      "flightParty": "tarifa en vivo, ya para todos los viajeros",
+      "perPerson": "precio por persona × {{n}}",
+      "flightMixed": "tarifas en vivo tal cual; las demás, por persona × viajeros",
+      "hotel": "precio por noche × noches ({{nights}}) × habitaciones ({{rooms}})",
+      "hotelCity": "precio por noche × noches en {{city}} ({{nights}}) × habitaciones ({{rooms}})",
+      "hotelCityStop": "precio por noche × noches en {{city}}, parada {{stop}} del viaje ({{nights}}) × habitaciones ({{rooms}})"
+    },
+    "someEstimates": "Algunos de estos precios los escribió la IA y no son precios en vivo."
   },
   "budget": {
     "title": "Planificador de presupuesto",
     "subtitle": "Reparte tu presupuesto y mira qué opciones encajan",
     "total": "Presupuesto total",
-    "perPerson": "por persona",
     "reset": "Restablecer",
     "resetDone": "Reparto del presupuesto restablecido a los valores sugeridos",
     "totalSet": "Presupuesto total {{amount}}",
@@ -136,14 +170,23 @@
       "activities_other": "Cubre {{count}} actividades ({{spent}})"
     },
     "replan": "Replanificar viaje",
-    "replanHint": "Inicia una nueva búsqueda con tu presupuesto ajustado"
+    "replanHint": "Inicia una nueva búsqueda con tu presupuesto ajustado",
+    "forParty_one": "para {{count}} viajero",
+    "forParty_many": "para los {{count}} viajeros en conjunto",
+    "forParty_other": "para los {{count}} viajeros en conjunto",
+    "eachPerson": "{{amount}} por persona",
+    "basis_one": "Lo que cabe se calcula para {{count}} viajero con los precios de tus resultados. Los precios de hoteles y actividades los escribió la IA, igual que cualquier tarifa no marcada como en directo: es un cálculo según estimaciones.",
+    "basis_many": "Lo que cabe se calcula para los {{count}} viajeros juntos con los precios de tus resultados. Los precios de hoteles y actividades los escribió la IA, igual que cualquier tarifa no marcada como en directo: es un cálculo según estimaciones.",
+    "unpriced_one": "{{count}} opción no tiene precio, así que no podemos saber si cabe.",
+    "unpriced_many": "{{count}} opciones no tienen precio, así que no podemos saber si caben.",
+    "basis_other": "Lo que cabe se calcula para los {{count}} viajeros juntos con los precios de tus resultados. Los precios de hoteles y actividades los escribió la IA, igual que cualquier tarifa no marcada como en directo: es un cálculo según estimaciones.",
+    "unpriced_other": "{{count}} opciones no tienen precio, así que no podemos saber si caben."
   },
   "best": {
     "title": "Paquete de mejor valor",
     "subtitle": "Nuestra selección con la mejor relación calidad-precio de tus resultados",
     "total": "Total del paquete",
     "myPlanTotal": "Total de Mi plan: {{amount}}",
-    "perPerson": "Los precios de los vuelos son por persona",
     "add": "Añadir todo a Mi plan",
     "added": "Añadido a Mi plan",
     "undo": "Deshacer",
@@ -172,8 +215,12 @@
       "freeEntry": "Entrada gratuita",
       "coversTrip": "Cubre tu viaje de {{days}} días",
       "cheapestPlan": "Plan más barato",
-      "cheaperStay": "Alojamiento más barato para ajustarse a tu presupuesto"
-    }
+      "cheaperStay": "Alojamiento más barato, elegido porque el paquete superaba tu presupuesto según estimaciones"
+    },
+    "partyTotal_one": "Total para {{count}} viajero. Los precios escritos por la IA son estimaciones.",
+    "partyTotal_many": "Total para los {{count}} viajeros. Los precios escritos por la IA son estimaciones.",
+    "partyTotal_other": "Total para los {{count}} viajeros. Los precios escritos por la IA son estimaciones.",
+    "rowsNote": "Los precios de la lista son los indicados: por persona para vuelos y actividades escritos por la IA, ya para todos en las tarifas en vivo."
   },
   "print": {
     "defaultName": "Plan de viaje",
@@ -217,7 +264,12 @@
     "budgetUnder": "{{amount}} por debajo del presupuesto",
     "budgetOver": "{{amount}} por encima del presupuesto",
     "hours": "{{n}} h",
-    "minutes": "{{n}} min"
+    "minutes": "{{n}} min",
+    "budgetUnderEst": "{{amount}} por debajo del presupuesto, según estimaciones",
+    "budgetOverEst": "{{amount}} por encima del presupuesto, según estimaciones",
+    "budgetUnknown_one": "Presupuesto: aún no se sabe, {{count}} elemento no tiene precio",
+    "budgetUnknown_many": "Presupuesto: aún no se sabe, {{count}} elementos no tienen precio",
+    "budgetUnknown_other": "Presupuesto: aún no se sabe, {{count}} elementos no tienen precio"
   },
   "collab": {
     "title": "Colaboradores",
@@ -228,7 +280,25 @@
     "inviteFailed": "No se pudo añadir a esa persona.",
     "removeFailed": "No se pudo quitar a esa persona.",
     "remove": "Quitar colaborador",
-    "leave": "Salir de este plan"
+    "leave": "Salir de este plan",
+    "pending": "Invitación enviada",
+    "withdraw": "Retirar invitación",
+    "invites": {
+      "title": "Invitaciones a planes",
+      "text": "{{user}} te ha invitado a editar «{{plan}}» en común.",
+      "accept": "Aceptar",
+      "decline": "Rechazar",
+      "failed": "No se pudo responder a la invitación. Puede que la hayan retirado.",
+      "textView": "{{user}} te ha invitado a ver «{{plan}}»."
+    },
+    "role": {
+      "label": "Qué puede hacer",
+      "for": "Qué puede hacer {{user}}",
+      "editor": "Puede editar",
+      "viewer": "Puede ver"
+    },
+    "roleFailed": "No se pudo cambiar. Inténtalo de nuevo.",
+    "linkReplaced": "El enlace público de este plan se ha sustituido. El enlace anterior ya no funciona."
   },
   "trust": {
     "heading": "Confianza y verificación",

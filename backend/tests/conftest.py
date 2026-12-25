@@ -25,14 +25,34 @@ os.environ["SMTP_HOST"] = ""  # never send real email
 # default False is tested in test_signup_needs_operator_opt_in
 os.environ["SIGNUP_ENABLED"] = "true"
 
+import asyncio  # noqa: E402
+
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app.core import llm as _llm  # noqa: E402
+from app.services import alert_delivery as _alert_delivery  # noqa: E402
 
 # LLM_PROVIDER=auto never asks the machine's real ADC for a project (that can
 # reach the GCE metadata server); tests that need one patch it back.
 _llm._adc_project = lambda: None
+
+# The shared `client` runs the app for the whole session. Its delivery loop would
+# send what earlier tests queued in the middle of another test, whenever a minute
+# is up. Tests flush by themselves; `delivery_loop` is the real one.
+_delivery_loop = _alert_delivery._loop
+
+
+async def _idle_loop(_interval):
+    await asyncio.Event().wait()
+
+
+_alert_delivery._loop = _idle_loop
+
+
+@pytest.fixture
+def delivery_loop():
+    return _delivery_loop
 
 
 @pytest.fixture(autouse=True)
@@ -127,7 +147,12 @@ def _no_enrichment_network(monkeypatch):
     pass their own fakes explicitly (deps=, search=, _transport)."""
     import httpx
 
-    from app.services import emergency_verification, item_images, link_fetch
+    from app.services import (
+        emergency_verification,
+        image_review,
+        item_images,
+        link_fetch,
+    )
     from app.services import item_verification as iv
 
     def offline(request):
@@ -149,6 +174,23 @@ def _no_enrichment_network(monkeypatch):
         # The web image-search fallbacks (DuckDuckGo, SerpAPI) find nothing in tests.
         return []
 
+    # Every picture loads and is clean, and a caption that names the item is
+    # believed; tests of the real review pass their own hooks.
+    async def any_photo(_url):
+        return image_review.Photo(b"jpeg", 1200, 800)
+
+    async def loads(_url):
+        return True
+
+    async def believe_captions(candidates):
+        return {
+            i: image_review.Verdict(clean=True, same=c.titled, kind=False)
+            for i, c in enumerate(candidates)
+        }
+
+    async def no_ideas(*_a):
+        return {}
+
     async def no_rest_fetch(*_a, **_k):
         # The Wikipedia REST fallback resolves to "not found" offline.
         raise link_fetch.LinkFetchError("not_found", "nf")
@@ -158,6 +200,10 @@ def _no_enrichment_network(monkeypatch):
     monkeypatch.setattr(item_images, "_image_search", no_image_search)
     monkeypatch.setattr(item_images, "_ddg_image_search", no_image_search)
     monkeypatch.setattr(item_images, "_rest_fetcher", no_rest_fetch)
+    monkeypatch.setattr(item_images, "_photo_loader", any_photo)
+    monkeypatch.setattr(item_images, "_load_check", loads)
+    monkeypatch.setattr(item_images, "_reviewer", believe_captions)
+    monkeypatch.setattr(item_images, "_expander", no_ideas)
     # No SerpAPI key in tests → the search fallback is a no-op by configuration too.
     monkeypatch.setattr(item_images.settings, "serpapi_key", "", raising=False)
     monkeypatch.setattr(

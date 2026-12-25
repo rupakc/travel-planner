@@ -95,6 +95,7 @@ _FIXED = {
     "idea_saves": {"idea_id": 10**9},
     # composite (plan_id, username) PK — pin a plan id nobody else uses
     "plan_collaborators": {"plan_id": 10**9},
+    "plan_invites": {"plan_id": 10**9},
     "comments": {"idea_id": 10**9},
 }
 
@@ -424,8 +425,15 @@ def test_delete_without_password_needs_username(client):
     r = _delete(client, h, {"confirm_username": "someone-else"})
     assert r.status_code == 400
     assert r.json()["error_code"] == "confirmation_mismatch"
+    # the username is no secret: it also takes a fresh sign-in
+    body = {"confirm_username": u["username"]}
+    r = _delete(client, h, body)
+    assert r.status_code == 403
+    assert r.json()["error_code"] == "fresh_login_required"
     assert users_db.get_user_by_id(u["id"])
-    assert _delete(client, h, {"confirm_username": u["username"]}).status_code == 204
+    claims = {"sub": u["username"], "auth_time": int(_ms() / 1000)}
+    h = {"Authorization": f"Bearer {create_access_token(claims)}"}
+    assert _delete(client, h, body).status_code == 204
     assert users_db.get_user_by_id(u["id"]) is None
 
 

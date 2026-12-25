@@ -13,6 +13,7 @@ from app.core.session_payload import user_payload
 from app.core.urls import public_url
 
 USER_KEYS = {
+    "pending_email",
     "id", "username", "display_name", "email", "email_verified", "is_admin",
     "requires_password_change", "account_verified", "has_password",
     "signup_method", "avatar_url",
@@ -55,6 +56,13 @@ def test_user_payload_shape(monkeypatch, tmp_path):
     assert p["display_name"] == "jane"
     assert p["avatar_url"] is None
     assert p["has_password"] is False
+    assert p["email"] == "j@x.io" and p["pending_email"] is None
+    # a new address shows next to the one in use, or as the (unconfirmed) email
+    waiting = user_payload({**user, "email_verified": 1, "pending_email": "n@x.io"})
+    assert (waiting["email"], waiting["pending_email"]) == ("j@x.io", "n@x.io")
+    only = user_payload({**user, "email": None, "pending_email": "n@x.io"})
+    assert only["email"] == "n@x.io" and only["pending_email"] is None
+    assert only["email_verified"] is False
     assert p["account_verified"] is True  # legacy rows count as admin-made
     (tmp_path / "avatars").mkdir()
     (tmp_path / "avatars" / "u1.webp").write_bytes(b"x")
@@ -154,7 +162,7 @@ def test_phase1_setting_defaults():
         "facebook_email_trusted": False, "apple_services_id": "",
         "apple_team_id": "", "apple_key_id": "", "apple_private_key": "",
         "apple_native_client_ids": [],
-        "oauth_mobile_redirects": ["voyager://auth/callback"],
+        "oauth_mobile_redirects": [],
         "ai_daily_quota_enabled": True, "ai_daily_quota_search": 20,
         "ai_daily_quota_chat": 100, "ai_daily_quota_compare": 40,
         "ai_daily_quota_discover": 20, "ai_daily_quota_light_ai": 200,

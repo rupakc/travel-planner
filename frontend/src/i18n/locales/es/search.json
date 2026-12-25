@@ -153,6 +153,10 @@
     "nationality": "Nacionalidad",
     "budget": "Presupuesto (USD)",
     "budgetOptional": "Presupuesto (USD, opcional)",
+    "budgetHelp": "Para todo el viaje y todas las personas que viajan.",
+    "budgetStyleHint": "Sin presupuesto. Tu estilo de gasto guardado ({{style}}) se usa como pista, no como límite.",
+    "styleLow": "Económico",
+    "styleHigh": "Lujo",
     "travelers": "Viajeros",
     "cityOrAirport": "Ciudad o aeropuerto…",
     "nationalityPlaceholder": "Estadounidense, india…",
@@ -213,8 +217,11 @@
     "visaRequired": "Visado necesario",
     "visaVerify": "Verificar visado",
     "costRange": "~{{low}}–{{high}} US$",
-    "roughEstimate": "estimación aproximada",
-    "planThisTrip": "Planificar este viaje →"
+    "roughEstimate": "estimación de la IA, no un precio en firme",
+    "planThisTrip": "Planificar este viaje →",
+    "covers_one": "Todo el viaje para {{count}} viajero, vuelos incluidos.",
+    "covers_many": "Todo el viaje para los {{count}} viajeros juntos, vuelos incluidos.",
+    "covers_other": "Todo el viaje para los {{count}} viajeros juntos, vuelos incluidos."
   },
   "compare": {
     "intro": "Compara dos o tres destinos lado a lado (coste, vuelos, hoteles, clima y visado) antes de comprometerte con un plan completo.",

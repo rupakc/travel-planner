@@ -1,12 +1,15 @@
 // Budget planner: splits the trip budget into Flights / Stay / Activities /
 // Everything else and checks the already-loaded results against each share.
-// Units follow the My Plan drawer: flight price_usd per person, hotel
-// nightly × nights, activity price_usd. Agent prices are LLM output, so any
-// non-finite or non-positive price is "unknown": never fits, never "over".
+// The budget and every share are for the WHOLE PARTY, and so is every price
+// compared with them (utils/tripCost.js, the money ledger): a live fare as
+// read, an AI-written fare and an activity price × travellers, a hotel rate
+// × nights × rooms. Agent prices are LLM output, so any non-finite or
+// non-positive price is "unknown": never fits, never "over".
+
+import { defaultRooms, fareForParty, isPartyFare, partySize, stayForParty, tripNights as ledgerNights } from './tripCost'
 
 export const PLANNER_KEYS = ['flights', 'stay', 'activities']
 const ACTIVITY_SHARE = 0.15
-const DEFAULT_NIGHTS = 7
 const STEP = 10 // slider step; defaults sit on this grid
 // Prices are fractional and summed/scaled, so compare with a little slack
 const EPSILON = 1e-9
@@ -34,11 +37,15 @@ const median = (nums) => {
   return v.length % 2 ? v[mid] : (v[mid - 1] + v[mid]) / 2
 }
 
+/** Whole nights of the trip, or null without usable dates (seven nights are never assumed). */
 export function tripNights(searchData) {
-  const { departure_date: dep, return_date: ret } = searchData || {}
-  if (!dep || !ret) return DEFAULT_NIGHTS
-  const d = (new Date(ret) - new Date(dep)) / 86400000
-  return Number.isFinite(d) ? Math.max(1, Math.round(d)) : DEFAULT_NIGHTS
+  return ledgerNights(searchData)
+}
+
+// The party a search is for: travellers, nights and rooms (one per two).
+function partyOf(searchData) {
+  const travellers = partySize(searchData).travellers
+  return { travellers, nights: ledgerNights(searchData), rooms: defaultRooms(travellers) }
 }
 
 // Same fields as planHelpers.sameFlight, as a Set-friendly string
@@ -55,8 +62,9 @@ function flightLegs(section) {
   return [{ fares: listOf(section) }]
 }
 
-const cheapestFare = (fares) => {
-  const prices = fares.map((f) => positive(f.price_usd)).filter((p) => p !== null)
+// The cheapest fare of a leg for the whole party
+const cheapestFare = (fares, travellers) => {
+  const prices = fares.map((f) => fareForParty(f, travellers)).filter((p) => p !== null)
   return prices.length ? Math.min(...prices) : null
 }
 
@@ -88,12 +96,13 @@ export function defaultAllocation(searchData, results) {
   const total = Math.round(budget)
   const r = results || {}
 
-  const legCheapest = flightLegs(r.flights).map((leg) => cheapestFare(leg.fares)).filter((p) => p !== null)
+  const party = partyOf(searchData)
+  const legCheapest = flightLegs(r.flights).map((leg) => cheapestFare(leg.fares, party.travellers)).filter((p) => p !== null)
   // Rounded up so the default shares cover the cheapest fare and the median hotel
   const flights = legCheapest.length ? ceilStep(legCheapest.reduce((t, p) => t + p, 0)) : 0
 
-  const nightlies = listOf(r.hotels).map((h) => positive(h.price_per_night_usd)).filter((p) => p !== null)
-  const stay = nightlies.length ? ceilStep(median(nightlies) * tripNights(searchData)) : 0
+  const stays = listOf(r.hotels).map((h) => stayForParty(h, party.nights, party.rooms)).filter((p) => p !== null)
+  const stay = stays.length ? ceilStep(median(stays)) : 0
 
   return defaultsWithin({ flights, stay, activities: roundStep(total * ACTIVITY_SHARE) }, total)
 }
@@ -115,40 +124,62 @@ export function withTotal(allocation, total) {
   return fitToTotal(allocation, t)
 }
 
-function fitFlights(section, share) {
+function fitFlights(section, share, travellers) {
   const fits = new Set()
   const over = new Set()
   const legs = flightLegs(section)
   const multi = !!section?.legs?.length
-  const cheapest = legs.map((leg) => cheapestFare(leg.fares))
+  const cheapest = legs.map((leg) => cheapestFare(leg.fares, travellers))
   const cheapestTotal = cheapest.reduce((t, p) => t + (p ?? 0), 0)
+  // unknown: fares with no price, which are not judged at all.
+  // estimated: judged fares whose price was written by AI (not a live fare).
+  let unknown = 0
+  let estimated = 0
   legs.forEach((leg, i) => {
     // A leg with no priced fare is unknown as a whole
-    if (cheapest[i] === null) return
+    if (cheapest[i] === null) {
+      unknown += leg.fares.length
+      return
+    }
     const cap = multi ? (share * cheapest[i]) / cheapestTotal : share
     for (const f of leg.fares) {
-      const p = positive(f.price_usd)
-      if (p === null) continue
+      const p = fareForParty(f, travellers)
+      if (p === null) {
+        unknown += 1
+        continue
+      }
+      if (!isPartyFare(f)) estimated += 1
       ;(fitsWithin(p, cap) ? fits : over).add(flightKey(f))
     }
   })
-  return { fits, over, count: fits.size, total: fits.size + over.size }
+  return { fits, over, count: fits.size, total: fits.size + over.size, unknown, estimated }
 }
 
-function fitHotels(section, share, nights) {
+function fitHotels(section, share, party) {
   const fits = new Set()
   const over = new Set()
+  let unknown = 0
   for (const h of listOf(section)) {
-    const nightly = positive(h.price_per_night_usd)
-    if (!h.name || nightly === null) continue
-    ;(fitsWithin(nightly * nights, share) ? fits : over).add(h.name)
+    const stay = stayForParty(h, party.nights, party.rooms)
+    if (!h.name || stay === null) {
+      unknown += 1
+      continue
+    }
+    ;(fitsWithin(stay, share) ? fits : over).add(h.name)
   }
-  return { fits, over, count: fits.size, total: fits.size + over.size }
+  // Every hotel rate is AI-written (the ledger's basis for a stay is "agent")
+  return { fits, over, count: fits.size, total: fits.size + over.size, unknown, estimated: fits.size + over.size }
 }
 
-function pickActivities(section, share) {
-  const priced = listOf(section)
-    .map((a, i) => ({ a, i, p: num(a.price_usd), s: num(a.similarity_score) }))
+function pickActivities(section, share, travellers) {
+  // An activity price is per person: the party pays it once for each traveller
+  const forParty = (v) => {
+    const p = num(v)
+    return p === null ? null : p * travellers
+  }
+  const all = listOf(section)
+  const priced = all
+    .map((a, i) => ({ a, i, p: forParty(a.price_usd), s: num(a.similarity_score) }))
     .filter((x) => x.a.name && x.p !== null && x.p >= 0)
   priced.sort((x, y) => {
     if (x.s !== y.s) {
@@ -173,18 +204,33 @@ function pickActivities(section, share) {
       over.add(a.name)
     }
   }
-  return { picked, over, spent: Math.round(spent * 100) / 100 }
+  // Every activity price is AI-written and per person
+  return { picked, over, spent: Math.round(spent * 100) / 100, unknown: all.length - priced.length, estimated: priced.length }
 }
 
 export function fitResults(results, allocation, searchData) {
   const r = results || {}
-  const nights = tripNights(searchData)
+  const party = partyOf(searchData)
   return {
-    hotels: fitHotels(r.hotels, allocation.stay, nights),
-    flights: fitFlights(r.flights, allocation.flights),
-    activities: pickActivities(r.activities, allocation.activities),
-    nights,
+    hotels: fitHotels(r.hotels, allocation.stay, party),
+    flights: fitFlights(r.flights, allocation.flights, party.travellers),
+    activities: pickActivities(r.activities, allocation.activities, party.travellers),
+    nights: party.nights,
+    rooms: party.rooms,
+    travellers: party.travellers,
   }
+}
+
+/**
+ * What the planner's "fits" rests on, for the sentence under it:
+ * { unknown, estimated, judged } — options with no price (never judged),
+ * judged options whose price was written by AI, and all judged options.
+ */
+export function fitBasis(fit) {
+  const parts = [fit?.flights, fit?.hotels, fit?.activities].filter(Boolean)
+  const sum = (key) => parts.reduce((t, p) => t + (Number.isInteger(p[key]) ? p[key] : 0), 0)
+  const judged = (fit?.flights?.total || 0) + (fit?.hotels?.total || 0) + (fit?.activities?.picked?.size || 0) + (fit?.activities?.over?.size || 0)
+  return { unknown: sum('unknown'), estimated: sum('estimated'), judged }
 }
 
 // Predicates for buildBestValuePackage's { caps } option

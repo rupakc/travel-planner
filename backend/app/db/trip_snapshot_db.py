@@ -3,6 +3,7 @@
 import json
 from datetime import UTC, datetime
 
+from ..core.json_guard import load_json_object
 from .database import get_connection
 
 
@@ -18,7 +19,7 @@ def get_snapshot(plan_id: int) -> dict | None:
         ).fetchone()
     if not row:
         return None
-    data = json.loads(row["data"])
+    data = load_json_object(row["data"], what=f"trip snapshot {plan_id}")
     data["as_of"] = row["updated_at"]
     return data
 
@@ -32,7 +33,11 @@ def put_snapshot(plan_id: int, data: dict) -> str:
         row = conn.execute(
             "SELECT data FROM trip_snapshots WHERE plan_id = ?", (plan_id,)
         ).fetchone()
-        merged = json.loads(row["data"]) if row else {}
+        merged = (
+            load_json_object(row["data"], what=f"trip snapshot {plan_id}")
+            if row
+            else {}
+        )
         merged.pop("as_of", None)
         for key, value in data.items():
             if key == "as_of":

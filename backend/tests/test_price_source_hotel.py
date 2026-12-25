@@ -184,12 +184,14 @@ def test_missing_fields_raise():
 
 def test_match_key_is_normalised_and_covers_the_stay():
     key = SOURCE.match_key(spec())
-    assert key == "lumen hotel|lisbon|2026-12-10|2026-12-14|2|1"
+    assert key == "lumen hotel|lisbon|2026-12-10|2026-12-14"
     assert SOURCE.match_key(spec(name="  LUMEN   hotel ", city="lisbon")) == key
     assert SOURCE.match_key(spec(name="Lúmen Hotel")) == key
     assert SOURCE.match_key(spec(rooms=1, property_token="abc")) == key
-    assert SOURCE.match_key(spec(adults=3)) != key
-    assert SOURCE.match_key(spec(rooms=2)) != key
+    # guests and rooms are not part of it: one property and stay, one watch
+    assert SOURCE.match_key(spec(adults=3)) == key
+    assert SOURCE.match_key(spec(rooms=2)) == key
+    assert SOURCE.match_key(spec(check_in="2026-12-11")) != key
     assert SOURCE.match_key(spec(check_out="2026-12-15")) != key
 
 
@@ -562,7 +564,7 @@ def test_compose_money_matches_ui_rule():
 # ── Final fix 2 ───────────────────────────────────────────────────────────────
 
 
-@pytest.mark.parametrize("adults,rooms", [(1, 1), (4, 1), (5, 2), (9, 3)])
+@pytest.mark.parametrize("adults,rooms", [(1, 1), (2, 1), (4, 2), (5, 3), (9, 5)])
 def test_rooms_default_to_the_shared_rule(adults, rooms):
     assert hotel._clean(spec(adults=adults))["rooms"] == rooms
     assert hotel._clean(spec(adults=adults))["rooms"] == hotel_prices.rooms_for(adults)

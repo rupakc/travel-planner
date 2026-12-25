@@ -544,11 +544,15 @@ def apply_emergency(
         if mergeable(src):
             current = card.get("emergency_numbers")
             current = dict(current) if isinstance(current, dict) else {}
+            supplied = []
             for k, v in numbers.items():
                 if k in _CARD_SERVICES or k == "general":
                     current[k] = v
+                    supplied.append(k)
             card["emergency_numbers"] = current
-            card["emergency_numbers_source"] = src
+            # ``fields``: which numbers this source supplied. Any other number
+            # on the card is the model's and must not look official.
+            card["emergency_numbers_source"] = {**src, "fields": supplied}
         else:
             card["official_numbers"] = {"numbers": numbers, "source": src}
         sources.append(src)

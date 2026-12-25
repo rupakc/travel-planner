@@ -1,19 +1,16 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { BadgeCheck, CircleCheck, CircleX, Info, Loader2, Landmark, ShieldAlert, ShieldQuestion, ExternalLink, Sparkles } from 'lucide-react'
+import { BadgeCheck, CircleCheck, CircleX, Info, Landmark, ShieldAlert, ExternalLink } from 'lucide-react'
 import { safeUrl } from '../utils/planPrint'
 import { fmtDate } from '../i18n/format'
+import { isSectionOfficial, isSectionVerified } from '../utils/evidence'
 
-// Per-level chip look. The chip is deliberately short (icon + short text) so
-// section headers don't wrap on a phone; the full label is in the popover.
-const LEVELS = {
-  verified:   { Icon: BadgeCheck,    chip: 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100' },
-  partial:    { Icon: ShieldQuestion, chip: 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100' },
-  unverified: { Icon: Sparkles,      chip: 'bg-gray-100 text-gray-600 border-gray-200 hover:bg-gray-200' },
-  conflict:   { Icon: ShieldAlert,   chip: 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100' },
-}
-const PENDING_CHIP = 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'
+// The section-header chip is POSITIVE-ONLY, so only two looks are needed: the
+// emerald "Verified" chip and the more authoritative teal "Official" chip. The
+// chip is deliberately short (icon + short text) so section headers don't wrap
+// on a phone; the full label and verifier breakdown are in the popover.
+const VERIFIED_CHIP = 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
 // Distinct, more authoritative look for a government / embassy / tourism-board
 // backed section (verification.authority === 'official').
 const OFFICIAL_CHIP = 'bg-teal-50 text-teal-700 border-teal-200 hover:bg-teal-100'
@@ -122,9 +119,6 @@ export function VerificationPopover({ id, verification, anchorRef, onClose, onDi
       style={placement(rect, window.innerWidth, window.innerHeight)}
       className={`${zClass} overflow-y-auto bg-white border border-gray-200 rounded-lg shadow-lg p-3 text-left text-xs text-gray-700 focus:outline-none`}>
       <p className="font-semibold text-sm text-gray-900">{verification.label}</p>
-      {typeof verification.confidence === 'number' && verification.confidence > 0 && verification.confidence < 1 && (
-        <p className="mt-0.5 text-[11px] font-medium text-gray-500">{t('verification.confidence', { score: verification.confidence.toFixed(2) })}</p>
-      )}
       {verification.summary && <p className="mt-1 text-gray-600">{verification.summary}</p>}
       {checks.length > 0 && (
         <ul className="mt-2 space-y-2">
@@ -154,11 +148,11 @@ export function VerificationPopover({ id, verification, anchorRef, onClose, onDi
   )
 }
 
-// The verification chip shows in EVERY section header, for every level — this is
-// how the traveller sees how trustworthy each section is (and the confidence
-// score), so it is never hidden. `showUnverified` is kept for call-site
-// compatibility and no longer gates rendering.
-export default function VerificationBadge({ verification, showUnverified = false }) {
+// The section-header chip is POSITIVE-ONLY (mirrors the per-item chips in
+// items/ItemVerifiedBadge.jsx): it shows ONLY when two outside websites agree or
+// the authority's own record backs the section. Everything else shows NO chip,
+// so a header stays calm and an absent chip never reads as "bad".
+export default function VerificationBadge({ verification }) {
   const { t } = useTranslation('misc')
   const [open, setOpen] = useState(false)
   const buttonRef = useRef(null)
@@ -167,40 +161,29 @@ export default function VerificationBadge({ verification, showUnverified = false
   const dismiss = useCallback(() => setOpen(false), [])
   if (!verification || typeof verification !== 'object') return null
 
-  const levelKey = LEVELS[verification.level] ? verification.level : 'unverified'
-  const level = LEVELS[levelKey]
-  const levelText = t(`verification.level.${levelKey}`)
-  const pending = verification.pending === true
-  // An official section (government / embassy / tourism-board source via the
-  // crawler) gets a distinct, more authoritative chip with an "as of" date,
-  // instead of the generic level label. Additive & back-compat: an older
-  // backend sends no `authority`, so this never fires there.
-  const official = !pending && verification.authority === 'official'
-  const Icon = pending ? Loader2 : (official ? Landmark : level.Icon)
-  const chipClass = pending ? PENDING_CHIP : (official ? OFFICIAL_CHIP : level.chip)
-  // Show the confidence score right on the chip for a not-fully-verified section
-  // (e.g. "Partly verified · 0.72", "AI-generated · 0.20"), so trust is visible
-  // at a glance, not only inside the popover.
-  const conf = verification.confidence
-  const showConf = !pending && !official && typeof conf === 'number' && conf > 0 && conf < 1
+  // An official section (the authority's own dated record) gets a distinct chip
+  // with an "as of" date instead of the generic "Verified" label.
+  const official = isSectionOfficial(verification)
+  const verified = isSectionVerified(verification)
+  // Positive-only gate: nothing to show unless the section is verified or official.
+  if (!official && !verified) return null
+
+  const Icon = official ? Landmark : BadgeCheck
+  const chipClass = official ? OFFICIAL_CHIP : VERIFIED_CHIP
   const asOf = official ? officialAsOf(verification.as_of) : ''
-  const baseLabel = official ? t('verification.official') : (verification.label || levelText)
-  const chipLabel = pending
-    ? t('verification.checking')
-    : official
-      ? (asOf ? `${baseLabel} · ${t('verification.asOf', { date: asOf })}` : baseLabel)
-      : (showConf ? `${baseLabel} · ${conf.toFixed(2)}` : baseLabel)
+  const baseLabel = official ? t('verification.official') : t('verification.level.verified')
+  const chipLabel = official && asOf ? `${baseLabel} · ${t('verification.asOf', { date: asOf })}` : baseLabel
   return (
     <span className="inline-flex shrink-0" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
       <button ref={buttonRef} type="button" data-tid="verification.badge" aria-expanded={open} aria-controls={open ? id : undefined} aria-haspopup="dialog"
-        aria-label={pending ? t('verification.checkingAria') : t('verification.detailsAria', { label: baseLabel })}
-        title={verification.label}
+        aria-label={t('verification.detailsAria', { label: baseLabel })}
+        title={baseLabel}
         onClick={() => setOpen((o) => !o)}
         className={`inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium border px-2 py-0.5 rounded-full transition-colors ${chipClass}`}>
-        <Icon size={11} className={pending ? 'animate-spin' : ''} aria-hidden="true" />
+        <Icon size={11} aria-hidden="true" />
         <span>{chipLabel}</span>
       </button>
-      {open && <VerificationPopover id={id} verification={verification} anchorRef={buttonRef} onClose={close} onDismiss={dismiss} />}
+      {open && <VerificationPopover id={id} verification={{ ...verification, label: baseLabel }} anchorRef={buttonRef} onClose={close} onDismiss={dismiss} />}
     </span>
   )
 }

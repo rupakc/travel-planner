@@ -48,6 +48,28 @@ describe('PlanViewModal', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
+  it('a plan shared to view only: no editing, sharing or deleting', async () => {
+    await render(<PlanViewModal plan={{ ...PLAN, access: 'viewer' }} token="tok" onClose={() => {}} />)
+    for (const id of ['plan.name-input', 'plan.save', 'plan.share', 'plan.delete']) expect(tid(id)).toBeNull()
+    expect(document.body.textContent).toContain('Lisbon in spring')
+  })
+
+  it('an editor saves, but only the owner shares or deletes', async () => {
+    await render(<PlanViewModal plan={{ ...PLAN, access: 'editor' }} token="tok" onClose={() => {}} />)
+    expect(tid('plan.save')).not.toBeNull()
+    expect(tid('plan.share')).toBeNull()
+    expect(tid('plan.delete')).toBeNull()
+  })
+
+  it('says why a plan is too big to save', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error_code: 'plan_too_large' }), { status: 422 })))
+    await render(<PlanViewModal plan={PLAN} token="tok" onClose={() => {}} />)
+    await act(async () => { tid('plan.save').click() })
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+    vi.unstubAllGlobals()
+    expect(document.body.textContent).toContain('too big to save')
+  })
+
   it('inline: no dialog role, no backdrop, no close button; the plan body and Save stay', async () => {
     await render(<PlanViewModal plan={PLAN} token="tok" inline />)
     expect(document.body.querySelector('[role="dialog"]')).toBeNull()
@@ -151,5 +173,39 @@ describe('PlanViewModal place facts', () => {
     expect(links).toContain('https://creativecommons.org/publicdomain/zero/1.0/')
     expect(document.body.textContent).toContain('Wikidata (CC0 1.0)')
     expect(document.body.textContent).not.toContain('AI-suggested')
+  })
+})
+
+describe('PlanViewModal places to see', () => {
+  const plan = {
+    ...PLAN,
+    selections: {
+      places_to_see: [
+        { name: 'Belém Tower', category: 'Landmark', neighbourhood: 'Belém', admission_fee_usd: 0, info_url: 'https://example.org/belem' },
+        { name: 'Jerónimos Monastery', category: 'Landmark' },
+      ],
+    },
+  }
+
+  it('renders a Places to see section with each place and a details link', async () => {
+    await render(<PlanViewModal plan={plan} token="tok" inline />)
+    const section = tid('plan.section-places-to-see')
+    expect(section).not.toBeNull()
+    await act(async () => section.click())
+    expect(document.body.textContent).toContain('Belém Tower')
+    expect(document.body.textContent).toContain('Jerónimos Monastery')
+    expect(tid('plan.place-info-link').getAttribute('href')).toBe('https://example.org/belem')
+  })
+
+  it('editing=true exposes a Remove button for places; editing=false hides it', async () => {
+    await render(<PlanViewModal plan={plan} token="tok" inline editing />)
+    await act(async () => tid('plan.section-places-to-see').click())
+    expect(tid('plan.remove-places-to-see')).not.toBeNull()
+  })
+
+  it('read-only (editing=false) shows no Remove button for places', async () => {
+    await render(<PlanViewModal plan={plan} token="tok" inline editing={false} />)
+    await act(async () => tid('plan.section-places-to-see').click())
+    expect(tid('plan.remove-places-to-see')).toBeNull()
   })
 })

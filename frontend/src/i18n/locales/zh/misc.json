@@ -16,7 +16,7 @@
     "numberNote": "已对照官方和政府来源核查。",
     "unverifiedNote": "我们尚未能独立确认此项——预订或前往前请再次核实。",
     "conflictNote": "各来源说法不一——依赖之前请核对详情。",
-    "independentNote": "每项检查均独立进行；仅凭 AI 检查绝不会将项目标记为已验证。",
+    "independentNote": "“已验证”表示至少有两个不同的网站确认了它。AI 检查从不计入。",
     "verifier": {
       "link": "其官方网站",
       "web_search": "独立网络搜索",
@@ -71,8 +71,8 @@
     "level": {
       "verified": "已验证",
       "partial": "部分已验证",
-      "unverified": "AI 生成",
-      "conflict": "请核对详情"
+      "unverified": "未确认",
+      "conflict": "来源不一致"
     },
     "checking": "检查中…",
     "checkingAria": "正在检查来源",
@@ -149,7 +149,17 @@
     "missing": "缺少：{{list}}",
     "duration": "{{h}} 小时 {{m}} 分钟",
     "errorCheck": "请检查行程信息",
-    "errorUnavailable": "服务暂不可用——请重试"
+    "errorUnavailable": "服务暂不可用——请重试",
+    "estimateNote": "预计行程费用是估算，不是报价；每一列都说明了它由什么相加而成。标有“预估”的票价由 AI 撰写。您的预算是与全部旅客的费用相比较的。",
+    "byEstimate": "预算对比基于此估算，并非确定事实。",
+    "made": {
+      "flightDaily": "由下方所示的航班价格加上每天的参考每日花费（含住宿）得出。",
+      "daily": "仅为每天的参考每日花费（含住宿）。未找到航班价格，因此不含机票。",
+      "flightStay": "由下方所示的航班价格加上住宿期间的典型酒店价格得出。不含餐饮、当地交通和活动。",
+      "flight": "仅为下方所示的航班价格。不含住宿和每日花费。",
+      "stay": "仅为住宿期间的典型酒店价格。未找到航班价格；也不含餐饮、当地交通和活动。"
+    },
+    "byEstimateParty_other": "预算对比基于此估算，并非确定事实。全部 {{count}} 位旅客合计约 {{amount}}。"
   },
   "nearby": {
     "title": "附近",
@@ -235,7 +245,7 @@
     "hours": "{{n}} 小时",
     "perNight": "{{amount}}/晚",
     "total": "共 {{amount}}",
-    "totalFlights": "航班总价 {{amount}} / 人",
+    "totalFlights": "航班总价 {{amount}}",
     "dayN": "第 {{n}} 天",
     "alsoFromLink": "你的链接中还有：{{names}}",
     "estCost": "行程预计费用：{{amount}} / 人",

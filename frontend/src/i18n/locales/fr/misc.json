@@ -16,7 +16,7 @@
     "numberNote": "Vérifié auprès de sources officielles et gouvernementales.",
     "unverifiedNote": "Nous n’avons pas encore pu le confirmer de façon indépendante : vérifiez avant de réserver ou de vous y rendre.",
     "conflictNote": "Les sources se contredisent : vérifiez les détails avant de vous y fier.",
-    "independentNote": "Chaque vérification est indépendante ; une vérification par IA seule ne suffit jamais à marquer un élément comme vérifié.",
+    "independentNote": "Vérifié signifie qu’au moins deux sites web différents le confirment. Une vérification par IA ne compte jamais.",
     "verifier": {
       "link": "Son propre site",
       "web_search": "Recherche web indépendante",
@@ -73,8 +73,8 @@
     "level": {
       "verified": "Vérifié",
       "partial": "Partiellement vérifié",
-      "unverified": "Généré par l’IA",
-      "conflict": "À vérifier"
+      "unverified": "Non confirmé",
+      "conflict": "Les sources divergent"
     },
     "checking": "Vérification…",
     "checkingAria": "Vérification des sources",
@@ -163,7 +163,19 @@
     "missing": "Manquant : {{list}}",
     "duration": "{{h}} h {{m}} min",
     "errorCheck": "Vérifiez les détails du voyage",
-    "errorUnavailable": "Service indisponible : réessayez"
+    "errorUnavailable": "Service indisponible : réessayez",
+    "estimateNote": "Le coût estimé du voyage est une estimation, pas un devis ; chaque colonne indique ce qu’elle additionne. Un tarif marqué « estimation » a été écrit par l’IA. Votre budget est comparé au coût pour tous les voyageurs.",
+    "byEstimate": "Budget comparé d’après cette estimation, pas un fait établi.",
+    "made": {
+      "flightDaily": "Additionne le prix du vol indiqué ci-dessous et notre dépense quotidienne de référence (hébergement compris) pour chaque jour.",
+      "daily": "Uniquement notre dépense quotidienne de référence (hébergement compris) pour chaque jour. Aucun prix de vol n’a été trouvé : le vol n’y figure pas.",
+      "flightStay": "Additionne le prix du vol indiqué ci-dessous et un tarif d’hôtel type pour le séjour. Repas, transports locaux et activités n’y figurent pas.",
+      "flight": "Uniquement le prix du vol indiqué ci-dessous. Ni l’hébergement ni les dépenses quotidiennes n’y figurent.",
+      "stay": "Uniquement un tarif d’hôtel type pour le séjour. Aucun prix de vol n’a été trouvé ; repas, transports locaux et activités n’y figurent pas non plus."
+    },
+    "byEstimateParty_one": "Budget comparé d’après cette estimation, pas un fait établi. Environ {{amount}} pour {{count}} voyageur.",
+    "byEstimateParty_many": "Budget comparé d’après cette estimation, pas un fait établi. Environ {{amount}} pour les {{count}} voyageurs.",
+    "byEstimateParty_other": "Budget comparé d’après cette estimation, pas un fait établi. Environ {{amount}} pour les {{count}} voyageurs."
   },
   "nearby": {
     "title": "Près de moi",
@@ -271,7 +283,7 @@
     "hours": "{{n}} h",
     "perNight": "{{amount}}/nuit",
     "total": "{{amount}} au total",
-    "totalFlights": "{{amount}} de vols au total / pers.",
+    "totalFlights": "{{amount}} de vols au total",
     "dayN": "Jour {{n}}",
     "alsoFromLink": "Également issus de votre lien : {{names}}",
     "estCost": "Coût estimé de l’itinéraire : {{amount}} / pers.",

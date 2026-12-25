@@ -1,6 +1,8 @@
 {
   "detailAbout": {
-    "summary": "Why we picked it"
+    "summary": "Why we picked it",
+    "aiNote": "Written by AI from the details above; check the provider's page.",
+    "partialNote": "This is only the beginning of the provider's description. The rest is on their page."
   },
   "weatherForecast": {
     "tempUnit": "Temperatures in °C",
@@ -211,7 +213,8 @@
   "toggle": {
     "less": "Less ▲",
     "details": "Details ▼",
-    "why": "Why? ▼"
+    "why": "Why? ▼",
+    "hideDetails": "Hide details ▲"
   },
   "filter": {
     "any": "Any",
@@ -227,7 +230,10 @@
     "overFlight": "Over your flight budget",
     "overStay": "Over your stay budget",
     "hiddenShowAll": "{{count}} hidden — show all",
-    "overActivity": "Over your activities budget"
+    "overActivity": "Over your activities budget",
+    "noteEst": "By estimates: this price was written by AI and is not a live price.",
+    "noteActivityOver": "By estimates: not among the picks that fit the activities share of your budget. Prices were written by AI.",
+    "noteActivityFits": "By estimates: within the activities share of your budget. Prices were written by AI."
   },
   "weather": {
     "estimate": "Historical climate estimate — actual conditions may vary",
@@ -280,7 +286,13 @@
     "numStops": "Number of Stops",
     "maxPrice": "Max Price (per person)",
     "departureTime": "Departure Time",
-    "arrivalTime": "Arrival Time"
+    "arrivalTime": "Arrival Time",
+    "partyTotal_one": "total for {{count}} traveller",
+    "partyTotal_other": "total for {{count}} travellers",
+    "roundTripPartyTotal_one": "round-trip, total for {{count}} traveller",
+    "roundTripPartyTotal_other": "round-trip, total for {{count}} travellers",
+    "forTravellers_one": "for {{count}} traveller",
+    "forTravellers_other": "for {{count}} travellers"
   },
   "hotels": {
     "none": "No hotels found — try expanding your budget or clearing filters",
@@ -424,11 +436,18 @@
   "pricing": {
     "now": "Now",
     "days90": "90d",
-    "bookNow": "Book now",
-    "considerWaiting": "Consider waiting",
-    "confidence": "{{level}} confidence",
+    "bookNow": "AI tip: book now",
+    "considerWaiting": "AI tip: consider waiting",
+    "confidence": "AI's own confidence: {{level}}",
     "bestWindow": "Best window: {{window}}",
-    "estimate": "Historical pattern estimate — not live market data. {{disclaimer}}"
+    "estimate": "An AI estimate from general knowledge of how fares tend to move. It is not this route's price history and not a live price.",
+    "chartCaption": "AI sketch of how fares usually move before departure. Not this route's price history.",
+    "chartAria": "AI sketch of the usual fare level over the weeks before departure, with today marked. Not measured prices.",
+    "status": {
+      "above_average": "AI estimate: above the usual level",
+      "below_average": "AI estimate: below the usual level",
+      "average": "AI estimate: about the usual level"
+    }
   },
   "emergency": {
     "numbers": "Emergency Numbers",
@@ -572,6 +591,28 @@
       "activities_unmodelled": "Flight-based activities left out (no factor): {{count}}.",
       "hotel_grid": "No hotel-stay factor for {{city}}: the country's electricity grid ({{g_per_kwh}} g CO₂e/kWh) × {{kwh}} kWh-equivalent per room-night.",
       "factors_newer": "Factors with a newer DESNZ {{year}} value use it (from the Voyager crawler); the others come from the built-in table."
+    },
+    "check": {
+      "met": "Your target was {{target}} kg. This plan comes to {{actual}} kg: target met, by our estimates.",
+      "missed": "Your target was {{target}} kg. This plan comes to {{actual}} kg: {{over}} kg over.",
+      "cannotTell": "We could not measure this plan against your {{target}} kg target.",
+      "catMissed": "{{name}}: {{actual}} kg, {{over}} kg over its {{target}} kg target.",
+      "levers": "The smallest change that would reach it: {{levers}}.",
+      "leverItem": "{{name}} (−{{kg}} kg)",
+      "unreachable": "This target cannot be reached with the changes we can measure. The lowest we can measure is about {{floor}} kg.",
+      "leftOut": "Some parts of the trip are not counted in this figure.",
+      "mixedFlights": "The flights are measured in two different ways, so their total is approximate.",
+      "lever": {
+        "economy_cabin": "Fly economy",
+        "nonstop": "Fly non-stop",
+        "rail": "Take the train instead of flying",
+        "share_rooms": "Share rooms",
+        "public_transport": "Use public transport",
+        "walk_cycle": "Walk or cycle",
+        "intercity_rail": "Go between cities by train",
+        "diet": "Meals: {{diet}}",
+        "skip_motorised": "Skip boat trips, coach tours and drives"
+      }
     }
   },
   "facts": {
@@ -596,6 +637,7 @@
   },
   "itemHero": {
     "credit": "Photo: {{credit}}",
+    "illustrative": "Illustrative photo: {{credit}}",
     "photoAlt": "Photo"
   },
   "detail": {
@@ -660,5 +702,36 @@
     "note": {
       "hotel_country_average": "Hotel factors are country averages, so a different hotel can't lower this estimate."
     }
+  },
+  "budgetFit": {
+    "hidden": {
+      "flights_one": "{{count}} flight costs more for your party than your whole trip budget of {{budget}} and is hidden.",
+      "flights_other": "{{count}} flights cost more for your party than your whole trip budget of {{budget}} and are hidden.",
+      "hotels_one": "{{count}} hotel costs more for the whole stay than your whole trip budget of {{budget}} and is hidden.",
+      "hotels_other": "{{count}} hotels cost more for the whole stay than your whole trip budget of {{budget}} and are hidden.",
+      "activities_one": "{{count}} activity costs more for your party than your whole trip budget of {{budget}} and is hidden.",
+      "activities_other": "{{count}} activities cost more for your party than your whole trip budget of {{budget}} and are hidden.",
+      "places_to_see_one": "{{count}} place costs more to enter for your party than your whole trip budget of {{budget}} and is hidden.",
+      "places_to_see_other": "{{count}} places cost more to enter for your party than your whole trip budget of {{budget}} and are hidden.",
+      "events_one": "{{count}} event costs more for your party than your whole trip budget of {{budget}} and is hidden.",
+      "events_other": "{{count}} events cost more for your party than your whole trip budget of {{budget}} and are hidden."
+    },
+    "shown": {
+      "flights_one": "{{count}} flight in this list costs more for your party than your whole trip budget of {{budget}}.",
+      "flights_other": "{{count}} flights in this list cost more for your party than your whole trip budget of {{budget}}.",
+      "hotels_one": "{{count}} hotel in this list costs more for the whole stay than your whole trip budget of {{budget}}.",
+      "hotels_other": "{{count}} hotels in this list cost more for the whole stay than your whole trip budget of {{budget}}.",
+      "activities_one": "{{count}} activity in this list costs more for your party than your whole trip budget of {{budget}}.",
+      "activities_other": "{{count}} activities in this list cost more for your party than your whole trip budget of {{budget}}.",
+      "places_to_see_one": "{{count}} place in this list costs more to enter for your party than your whole trip budget of {{budget}}.",
+      "places_to_see_other": "{{count}} places in this list cost more to enter for your party than your whole trip budget of {{budget}}.",
+      "events_one": "{{count}} event in this list costs more for your party than your whole trip budget of {{budget}}.",
+      "events_other": "{{count}} events in this list cost more for your party than your whole trip budget of {{budget}}."
+    },
+    "noneFitsCheapest": "Nothing found here fits your whole trip budget of {{budget}}. These are the cheapest options.",
+    "noneFits": "Nothing found here fits your whole trip budget of {{budget}}.",
+    "showThem": "Show them",
+    "showAll": "Show all",
+    "hideThem": "Hide them"
   }
 }

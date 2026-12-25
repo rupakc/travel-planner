@@ -4268,7 +4268,7 @@ AIRPORTS = [
 
 # Codes the old curated list used that are retired or wrong → the code that
 # replaced them (OurAirports, confirmed live). Bare retired codes resolve to
-# the replacement's city without a web search (database.lookup_iata).
+# the replacement's city (database.lookup_iata).
 REPLACED_CODES: dict[str, str] = {
     "PNH": "KTI", "REP": "SAI", "FRU": "BSZ", "PBI": "DJT", "KIV": "RMO",
     "TIP": "MJI", "ULN": "UBN", "DKR": "DSS", "NIY": "FNA", "ANT": "RUN",
@@ -4395,17 +4395,30 @@ def _stored_version(conn) -> str | None:
     return row["value"] if row else None
 
 
+def _drop_guessed_airports(conn) -> None:
+    """Remove rows an older version saved from a web lookup of an unknown code.
+    They carry nothing but a guessed city ("<City> Airport", no country code,
+    ICAO code or position), and every visitor's searches would read them."""
+    dropped = conn.execute(
+        "DELETE FROM airports WHERE country_code IS NULL AND icao_code IS NULL"
+        " AND latitude IS NULL AND longitude IS NULL AND name = city || ' Airport'"
+    ).rowcount
+    if dropped:
+        logger.info("Dropped %d guessed airport rows", dropped)
+
+
 def seed(data_dir: Path = PLACE_DATA_DIR, curated=AIRPORTS) -> bool:
     """Create/migrate the tables and load the place data when its version
     differs from the one stored in the DB. True when it (re)seeded.
 
     One transaction: dataset airports are upserted (rows the dataset doesn't
-    have keep their data; old seed rows among them lose scheduled status,
-    web-saved rows keep it) and places / place_names / admin1 are rebuilt.
+    have keep their data; old seed rows among them lose scheduled status) and places / place_names / admin1 are rebuilt.
     """
     started = time.perf_counter()
     create_tables()
     version = place_data_version(data_dir)
+    with get_connection() as conn:
+        _drop_guessed_airports(conn)  # committed (and unlocked) before the load
     with get_connection() as conn:
         current = _stored_version(conn) == version
     if current:

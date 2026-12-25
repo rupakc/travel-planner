@@ -23,6 +23,7 @@
       "flights_other": "Flights ({{count}} legs)",
       "hotel": "Hotel",
       "activities": "Activities ({{count}})",
+      "placesToSee": "Places to see ({{count}})",
       "sim": "SIM Card",
       "gettingAround": "Getting Around ({{count}})",
       "tips": "Tips ({{count}})",
@@ -69,6 +70,10 @@
       "activity": "Activity",
       "note": "Note",
       "notePlaceholder": "Add a note…"
+    },
+    "place": {
+      "info": "Details",
+      "free": "Free"
     }
   },
   "export": {
@@ -88,13 +93,39 @@
     },
     "transportNote": "Local transport isn't included — fares vary by trip.",
     "total": "Total",
-    "budget": "Budget: {{amount}}"
+    "budget": "Budget: {{amount}}",
+    "party_one": "Total for {{count}} traveller.",
+    "party_other": "Total for all {{count}} travellers.",
+    "perPerson": "{{amount}} per person",
+    "byEstimates": "By estimates: these prices were written by AI and are not live prices.",
+    "unknown_one": "{{count}} item has no price and is not counted: {{names}}.",
+    "unknown_other": "{{count}} items have no price and are not counted: {{names}}.",
+    "stayIn": "stay in {{city}} (no hotel picked)",
+    "stayInStop": "stay in {{city}}, stop {{stop}} of the trip (no hotel picked)",
+    "stayNoHotel": "a stay with no hotel picked",
+    "hotelCity": "We cannot tell which city of this trip {{name}} is in, so we do not know how many nights to count.",
+    "assume": {
+      "rooms_one": "We assumed {{count}} room: one for every two travellers.",
+      "rooms_other": "We assumed {{count}} rooms: one for every two travellers.",
+      "children": "Children are counted at the full price.",
+      "liveAdults": "The live fare prices every traveller as an adult.",
+      "travellers": "We do not know how many are travelling, so prices are for one traveller."
+    },
+    "notIncluded": "Meals and local transport are not included.",
+    "how": {
+      "flightParty": "live fare, already for all travellers",
+      "perPerson": "price per person × {{n}}",
+      "flightMixed": "live fares as read; other fares per person × travellers",
+      "hotel": "nightly rate × nights ({{nights}}) × rooms ({{rooms}})",
+      "hotelCity": "nightly rate × nights in {{city}} ({{nights}}) × rooms ({{rooms}})",
+      "hotelCityStop": "nightly rate × nights in {{city}}, stop {{stop}} of the trip ({{nights}}) × rooms ({{rooms}})"
+    },
+    "someEstimates": "Some of these prices were written by AI and are not live prices."
   },
   "budget": {
     "title": "Budget Planner",
     "subtitle": "Split your budget and see which options fit",
     "total": "Total budget",
-    "perPerson": "per person",
     "reset": "Reset",
     "resetDone": "Budget split reset to the suggested shares",
     "totalSet": "Total budget {{amount}}",
@@ -129,14 +160,20 @@
       "activities_other": "Fits {{count}} activities ({{spent}})"
     },
     "replan": "Re-plan trip",
-    "replanHint": "Runs a new search using your adjusted budget"
+    "replanHint": "Runs a new search using your adjusted budget",
+    "forParty_one": "for {{count}} traveller",
+    "forParty_other": "for all {{count}} travellers together",
+    "eachPerson": "{{amount}} per person",
+    "basis_one": "What fits is worked out for {{count}} traveller from the prices in your results. Hotel and activity prices were written by AI, and so was any fare not marked live, so this is by estimates.",
+    "basis_other": "What fits is worked out for all {{count}} travellers together from the prices in your results. Hotel and activity prices were written by AI, and so was any fare not marked live, so this is by estimates.",
+    "unpriced_one": "{{count}} option has no price, so we cannot tell whether it fits.",
+    "unpriced_other": "{{count}} options have no price, so we cannot tell whether they fit."
   },
   "best": {
     "title": "Best Value Package",
     "subtitle": "Our picks for the best price-to-quality balance from your results",
     "total": "Package total",
     "myPlanTotal": "My Plan total: {{amount}}",
-    "perPerson": "Flight prices are per person",
     "add": "Add all to My Plan",
     "added": "Added to My Plan",
     "undo": "Undo",
@@ -165,8 +202,11 @@
       "freeEntry": "Free entry",
       "coversTrip": "Covers your {{days}}-day trip",
       "cheapestPlan": "Cheapest plan",
-      "cheaperStay": "Cheaper stay to fit your budget"
-    }
+      "cheaperStay": "Cheaper stay, picked because the package was over your budget by estimates"
+    },
+    "partyTotal_one": "Total for {{count}} traveller. Prices written by AI are estimates.",
+    "partyTotal_other": "Total for all {{count}} travellers. Prices written by AI are estimates.",
+    "rowsNote": "Prices in the list are as listed: per person for flights and activities written by AI, already for everyone for live fares."
   },
   "print": {
     "defaultName": "Trip plan",
@@ -209,7 +249,11 @@
     "budgetUnder": "{{amount}} under budget",
     "budgetOver": "{{amount}} over budget",
     "hours": "{{n}}h",
-    "minutes": "{{n}}m"
+    "minutes": "{{n}}m",
+    "budgetUnderEst": "{{amount}} under budget, by estimates",
+    "budgetOverEst": "{{amount}} over budget, by estimates",
+    "budgetUnknown_one": "Budget: cannot tell yet, {{count}} item has no price",
+    "budgetUnknown_other": "Budget: cannot tell yet, {{count}} items have no price"
   },
   "collab": {
     "title": "Collaborators",
@@ -220,7 +264,25 @@
     "inviteFailed": "Couldn't add that person.",
     "removeFailed": "Couldn't remove that person.",
     "remove": "Remove collaborator",
-    "leave": "Leave this plan"
+    "leave": "Leave this plan",
+    "pending": "Invited",
+    "withdraw": "Withdraw invitation",
+    "invites": {
+      "title": "Plan invitations",
+      "text": "{{user}} invited you to edit “{{plan}}” together.",
+      "accept": "Accept",
+      "decline": "Decline",
+      "failed": "That invitation couldn't be answered. It may have been withdrawn.",
+      "textView": "{{user}} invited you to view “{{plan}}”."
+    },
+    "role": {
+      "label": "What they can do",
+      "for": "What {{user}} can do",
+      "editor": "Can edit",
+      "viewer": "Can view"
+    },
+    "roleFailed": "Couldn't change that. Please try again.",
+    "linkReplaced": "This plan’s public link was replaced. The old link no longer works."
   },
   "trust": {
     "heading": "Trust & verification",

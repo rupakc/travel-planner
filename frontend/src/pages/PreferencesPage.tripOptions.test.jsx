@@ -65,3 +65,18 @@ describe('Preferences — trip defaults', () => {
     expect(auth.refreshPreferences).toHaveBeenCalled()
   })
 })
+
+describe('Preferences — spending style', () => {
+  it('is called a spending style and says it is a hint, not an amount', async () => {
+    await mount({ ...basePrefs, budget_category: 'high' })
+    const helpText = q('prefs.budget-help').textContent
+    expect(helpText).toBe('A hint for the kind of stays, food and activities we suggest. It is not an amount of money: you set a budget on each search, for the whole trip and everyone travelling.')
+    expect(container.textContent).toContain('Your usual spending style')
+    expect(container.textContent).not.toContain('Budget Category')
+    // no amount beside any of the three styles
+    for (const style of ['low', 'medium', 'high']) expect(q(`prefs.budget-${style}`).textContent).not.toMatch(/[$0-9]/)
+    await act(async () => q('prefs.budget-low').click())
+    await act(async () => q('prefs.save').click())
+    expect(savedBody().budget_category).toBe('low')
+  })
+})

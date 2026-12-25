@@ -1,5 +1,6 @@
 """Admin moderation for the social feed (Phase 5). Contract: Social-API.md."""
 
+import json
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, Response
@@ -10,11 +11,24 @@ from ...core.errors import ApiError
 from ...core.rate_limit import rate_limit
 from ...db import social_db
 from ...db import social_ideas_db as db
+from ...services import idea_snapshot, moderation
 from .social import require_enabled
 
 _EXCERPT = 120
 inner = APIRouter(dependencies=[Depends(rate_limit("admin"))])
 router = APIRouter(dependencies=[Depends(require_enabled)])
+
+
+def _idea_excerpt(idea_id: int, title: str) -> str:
+    """The title, then whatever else in the idea was flagged."""
+    raw = db.get_idea_raw(idea_id) or {}
+    snap = json.loads(raw.get("snapshot_json") or "{}")
+    flagged = [
+        t
+        for t in (raw.get("caption") or "", *idea_snapshot.texts(snap))
+        if moderation.verdict(t) != "allow"
+    ]
+    return " · ".join([title, *flagged])
 
 
 @inner.get("/admin/social/queue")
@@ -33,7 +47,10 @@ def queue(
     items = []
     for r in page:
         ref = r.pop("_ref")
-        r["excerpt"] = (r["excerpt"] or "")[:_EXCERPT]
+        text = r["excerpt"] or ""
+        if r["target"] == "idea":
+            text = _idea_excerpt(r["id"], text)
+        r["excerpt"] = text[:_EXCERPT]
         r["reason_counts"] = db.reason_counts(r["target"], ref)
         items.append(r)
     more = offset + limit < len(rows)
@@ -73,6 +90,8 @@ def decide(
         raise nf
     status = "published" if body.action == "approve" else "removed"
     db.set_status("ideas" if target == "idea" else "comments", n, status)
+    if target == "idea" and body.action == "approve":
+        db.clear_takedowns(exists["author_id"], exists["plan_id"], exists["kind"])
     db.resolve_reports(target, item_id)
     return {"target": target, "id": item_id, "status": status}
 

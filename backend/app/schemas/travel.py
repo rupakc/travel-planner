@@ -273,6 +273,12 @@ class WalkingTour(BaseModel):
     description: str | None = None
     # Full text from the tour's own detail page, when it says more.
     about: str | None = None
+    # True when the provider's own text (about, else description) reached us
+    # cut off: it is shown up to its last complete sentence.
+    about_truncated: bool = False
+    # A fuller text written by the model from this record only, for a cut-off
+    # provider text. Never the provider's words: clients label it as AI.
+    about_ai: str | None = None
     rating: float | None = None
     review_count: int | None = None
     duration: str | None = None

@@ -148,6 +148,23 @@ describe('hotel pick', () => {
     expect(pkg.selections.hotel).toBe(paris)
     expect(itemsOf(pkg, 'hotel')[0].reason).toContain('Paris')
   })
+
+  it('multi-city: the total counts the hotel for its own city\'s nights, and the swap still reckons the whole trip', () => {
+    const sd = { departure_date: '2027-04-01', return_date: '2027-04-07', num_travelers: 2, destinations: ['Paris', 'Rome'], budget_usd: 1000 }
+    const dear = hotel({ name: 'Dear', city: 'Paris', price_per_night_usd: 200, review_score: 9.5 })
+    const cheap = hotel({ name: 'Cheap', city: 'Paris', price_per_night_usd: 50, review_score: 8 })
+    // 6 nights split 3 + 3, 1 room. Dear: 200 × 3 = 600 counted, 1,200 for every
+    // night of the trip at its rate: over 1,000, so the cheaper stay is taken.
+    const pkg = build({ hotels: { results: [dear, cheap] } }, sd)
+    expect(pkg.selections.hotel).toBe(cheap)
+    expect(pkg.total).toBe(150)
+    // Rome's stay has no price, so "under budget" is never claimed
+    expect(pkg.budget.status).toBe('unknown')
+    // with room for the whole trip at Dear's rate, Dear stays
+    const roomy = build({ hotels: { results: [dear, cheap] } }, { ...sd, budget_usd: 1200 })
+    expect(roomy.selections.hotel).toBe(dear)
+    expect(roomy.total).toBe(600)
+  })
 })
 
 describe('budget fit', () => {
@@ -165,7 +182,8 @@ describe('budget fit', () => {
   it('swaps in a cheaper, decently reviewed hotel when over budget', () => {
     const pkg = build(results(), { ...searchData, budget_usd: 1500 })
     expect(pkg.selections.hotel.name).toBe('Cheap')
-    expect(itemsOf(pkg, 'hotel')[0].reason).toBe('Cheaper stay to fit your budget')
+    // The reason says why the hotel was swapped, never that the package now fits
+    expect(itemsOf(pkg, 'hotel')[0].reason).toBe('Cheaper stay, picked because the package was over your budget by estimates')
     expect(pkg.total).toBe(computePlanCost(pkg.selections, { ...searchData, budget_usd: 1500 }))
   })
 

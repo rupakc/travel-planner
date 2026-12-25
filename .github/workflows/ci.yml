@@ -33,7 +33,7 @@ jobs:
       # Install the pinned ruff from requirements-dev.txt — same version used
       # locally and in pre-commit, so formatting never diverges between
       # developer machines and CI.
-      - run: pip install -r backend/requirements-dev.txt
+      - run: pip install --require-hashes -r backend/requirements-dev.txt
       - run: ruff check backend/ deploy/ infrastructure/gcp/
       - run: ruff format --check backend/ deploy/ infrastructure/gcp/
       # VM host scripts (deploy/gcp, infrastructure/gcp) and the deploy
@@ -64,24 +64,12 @@ jobs:
           path: ~/.cache/pip
           key: ${{ runner.os }}-pip-3.12-${{ hashFiles('backend/requirements*.txt') }}
           restore-keys: ${{ runner.os }}-pip-3.12-
-      - run: pip install -r backend/requirements-dev.txt
+      - run: pip install --require-hashes -r backend/requirements-dev.txt
       # B105/B106: test passwords. B608: SQL with sqlite_master table names (not user input).
       - run: bandit -r backend/app/ -ll --skip B105,B106,B608
+      # Accepted advisories are listed in the script
       - name: Python vulnerability audit
-        run: |
-          # Ignored CVEs — revisit on each release:
-          # PYSEC-2023-62:  starlette — fixed in later starlette, not relevant to us (no ReDoS path)
-          # (2026-10: python-jose replaced by PyJWT>=2.15.1, so the python-jose/ecdsa and
-          #  pyjwt<=2.10.1 ignores PYSEC-2025-185 / PYSEC-2025-183 were dropped.)
-          # CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9): Pillow ImageMath DIV_I/MOD_I SIGFPE on
-          #  INT32_MIN / -1 from a crafted mode-"I" TIFF. No fix published yet (13.0.0 is latest).
-          #  Not reachable here: we use Pillow only for GIF->PNG conversion (link import) and
-          #  drawing share cards — never ImageMath divide/modulo on untrusted mode-"I" images.
-          #  Drop this ignore once a fixed Pillow ships.
-          pip-audit -r backend/requirements.txt \
-            --timeout 60 \
-            --ignore-vuln PYSEC-2023-62 \
-            --ignore-vuln CVE-2026-137940
+        run: bash deploy/ci/python-audit.sh
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with: { node-version: "20", cache: npm, cache-dependency-path: frontend/package-lock.json }
       - run: npm ci
@@ -110,7 +98,7 @@ jobs:
           path: ~/.cache/pip
           key: ${{ runner.os }}-pip-3.12-${{ hashFiles('backend/requirements*.txt') }}
           restore-keys: ${{ runner.os }}-pip-3.12-
-      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - run: pip install --require-hashes -r requirements.txt -r requirements-dev.txt
         working-directory: backend
       - run: pytest --cov=app --cov-report=xml --cov-fail-under=70 -q
         working-directory: backend
@@ -134,7 +122,7 @@ jobs:
           path: ~/.cache/pip
           key: ${{ runner.os }}-pip-3.12-${{ hashFiles('backend/requirements*.txt') }}
           restore-keys: ${{ runner.os }}-pip-3.12-
-      - run: pip install -r backend/requirements.txt -r backend/requirements-dev.txt
+      - run: pip install --require-hashes -r backend/requirements.txt -r backend/requirements-dev.txt
       - run: python -m pytest -q -p no:cacheprovider deploy/gcp/tests deploy/ci/tests infrastructure/gcp/tests
 
   test-frontend:
@@ -173,8 +161,10 @@ jobs:
   # script, does all of them. Reads the deploy workflow's BuildKit cache,
   # writes none. Skipped when deploy.yml calls CI: its build jobs build and
   # scan the images that ship.
-  #   app    backend/Dockerfile: backend/, .agents/ (+ .dockerignore); build + scan
-  #   caddy  deploy/gcp/caddy.Dockerfile: frontend/, deploy/gcp/Caddyfile; build + scan
+  #   app    backend/Dockerfile: backend/, .agents/, compose.yaml (+ .dockerignore);
+  #          build, scan, start
+  #   caddy  deploy/gcp/caddy.Dockerfile: frontend/, deploy/gcp/Caddyfile,
+  #          compose.yaml; build, scan, start
   #   nginx  frontend/Dockerfile, used only by local `docker compose up`:
   #          its own files and frontend/package*.json; build only (not shipped)
   image-builds:
@@ -208,8 +198,8 @@ jobs:
           fi
           has() { if grep -qE "$1" <<<"$files"; then echo true; else echo false; fi; }
           {
-            echo "app=$(has '^(backend/|\.agents/|\.dockerignore$)')"
-            echo "caddy=$(has '^(frontend/|deploy/gcp/(Caddyfile|caddy\.Dockerfile)$|\.dockerignore$)')"
+            echo "app=$(has '^(backend/|\.agents/|deploy/gcp/compose\.yaml$|\.dockerignore$)')"
+            echo "caddy=$(has '^(frontend/|deploy/gcp/(compose\.yaml|Caddyfile|caddy\.Dockerfile)$|\.dockerignore$)')"
             echo "nginx=$(has '^frontend/(Dockerfile|nginx\.conf\.template|package(-lock)?\.json|\.dockerignore)$')"
           } >>"$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
@@ -249,6 +239,13 @@ jobs:
           if [ "$APP" = true ]; then refs+=(voyager-app:ci); fi
           if [ "$CADDY" = true ]; then refs+=(voyager-caddy:ci); fi
           bash deploy/ci/trivy-scan.sh "${refs[@]}"
+      # With the VM's own compose.yaml: read-only file system, limits, no capabilities
+      - name: Start the images as the VM does
+        if: steps.changed.outputs.app == 'true' || steps.changed.outputs.caddy == 'true'
+        env:
+          APP_IMAGE: ${{ steps.changed.outputs.app == 'true' && 'voyager-app:ci' || '' }}
+          CADDY_IMAGE: ${{ steps.changed.outputs.caddy == 'true' && 'voyager-caddy:ci' || '' }}
+        run: bash deploy/ci/compose-smoke.sh
       - name: Build the local nginx frontend image
         if: steps.changed.outputs.nginx == 'true'
         run: docker build frontend/ -t frontend:ci

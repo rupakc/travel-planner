@@ -12,6 +12,178 @@ The Android search form already offered a **Trip pace** control (relaxed / balan
 - **Agents.** Pace now reaches the whole planning workflow, not only the day-by-day itinerary: the search `itinerary` agent keeps reading `request.pace` directly, and `backend/app/agents/trip_context.py` now also gives `chat-itinerary` the same pacing guidance and the volume agents (activities, places, walking tours, events) a "shorter, higher-quality shortlist" (relaxed) or "generous, varied set" (packed) instruction. A balanced (default) pace produces `None` everywhere, so default requests keep byte-identical prompts and cache keys.
 - **Compatibility.** `pace` has been an optional backend field for both clients, so an older backend simply ignores it and an older SPA never sends it; nothing is removed or renamed.
 
+---
+
+## 2026-12-24: ready for an own domain
+
+- After a move to another domain, the old name sends browsers to the new one and keeps working for installed apps (`voyager-old-site-host`).
+- The [domain runbook](Deployment-GCP.md#moving-to-a-custom-domain) covers the registrar, DNS and certificate records, the VM, sign-in providers and the Android app.
+
+---
+
+## 2026-12-24: production limits and backups
+
+- **Traffic.** Each day may use a share of the free 200 GiB a month. Heavy traffic closes the site until midnight Pacific time at most, not for the rest of the month, and costs nothing. Unusual traffic sends an email long before that.
+- **Containers.** Both run with a read-only file system and a process limit, and can't reach other machines on the private network except the crawler API. CI starts the real images this way.
+- **Backups.** Deleted backups can be restored for 7 days. Reads and writes of the secrets and the bucket are logged.
+- **Runbook.** How to replace every secret, step by step.
+- The owner applies these on the VM and in the project ([rollout](Deployment-GCP.md#rollout-of-the-daily-share-the-container-limits-and-the-audit-logs-once)).
+
+---
+
+## 2026-12-24: signing in to the Android app returns through the site
+
+- Social sign-in in the app ends at `/auth/app` on the site, never at an address that another app could claim. Android opens it in the Voyager app directly; otherwise the page asks first.
+- `/.well-known/assetlinks.json` tells Android which app belongs to the site, so shared trips and emailed links can open in the app too.
+- When the app signs in on a phone the account wasn't used on before, its confirmed address gets an email. This needs email sending to be set up.
+
+Reference: [Accounts API](Accounts-API.md#3-oauth-with-the-system-browser).
+
+---
+
+## 2026-12-24: self-hosting needs its own secrets
+
+- `docker compose up` no longer has a built-in signing key or admin password: set `JWT_SECRET_KEY` and `ADMIN_PASSWORD` in `.env`. The app doesn't start with an empty, short or example value.
+- Its ports are reachable from your own computer only; `BIND_ADDRESS` opens them.
+- **If you ran an older checkout:** set your own key and change the admin's password in the app.
+
+Reference: [Setup and Installation](Setup-and-Installation.md#option-c-docker-compose), [Configuration](Configuration.md#production-container-entrypoint).
+
+---
+
+## 2026-12-24: signing out on the web is complete
+
+- Signing out ends the session on the server too, not only in the browser.
+- All open tabs follow: signing out, or switching account, in one tab does the same in the others.
+- Signing out deletes everything the browser kept about the person (chat, packing ticks, quiz answers, queued expenses, offline trips). Language, theme and consent stay. After a session expires the data waits for the same person and is deleted when somebody else signs in.
+- A confirmation link for another account asks before it switches.
+
+Reference: [Accounts API](Accounts-API.md).
+
+---
+
+## 2026-12-24: daily limits by use, and room for saved plans
+
+- AI use is also limited by its size per person and day, not only by the number of requests. When the whole site is busy, everybody's allowance shrinks, so the heaviest users stop first.
+- Searches have a daily budget of paid flight lookups, with a share per person; half of it is kept for fares. Chat answers that look up flights count as a search.
+- Deleting an account and signing up again doesn't reset the day's usage.
+- Saved plans have a size limit and a maximum number per person, and the app says which one was reached.
+- The health check reports a nearly full disk.
+
+Reference: [Configuration](Configuration.md#daily-ai-quota-and-game), [API Reference](API-Reference.md).
+
+---
+
+## 2026-12-24: what a shared plan shows, and view-only collaborators
+
+- Public links show a fixed list of fields. Notes, itinerary edits, packing lists and quotes from imported links are never part of one, also for links made earlier.
+- A plan can be shared to view only. The owner picks "Can edit" or "Can view" when inviting and can change it later.
+- Only the owner sees the plan's public link. Removing a collaborator replaces it, and the app says so.
+
+Reference: [API Reference](API-Reference.md), [Sharing API](Sharing-API.md).
+
+---
+
+## 2026-12-24: one meaning for the budget, and honest totals
+
+Six faults found while writing the [verification design](Verification-Architecture.md) are fixed. No badge was added: everything new is a plain sentence.
+
+- **The budget is for the whole party, everywhere.** The Budget planner and the chat planner read it as "per person" while the search and its agents read it as a total. Now every screen and every agent prompt says the same, with a per-person figure shown beside it. Travel Ease and Compare divide by the travellers too.
+- **A flight price says what it covers.** A live fare is the total for all travellers; an AI-written fare is per person. Cards used to call both "per person", and My Plan added them as if they were the same. Cards now say "total for 2 travellers" or "per person", and every total counts each fare in its own unit.
+- **A missing price is never $0.** My Plan's cost lists the items that have no price ("1 item has no price and is not counted: …"), and the budget line says "cannot tell yet" instead of "under budget". Totals that rest on AI-written prices say "by estimates".
+- **One room rule.** My Plan, the carbon footprint, Compare and the hotel and trip price watches all assume one room per two travellers, and the cost breakdown says so. (Three different rules were in use. Watches made earlier keep the rooms they were created with.) A hotel is nightly rate × nights × rooms; seven nights are no longer assumed when the dates are unknown.
+- **Re-plans are checked.** After a Carbon planner re-plan the footprint card says whether the target was met, by how much it was missed, and the smallest change that would reach it (`target_check` from `POST /api/carbon/trip`). The Trip Health Check carries a rule-based budget check (`budget_check`, and an `over_budget` finding when even the cheapest options exceed the budget), worked out by arithmetic on the server and never by an agent.
+- **The Trip Health score is derived.** It is always 100 minus 20, 8 and 3 for each high, medium and low finding. The reviewing agent's own number is ignored, so the same findings always give the same score, and a revision is kept or dropped for reasons that can be repeated. The agent no longer does budget arithmetic: it is given the app's own cost check, with every amount for the whole party.
+- A shared plan shows "~$X planned" only when every item could be priced (a share that hides its dates cannot price the hotel), and its flight total is for the whole party. Compare marks the best flight per person.
+- The live-fare price filter is per person, as its label says (Google prices the whole party, so the limit is multiplied by the travellers).
+- When the itinerary could not be written and the app falls back to its template, the template's fixed slot costs are not counted as the trip's cost (the itinerary carries `price_basis: "placeholder"`), and a footprint from a search whose flight search failed never reads "target met".
+
+Switch: `TRIP_LEDGERS_ENABLED` (on by default) turns off the budget check and the carbon target check. Reference: [Verification Architecture](Verification-Architecture.md#195-step-1b-the-money-and-carbon-ledgers), [Carbon Footprint](Carbon-Footprint.md), [API Reference](API-Reference.md), [Configuration](Configuration.md).
+
+---
+
+## 2026-12-24: confirming an email address, and the password before sensitive changes
+
+- A new email address becomes the account's when its link is used. Until then the old one stays in use, and nobody else is kept from signing up with it.
+- Opening a confirmation link in another browser than the one that signed up asks for the account's password.
+- Changing or removing a confirmed address and connecting another sign-in method ask for the password. The old address gets an email with a link that undoes the change for 7 days.
+- The last three links sent to an address keep working until one is used. Changing the password cancels reset links.
+
+Reference: [Accounts API](Accounts-API.md#whose-address-it-is).
+
+---
+
+## 2026-12-24: community review and link checks
+
+- An idea that was held, hidden or removed keeps that status when it is deleted and published again. New posts are held for review for 30 days after one was hidden or removed.
+- Place names, destinations and interests in a published idea are screened like its title and caption.
+- An activity, place or event with a different link is checked again instead of reusing the earlier result, and a site no longer counts as a known source because another item links to it.
+
+Reference: [Social API](Social-API.md).
+
+---
+
+## 2026-12-24: locked Python packages
+
+- The backend and its tests install exact package versions, each checked against its hash. Updates come through a pull request, with releases at least a week old, instead of arriving with the weekly rebuild.
+- A daily job reports known vulnerabilities in the locked packages.
+
+Reference: [Testing and CI](Testing-and-CI.md#python-packages).
+
+---
+
+## 2026-12-24: docs site built in a read-only job
+
+- The docs site is built with locked packages in a read-only job and published by a separate one. Pull requests that touch the docs build them.
+- No app behaviour changes.
+
+Reference: [Testing and CI](Testing-and-CI.md#docsyml).
+
+---
+
+## 2026-12-24: a photo on every card, never a watermarked one
+
+- Every hotel, activity, place and event card gets a photo. A quick pass (the item's page, Wikipedia, Wikimedia Commons) shows with the section; a second one searches the web for the rest, looks at each candidate with the AI model, and widens the search (local names, venues, main sights) when the obvious one finds nothing.
+- When no photo of the item exists, the card shows a photo of its area, labelled "Illustrative photo" with what it shows. A hotel never gets another hotel's photo.
+- Stock-library pictures are never used, also not from saved plans: they are refused by site and caption, and every page or search photo is checked for a watermark.
+- A photo that doesn't load is replaced, first by the search engine's copy and then by another photo (`POST /api/item-images`). Filtered hotel and activity results have photos too.
+- Names in any script and names made of common words are matched; found photos are kept across deploys.
+
+Reference: [Configuration](Configuration.md), [API Reference](API-Reference.md#post-apiitem-images).
+
+---
+
+## 2026-12-24: request limits and plan invitations
+
+- Being invited to co-edit a plan now asks first: the invitation shows on Trips and in the My Plan drawer, and the plan is shared once it is accepted. Existing collaborators keep their access.
+- Every request has a size limit that fits its route, and text fields, trip lengths and lists have sensible maximums.
+- Saved plans, snapshots and feedback only store values that can be read back; one damaged row no longer affects the rest of a list or an export.
+- Airport codes are looked up in local data only.
+- Screenshots are checked in a worker thread, and changing a password is rate limited.
+
+Reference: [API Reference](API-Reference.md#request-size-limits), [Configuration](Configuration.md).
+
+---
+
+## 2026-12-24: verification design, three ledgers (docs only)
+
+- [Verification Architecture](Verification-Architecture.md) now covers money and carbon beside time, lists every signal the Budget planner, Carbon footprint and Trip Optimization already produce, and adds a ready-to-build step 1b.
+- No app behaviour changes. `backend/scripts/verification_prototypes.py` reproduces the prototype figures the page quotes.
+
+---
+
+## 2026-12-23: honest verification labels
+
+- "Verified" now needs two different websites, or the responsible authority's own dated record ("Official"). AI checks and our own reference tables never count.
+- SIM, tips, getting around, hotels, walking tours, weather, place facts and live fares no longer say "Verified": each rests on one source or on AI text.
+- Saved trips are re-judged by the same rule. No badge was added, and the confidence number is gone.
+- My Plan and the printed plan count only truly verified items, and name official visa and emergency info only when both are official.
+- Visa and emergency facts keep "Official" after the background checks finish.
+
+Reference: [Verification Badges](Verification-Badges.md).
+
+---
+
 ## 2026-12-23: verified badges (positive-only per-item chips, Official tier, trip trust summary)
 
 Reference: [Verification Badges](Verification-Badges.md). Everything is additive and backward-compatible across the independent SPA/backend deploy; web + backend only, **Android parity pending** (tracked in [Feature Parity](Feature-Parity.md)).

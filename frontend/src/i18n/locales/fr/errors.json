@@ -72,5 +72,12 @@
   "checkin_day_invalid": "L'enregistrement ne vaut que pour aujourd'hui. Vérifiez la date de votre appareil.",
   "recap_not_ready": "Le bilan s'ouvre une fois le voyage terminé.",
   "network": "Vous êtes hors ligne. Vérifiez votre connexion et réessayez.",
-  "generic": "Une erreur s'est produite. Veuillez réessayer."
+  "generic": "Une erreur s'est produite. Veuillez réessayer.",
+  "reauth_required": "Saisissez votre mot de passe pour effectuer cette modification.",
+  "fresh_login_required": "Pour votre sécurité, déconnectez-vous, reconnectez-vous, puis effectuez cette modification.",
+  "confirm_password_required": "Saisissez votre mot de passe Voyager pour confirmer cette adresse e-mail.",
+  "confirm_sign_in_required": "Connectez-vous à votre compte, puis ouvrez de nouveau ce lien.",
+  "plan_too_large": "Ce plan est trop volumineux pour être enregistré. Retirez quelques éléments et réessayez.",
+  "plan_limit": "Vous avez atteint la limite de plans enregistrés. Supprimez-en un pour en enregistrer un autre.",
+  "plan_storage_full": "Vos plans enregistrés occupent tout l’espace disponible. Supprimez-en un pour en enregistrer un autre."
 }

@@ -21,7 +21,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
-from ...core.auth import get_current_user
+from ...core.auth import fresh_login, get_current_user
 from ...core.config import settings
 from ...core.errors import ApiError
 from ...core.rate_limit import rate_limit
@@ -33,11 +33,13 @@ from ...services.oauth import flow, registry
 from ...services.oauth.base import OAuthError, pkce_challenge, pkce_verifier
 from ...services.oauth.secrets_box import seal
 from .account import _display_name
+from .auth import MAX_PASSWORD_INPUT, notify_new_device, reauthenticate
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
+APP_SCHEME_REDIRECT = "voyager://auth/callback"
 COOKIE = "tp_oauth"
 LINK_COOKIE = "tp_oauth_link"
 COOKIE_PATH = "/api/auth/oauth"
@@ -96,8 +98,19 @@ def _web_final() -> str:
     return public_url("/auth/callback")
 
 
-def _allowed_redirects() -> list[str]:
-    return [*settings.oauth_mobile_redirects, _web_final()]
+def _app_final() -> str:
+    """Android opens this address in our app only, because the site vouches for
+    it (/.well-known/assetlinks.json); in a browser the page hands over to it."""
+    return public_url("/auth/app")
+
+
+def _mobile_final(redirect_uri: str) -> str | None:
+    """Where a mobile sign-in ends, or None when the address isn't allowed."""
+    if redirect_uri in (*settings.oauth_mobile_redirects, _web_final(), _app_final()):
+        return redirect_uri
+    # What installed apps send. A code never goes to this address itself: any
+    # app on the phone could have claimed it.
+    return _app_final() if redirect_uri == APP_SCHEME_REDIRECT else None
 
 
 def _redirect(final: str, **params: str) -> RedirectResponse:
@@ -214,9 +227,9 @@ def start(
     mobile = client in MOBILE_CLIENTS
     final = web_final
     if mobile and redirect_uri:
-        if redirect_uri not in _allowed_redirects():
+        final = _mobile_final(redirect_uri)
+        if final is None:
             return _redirect(web_final, error="bad_request")
-        final = redirect_uri
     provider = _provider(p)
     if not _configured(provider):
         return _redirect(final, error="provider_unavailable")
@@ -405,9 +418,16 @@ def _needs_username(pending: dict, provider: str, return_to: str) -> dict:
     }
 
 
-def _signed_in(user: dict, client: str, device_name: str | None, return_to: str):
+def _signed_in(
+    user: dict,
+    client: str,
+    device_name: str | None,
+    return_to: str,
+    background: BackgroundTasks,
+):
     if not user or not user.get("is_active") or user.get("account_status") != "active":
         return None
+    notify_new_device(user, client, device_name, background)
     return {
         "status": "signed_in",
         "session": issue_session(user, client, device_name),
@@ -423,7 +443,7 @@ class ExchangeRequest(BaseModel):
 
 
 @router.post("/auth/oauth/exchange", dependencies=_oauth_limit)
-def exchange(req: ExchangeRequest, request: Request):
+def exchange(req: ExchangeRequest, request: Request, background: BackgroundTasks):
     from ...db.users_db import get_user_by_id
 
     ticket = oauth_db.take_ticket("handoff", req.code, _now())
@@ -470,7 +490,11 @@ def exchange(req: ExchangeRequest, request: Request):
         }
     else:
         body = _signed_in(
-            get_user_by_id(ticket["user_id"] or ""), client, req.device_name, return_to
+            get_user_by_id(ticket["user_id"] or ""),
+            client,
+            req.device_name,
+            return_to,
+            background,
         )
         if body is None:
             raise _code_invalid()
@@ -565,8 +589,8 @@ def complete(req: CompleteRequest, background: BackgroundTasks):
     if user.get("email") and user.get("email_verified"):
         delta = hooks.on_email_verified(user["id"])
     elif claimed:
-        # the unconfirmed provider address is not on the account: its verify
-        # link carries it (account_tokens.email) and sets it when redeemed
+        # the unconfirmed provider address waits in pending_email until its
+        # verify link is used
         from ...services import account_email
         from .signup import address_allowed
 
@@ -600,10 +624,18 @@ def complete(req: CompleteRequest, background: BackgroundTasks):
 class LinkTicketRequest(BaseModel):
     provider: str = Field(..., max_length=32)
     client: Literal["web", "ios", "android"] = "web"
+    password: str | None = Field(None, max_length=MAX_PASSWORD_INPUT)
 
 
 @router.post("/auth/oauth/link-ticket", dependencies=_oauth_limit)
-def link_ticket(req: LinkTicketRequest, user: dict = Depends(get_current_user)):
+def link_ticket(
+    req: LinkTicketRequest,
+    request: Request,
+    user: dict = Depends(get_current_user),
+    fresh: bool = Depends(fresh_login),
+):
+    """Start adding a sign-in method. It can open the account from then on, so
+    this needs the password (or, without one, a fresh sign-in)."""
     p = req.provider
     if p not in registry.PROVIDER_ORDER:
         raise ApiError(404, "provider_unknown", "Unknown sign-in provider.")
@@ -611,6 +643,7 @@ def link_ticket(req: LinkTicketRequest, user: dict = Depends(get_current_user)):
         raise ApiError(
             409, "provider_unavailable", "That sign-in method isn't available yet."
         )
+    reauthenticate(user, req.password, request, fresh)
     binding = secrets.token_urlsafe(32) if req.client == "web" else None
     ticket = oauth_db.put_ticket(
         "link",
@@ -644,7 +677,7 @@ _REFUSED_STATUS = {"account_inactive": 403}
 
 
 @router.post("/auth/oauth/{p}/id-token", dependencies=_oauth_limit)
-async def id_token(p: str, req: IdTokenRequest):
+async def id_token(p: str, req: IdTokenRequest, background: BackgroundTasks):
     provider = _provider(p)
     if not _native(p, provider):
         raise ApiError(404, "provider_unknown", "Native sign-in is not available.")
@@ -668,10 +701,18 @@ async def id_token(p: str, req: IdTokenRequest):
     if req.display_name and not profile.display_name:
         profile = dataclasses.replace(profile, display_name=req.display_name)
     # SQLite (and BEGIN IMMEDIATE) runs in a worker thread, off the event loop
-    return await asyncio.to_thread(_id_token_result, p, profile, secret, req)
+    return await asyncio.to_thread(
+        _id_token_result, p, profile, secret, req, background
+    )
 
 
-def _id_token_result(p: str, profile, secret: str | None, req: IdTokenRequest):
+def _id_token_result(
+    p: str,
+    profile,
+    secret: str | None,
+    req: IdTokenRequest,
+    background: BackgroundTasks,
+):
     try:
         result = flow.resolve_identity(profile, p, link_user_id=None, secret=secret)
         if isinstance(result, flow.NeedsUsername):
@@ -687,7 +728,7 @@ def _id_token_result(p: str, profile, secret: str | None, req: IdTokenRequest):
             result.code,
             "This sign-in can't be used for an account right now.",
         )
-    body = _signed_in(result.user, req.client, req.device_name, "/")
+    body = _signed_in(result.user, req.client, req.device_name, "/", background)
     if body is None:
         raise ApiError(403, "account_inactive", "This account is not active.")
     return body

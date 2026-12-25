@@ -4,6 +4,7 @@ import { sharePlan } from '../../services/api'
 import ShareDialog from '../share/ShareDialog'
 import PublishIdeaButton from '../social/PublishIdeaButton'
 import { sharingEnabled } from '../../utils/share'
+import { useAirportCities } from '../../hooks/useAirportCities'
 import { useClientConfig } from '../../hooks/useClientConfig'
 import { useJourney } from '../../hooks/useJourney'
 import { getRecap, completeRecap } from '../../services/tripsApi'
@@ -26,6 +27,8 @@ export default function Recap({ trip, token }) {
   const { t } = useTranslation('recap')
   const { enabled } = useJourney()
   const [state, setState] = useState({ status: 'loading', recap: null })
+  // Stops are kept as airport codes: look their cities up, so the money ledger can place a hotel by its city
+  useAirportCities(trip?.search_data?.destinations || [])
   const [reveal, setReveal] = useState(null)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')

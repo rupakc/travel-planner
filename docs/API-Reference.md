@@ -22,9 +22,13 @@ Endpoints that call the AI agents are rate-limited per caller (the signed-in use
 | compare | `POST /api/compare/destination` | 30 |
 | discover | `POST /api/discover` | 10 |
 | import | `POST /api/import/extract`, `POST /api/import/booking`, `POST /api/import/resolve-place` | 20 |
+| images | `POST /api/item-images` (not counted in the daily AI quota) | 40 |
 | tripadvisor | `POST /api/tripadvisor/attractions` (signed-in only; not an AI route) | 10 |
 | carbon | `POST /api/carbon/trip` (pure computation, anonymous-friendly; not an AI route) | 120 |
 | light_ai | `POST /api/flights`, `/hotels`, `/activities` and their `/filtered` variants, `/flights/fare-calendar`, `/visa`, `/sim`, `/tips`, `/getting-around`, `/forex`, `/itinerary`, `/events`, `/place-facts`, `/plan-name`, `/walking-tours`, `/layover`, `/stress-test`, `/nearby`, `/live-check`, `/fare-watches` (create), `/fare-watches/{id}/check`, `/price-watches` (create), `/price-watches/{id}/check`, `PUT /auth/email` | 60 |
+| collaborate | `POST /api/plans/{id}/collaborators` (per user) | 20 |
+| watch_match | `POST /api/fare-watches/match`, `POST /api/price-watches/match` (per user) | 240 |
+| health | `GET /health/agents` | 30 |
 
 Each bucket is counted separately, with one exception: a chat turn that starts a full trip plan (including a refinement that rebuilds the itinerary) also takes one token from the caller's **search** bucket, so searches and chat-planned trips share one budget; over it, the already-open chat stream answers with a friendly `delta` saying roughly how many minutes to wait, then `done` (no `429`, no `error`). Over the limit the API answers `429 Too Many Requests` with a `Retry-After` header (seconds) and:
 
@@ -33,6 +37,24 @@ Each bucket is counted separately, with one exception: a chat turn that starts a
 ```
 
 Limits are configurable (see [Configuration](Configuration.md#rate-limits)). The counter is in-process, so each backend process counts on its own.
+
+## Request size limits
+
+`backend/app/core/body_limit.py` counts every request body as it arrives and refuses one over its route's limit with `413` and a string `detail`, before it is parsed:
+
+| Route | Limit |
+|---|---|
+| Everything not listed | 256 KB |
+| `/api/import/*` | 30 MB |
+| `/api/account/avatar` | 2 MB file (`avatar_too_large`) |
+| `/api/chat`, `/api/plans*` | 2 MB |
+| `/api/trips/{id}/snapshot` | 1 MB (`snapshot_too_large`; the stored snapshot has its own limit) |
+| `/api/stress-test` | 1 MB |
+| `/api/carbon/*` | 512 KB |
+
+A body over 256 KB on a route that needs a sign-in is refused with `401` when there is no valid access token. All large bodies being received share 64 MB; when that is used up, the answer is `503` with `Retry-After: 5`.
+
+Fields have limits too (`422`): place names 200 characters, 20 stops, trips up to 366 days ending by 2100, passwords 1024 characters, and a new chat message 20,000 characters (older turns are shortened instead). Free-form JSON (saved plans, snapshots, feedback metadata) must be finite numbers, at most 60 levels deep. A `422` lists `{type, loc, msg}` per problem and never repeats the submitted value.
 
 ---
 
@@ -65,10 +87,13 @@ Limits are configurable (see [Configuration](Configuration.md#rate-limits)). The
 | POST | `/api/import/booking` | user | Booked flights, stays and ground transport from a confirmation (link, text or screenshots); no personal data |
 | POST | `/api/import/resolve-place` | user | Place one unplaced spot in a typed town |
 | POST | `/api/chat` | user | SSE chat with plan commands and planning |
-| GET, POST | `/api/plans` | user | List own plans; save a plan |
-| GET, PUT, DELETE | `/api/plans/{id}` | user | Get, rename/update, delete a plan you own or collaborate on (collaborators can read/edit; only the owner deletes) |
-| GET, POST | `/api/plans/{id}/collaborators` | user | List collaborators (owner or collaborator); invite a user by username to co-edit (owner only; ≤10, `editor` role) |
-| DELETE | `/api/plans/{id}/collaborators/{username}` | user | Remove a collaborator (owner removes anyone; a collaborator can remove themselves) |
+| GET, POST | `/api/plans` | user | List own plans; save a plan. A plan holds at most 1,000,000 characters of JSON (`422 plan_too_large`), a person at most 300 plans (`409 plan_limit`) and 60 million characters (`409 plan_storage_full`); updates are checked too, and a plan may always shrink |
+| GET, PUT, DELETE | `/api/plans/{id}` | user | Get, rename/update, delete a plan you own or collaborate on (`access` in the reply: `owner`, `editor` or `viewer`; a viewer can't update, `403`; only the owner deletes). `share_token` is `null` for everyone but the owner |
+| GET, POST | `/api/plans/{id}/collaborators` | user | List collaborators (owner or collaborator); invite a user by username (owner only; ≤10 with pending ones; `role`: `editor`, the default, or `viewer`; `collaborate` bucket). Each entry has `status`: `accepted`, or `pending` until the person accepts (only the owner sees pending ones). An invitation is answered the same way whether or not the username exists |
+| PUT | `/api/plans/{id}/collaborators/{username}` | user | `{"role": "editor"\|"viewer"}`: change what a collaborator, or a waiting invitation, may do (owner only) |
+| DELETE | `/api/plans/{id}/collaborators/{username}` | user | Remove a collaborator or withdraw an invitation (owner removes anyone; a collaborator can remove themselves). When a collaborator goes, an existing link from `POST /api/plans/{id}/share` is replaced; the owner's reply says so (`share_link_replaced`) |
+| GET | `/api/plan-invites` | user | Invitations waiting for the caller: `{invites: [{plan_id, plan_name, invited_by, role, created_at}]}` |
+| POST, DELETE | `/api/plan-invites/{plan_id}/accept`, `/api/plan-invites/{plan_id}` | user | Accept (the plan then appears in `GET /api/plans`) or decline an invitation; `404` if there is none. The owner is not told about a decline |
 | POST | `/api/plans/{id}/share` | user | Create (or return) the public share token |
 | any | `/api/trips*` | user | Trips: phases, prep checklist, offline snapshot and pack, expenses, journal, place ratings and visits, check-ins, recap, stats. Specified in [Trips API](Trips-API.md) |
 | DELETE | `/api/plans/{id}/share` | user | Revoke the share token (no UI uses it) |
@@ -142,6 +167,7 @@ Limits are configurable (see [Configuration](Configuration.md#rate-limits)). The
 | POST | `/api/tripadvisor/attractions` | user | Live Tripadvisor ratings for the top attractions near a destination, on demand (`features.tripadvisor`; never stored; see [Tripadvisor Ratings](Tripadvisor.md)) |
 | GET | `/api/admin/tripadvisor/budget` | admin | Tripadvisor billable entities used / cap |
 | POST | `/api/carbon/trip` | none | Trip carbon footprint from a plan's `selections` or a search `results` summary: `total_kg`, `categories`, `lines` (method `measured_tim` / `factor` / `estimate`), `sources`, `assumptions`, `comparisons`, `lower_carbon`. Pure and deterministic, no LLM (`features.carbon`; 404 when off, 413 over 512 KB; see [Carbon Footprint](Carbon-Footprint.md)) |
+| POST | `/api/item-images` | same as AI routes | A photo for result cards that have none, or whose photo didn't load |
 | POST | `/api/live-check` | user | "Search the web now" for one of the caller's watches (Google Search grounding; never stored) |
 | GET | `/health` | none | Liveness and capability flags |
 | GET | `/health/agents` | none | Deep check with one tiny call to the configured LLM provider (cached 5 min) |
@@ -186,7 +212,7 @@ Returns `{ "username", "is_admin", "requires_password_change", "email" }`.
 
 ### PUT /api/auth/email
 
-`{"email": "me@example.com"}` sets the account email (trimmed, lower-cased; not verified, so the route is rate-limited in the light_ai bucket); `""` clears it and turns email off on all the user's fare watches. Returns `{"email": ...}`. `422` for an address that isn't `local@domain.tld`; `409` when another account uses it. Set from the Preferences page.
+`{"email": "me@example.com", "password"?}` asks for a new account email (trimmed, lower-cased; rate-limited in the light_ai bucket); `""` removes it and turns email off on all the user's fare watches. The new address becomes the account's when its link is used; a confirmed one stays in use until then. Returns `{"email", "email_verified", "pending_email", "verification_sent"}`. Replacing or removing a confirmed address needs the password: `403 reauth_required` or `password_incorrect` (an account without a password needs a sign-in from the last 15 minutes: `403 fresh_login_required`). `422` for an address that isn't `local@domain.tld`; `409` when another account has confirmed it. Set from the Preferences page.
 
 Self-registration is `POST /api/auth/signup` (see [Accounts API](Accounts-API.md)). Admins can also create users:
 
@@ -245,6 +271,8 @@ Five optional trip-setting fields shape every agent (all additive; at their defa
 - `carbon_targets`: per-category kg targets from the Carbon planner sliders, keys any of `flights`, `stays`, `transport`, `activities`, `food`; unknown keys and non-numeric or negative values are dropped, and an empty object becomes `null`.
 - `optimizations`: Trip Optimization suggestions selected for a re-plan, each `{id, title, detail?, category?}` (strings whitespace-collapsed and cut to 80 / 200 / 600 / 40 characters; at most 12 kept, repeats dropped).
 
+`spending_style` (`low` or `high`, else `null`) is set by the server from the caller's saved Preferences on `/api/search`, `/api/search/sync` and chat plans, only when `budget_usd` is absent; a client's value is overwritten there, and any other value is dropped. It is a hint beside the settings below, never a requirement, and a request without it keeps its prompts and cache key.
+
 The server turns them into agent-specific guidance (`backend/app/agents/trip_context.py`) appended to each agent's system prompt: one-way rules for flights, pricing, itinerary, stress test, visa and packing; low-carbon or flexible ranking for flights, hotels, activities, places, walking tours, events, getting around, itinerary, packing and tips; the carbon targets for the agents of each category; and the selected optimizations, which the itinerary must apply and the stress test checks. No agent is asked to state emissions figures: the app computes CO₂e itself.
 
 Two optional fields carry a trip imported with `POST /api/import/extract`:
@@ -261,16 +289,45 @@ Two optional fields carry a trip imported with `POST /api/import/extract`:
 | `visa`, `sim`, `tips`, `getting_around`, `forex` | 0, then 1 | `static`, then `ai` | Static-backed; an AI error is not sent, so the static data stays |
 | `confidence` | 0 | `static` | Travel Ease grade: total out of 100 and green/amber/red, from visa ease, safety, English friendliness, cost vs budget and tourist infrastructure |
 | `emergency_card` | 0, then 1 | `static`, then `ai` | Static-backed |
-| `agent_status` | — | — | `{agent, status: "searching" \| "done"}` for the 15 agents at start (16 with `facts` when `PLACE_FACTS_ENABLED`), and for `stress_test` |
+| `agent_status` | — | — | `{agent, status: "searching" \| "done"}` for the 15 agents at start (16 with `facts` when `PLACE_FACTS_ENABLED`), and for `stress_test`. While the itinerary review loop runs, one more `stress_test` event per model call of a round, with `phase` (`revising` \| `checking` \| `fallback`), `round`, `max_rounds` and `high` (the high findings being fixed) |
 | `facts` | 0, then 1 | `crawler`, then `ai` | Place facts ([Place Facts](Place-Facts.md)). The `crawler` yield is sent only when the crawler answered with facts. An AI error after it is not sent. Absent when `PLACE_FACTS_ENABLED=false` |
 | `flights`, `weather`, `hotels`, `activities`, `places_to_see`, `walking_tours`, `events` | 1 | `ai` | `hotels`, `activities` and `places_to_see` are sent twice: before and after link enrichment |
 | `packing_list` | deferred | `ai` (`static` for the template fallback) | Starts when activities and weather are in |
-| `pricing_advisor` | deferred | `ai` | Starts when flights have at least 3 results; skipped on error or after 120 s |
+| `pricing_advisor` | deferred | `ai` | Starts when flights have at least 3 results and at least one of them has a price (with no priced fare there is nothing to judge, so it is not run); skipped on error or after 120 s. The server, not the model, sets `current_avg_price_usd` (the per-person average of the fares found; `current_avg_price_covers: "person"`) and makes `price_status` one of `above_average` / `below_average` / `average` or `null` and `recommendation` one of `book_now` / `wait` or `null`. The section is streamed only when both are known values (`is_showable`): the web app from before this rule draws a status and a tip whatever it is sent, and the app and the backend deploy independently. Clients show each pill only for its known values and never show the model's `price_status_label` or `disclaimer` |
 | `itinerary` | 2 | none | Starts when activities and hotels are in; template fallback after 60 s |
-| `stress_test` | after the itinerary | `ai` | 90 s timeout; on error an error section is sent |
+| `stress_test` | after the itinerary and its review loop | `ai` | The final audit ([shape below](#the-trip-health-check-stress_test)). A revised plan is sent as `itinerary` right before it. The loop is bounded by `ITINERARY_MAX_REVISIONS` and `ITINERARY_REVIEW_BUDGET_S`; on error or at the outer deadline an error section is sent |
 | `done` | — | — | Always last |
 
+#### The Trip Health Check (`stress_test`)
+
+The final verdict of the itinerary review loop ([Agent System](Agent-System.md#the-itinerary-review-loop)). Every field below the first row is additive: a client that does not know it keeps working.
+
+| Field | Meaning |
+|---|---|
+| `overall`, `score`, `summary`, `budget_check` | As before. `score` and `overall` are derived from `findings` (100 − 20/8/3 per high/medium/low); an advisory counts as the high finding it is |
+| `findings[]` | Every finding of the final plan, high first: `id`, `severity`, `category`, `day_number`, `title`, `detail`, `issue` (legacy, same text), `suggestion`, `origin` (`agent` \| `engine`), `actionable_in_itinerary` (can a change to the day plan fix it; decided by the server) |
+| `findings[].unresolved` | `true` on every high finding that is left. A client that knows nothing else shows these as findings that were not fixed automatically |
+| `findings[].advisory` | `true` on a high finding that no change to the itinerary can fix (a visa deadline, passport validity, a storm season). It is not a fault of the plan: show it as a sentence with the `suggestion` (what the traveller should do), not as a risk card, and do not offer it for a re-plan. Absent on every other finding |
+| `mitigated[]` | The high findings the loop fixed: `id`, `title`, `severity: "high"`, `resolution` (one sentence). `fix` is present when a rule, not the model, made the change: `{code: "moved" \| "swapped" \| "removed", activity, from_day, to_day?, with_activity?}`, so that a client can say it in the reader's language |
+| `iterations`, `revisions` | Plan versions audited (1 = no revision); revisions kept |
+| `rounds`, `max_rounds` | Revision rounds run; rounds allowed (`ITINERARY_MAX_REVISIONS`, or 0 for a re-check) |
+| `resolved` | `true` when no high finding that the plan can fix is left (advisories may remain); `false` when at least one is still open. Never `true` for a plan with an open fault |
+| `stop_reason` | Why the loop ended: `clean`, `cap` (all rounds used), `no_progress` (two rounds running fixed nothing), `time`, `ai_limit` (the AI spend cap), `audit_only` (no revision allowed) |
+| `fallback` | `true` when a rule-based fix was kept |
+
+The three end states a client shows: **clean** (`resolved: true`, no finding with `advisory`), **advisory only** (`resolved: true`, at least one `advisory`), **open issue** (`resolved: false`: the high findings without `advisory` are the open ones). An older client reads all three correctly as "findings that could not be fixed automatically", because both kinds of high finding carry `unresolved: true`; it misses only the calmer wording.
+
 Every non-error section carries `data.verification` (see [Agent System](Agent-System.md#source-verification)). An agent that fails sends `{"error": "..."}` as its data (except the static-backed ones), so the UI can show "not available" instead of waiting. When the monthly AI spend cap has tripped, the data is `{"error": "AI limit reached for this month — try again on the 1st.", "error_code": "ai_limit"}`; single-agent routes return the same object.
+
+**Results within the budget.** When the request carries `budget_usd`, every item of `flights` (each leg of a multi-city search too), `hotels`, `activities`, `places_to_see` and `events` carries `budget_fit`, written by the server after the agent answered (`services/budget_fit.py`; a value a model wrote is discarded):
+
+| `budget_fit` | Meaning |
+|---|---|
+| `over` | This item ALONE costs the party more than the whole trip budget. `budget_fit_cost` is the amount in USD it was judged on |
+| `within` | It does not. `budget_fit_cost` as above (`0` for a free item) |
+| `unknown` | The item has no usable price. It is never `over`; there is no `budget_fit_cost` |
+
+The cost is the money ledger's ([Trip Planning Features](Trip-Planning-Features.md#results-within-the-budget)): a live fare as read, an AI-written fare, an activity price, a place's `admission_fee_usd` and an event's cheapest ticket × travellers, a hotel's nightly rate × nights × rooms (one room per two travellers). An event's `price` is text: only "Free…" and a figure in US dollars at its start ("$30", "$30-80", "from $30") are read, anything else is `unknown`. On a multi-city trip a hotel is `unknown` (its own nights are not known). Without a budget neither field is sent. The apps hide `over` items by default behind one sentence; a client that receives no `budget_fit` (an older server) works the same verdict out itself. `hotels` may also carry `budget_retry: true`: no hotel of the first answer was within the budget, so the hotels agent was asked once more with the ceiling as a hard limit. The same fields are on the single-agent routes (`/flights`, `/hotels`, `/activities`, their `/filtered` forms, `/events`) and in chat's `section_result` events.
 
 ### POST /api/search/sync
 
@@ -302,6 +359,9 @@ Same request and agents, run sequentially; returns a single JSON object. For tes
       "country": "Portugal",
       "estimated_cost_usd_low": 1400,
       "estimated_cost_usd_high": 2200,
+      "cost_basis": "agent",
+      "cost_covers": "party",
+      "cost_travelers": 1,
       "visa_type": "visa-free",
       "visa_verified": true,
       "weather_emoji": "☀️",
@@ -315,7 +375,11 @@ Same request and agents, run sequentially; returns a single JSON object. For tes
 }
 ```
 
-`visa_verified: true` means the visa type came from the static visa table; otherwise it is the model's guess and the UI shows a warning badge. Errors: `422` invalid request, `504` after 30 s, `500` agent failure, `503` with `detail` "AI limit reached for this month — try again on the 1st." when the monthly AI spend cap has tripped (not cached). Results are cached for 30 minutes.
+`visa_verified: true` means the visa type came from the static visa table; otherwise it is the model's guess and the UI shows a warning badge.
+
+The cost range is written by the model and is never an observed price. The server, not the model, labels it: `cost_basis` is always `agent`, `cost_covers` is `party` (the prompt asks for the whole trip for all travellers together, flights included) and `cost_travelers` is adults + children + seniors + infants. Clients show the range as "AI estimate, not a quote" and add "Whole trip for all N travellers together, flights included" only when `cost_covers` is `party` and `cost_travelers` equals the party the client sent (a count the traveller did not enter is never stated); a response without these fields (an older server, a cached answer) gets no such sentence. `adults` may be `0` (two seniors are a valid party, as on `TravelSearchRequest`); a request with no traveller at all is a `422`. The budget reaches the model through `services/party.budget_line`, as for every agent, and the prompt forbids "fits your budget" claims in `match_reasons`.
+
+Errors: `422` invalid request, `504` after 30 s, `500` agent failure, `503` with `detail` "AI limit reached for this month — try again on the 1st." when the monthly AI spend cap has tripped (not cached). Results are cached for 30 minutes.
 
 ### POST /api/import/extract
 
@@ -381,7 +445,7 @@ Plan from a link: reads a web page, pasted text or screenshots and returns the p
 | `no_places` | Nothing was found ("We couldn't spot any places — try pasting the part of the article with the list.") |
 | `heic_unsupported`, `gif_unsupported`, `unsupported_image`, `image_too_large`, `too_many_images` | A screenshot problem |
 
-`413` (string `detail`) means the request body is over 30 MB. It is refused before it is parsed, whether the size is declared or streamed (chunked). Each image's base64 must be at most 5 MB (`image_too_large`). The browser shrinks screenshots before uploading them: long edge ≤ 1568 px, WebP or JPEG at quality 0.85.
+`413` (string `detail`) means the request body is over 30 MB (see [Request size limits](#request-size-limits)). It is refused before it is parsed, whether the size is declared or streamed (chunked). Each image's base64 must be at most 5 MB (`image_too_large`). The browser shrinks screenshots before uploading them: long edge ≤ 1568 px, WebP or JPEG at quality 0.85.
 
 `502` with `code: extract_failed` means the extraction agent failed; `503` with `code: ai_limit` means the monthly AI spend cap has tripped (`ai_billing`: billing is disabled for the AI service). Plain FastAPI `422` validation errors mean the body did not carry exactly one source. Successful previews are cached for 30 minutes, keyed by a hash of the request.
 
@@ -422,14 +486,16 @@ Lightweight summary of one destination, used by the Search page's Compare mode (
     "included_in_daily": true,
     "nights": 7,
     "partial": false,
-    "budget_status": "under"
+    "budget_status": "under",
+    "travelers": 2,
+    "party_total_usd": 2640
   },
   "missing": []
 }
 ```
 Any piece that failed or timed out is `null` and its name is listed in `missing`; `ease`/`daily_cost_usd` are `null` for destinations outside the static tables. `flight.source` of `estimate` marks a non-live fare; `visa.verified` is true only for static-table data. `ease.grade` is `green` (≥ 71), `amber` (41–70) or `red` (≤ 40).
 
-**Estimate (per traveller):** `flight_usd` is the cheapest fare (`flight.price_usd`, round trip, per person). `daily_usd` = `daily_cost_usd` × days (days = nights, min 1; nights default to 7 without a `return_date`). `daily_cost_usd` is an all-in daily budget that already includes lodging, so when it is known `total_usd = flight_usd + daily_usd` and `stay_usd` is shown for reference only (`included_in_daily: true`) — above, 620 + 700 = 1320. When the daily figure is unknown, `total_usd = flight_usd + stay_usd` and `included_in_daily` is `false`. `stay_usd` = typical nightly × nights × rooms ÷ travellers, with rooms = ⌈(adults + seniors) ÷ 2⌉ (falling back to ⌈num_travelers ÷ 2⌉) — above, 110 × 7 × 1 ÷ 2 = 385. `partial` is `true` when the flight or the daily figure is unknown; the total then sums only the known parts. `budget_status` compares `total_usd × num_travelers` with `budget_usd` (the party's budget): `over`, `under` (only for a complete estimate), or `null` with no budget or when a partial total is still within it.
+**Estimate (per traveller):** `flight_usd` is the cheapest fare per person: `flight.price_usd` when `flight.price_covers` is `person` (an AI-written fare), and `flight.price_usd ÷ num_travelers` when it is `party` (a live fare is the total for all travellers); it is also sent as `flight.per_person_usd`, which the apps use to mark the best column. `daily_usd` = `daily_cost_usd` × days (days = nights, min 1; nights default to 7 without a `return_date`). `daily_cost_usd` is an all-in daily budget that already includes lodging, so when it is known `total_usd = flight_usd + daily_usd` and `stay_usd` is shown for reference only (`included_in_daily: true`) — above, 620 + 700 = 1320. When the daily figure is unknown, `total_usd = flight_usd + stay_usd` and `included_in_daily` is `false`. `stay_usd` = typical nightly × nights × rooms ÷ travellers, with rooms = ⌈num_travelers ÷ 2⌉ (the one room rule of the app) — above, 110 × 7 × 1 ÷ 2 = 385. `partial` is `true` when the flight or the daily figure is unknown; the total then sums only the known parts. `budget_status` compares `total_usd × num_travelers` with `budget_usd` (the party's budget): `over`, `under` (only for a complete estimate), or `null` with no budget or when a partial total is still within it. `party_total_usd` is that compared amount (`total_usd × travelers`) and `travelers` the party size — above, 1320 × 2 = 2640 against 3000. Both verdicts rest on this estimate (our reference daily spend, and often an AI-written fare), so under the "Under budget" / "Over budget" pill the apps add the plain sentence "Budget compared by this estimate, not a fact." with the party amount, and never state either as a fact. Each column also says what its figure adds up, chosen from `flight_usd`, `stay_usd` and `included_in_daily`: flight + reference daily spend (stay included); the daily spend only (no flight price); for a destination outside the daily-spend table, flight + a typical hotel rate "with no food, local transport or activities"; or the flight or the hotel rate alone.
 
 **Errors:** `422` for multi-city or invalid requests; `502` when every piece failed; `503` whose `detail` is the friendly AI-paused text ("AI limit reached for this month — try again on the 1st.", or the billing-disabled message) when any piece hit the AI spend cap or disabled billing.
 
@@ -488,7 +554,7 @@ Get, update (name and/or selections) or delete one of the caller's plans; `404` 
 
 ### POST /api/plans/{id}/share and GET /api/share/{token}
 
-`POST` returns `{"share_token": "..."}` (the existing token if there is one). `GET /api/share/{token}` needs no auth and returns the plan's name, timestamps, selections and only these search fields: origin, destination, destinations, dates, interests, traveller counts and pace. `DELETE /api/plans/{id}/share` revokes the token. See [Sharing and Plans](Sharing-and-Plans.md). Share links 2.0 (options for dates, origin and name; card PNG; Open Graph page; list and revoke) is specified in the frozen [Sharing API](Sharing-API.md); these legacy routes are unchanged.
+`POST` returns `{"share_token": "..."}` (the existing token if there is one). `GET /api/share/{token}` needs no auth and returns the plan's name, timestamps and the search and selection fields listed in `services/share_fields.py`; notes, edits, packing lists and any unlisted field are left out. `DELETE /api/plans/{id}/share` revokes the token. See [Sharing and Plans](Sharing-and-Plans.md). Share links 2.0 (options for dates, origin and name; card PNG; Open Graph page; list and revoke) is specified in the frozen [Sharing API](Sharing-API.md); these legacy routes are unchanged.
 
 ---
 
@@ -500,7 +566,9 @@ Trips are plans with dates and a phase (Dreaming, Planning, Ready, On the road, 
 
 ### GET, PUT /api/preferences
 
-The caller's preferences: `budget_category`, `nationality`, `current_residence`, `residence_permits`, `existing_visas`, `interests`, `num_travelers`, `adults`, `children`, `seniors`, `infants`, `accessibility_needs`, `trip_type` (`round_trip` or `one_way`, default `round_trip`) and `carbon_appetite` (0–1, default 0.5). They pre-fill the Search form, and the Search form writes back to them. A `PUT` without `trip_type` or `carbon_appetite` keeps their stored values.
+The caller's preferences: `budget_category`, `nationality`, `current_residence`, `residence_permits`, `existing_visas`, `interests`, `num_travelers`, `adults`, `children`, `seniors`, `infants`, `accessibility_needs`, `trip_type` (`round_trip` or `one_way`, default `round_trip`) and `carbon_appetite` (0–1, default 0.5). They pre-fill the Search form, and the Search form writes back to them. A `PUT` without `trip_type`, `carbon_appetite` or `budget_category` keeps their stored values (`budget_category` is `medium` on a first save).
+
+`budget_category` (`low`, `medium`, `high`) is the traveller's usual **spending style**: a hint for the kind of stays, food and activities suggested. It is never an amount of money. No client and no prompt turns it into a budget (it used to become 1000, 3000 or 8000 USD in the Search form and in chat), the Search form's budget is never pre-filled from it, and a search never rewrites it. A budget is only what the traveller types for a trip (`budget_usd`: the whole party, the whole trip). When a signed-in search or chat plan carries no `budget_usd` and the saved style is `low` or `high`, the server sets the request's `spending_style` and the hotels, activities, events, getting-around and itinerary agents are told about it as a hint (`services/party.spending_style_hint`), never as a limit; `medium` is also the stored default of someone who never chose, so it is not passed on. The stress test and the budget check never see it. `GET /api/config` reports `features.spending_style: true`, and the clients name the style on the Search form only then.
 
 ### GET, POST /api/recent-searches; DELETE /api/recent-searches/{id}
 
@@ -548,7 +616,7 @@ Each takes the `TravelSearchRequest` body of `/api/search` unless noted. **Auth:
 |---|---|
 | `POST /api/flights` | Flight options; multi-city returns ordered `legs`. Live single-city results may carry `price_insights` |
 | `POST /api/flights/filtered` | Flights with `max_stops`, `max_price_usd`, `departure_time_earliest/latest`, `arrival_time_earliest/latest`; enriched and verification-labelled |
-| `POST /api/hotels` | Hotels across budget tiers |
+| `POST /api/hotels` | Hotels across budget tiers (with a `budget_usd`: only the tiers that fit it). On a multi-city trip every hotel carries `city`, and one whose `city` names a city of the trip also carries `stop_index` (its 0-based place in `destinations`, written by the server, never the model). With a return date, such a hotel's `total_price_usd` is its nightly rate × the nights of its own city (one room), not the whole trip, and its `budget_fit` is judged on that per-city cost. When no such total would be true (no return date, or a city the trip visits twice for different lengths) a hotel with a nightly rate carries no `total_price_usd` at all. `stop_index` is the first stop in that city |
 | `POST /api/hotels/filtered` | Hotels with `num_beds`, `max_price_per_night_usd`, `wifi_quality`, `max_distance_from_center_km`, `private_washroom` |
 | `POST /api/activities` | Interest-ranked activities |
 | `POST /api/activities/filtered` | Activities with `filter_interests`, `max_price_usd`, `available_from/to`, `min_rating` |
@@ -558,7 +626,7 @@ Each takes the `TravelSearchRequest` body of `/api/search` unless noted. **Auth:
 | `POST /api/place-facts` | Place facts for each destination, its region and its country (same body as `/api/search`; `404 place_facts_disabled` when off). See [Place Facts](Place-Facts.md#section-shape) |
 | `POST /api/walking-tours` | Crawled free walking tours (see below) |
 | `POST /api/layover` | Layover plan. Own body: `city`, `duration_hours` (> 0, ≤ 48), `nationality`, optional `airport`, `arrival_time` (`HH:MM`) and `interests` |
-| `POST /api/stress-test` | Audit of an itinerary. Body: the search request plus `itinerary` (required) and optional `flights`, `visa` and `weather` |
+| `POST /api/stress-test` | Audit of an itinerary. Body: the search request plus `itinerary` (required) and optional `flights`, `hotels` (prices are enough: `name`, `price_per_night_usd`, `total_price_usd`), `visa` and `weather`. `score` and `overall` are derived from the findings (100 − 20/8/3 per high/medium/low), never the agent's own. Every finding has `origin` (`agent` or `engine`). With a budget on the request the answer carries `budget_check` (`verdict` `over` / `may_be_over` / `cannot_tell` / `within` / `depends`, `limit`, `lo`, `hi`, `basis`, `unknown`, `unknown_parts`, `sure_lo`, `travellers`, `rooms`, `by_estimates`; all amounts for the whole party; `unknown_parts` lists each part without a price as `{kind, reason, city?, stop?, visit?}` (`kind` `flight` / `hotel` / `itinerary`; `stop` is the 0-based place of a stay's city in `destinations`, and `visit` (from 1) is present only when the trip comes to that city more than once, so two stays in one city can be told apart; on a multi-city trip a hotel is priced for the nights of its own city, so send each hotel's `city` and `stop_index` too, and a city with no hotel that can be priced is a part with `reason` `no_hotel`, `no_price` or `no_dates` and its `city`); a re-check never answers `over`, because its fares are of unknown age) and, for `over` and `may_be_over`, a `medium` finding `budget-over-budget-ledger` with `code: "over_budget"`, `certainty` and `params`. Without `hotels` the stay is an unknown part and the verdict is `cannot_tell`. The answer has the [same shape as a search's final `stress_test`](#the-trip-health-check-stress_test), with `rounds: 0`: a re-check audits the traveller's edited plan and never rewrites it, so a high finding the plan could fix comes back as an open issue (`unresolved: true`, `resolved: false`, `stop_reason: "audit_only"`) |
 
 ### Flight `price_insights`
 
@@ -654,6 +722,8 @@ Response:
 
 `sources` has one entry per provider and city; `status` is `ok`, `none` (page found, no free tours) or `error`. Each city is topped up to at least `min(4, available)` tours. The endpoint returns `{"error": ...}` only when every provider fails.
 
+**The About text (optional, additive fields).** `description` is the provider's listing text and `about`, when present, the fuller text from the tour's own page; clients show `about`, else `description`, whole and never clamped. A listing text that may be a teaser makes the server read the tour's page (JSON-LD, the page's embedded JSON state, the on-page text that the teaser begins, description blocks, meta tags) and keep the fullest text that is plainly this tour's. When the provider's own text reached us cut off (it ends in "…", or a complete sentence is followed by an unfinished tail), the text is shown **verbatim** (never trimmed by us, never given an ellipsis of ours) and the tour carries `about_truncated: true`, so a client can add a plain sentence pointing to the provider's page. Only for such a tour, only as a last resort, and **only when the opt-in `WALKING_TOUR_ABOUT_AI_ENABLED` is on (off by default)**, `about_ai` holds a fuller text the model wrote from the tour's own record (name, provider, city, duration, meeting point, languages, highlights and the snippet) plus general knowledge of the places it names: it never replaces the provider's fields and is refused (the provider's text shown instead) whenever it contains a link, a contact, markup, a currency sign, any number not in the record, any word-form checkable fact the record never stated (a clock time, a weekday or schedule, a rating or popularity claim, a free/tip claim, a language, a named guide, a meeting point, a wrong city/country), or any multi-word proper-noun phrase not in the record. The gate covers only those enumerated categories plus the proper-noun check — an LLM can still introduce out-of-category specifics not in the record, which is why the feature is off by default. Clients show `about_ai` under the provider's text with the plain sentence "Written by AI from the details above; check the provider's page." (one batched call per search, 25 s cap; on any failure the field is simply absent). In streaming search the section is streamed first with the provider text and re-streamed once with `about_ai` filled, so the model call never delays first paint. `url` always opens the provider's page, where the full original is.
+
 ---
 
 ## Fare watches and notifications
@@ -747,7 +817,7 @@ The spec rides under the kind's own key (a top-level `plan_id` is passed into it
 
 with status `422`; sending a suggestion's `spec` back watches it instead. A `below_target` request may carry `target_currency` (the currency the target was typed in): when the live price is in another currency nothing is created and the answer is `422 {code: "target_currency_mismatch", message, currency, price, unit_price}`, so the client can ask again in that currency (the retry reuses the cached look). Other errors: `422` for an invalid or oversized spec (the `detail` says why), `below_target` without a target, email without an address/SMTP, or a subject ending today; `409` at the active limit; `429` with `Retry-After` when today's budget or the caller's share is spent; `502` when live prices fail; `503` without SerpAPI. Rate-limited (light_ai).
 
-**Hotel spec:** `{name, city, check_in, check_out, adults, rooms?, property_token?, estimate_total?}`. `city` may be "Lisbon, Portugal" or an airport code ("LIS"); it is watched as the city ("Lisbon"). `rooms` defaults to one room for up to 4 guests, then one per 4 — the rule a trip's hotel uses too. A spec with `property_token` (a picked suggestion) is priced directly; otherwise the name is matched on Google Hotels. The baseline is always the property's own look by token, as every check. A `plan_id` is stored only when it is the caller's own plan (otherwise `null`). The same Google property for the same stay, guests and rooms already watched under another name returns that watch with `already_watching: true` (after the matching lookup).
+**Hotel spec:** `{name, city, check_in, check_out, adults, rooms?, property_token?, estimate_total?}`. Clients send the whole party as `adults` (`num_travelers`: children, seniors and infants are guests too, because Google Hotels prices adults only), up to the limit of 16 guests in 8 rooms. Up to 16 travellers the rooms are therefore the ones My Plan prices, and `estimate_total` is My Plan's hotel line for the stay (the nightly rate × nights × rooms). A party of 17 to 20 is watched as 16 guests in 8 rooms, so its estimate is for those 8 rooms and is not My Plan's figure (My Plan prices 9 or 10 rooms); the watch's subtitle and the estimate's own text say the guests and rooms it covers. `city` may be "Lisbon, Portugal" or an airport code ("LIS"); it is watched as the city ("Lisbon"). `rooms` defaults to one room per two guests, rounded up — the rule a trip's hotel, My Plan's cost and the carbon footprint use too. A spec with `property_token` (a picked suggestion) is priced directly; otherwise the name is matched on Google Hotels. The baseline is always the property's own look by token, as every check. A `plan_id` is stored only when it is the caller's own plan (otherwise `null`). One hotel and stay is one watch, whatever the guests and rooms: a spec for the same name and city (as asked, or as Google lists the watched property) or the same `property_token`, with the same `check_in` and `check_out`, answers the caller's existing watch with `already_watching: true` and no live lookup, on create, on `/price-watches/match` and on `/alerts/quick-watch`, including watches stored before guests and rooms left the match. The returned watch keeps the guests and rooms it was started with (`subject.adults`, `subject.rooms`). The same Google property reached under another name returns that watch too (after the matching lookup).
 
 Creating a watch holds its kind's worst case from the daily SerpAPI budget and the caller's share (hotel 2 calls, activity 2, trip 10) and gives back what it didn't spend.
 
@@ -779,6 +849,18 @@ A price watch:
 ```
 
 `name` and `city` are required; `date` (optional, must be in the future) ends the watch, which otherwise runs 180 days; `travellers` is 1–20 (default 1); `estimate_price` is the AI's per-person estimate, shown labelled in a `no_live_price` answer and never watched. The server searches Google (SerpAPI) for "<name> <city> getyourguide" (then Viator) and watches the best-matching **specific** listing; category or attraction pages are never watched. The price is the listing's per-person "from" price × travellers (`last_observation.unit_price` is per person), as Google results show it — getyourguide.com and viator.com are never fetched. A `no_live_price` answer suggests up to 3 priced specific listings; their `spec` carries `listing_url`, and a watch of a picked listing is its own subject (the original activity stays unwatched). A check that can't find the listing, finds it without a price, or finds it in another currency is unavailable (`observed.reason`: `not_found`, `no_price`, `currency_changed`). A listing matches only when it names every place / proper-noun word of the activity; generic tour words ("small group walking tour") never carry a match alone. Activity alerts use a step of max(1, 5 %) in the listing's currency. "Already watching" is by name, city and travellers (the date only ends the watch), and also by the same listing and travellers however it was found.
+
+#### Trip watches
+
+```json
+{"kind": "trip", "trip": {"plan_id": 12}}
+```
+
+The spec is the caller's saved plan (anyone else's, or a missing one, answers `404`). The server turns its selections into `subject.components`, each `{id, type, group, label, detail, live, price, currency, in_total, source, status}`. The flight (the cheapest Google Flights fare on the plan's dates, single-city only), the hotel (Google Hotels) and up to 5 activities are looked up live. Every other part is an **estimate**, frozen when the watch is created: it is part of the total, is labelled, never moves and never alerts. A plan with no live part answers `422 no_live_price`.
+
+Estimates are priced by the money ledger (`services/trip_cost.py`), the arithmetic of My Plan, so the same plan reads the same in the watch and in the plan drawer: the party is the plan's `num_travelers` (every traveller, infants included; a plan saved without a usable whole number is priced for one traveller, exactly as My Plan prices it and says, while the live looks still ask the providers for the party its age groups give); an AI-written fare and an activity price are per person × travellers; a fare the search read live (`live_fare: true`) is already the party's total; a hotel rate is per room and night × nights × rooms, one room per two travellers. The live hotel look asks Google Hotels for the same guests and rooms. `subject.ledger` (`1`) marks a watch priced this way. A watch created before carries no `ledger` and keeps the estimates it was created with (an AI fare counted once, a hotel for one room); a check never recomputes an estimate, so an older watch cannot show a price change that did not happen.
+
+A part with neither a live price nor an estimate is **not counted as 0**: it is left out of `components` and named in `subject.unpriced`, a list of `{id, type, group, label, reason}`. `label` is the ledger's own name for the item, the one My Plan uses (the hotel's, activity's or SIM plan's name, `Flight BER–LIS`, or the plain `Flight`, `Hotel`, `Activity`, `SIM`, which clients show in the reader's language). `reason` is the ledger's `no_price`, `no_dates` (a nightly rate but no trip dates), `no_city` / `city_not_in_trip` (a multi-city plan's hotel that cannot be placed in one of its cities) or `no_hotel` (a city of a multi-city plan with no hotel: `id` `stay-<stop>`, with `city` by name, `stop` from 0 and, when the trip comes to that city more than once, `visit`). A multi-city plan's hotel is counted for the nights of its own city (`detail` says "3 nights in Porto · …"), exactly as My Plan counts it; a watch made before this rule may still carry the older reason `multi_city`. `id` is the component id the item would have had (`hotel`, `activity-2`, `sim`, `flight` for the one picked flight); the legs of a multi-city plan share the single `flight` component, which holds the priced legs, so an unpriced leg is `flight-<n>`, its position in `selections.flights` from 0. No id appears twice across `components` and `unpriced`. Clients say which parts the total does not cover. Both fields are additive: an older client ignores them.
 
 ### GET /api/price-watches, GET /api/price-watches/{id}
 
@@ -930,6 +1012,36 @@ The four sections always come in this order and may be empty. The model answers 
 
 ---
 
+## Item photos
+
+### POST /api/item-images
+
+Bucket: images. For cards whose photo is missing (older results) or doesn't load. Clients call it after the search stream has ended, for up to 24 items of one section at a time.
+
+```json
+{
+  "section": "hotels",
+  "destination": "Lisbon",
+  "items": [{"name": "Memmo Alfama", "city": "Lisbon", "neighborhood": "Alfama"}],
+  "failed_urls": ["https://example.com/gone.jpg"]
+}
+```
+
+`section` is `hotels`, `activities`, `places_to_see` or `events`. An item has a `name` and optionally `city`, `location`, `neighborhood` / `neighbourhood`, `venue`, `category`; a link is not accepted. Addresses in `failed_urls` are never answered again. → `200` with one entry per item, in order (`null` only when no source could be reached):
+
+```json
+{
+  "images": [{
+    "url": "https://…", "source": "search", "alt": "Memmo Alfama", "attribution": "example.com",
+    "license": null, "page_url": "https://…", "fallback_url": "https://…"
+  }]
+}
+```
+
+The same object is an item's `image` in search results. `source` is `og`, `wikimedia`, `provider`, `serp` or `search`. Two fields are there only when they apply: `fallback_url` (the same photo elsewhere, for when `url` doesn't load) and `depicts` (the photo is not of the item itself; this is what it shows, e.g. `"Alfama, Lisbon"`, and `attribution` starts with it). Clients label such a photo "Illustrative photo". The answer can take up to about 40 seconds.
+
+---
+
 ## Live web check
 
 ### POST /api/live-check
@@ -981,4 +1093,4 @@ Nationality typeahead over 202 seeded rows.
 
 ### GET /health/agents
 
-A deep check: one tiny call (15 s timeout, no retries) to the configured provider, cached for 5 minutes. Reports `llm` (`ok`, `empty-response`, `spend-cap`, `billing-disabled` or `error: <ExceptionType>`), `llm_provider` (`gemini` or `anthropic`), `llm_provider_reason` (how `LLM_PROVIDER` resolved, e.g. `auto: GCP_PROJECT set`), `serpapi_configured` and `backup_configured`.
+A deep check: one tiny call (15 s timeout, no retries) to the configured provider, cached for 5 minutes and shared by simultaneous requests (`health` bucket). Reports `llm` (`ok`, `empty-response`, `spend-cap`, `billing-disabled` or `error: <ExceptionType>`), `llm_provider` (`gemini` or `anthropic`), `llm_provider_reason` (how `LLM_PROVIDER` resolved, e.g. `auto: GCP_PROJECT set`; only for a signed-in admin, who also sees the `<ExceptionType>`; others get `error`), `serpapi_configured` and `backup_configured`.

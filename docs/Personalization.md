@@ -8,12 +8,12 @@ Three layers tune results to the traveller: saved **preferences**, per-search **
 
 Saved per account (`GET/PUT /api/preferences`, `frontend/src/pages/PreferencesPage.jsx`):
 
-- **Travel Budget**: Budget, Mid-range or Luxury (pre-fills the Search budget as 1000, 3000 or 8000 USD).
+- **Spending style** (`budget_category`): Budget, Mid-range or Luxury. A hint for the kind of stays, food and activities suggested, never an amount of money: it is not turned into a budget anywhere, and the Search form's budget is never pre-filled from it. When a search has no budget and the style is Budget or Luxury, the agents are told about it as a hint (`features.spending_style`), and the Search form says so in a sentence.
 - **Identity**: nationality and current residence (used as the default departure city).
 - **Documents**: residence permits and existing visas.
 - **Travel Style**: interests, the traveller mix and accessibility needs.
 
-**Two-way binding** (`frontend/src/context/AuthContext.jsx`): saved preferences pre-fill the Search form on load, and submitting a search writes its fields back to preferences. The app therefore always remembers the latest defaults. A loaded recent search takes precedence over the pre-fill.
+**Two-way binding** (`frontend/src/context/AuthContext.jsx`): saved preferences pre-fill the Search form on load, and submitting a search writes its fields back to preferences. The app therefore always remembers the latest defaults. The budget is the exception in both directions: it is typed for each trip (for the whole trip and everyone travelling), never pre-filled, and a search sends the saved spending style back unchanged. A loaded recent search takes precedence over the pre-fill.
 
 ## Recent searches
 
@@ -37,6 +37,6 @@ The Taste Graph (`backend/app/db/taste_db.py`) learns a user's style from what t
 2. `derive_taste_context()` condenses the signals into a short sentence, for example "Prefers non-stop flights, mid-range boutique hotels, food and history activities."
 3. On `/api/search` (with a valid token), `/api/chat` and their specialist runs, the server sets `TravelSearchRequest.taste_context` from the user's profile; a value sent by the client is ignored.
 
-Agents use it to **rank matching options higher**, never to filter options out, so all budget tiers still appear. Because `taste_context` is part of the search cache key, cached results are per profile and never leak between users.
+Agents use it to **rank matching options higher**, never to filter options out, so all budget tiers still appear (with a typed budget: all the tiers that fit it). Because `taste_context` is part of the search cache key, cached results are per profile and never leak between users.
 
 The Preferences page shows what has been learned (`GET /api/taste-profile`) and has a Reset button (`DELETE /api/taste-profile`).

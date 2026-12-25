@@ -85,7 +85,8 @@
     "invalid": "Introduce una dirección completa, como nombre@ejemplo.com.",
     "saveFailed": "No se pudo guardar tu correo. Inténtalo de nuevo.",
     "helpOn": "Solo se usa para los seguimientos de tarifas que elijas recibir por correo. Déjalo vacío para quitarlo.",
-    "helpOff": "Este servidor aún no envía correos: seguirás recibiendo las alertas en la app."
+    "helpOff": "Este servidor aún no envía correos: seguirás recibiendo las alertas en la app.",
+    "pending": "Enviamos un enlace a {{email}}. La dirección se usará cuando lo abras."
   },
   "kinds": {
     "seeFare": "Ver tarifa",
@@ -208,7 +209,7 @@
     "errorFare": "Tres comprobaciones seguidas fallaron, así que están en pausa.",
     "errorPrice": "Las comprobaciones están en pausa.",
     "replan": "Replanificar con esta tarifa",
-    "leaveSave": "Sal el {{day}} y ahorra {{amount}}",
+    "leaveSave": "Salir el {{day}}: unos {{amount}} menos en la última comprobación",
     "bookGoogle": "Reservar en Google Flights",
     "deleteAria": "Eliminar el seguimiento de {{name}}",
     "confirmDelete": "Confirmar eliminación",
@@ -433,7 +434,8 @@
       "flight": "los vuelos son la tarifa en directo más barata en tus fechas, no el vuelo que elegiste",
       "hotel": "el hotel tiene su precio en directo de Google Hotels",
       "activityPer": "las actividades se cuentan por persona × {{n}}",
-      "activityLive": "las actividades usan sus precios «desde» en directo"
+      "activityLive": "las actividades usan sus precios «desde» en directo",
+      "older": "esta alerta se creó antes de que las estimaciones se contaran para todo el grupo"
     }
   },
   "time": {

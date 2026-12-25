@@ -159,7 +159,7 @@ def test_two_independent_passes_make_an_item_verified():
             "ai_crosscheck",
         ]
         for x in v["verifiers"]:
-            assert set(x) == {"id", "label", "status", "detail", "url"}
+            assert set(x) - {"sites"} == {"id", "label", "status", "detail", "url"}
     assert out["verification"]["level"] == "verified"
     assert out["verification"]["pending"] is False
     assert out["item_verification"]["verified"] == 2
@@ -195,8 +195,8 @@ def test_ai_alone_never_verifies():
     assert stub.fetches == []
     assert by["web_search"]["status"] == "info"
     assert by["ai_crosscheck"]["status"] == "pass"
-    assert v["status"] == "partial"
-    assert out["verification"]["level"] == "partial"
+    assert v["status"] == "unverified"  # the AI read the same blog
+    assert out["verification"]["level"] == "unverified"
 
 
 def test_two_ai_like_passes_need_a_non_ai_pass():
@@ -204,13 +204,99 @@ def test_two_ai_like_passes_need_a_non_ai_pass():
     assert iv._status(passes, False) != "verified"
 
 
-def test_a_failing_check_blocks_verified():
-    vs = [
-        iv._v("link", "pass", "a"),
-        iv._v("web_search", "pass", "b"),
-        iv._v("ai_crosscheck", "fail", "c"),
-    ]
-    assert iv._status(vs, False) == "partial"
+def _pass(vid, *sites):
+    return iv._v(vid, "pass", "x", None, list(sites))
+
+
+@pytest.mark.parametrize(
+    "verifiers,status",
+    [
+        ([_pass("link", "a.jp"), _pass("web_search", "b.org")], "verified"),
+        ([_pass("web_search", "a.jp", "b.org")], "verified"),
+        ([_pass("web_search", "a.jp")], "partial"),
+        ([_pass("link", "a.jp"), _pass("web_search", "a.jp")], "partial"),
+        # AI agreement never counts, alone or on top of one website
+        ([iv._v("ai_crosscheck", "pass", "x")], "unverified"),
+        (
+            [_pass("web_search", "a.jp"), iv._v("ai_crosscheck", "pass", "x")],
+            "partial",
+        ),
+        # an AI objection or a dead link caps the status
+        (
+            [_pass("web_search", "a.jp", "b.org"), iv._v("ai_crosscheck", "fail", "x")],
+            "partial",
+        ),
+        (
+            [_pass("web_search", "a.jp", "b.org"), iv._v("link", "fail", "404")],
+            "partial",
+        ),
+        # an outside page against it is a disagreement
+        ([_pass("link", "a.jp"), iv._v("web_search", "fail", "x")], "conflict"),
+        ([], "unverified"),
+    ],
+)
+def test_status_counts_websites(verifiers, status):
+    assert iv._status(verifiers, False) == status
+
+
+@pytest.mark.parametrize(
+    "host,site",
+    [
+        ("www.bbc.co.uk", "bbc.co.uk"),
+        ("en.wikipedia.org", "wikipedia.org"),
+        ("travel.gc.ca", "travel.gc.ca"),
+        ("www.google.co.jp", "google"),
+        ("google.com", "google"),
+        ("senso-ji.jp", "senso-ji.jp"),
+        ("co.uk", "co.uk"),
+        ("", ""),
+    ],
+)
+def test_site_of(host, site):
+    assert iv.site_of(host) == site
+
+
+def _skytree(*hits, **item):
+    data = {"results": [{"name": "Tokyo Skytree", **item}]}
+    return _run("places_to_see", data, Stub(hits={"Skytree": list(hits)}))
+
+
+WIKI = _hit(
+    "Tokyo Skytree - Wikipedia",
+    "https://en.wikipedia.org/wiki/Tokyo_Skytree",
+    "Tower in Sumida, Tokyo",
+)
+
+
+def test_all_results_are_read_and_sites_counted_once():
+    other = _hit(
+        "Tokyo Skytree - Tripadvisor", "https://www.tripadvisor.com/x", "Tokyo"
+    )
+    ja = {**WIKI, "url": "https://ja.wikipedia.org/wiki/x"}
+    v = _skytree(WIKI, ja)["results"][0]["verification"]
+    assert v["status"] == "partial"  # two pages of one site are one witness
+    v = _skytree(WIKI, ja, other)["results"][0]["verification"]
+    # a fresh cache is needed: same item, new evidence
+    iv.clear_cache()
+    v = _skytree(WIKI, ja, other)["results"][0]["verification"]
+    assert v["status"] == "verified"
+    web = next(x for x in v["verifiers"] if x["id"] == "web_search")
+    assert web["sites"] == ["wikipedia.org", "tripadvisor.com"]
+    assert web["detail"] == "Results on wikipedia.org and tripadvisor.com name it"
+
+
+def test_single_closed_report_keeps_the_item_but_not_its_chip():
+    closed = _hit(
+        "Tokyo Skytree - Tripadvisor",
+        "https://www.tripadvisor.com/x",
+        "Tokyo. Permanently closed.",
+    )
+    out = _skytree(WIKI, closed, link_verified=True)
+    (item,) = out["results"]  # one report never deletes a real place
+    assert item["verification"]["status"] == "conflict"
+    assert "link_verified" not in item  # else the card says "Found online"
+    assert out["item_verification"]["removed"] == []
+    assert out["verification"]["level"] == "conflict"
 
 
 def test_contradiction_backed_by_snippet_removes_the_item():
@@ -309,14 +395,13 @@ def test_unverified_items_sorted_last_and_tagged():
     ]
     assert out["results"][0]["verification"]["status"] == "verified"
     assert out["results"][1]["verification"]["status"] == "unverified"
-    assert out["verification"]["level"] == "partial"
+    assert out["verification"]["level"] == "unverified"  # the weakest decides
     assert "1 of 2" in out["verification"]["summary"]
 
 
-def test_official_host_pass_is_official_source_with_authority():
-    # A passing web-search result on a government host becomes an
-    # `official_source` verifier; a verified item then carries
-    # authority="official". The own-page (non-official host) stays `link`.
+def test_a_government_page_is_one_website_not_official():
+    # A search hit that merely points at a government page is an outside site;
+    # "Official" needs the authority's own dated record.
     data = {
         "results": [{"name": "Senso-ji Temple", "info_url": "https://www.senso-ji.jp/"}]
     }
@@ -338,17 +423,11 @@ def test_official_host_pass_is_official_source_with_authority():
             ]
         },
     )
-    out = _run("places_to_see", data, stub)
-    v = out["results"][0]["verification"]
+    v = _run("places_to_see", data, stub)["results"][0]["verification"]
     ids = {x["id"]: x for x in v["verifiers"]}
-    assert "official_source" in ids and ids["official_source"]["status"] == "pass"
-    assert "link" in ids and ids["link"]["status"] == "pass"
-    # the official result replaced the ordinary web_search id
-    assert "web_search" not in ids
-    assert v["status"] == "verified"
-    assert v["authority"] == "official"
-    # an official_source pass still counts as a non-AI pass (verified rule)
-    assert v["passed"] == 2
+    assert "official_source" not in ids
+    assert ids["web_search"]["sites"] == ["japan.go.jp"]
+    assert v["status"] == "verified" and "authority" not in v
 
 
 def test_non_official_host_pass_has_no_authority():
@@ -423,10 +502,10 @@ def test_dead_link_is_a_fail():
     assert out["results"][0]["verification"]["status"] == "partial"
 
 
-# ── confidence + per-item tallies ────────────────────────────────────────
+# ── per-item tallies ─────────────────────────────────────────────────────
 
 
-def test_section_confidence_and_tallies_when_all_verified():
+def test_section_tallies_when_all_verified():
     stub = Stub(
         pages={
             "https://www.senso-ji.jp/": {
@@ -460,13 +539,12 @@ def test_section_confidence_and_tallies_when_all_verified():
     )
     out = _run("places_to_see", _places(), stub)
     assert out["verification"]["level"] == "verified"
-    assert out["verification"]["confidence"] == 1.0
+    assert out["verification"]["confidence"] is None
     meta = out["item_verification"]
     assert (meta["verified"], meta["partial"], meta["unverified"]) == (2, 0, 0)
 
 
-def test_section_confidence_partial_reflects_item_mix():
-    # 1 verified, 1 unverified → partial, half the items confirmed
+def test_section_tallies_reflect_item_mix():
     data = {
         "results": [
             {"name": "Obscure Thing Zzyzx"},
@@ -492,38 +570,9 @@ def test_section_confidence_partial_reflects_item_mix():
         },
     )
     out = _run("places_to_see", data, stub)
-    assert out["verification"]["level"] == "partial"
-    assert out["verification"]["confidence"] == 0.5
+    assert out["verification"]["level"] == "unverified"
     meta = out["item_verification"]
     assert (meta["verified"], meta["partial"], meta["unverified"]) == (1, 0, 1)
-
-
-def test_section_confidence_counts_a_partial_item_at_half():
-    data = {
-        "results": [
-            {
-                "name": "Kappabashi Kitchen Street",
-                "booking_url": "https://www.getyourguide.com/s/?q=Kappabashi",
-            }
-        ]
-    }
-    stub = Stub(
-        hits={
-            "Kappabashi": [
-                _hit(
-                    "Kappabashi Kitchen Street guide",
-                    "https://someblog.example/kappabashi",
-                    "Kappabashi Kitchen Street sells knives",
-                )
-            ]
-        },
-        verdicts={"Kappabashi Kitchen Street": OK},
-    )
-    out = _run("activities", data, stub)
-    assert out["results"][0]["verification"]["status"] == "partial"
-    assert out["verification"]["level"] == "partial"
-    assert out["verification"]["confidence"] == 0.5
-    assert out["item_verification"]["partial"] == 1
 
 
 # ── cache, budget, failure safety ────────────────────────────────────────
@@ -550,6 +599,35 @@ def test_cache_hit_skips_all_network():
     assert first["results"][0]["verification"] == second["results"][0]["verification"]
 
 
+def test_another_link_is_checked_again():
+    first, second = "https://senso-ji.example/", "https://copy.example/senso-ji"
+    page = {"ok": True, "title": "Senso-ji Temple", "text": "Senso-ji"}
+    stub = Stub(pages={first: page})
+    place = {"name": "Senso-ji Temple", "info_url": first}
+    _run("places_to_see", {"results": [place]}, stub)
+    out = _run("places_to_see", {"results": [{**place, "info_url": second}]}, stub)
+    assert stub.fetches == [first, second]
+    links = [
+        v for v in out["results"][0]["verification"]["verifiers"] if v["id"] == "link"
+    ]
+    assert links[0]["status"] == "fail" and links[0]["url"] == second
+
+
+def test_a_site_another_item_links_to_is_not_a_known_source():
+    stub = Stub(
+        hits={"Senso-ji": [_hit("Senso-ji Temple Tokyo", "https://unknown.example/s")]}
+    )
+    data = {
+        "results": [
+            {"name": "Senso-ji Temple"},
+            {"name": "Tokyo Tower", "info_url": "https://unknown.example/t"},
+        ]
+    }
+    out = _run("places_to_see", data, stub)
+    temple = next(i for i in out["results"] if i["name"] == "Senso-ji Temple")
+    assert temple["verification"]["status"] == "unverified"
+
+
 def test_incomplete_checks_are_not_cached():
     stub = Stub(hits={"Senso-ji": RuntimeError("search down")})
     data = {"results": [{"name": "Senso-ji Temple"}]}
@@ -572,7 +650,7 @@ def test_budget_timeout_returns_quickly_and_safely():
     assert out["results"][0]["verification"]["status"] == "unverified"
     assert out["verification"]["pending"] is False
     assert out["item_verification"]["complete"] is False
-    assert iv._cache.get(("places_to_see", "senso-ji temple", "tokyo")) is None
+    assert not iv._cache
 
 
 def test_crosscheck_failure_and_errors_never_raise():
@@ -655,17 +733,16 @@ FLIGHT_HITS = {
 }
 
 
-def test_live_fare_plus_web_search_verifies_a_flight():
+def test_live_fare_is_a_named_source_whatever_else_passes():
     data = {"results": [_flight(live=True)]}
     out = _run("flights", data, Stub(hits=FLIGHT_HITS))
     v = out["results"][0]["verification"]
-    assert v["status"] == "verified"
+    assert (v["status"], v["basis"]) == ("partial", "source")
     ids = {x["id"]: x["status"] for x in v["verifiers"]}
     assert ids["reference"] == "pass" and ids["web_search"] == "pass"
     sec = out["verification"]
-    assert sec["level"] == "verified"
-    assert "Routes and airlines independently verified" in sec["summary"]
-    assert "live" in sec["summary"]
+    assert (sec["level"], sec["basis"]) == ("partial", "source")
+    assert sec["summary"] == "Live fares from Google Flights."
 
 
 def test_estimated_fare_flight_says_prices_are_estimates():
@@ -678,11 +755,27 @@ def test_estimated_fare_flight_says_prices_are_estimates():
         },
     )
     out = _run("flights", {"results": [_flight()]}, stub)
-    assert out["results"][0]["verification"]["status"] == "verified"
+    # one website per leg, plus an AI reading the same results
+    assert out["results"][0]["verification"]["status"] == "partial"
     sec = out["verification"]
-    assert sec["level"] == "verified"
+    assert sec["level"] == "partial" and "basis" not in sec
     assert "estimates" in sec["summary"]
     assert any(c["label"] == "Estimated fares" for c in sec["checks"])
+
+
+def test_flight_needs_two_websites_on_every_leg():
+    def both(leg):
+        second = {**FLIGHT_HITS[leg][0], "url": "https://www.flightsfrom.com/x"}
+        return [*FLIGHT_HITS[leg], second]
+
+    out_leg, back_leg = FLIGHT_HITS
+    hits = {out_leg: both(out_leg), back_leg: FLIGHT_HITS[back_leg]}
+    v = _run("flights", {"results": [_flight()]}, Stub(hits=hits))
+    assert v["results"][0]["verification"]["status"] == "partial"
+    iv.clear_cache()
+    hits[back_leg] = both(back_leg)
+    v = _run("flights", {"results": [_flight()]}, Stub(hits=hits))
+    assert v["results"][0]["verification"]["status"] == "verified"
 
 
 def test_route_not_operated_removes_estimated_flight_but_never_live():
@@ -817,8 +910,8 @@ def test_events_section_level_with_item_evidence():
         verdicts={"Tokyo Motor Show": OK},
     )
     out = _run("events", data, stub)
-    assert out["results"][0]["verification"]["status"] == "verified"
-    assert out["verification"]["level"] == "verified"
+    assert out["results"][0]["verification"]["status"] == "partial"  # one site
+    assert out["verification"]["level"] == "partial"
     assert any(c["label"] == "Event dates" for c in out["verification"]["checks"])
 
 
@@ -839,7 +932,7 @@ def test_legacy_sections_without_item_evidence_unchanged():
 
 def test_pending_flag_for_flights_and_events():
     v = section_label("flights", {"results": [{"live_fare": True}]}, REQ, pending=True)
-    assert v["pending"] is True and v["level"] == "verified"
+    assert v["pending"] is True and v["level"] == "partial"
     v = section_label("events", {"results": []}, REQ, pending=True)
     assert v["pending"] is True
     v = section_label("flights", {"results": [{"live_fare": True}]}, REQ)
@@ -938,8 +1031,8 @@ def test_mark_pending_flags_items_and_section():
     assert "verification" not in data["results"][0]
     assert out["results"][0]["verification"]["pending"] is True
     assert out["verification"]["pending"] is True
-    # Placeholder is no evidence: today's live-fare label, flagged pending
-    assert out["verification"]["level"] == "verified"
+    # Placeholder is no evidence: the live-fare label, flagged pending
+    assert out["verification"]["level"] == "partial"
     places = iv.mark_pending("places_to_see", {"results": [{"name": "A"}]}, REQ)
     assert places["verification"]["pending"] is True
     assert iv.mark_pending("hotels", data, REQ) is data
@@ -948,10 +1041,24 @@ def test_mark_pending_flags_items_and_section():
 def test_checks_status_accepts_list_or_object():
     from app.services.verification import checks_status
 
-    checks = [{"label": "A", "status": "pass"}, {"label": "B", "status": "pass"}]
+    def web(site):
+        return {
+            "id": "web_search",
+            "label": site,
+            "status": "pass",
+            "sites": [site],
+        }
+
+    checks = [web("a.gov"), web("b.gov")]
     assert checks_status(checks)["status"] == "verified"
     assert checks_status({"status": "x", "checks": checks})["status"] == "verified"
+    assert checks_status([web("a.gov"), web("a.gov")])["status"] == "partial"
     assert (
         checks_status([{"status": "pass"}, {"status": "fail"}])["status"] == "conflict"
+    )
+    # passes without a known website are not evidence of two witnesses
+    assert (
+        checks_status([{"status": "pass"}, {"status": "pass"}])["status"]
+        == "unverified"
     )
     assert checks_status(None)["status"] == "unverified"

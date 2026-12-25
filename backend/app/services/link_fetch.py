@@ -37,6 +37,9 @@ MAX_TEXT_CHARS = 30_000
 
 PAGE_TYPES = frozenset({"text/html", "application/xhtml+xml", "text/plain"})
 JSON_TYPES = frozenset({"application/json", "text/json", "text/javascript"})
+IMAGE_TYPES = frozenset(
+    {"image/jpeg", "image/jpg", "image/pjpeg", "image/png", "image/webp", "image/avif"}
+)
 
 _USER_AGENT = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
@@ -255,6 +258,15 @@ class FetchedPage:
     truncated: bool = False
 
 
+@dataclass
+class FetchedBytes:
+    final_url: str
+    content_type: str
+    body: bytes
+    truncated: bool = False
+    charset: str | None = None
+
+
 def _pinned(parts, ip: str) -> tuple[str, dict, dict]:
     """(URL aimed at the vetted IP, headers, request extensions)."""
     ip_host = f"[{ip}]" if ":" in ip else ip
@@ -277,14 +289,20 @@ def _pinned(parts, ip: str) -> tuple[str, dict, dict]:
 
 
 async def _fetch(
-    url: str, client: httpx.AsyncClient, resolver: Resolver, accept: frozenset[str]
-) -> FetchedPage:
+    url: str,
+    client: httpx.AsyncClient,
+    resolver: Resolver,
+    accept: frozenset[str],
+    max_bytes: int,
+    extra_headers: dict[str, str] | None = None,
+) -> FetchedBytes:
     current = url
     for _hop in range(MAX_REDIRECTS + 1):
         parts = _validated(current)
         _raise_if_blocked(current)  # also after a shortener's redirect
         ip = await _vetted_ip(parts.hostname, resolver)
         target, headers, extensions = _pinned(parts, ip)
+        headers.update(extra_headers or {})
         async with client.stream(
             "GET", target, headers=headers, extensions=extensions
         ) as resp:
@@ -311,16 +329,13 @@ async def _fetch(
             truncated = False
             async for chunk in _raw_chunks(resp):
                 raw_total += len(chunk)
-                body += decoder.feed(chunk, MAX_BYTES - len(body))
-                if len(body) >= MAX_BYTES or raw_total >= MAX_BYTES:
+                body += decoder.feed(chunk, max_bytes - len(body))
+                if len(body) >= max_bytes or raw_total >= max_bytes:
                     truncated = True
                     break
-            encoding = resp.charset_encoding or "utf-8"
-            try:
-                text = body.decode(encoding, errors="replace")
-            except LookupError:
-                text = body.decode("utf-8", errors="replace")
-            return FetchedPage(current, ctype, text, truncated)
+            return FetchedBytes(
+                current, ctype, bytes(body), truncated, resp.charset_encoding
+            )
     raise _error("too_many_redirects")
 
 
@@ -331,7 +346,26 @@ async def fetch_url(
     resolver: Resolver | None = None,
     accept: frozenset[str] = PAGE_TYPES,
 ) -> FetchedPage:
-    """GET ``url`` under the SSRF guards above. Raises LinkFetchError."""
+    """GET ``url`` as text under the SSRF guards above. Raises LinkFetchError."""
+    got = await fetch_bytes(url, client=client, resolver=resolver, accept=accept)
+    try:
+        text = got.body.decode(got.charset or "utf-8", errors="replace")
+    except LookupError:
+        text = got.body.decode("utf-8", errors="replace")
+    return FetchedPage(got.final_url, got.content_type, text, got.truncated)
+
+
+async def fetch_bytes(
+    url: str,
+    *,
+    client: httpx.AsyncClient | None = None,
+    resolver: Resolver | None = None,
+    accept: frozenset[str] = IMAGE_TYPES,
+    max_bytes: int = MAX_BYTES,
+    headers: dict[str, str] | None = None,
+) -> FetchedBytes:
+    """GET ``url`` as bytes under the SSRF guards above, reading at most
+    ``max_bytes`` (``truncated`` says there was more). Raises LinkFetchError."""
     resolver = resolver or system_resolver
     _validated(url)
     own_client = client is None
@@ -341,7 +375,7 @@ async def fetch_url(
         )
     try:
         return await asyncio.wait_for(
-            _fetch(url, client, resolver, accept), TIMEOUT_SECONDS
+            _fetch(url, client, resolver, accept, max_bytes, headers), TIMEOUT_SECONDS
         )
     except LinkFetchError:
         raise

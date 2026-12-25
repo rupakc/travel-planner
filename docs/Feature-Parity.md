@@ -9,9 +9,9 @@ Legend: ✅ shipped · ⏳ Phase N planned · — not offered · ? not stated in
 | Feature | Web | Android | iOS |
 |---|---|---|---|
 | Sign in with username and password, change password | ✅ | ✅ | ⏳ Phase 7 |
-| Create an account, verify email, reset password | ✅ | ✅ password strength meter (same rules as web); a verify link opened while signed in asks to sign out first (web swaps accounts) | ⏳ Phase 7 |
+| Create an account, verify email, reset password | ✅ | ✅ password strength meter (same rules as web); a verify link for another account asks before switching, as on the web; the app has no sign-up cookie, so confirming a sign-up always asks for the password (web only in another browser than the one that signed up); both ask for it before a confirmed email is changed or a sign-in method is connected | ⏳ Phase 7 |
 | Sessions list and revoke one (`GET/DELETE /auth/sessions`) | ✅ (Account → Security; hidden on an older backend) | ✅ | ⏳ Phase 7 |
-| Sessions: sign out everywhere, refresh tokens on mobile | ✅ | ✅ | ⏳ Phase 7 |
+| Sessions: signing out ends the session on the server and deletes the person's data on the device; sign out everywhere; refresh tokens on mobile | ✅ all open tabs follow | ✅ | ⏳ Phase 7 |
 | Account area: profile, avatar, settings, linked sign-in methods | ✅ | ✅ including linking Google, GitHub and Facebook | ⏳ Phase 7 |
 | Export my data and delete my account | ✅ | ✅ | ⏳ Phase 7 |
 | Daily AI allowance and verified-email requirement | ✅ | ✅ an `email_unverified` refusal raises a banner with a send-link action | ⏳ Phase 7 |
@@ -52,18 +52,18 @@ Legend: ✅ shipped · ⏳ Phase N planned · — not offered · ? not stated in
 | Estimates labelled as such | ✅ | ✅ | ⏳ Phase 7 |
 | Individual sections (flights, weather, hotels, activities, places, walking tours, events, visa, SIM, tips, emergency card, getting around, forex, packing list, pricing advice) | ✅ | ? | ⏳ Phase 7 |
 | Day-by-day itinerary, drag and drop, stress-test Re-check | ✅ | ? | ⏳ Phase 7 |
-| Best-value package | ✅ | ? | ⏳ Phase 7 |
-| Budget planner | ✅ | ? | ⏳ Phase 7 |
+| Best-value package (total for the whole party) | ✅ | ✅ | ⏳ Phase 7 |
+| Budget planner (the budget and every share are for the whole party) | ✅ | ✅ | ⏳ Phase 7 |
 | Fare calendar and price insights | ✅ | ? | ⏳ Phase 7 |
 | Trip Remix | ✅ | ? | ⏳ Phase 7 |
 | Trip map | ✅ | ? | ⏳ Phase 7 |
 | Flight Book links open the real route + dates search (Google Flights / airline / OTA deep links, one-way aware) | ✅ | ✅ | ⏳ Phase 7 |
-| Verification consolidated to the section header only (no per-item or per-emergency-number chip); independent multi-verifier checks still run ("Checking…"), surfaced as the header chip + a confidence score (0.0–1.0) in the popover — batch-4 #2 | ✅ | ✅ confidence appended to the chip for partial/conflict | ⏳ Phase 7 |
-| The section-header verification chip shows for **every** level, unverified included, with the confidence appended ("AI-generated · 0.20") so trust is always visible — batch-5 #3 | ✅ | ✅ | ⏳ Phase 7 |
-| Positive-only per-item trust chip on result cards (flights, hotels, activities, places, events): shown **only** for a genuine positive signal (`verified`, `official`, flight `live_fare`, or `link_verified`), suppressed for partial/unverified/conflict/pending; full verifier breakdown in the item detail modal — revises batch-4 #2's "section-header only" rule for positive signals ([Verification Badges](Verification-Badges.md)) | ✅ | ⏳ to mirror | ⏳ Phase 7 |
-| Official source tier: visa, emergency numbers and forex backed by an official publisher render an "Official · as of &lt;date&gt;" badge instead of a generic "Verified" (additive `authority`/`as_of` on section verification, `official_source` verifier id on items; backward-compatible) | ✅ | ⏳ to mirror | ⏳ Phase 7 |
-| Trip-level trust summary in the My Plan drawer and print/export view (client-side `computePlanTrust`, e.g. "9 of 12 selected items independently confirmed · 2 prices are estimates · visa & emergency info from official sources"; no backend change) | ✅ | ⏳ to mirror | ⏳ Phase 7 |
-| Hero images on hotels, activities, places to see and events — real photos with attribution only (og:image, licensed Wikimedia, provider page, or a **keyless DuckDuckGo** / SerpAPI image-search fallback accepted by reputable host / own domain / title match); **no generated art or placeholder** (no image when none is found), and the detail modal is image-free — batch-4 #1 / batch-5 #2 | ✅ (backend) | ✅ (backend) | ⏳ Phase 7 |
+| Honest labels: Verified needs two different websites (AI checks and our own tables never count) or the authority's own dated record; saved trips are re-judged by the same rule; no confidence number — replaces batch-4 #2 ([Verification Badges](Verification-Badges.md)) | ✅ | ✅ | ⏳ Phase 7 |
+| Section-header verification chip is positive-only: shown for `verified` or `official`, hidden for partial, unverified, conflict and pending (web #301) — supersedes batch-5 #3 | ✅ | ✅ | ⏳ Phase 7 |
+| Positive-only per-item trust chip on result cards (flights, hotels, activities, places, events): shown **only** for a genuine positive signal (`verified`, flight `live_fare`, or `link_verified`), suppressed for partial/unverified/conflict/pending; full verifier breakdown in the item detail modal — revises batch-4 #2's "section-header only" rule for positive signals ([Verification Badges](Verification-Badges.md)) | ✅ | ✅ | ⏳ Phase 7 |
+| Official source tier: visa, emergency numbers and forex backed by an official publisher render an "Official · as of &lt;date&gt;" badge instead of a generic "Verified" (additive `authority`/`as_of` on section verification; sections only, never items; forex only for central-bank rates) | ✅ | ✅ | ⏳ Phase 7 |
+| Trip-level trust summary in the My Plan drawer and print/export view (client-side `computePlanTrust`, e.g. "9 of 12 selected items independently confirmed · 2 prices are estimates · visa & emergency info from official sources"; no backend change) | ✅ | ✅ | ⏳ Phase 7 |
+| A photo on every hotel, activity, place and event card: the item's own page, licensed Wikimedia, or a web image search whose results the AI model checks (right item, no watermark); otherwise a photo of the area labelled "Illustrative photo". Stock-library pictures are never shown, a photo that doesn't load is replaced (`fallback_url`, `POST /api/item-images`), and there is no generated art or placeholder; the detail modal is image-free | ✅ | ✅ | ⏳ Phase 7 |
 | Itinerary **Swap** / **Why here?** pills answer about the existing itinerary (full plan/profile/taste context) via `intent: "itinerary_qa"`, never a re-plan — batch-5 #4 | ✅ | ✅ | ⏳ Phase 7 |
 | Add the whole itinerary, or any single day, to My Plan (deduped by slot, with Undo), like the best-value package — batch-4 #3 | ✅ | ✅ per-day + add-all (re-add idempotent, no Undo snackbar) | ⏳ Phase 7 |
 | Every Re-plan (Carbon planner, Budget planner, Trip Optimization) carries all staged Itinerary-Studio edits into one request — batch-4 #4 | ✅ | ✅ | ⏳ Phase 7 |
@@ -85,13 +85,16 @@ Legend: ✅ shipped · ⏳ Phase N planned · — not offered · ? not stated in
 |---|---|---|---|
 | Select items into My Plan, save and load plans | ✅ | ✅ | ⏳ Phase 7 |
 | Share link | ✅ | ✅ | ⏳ Phase 7 |
-| Group collaboration: invite users to co-edit a saved plan (`/api/plans/{id}/collaborators`, editor role, ≤10, last-write-wins) | ✅ invite/list/leave in the plan modal | ⏳ to mirror | ⏳ Phase 7 |
+| Group collaboration: invite users to co-edit a saved plan (`/api/plans/{id}/collaborators`, editor or viewer role, ≤10, last-write-wins); the invited person accepts or declines (`/api/plan-invites`) | ✅ invite/list/leave in the plan modal; invitations on Trips and in the My Plan drawer | ✅ invite/list/leave on the plan, the owner chooses the role; invitations on Trips | ⏳ Phase 7 |
 | Public share viewer | ✅ | ✅ deep link, plus paste-a-link; recap, savings, quiz and status kinds | ✅ universal link plus paste-a-link; plan, recap, savings and unknown-kind views |
 | Share links 2.0: choose what is revealed (dates, origin, name), share card (link and story sizes), list and revoke links | ✅ | ✅ share sheet with the card PNG, My shares with revoke ([Sharing API](Sharing-API.md)) | ✅ share sheet with reveal options and the card PNG, My shares with revoke |
 | Share a trip recap or savings card as a link | ✅ | ✅ | ✅ savings and plan entries; ⏳ recap entry not yet (no Recap screen on iOS) |
 | Link previews (Open Graph page and card.png for crawlers) | ✅ server-side, all clients | ✅ same links | ✅ same links |
 | Export to calendar (.ics) and print/PDF | ✅ | ✅ | ⏳ Phase 7 |
-| Cost breakdown | ✅ | ? | ⏳ Phase 7 |
+| Cost breakdown (party totals; items without a price are listed, never $0; "by estimates") | ✅ | ✅ | ⏳ Phase 7 |
+| Fare label says what the price covers ("total for 2 travellers" for a live fare, else "per person") | ✅ | ✅ | ⏳ Phase 7 |
+| Carbon target verdict after a re-plan (met / missed / smallest change) | ✅ | ✅ | ⏳ Phase 7 |
+| Rule-based budget check sentence in Trip Optimization; derived Trip Health score | ✅ | ✅ | ⏳ Phase 7 |
 
 ## Trips and the journey
 
