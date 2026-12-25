@@ -331,6 +331,15 @@ class Settings(BaseSettings):
     play_enabled: bool = True
     # Sharing 2.0 (Phase 4): /api/shares, card and OG page
     sharing_v2_enabled: bool = True
+    # Trip Co-pilot v2 (docs/superpowers/plans/2026-12-25-copilot-overhaul.md):
+    # the context digest, scope classifier, tool registry + confirm flow and
+    # the typed `chips` / `tool_*` SSE events. On by default; the real gate is
+    # per-request capability negotiation (a client that does not send
+    # client_capabilities.tools sees today's behaviour byte-for-byte), so a new
+    # backend paired with an old SPA is unaffected. Revert = COPILOT_V2_ENABLED
+    # =false in app.env → every v2 path is skipped and chat is byte-identical
+    # to before. Exposed as features.copilot_v2 in GET /api/config.
+    copilot_v2_enabled: bool = True
     ready_window_days: int = 14
     trip_max_expenses: int = 2000
     trip_max_journal: int = 500

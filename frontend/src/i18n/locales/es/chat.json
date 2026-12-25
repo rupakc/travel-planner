@@ -205,5 +205,10 @@
     "mustSee": "Imprescindibles",
     "dining": "Dónde comer",
     "estCovers": "Estimación de la IA por persona: actividades y comidas, sin vuelos ni hotel"
+  },
+  "copilot": {
+    "confirm": "Confirmar",
+    "cancel": "Cancelar",
+    "working": "Procesando…"
   }
 }

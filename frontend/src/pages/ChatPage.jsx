@@ -49,6 +49,8 @@ import { enumLabel } from '../utils/enumLabel'
 import { generatePlanName, computePlanCost, planBudgetStatus, budgetTone, countSelections, EMPTY_SELECTIONS } from '../utils/planHelpers'
 import { localeField, workerError } from '../services/api'
 import { buildApiHistory } from '../utils/chatHistory'
+import CoPilotChips from '../components/workspace/CoPilotChips'
+import { COPILOT_CAPABILITIES, buildPageContext } from '../utils/coPilot'
 import { track } from '../utils/analytics'
 import { stripLinkEvidence } from '../utils/verification'
 import { chatImportLink } from '../utils/linkImport'
@@ -91,7 +93,7 @@ const CHAT_COLORS = {
 
 // ─── Chat streaming function ─────────────────────────────────────────────────
 
-function streamChat(messages, onEvent, onDone, onError, token, selections, searchResults, sessionContext) {
+function streamChat(messages, onEvent, onDone, onError, token, selections, searchResults, sessionContext, extra = {}) {
   const worker = new Worker(
     new URL('../workers/chatWorker.js', import.meta.url),
     { type: 'module' }
@@ -114,10 +116,19 @@ function streamChat(messages, onEvent, onDone, onError, token, selections, searc
     worker.terminate()
   }
 
+  // Co-pilot v2 additive fields (page_context, client_capabilities, action);
+  // older backends ignore them, so the full chat stays backward-compatible.
   worker.postMessage({
     url: '/api/chat',
     headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-    body: JSON.stringify({ messages, selections: selections || {}, search_results: searchResults || {}, session_context: sessionContext || {}, ...localeField() }),
+    body: JSON.stringify({
+      messages, selections: selections || {}, search_results: searchResults || {},
+      session_context: sessionContext || {},
+      ...(extra.pageContext ? { page_context: extra.pageContext } : {}),
+      ...(extra.clientCapabilities ? { client_capabilities: extra.clientCapabilities } : {}),
+      ...(extra.action ? { action: extra.action } : {}),
+      ...localeField(),
+    }),
   })
 
   return () => worker.terminate()
@@ -1384,11 +1395,15 @@ export default function ChatPage({ embedded = false, seed = null } = {}) {
     }
   }, [])
 
-  const sendMessage = useCallback((text) => {
-    if (!text.trim() || isStreaming) return
+  const sendMessage = useCallback((text, opts = {}) => {
+    const action = opts.action || null
+    if ((!text || !text.trim()) && !action) return
+    if (isStreaming) return
     track('chat_message_sent', 'chat')
-    const userMsg = { role: 'user', content: text.trim() }
-    const newMessages = [...messages, userMsg]
+    // An action chip round-trip carries no new user text — keep the history.
+    const newMessages = text && text.trim()
+      ? [...messages, { role: 'user', content: text.trim() }]
+      : [...messages]
     setMessages(newMessages)
     setInput('')
     setIsStreaming(true)
@@ -1493,9 +1508,36 @@ export default function ChatPage({ embedded = false, seed = null } = {}) {
         } else if (event.type === 'suggestions') {
           setMessages(prev => {
             const updated = [...prev]
-            updated[assistantIdx] = { ...updated[assistantIdx], suggestions: event.chips }
+            const cur = updated[assistantIdx] || {}
+            // New clients prefer the typed `chips` event; ignore `suggestions`
+            // once chips arrived this turn (frozen §5.2 dedup).
+            if (cur.copilotChips?.length) return updated
+            updated[assistantIdx] = { ...cur, suggestions: event.chips }
             return updated
           })
+        } else if (event.type === 'chips') {
+          structuredReceived = true
+          setMessages(prev => {
+            const updated = [...prev]
+            updated[assistantIdx] = { ...updated[assistantIdx], copilotChips: event.chips, suggestions: undefined }
+            return updated
+          })
+        } else if (event.type === 'tool_proposed') {
+          structuredReceived = true
+          setMessages(prev => {
+            const updated = [...prev]
+            updated[assistantIdx] = { ...updated[assistantIdx], toolRunning: event.tool }
+            return updated
+          })
+        } else if (event.type === 'tool_result') {
+          setMessages(prev => {
+            const updated = [...prev]
+            updated[assistantIdx] = { ...updated[assistantIdx], toolRunning: null, toolOk: event.ok }
+            return updated
+          })
+        } else if (event.type === 'confirm_required') {
+          // The confirm_token travels on the matching `chips` action chip; this
+          // event is informational for progress. No state change needed.
         } else if (event.type === 'planning_done') {
           setMessages(prev => {
             const updated = [...prev]
@@ -1609,9 +1651,19 @@ export default function ChatPage({ embedded = false, seed = null } = {}) {
       selections,
       getLatestSearchResults(),
       sessionContext,
+      {
+        pageContext: buildPageContext({
+          page: 'chat',
+          surface: 'fullscreen',
+          searchData: planTrip || (sessionContext?.destination ? sessionContext : null),
+          signedIn: !!token,
+        }),
+        clientCapabilities: COPILOT_CAPABILITIES,
+        action,
+      },
     )
     stopRef.current = cleanup
-  }, [messages, isStreaming, token, sessionContext, t])
+  }, [messages, isStreaming, token, sessionContext, selections, planTrip, getLatestSearchResults, t])
 
   // Co-pilot hand-off: when the co-pilot's drawer expands into this full view it
   // passes a one-off `seed` ({ prompt, nonce }); send it once per nonce. The nonce
@@ -1697,11 +1749,24 @@ export default function ChatPage({ embedded = false, seed = null } = {}) {
                       />
                       {isAssistant && !msg.streaming && (
                         <div className="flex justify-start ml-11 flex-col gap-1.5">
-                          {followUps.length > 0 && (
-                            <FollowUpChips chips={followUps} onSelect={(chip) => sendMessage(chip)} />
-                          )}
-                          {msg.suggestions?.length > 0 && (
-                            <SuggestionsBar chips={msg.suggestions} onSelect={(chip) => sendMessage(chip)} />
+                          {/* Co-pilot v2 typed chips (question + action); prefer
+                              them over the legacy follow-up/suggestion chips. */}
+                          {msg.copilotChips?.length > 0 ? (
+                            <CoPilotChips
+                              chips={msg.copilotChips}
+                              disabled={isStreaming}
+                              onQuestion={(prompt) => sendMessage(prompt)}
+                              onAction={(chip) => sendMessage('', { action: { tool: chip.tool, args: chip.args || {}, confirm_token: chip.confirm_token } })}
+                            />
+                          ) : (
+                            <>
+                              {followUps.length > 0 && (
+                                <FollowUpChips chips={followUps} onSelect={(chip) => sendMessage(chip)} />
+                              )}
+                              {msg.suggestions?.length > 0 && (
+                                <SuggestionsBar chips={msg.suggestions} onSelect={(chip) => sendMessage(chip)} />
+                              )}
+                            </>
                           )}
                           {msg.importLink && (
                             <button type="button" data-tid="chat.import-link" onClick={() => { track('import_from_chat', 'chat', {}); navigate(chatImportLink(msg.importLink)) }}

@@ -132,6 +132,7 @@ Both are behind `SOCIAL_ENABLED` / `PLAY_ENABLED` (`features.social`, `features.
 | Feature | Web | Android | iOS |
 |---|---|---|---|
 | Streaming chat with plan commands and planning | ✅ | ✅ | ⏳ Phase 7 |
+| Trip Co-pilot v2: context digest (page/results/plan/itinerary-aware), feature how-to guidance, prompt-injection/scope guardrail, server-side tool registry with HMAC confirm flow, typed question+action chips (`features.copilot_v2`, additive `page_context`/`client_capabilities`/`action` on `/api/chat`) | ✅ (drawer + full chat) | ⏳ to mirror (same frozen contract) | ⏳ Phase 7 |
 
 ## Alerts and nearby
 
