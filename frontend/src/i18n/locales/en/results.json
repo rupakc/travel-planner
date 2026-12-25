@@ -733,5 +733,17 @@
     "showThem": "Show them",
     "showAll": "Show all",
     "hideThem": "Hide them"
+  },
+  "layoverDetails": {
+    "title": "Layover Details",
+    "open": "Layover details for {{place}}",
+    "heading": "Layover at {{place}}",
+    "close": "Close",
+    "loading": "Loading layover details…",
+    "error": "We couldn't load layover details. Please try again.",
+    "retry": "Try again",
+    "generalGuidance": "General guidance — see sources",
+    "sources": "Sources",
+    "addToPlan": "Add to Plan"
   }
 }

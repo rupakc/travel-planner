@@ -249,6 +249,7 @@ export function countSelections(selections) {
     (selections?.tips?.length || 0) +
     (selections?.place_facts?.length || 0) +
     (selections?.events?.length || 0) +
+    (selections?.layovers?.length || 0) +
     (selections?.itinerary_slots?.length || 0) +
     (selections?.packing_list ? 1 : 0)
   )
@@ -265,6 +266,7 @@ export const EMPTY_SELECTIONS = {
   tips: [],
   getting_around: [],
   events: [],
+  layovers: [],
   itinerary_notes: {},
   itinerary_edits: {},
   itinerary_slots: [],

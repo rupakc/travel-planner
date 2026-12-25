@@ -58,6 +58,8 @@ def client_config(response: Response) -> dict:
             "carbon": 1 if settings.carbon_footprint_enabled else 0,
             # Place facts section + POST /place-facts (docs/Place-Facts.md)
             "place_facts": 1 if settings.place_facts_enabled else 0,
+            # Layover Details modal + POST /layover/details (docs/Layover-Details.md)
+            "layover_details": 1 if settings.layover_details_enabled else 0,
             # Trip Co-pilot v2: context digest, tool registry + confirm flow,
             # typed chips / tool_* SSE events. Clients feature-detect this and
             # send client_capabilities on /api/chat; absent/false ⇒ v1 chat.

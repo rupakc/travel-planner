@@ -733,5 +733,17 @@
     "showThem": "Anzeigen",
     "showAll": "Alle anzeigen",
     "hideThem": "Ausblenden"
+  },
+  "layoverDetails": {
+    "title": "Zwischenstopp-Details",
+    "open": "Zwischenstopp-Details für {{place}}",
+    "heading": "Zwischenstopp in {{place}}",
+    "close": "Schließen",
+    "loading": "Zwischenstopp-Details werden geladen…",
+    "error": "Die Zwischenstopp-Details konnten nicht geladen werden. Bitte erneut versuchen.",
+    "retry": "Erneut versuchen",
+    "generalGuidance": "Allgemeine Hinweise – siehe Quellen",
+    "sources": "Quellen",
+    "addToPlan": "Zum Plan hinzufügen"
   }
 }

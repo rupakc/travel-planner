@@ -35,6 +35,7 @@ def test_config_shape(client, monkeypatch):
         "crawler_data": False,
         "carbon": 1,
         "place_facts": 1,
+        "layover_details": 1,
         "trip_ledgers": 1,
         "trip_type": True,
         "carbon_appetite": True,

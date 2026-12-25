@@ -15,7 +15,7 @@ import {
   Package, Wallet, Leaf
 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
-import { streamSearch, searchFlightsFiltered, searchHotelsFiltered, searchActivitiesFiltered, saveRecentSearch, recheckStressTest, getSerpapiConfigured, generatePlanNameRemote } from '../services/api'
+import { streamSearch, searchFlightsFiltered, searchHotelsFiltered, searchActivitiesFiltered, saveRecentSearch, recheckStressTest, getSerpapiConfigured, generatePlanNameRemote, fetchLayoverDetails } from '../services/api'
 import { useAuth } from '../context/AuthContext'
 import { useSearchData } from '../context/SearchDataContext'
 import { generatePlanName, computePlanCost, planBudgetStatus, budgetTone, countSelections, sameFlight, EMPTY_SELECTIONS, applyPlanAction as applyPlanActionToSelections } from '../utils/planHelpers'
@@ -437,7 +437,7 @@ function eventModalContent(ev, t, destination) {
   }
 }
 
-function FlightLeg({ leg, direction, onLayover }) {
+function FlightLeg({ leg, direction, onLayover, onLayoverDetails }) {
   const { t } = useTranslation('results')
   if (!leg) return null
   const fmtDur = leg.duration_minutes ? durationLabel(t, leg.duration_minutes) : null
@@ -472,6 +472,15 @@ function FlightLeg({ leg, direction, onLayover }) {
                 <span className={`px-1.5 py-0.5 rounded-full border ${isLong ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-gray-50 text-gray-500 border-gray-200'}`}>
                   🛬 {lv.duration_hours ? t('flights.layoverIn', { hours: lv.duration_hours, place: label }) : t('flights.stopIn', { place: label })}
                 </span>
+                {onLayoverDetails && lv.airport && (
+                  <button type="button" data-tid="results.flight.layover-details"
+                    aria-label={t('layoverDetails.open', { place: label })}
+                    title={t('layoverDetails.title')}
+                    onClick={e => { e.stopPropagation(); onLayoverDetails(lv, leg, direction) }}
+                    className="inline-flex items-center justify-center min-w-[2rem] min-h-[2rem] rounded-full border border-teal-200 text-teal-700 hover:bg-teal-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 transition-colors">
+                    <Info size={14} aria-hidden="true" />
+                  </button>
+                )}
                 {isLong && onLayover && (
                   <button type="button" data-tid="results.flight.layover"
                     onClick={e => { e.stopPropagation(); onLayover(lv) }}
@@ -548,7 +557,7 @@ function budgetView(items, budget, keyOf, isSelected) {
   return { shown, hidden }
 }
 
-function MultiCityFlightsSection({ legs, selections, onSelect, pricingData, departureDate, onLayover, budget = null, travellers = 1 }) {
+function MultiCityFlightsSection({ legs, selections, onSelect, pricingData, departureDate, onLayover, onLayoverDetails, budget = null, travellers = 1 }) {
   const { t } = useTranslation('results')
   const [detail, setDetail] = useState(null)
   const chosen = selections.flights || []
@@ -593,7 +602,7 @@ function MultiCityFlightsSection({ legs, selections, onSelect, pricingData, depa
                       <div className={dim ? OVER_BUDGET_DIM : undefined}>
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex-1 min-w-0">
-                            <FlightLeg leg={f.outbound} direction="outbound" onLayover={onLayover} />
+                            <FlightLeg leg={f.outbound} direction="outbound" onLayover={onLayover} onLayoverDetails={onLayoverDetails} />
                           </div>
                           <div className="text-right shrink-0">
                             <p className="text-base font-bold text-teal-700">{f.price_usd ? `$${fmtNumber(Number(f.price_usd))}` : '—'}</p>
@@ -628,9 +637,9 @@ function MultiCityFlightsSection({ legs, selections, onSelect, pricingData, depa
   )
 }
 
-export function FlightsSection({ data, selections, onSelect, pricingData, departureDate, fareCalendar = null, onLayover, budget = null, travellers = 1 }) {
+export function FlightsSection({ data, selections, onSelect, pricingData, departureDate, fareCalendar = null, onLayover, onLayoverDetails, budget = null, travellers = 1 }) {
   if (data?.legs?.length) {
-    return <MultiCityFlightsSection legs={data.legs} selections={selections} onSelect={onSelect} pricingData={pricingData} departureDate={departureDate} onLayover={onLayover} budget={budget} travellers={travellers} />
+    return <MultiCityFlightsSection legs={data.legs} selections={selections} onSelect={onSelect} pricingData={pricingData} departureDate={departureDate} onLayover={onLayover} onLayoverDetails={onLayoverDetails} budget={budget} travellers={travellers} />
   }
   // The pricing banner, Google Flights' own price verdict (live data,
   // single-city only) and the opt-in fare calendar sit above the flights in
@@ -644,12 +653,12 @@ export function FlightsSection({ data, selections, onSelect, pricingData, depart
         <PriceInsightsChip insights={data?.price_insights} />
         {fareCalendar}
       </div>
-      <FlightResults data={data} selections={selections} onSelect={onSelect} onLayover={onLayover} budget={budget} hasHeader={hasHeader} travellers={travellers} />
+      <FlightResults data={data} selections={selections} onSelect={onSelect} onLayover={onLayover} onLayoverDetails={onLayoverDetails} budget={budget} hasHeader={hasHeader} travellers={travellers} />
     </div>
   )
 }
 
-function FlightResults({ data, selections, onSelect, onLayover, budget = null, hasHeader, travellers = 1 }) {
+function FlightResults({ data, selections, onSelect, onLayover, onLayoverDetails, budget = null, hasHeader, travellers = 1 }) {
   const { t } = useTranslation('results')
   const [detail, setDetail] = useState(null)
   const flightModal = (isSel) => (
@@ -760,13 +769,13 @@ function FlightResults({ data, selections, onSelect, onLayover, budget = null, h
               </div>
 
               {/* Outbound leg */}
-              <FlightLeg leg={f.outbound} direction="outbound" onLayover={onLayover} />
+              <FlightLeg leg={f.outbound} direction="outbound" onLayover={onLayover} onLayoverDetails={onLayoverDetails} />
 
               {/* Return leg — never for a one-way trip (outbound only) */}
               {!isOneWay && f.return && (
                 <>
                   <div className="border-t border-dashed border-gray-200 my-2" />
-                  <FlightLeg leg={f.return} direction="return" onLayover={onLayover} />
+                  <FlightLeg leg={f.return} direction="return" onLayover={onLayover} onLayoverDetails={onLayoverDetails} />
                 </>
               )}
 
@@ -3300,6 +3309,32 @@ export function MyPlanDrawer({ isOpen, onClose, selections, planName, onPlanName
             </div>
           )}
 
+          {/* Selected layover details */}
+          {selections.layovers?.length > 0 && (
+            <div className="border border-teal-200 bg-teal-50 rounded-xl p-3" data-testid="drawer-layovers">
+              <div className="text-xs font-semibold text-teal-700 uppercase tracking-wide mb-2 flex items-center gap-1.5"><Info size={11}/> {t('drawer.layovers', { count: selections.layovers.length })}</div>
+              <div className="space-y-2">
+                {selections.layovers.map((lo) => (
+                  <div key={lo.id} className="flex items-start justify-between border-b border-teal-100 last:border-0 pb-1.5 last:pb-0">
+                    <div className="flex-1 min-w-0 mr-2">
+                      <p className="text-xs font-medium text-gray-800">{lo.title}</p>
+                      {lo.summary && <p className="text-xs text-gray-500 mt-0.5 line-clamp-2">{lo.summary}</p>}
+                      {(lo.bullets || []).length > 0 && (
+                        <ul className="text-[11px] text-gray-500 space-y-0.5 list-disc pl-4 mt-1">
+                          {lo.bullets.slice(0, 3).map((b, i) => <li key={i}>{b}</li>)}
+                        </ul>
+                      )}
+                      {(lo.sources || []).length > 0 && (
+                        <a data-tid="drawer.layover-source" href={lo.sources[0].url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-xs text-teal-600 hover:text-teal-800 font-medium mt-0.5"><ExternalLink size={9} /> {t('drawer.source')}</a>
+                      )}
+                    </div>
+                    <button data-tid="drawer.remove.layovers" aria-label={t('drawer.removeLayover')} onClick={() => onRemoveSelection('layovers', lo)} className="text-gray-400 hover:text-red-500 shrink-0 mt-0.5"><X size={12}/></button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Selected tips */}
           {selections.tips?.length > 0 && (
             <div className="border border-amber-200 bg-amber-50 rounded-xl p-3">
@@ -3764,6 +3799,96 @@ function LayoverModal({ info, onClose }) {
   )
 }
 
+// Layover Details: honest, source-grounded info for a flight's layover airport.
+// Sections marked grounded:false are shown as general guidance (no badge —
+// owner's rule). Sources are always http(s) links the user can verify.
+export function LayoverDetailsModal({ info, onClose, onRetry, onAddToPlan }) {
+  const { t } = useTranslation('results')
+  if (!info) return null
+  const { label, status, data, message } = info
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={onClose}>
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-4 overflow-hidden" onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={t('layoverDetails.title')}>
+        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-gradient-to-r from-teal-50 to-white">
+          <h3 className="font-bold text-lg text-gray-800 flex items-center gap-2">
+            <Info size={18} className="text-teal-600" aria-hidden="true" /> {t('layoverDetails.heading', { place: label })}
+          </h3>
+          <button data-tid="layover-details.close" aria-label={t('layoverDetails.close')} onClick={onClose} className="text-gray-400 hover:text-gray-600 transition-colors"><X size={18} /></button>
+        </div>
+        <div className="px-6 py-5 max-h-[65vh] overflow-y-auto space-y-4" aria-live="polite">
+          {status === 'loading' && (
+            <div className="space-y-3" role="status" aria-label={t('layoverDetails.loading')}>
+              <div className="flex items-center gap-3 text-gray-500 text-sm">
+                <Loader2 size={18} className="animate-spin text-teal-500" aria-hidden="true" /> {t('layoverDetails.loading')}
+              </div>
+              <div className="h-3 bg-gray-100 rounded animate-pulse w-3/4" />
+              <div className="h-3 bg-gray-100 rounded animate-pulse w-full" />
+              <div className="h-3 bg-gray-100 rounded animate-pulse w-5/6" />
+            </div>
+          )}
+          {status === 'error' && (
+            <div className="space-y-3">
+              <p className="text-sm text-red-600">{message || t('layoverDetails.error')}</p>
+              <button type="button" data-tid="layover-details.retry" onClick={onRetry}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-gray-200 text-sm text-gray-700 hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500">
+                <RefreshCw size={13} aria-hidden="true" /> {t('layoverDetails.retry')}
+              </button>
+            </div>
+          )}
+          {status === 'done' && data && (
+            <>
+              {data.overview && <p className="text-sm text-gray-700">{data.overview}</p>}
+              {(data.sections || []).map((s) => (
+                <div key={s.key} className="border border-gray-100 rounded-xl p-3">
+                  <p className="text-sm font-semibold text-gray-800">{s.title}</p>
+                  {s.body && <p className="text-sm text-gray-600 mt-1">{s.body}</p>}
+                  {(s.tips || []).length > 0 && (
+                    <ul className="text-xs text-gray-500 space-y-1 list-disc pl-4 mt-1.5">
+                      {s.tips.map((tip, i) => <li key={i}>{tip}</li>)}
+                    </ul>
+                  )}
+                  {!s.grounded && (
+                    <p className="text-[11px] text-gray-400 mt-1.5 italic">{t('layoverDetails.generalGuidance')}</p>
+                  )}
+                </div>
+              ))}
+              {(data.sources || []).length > 0 && (
+                <div>
+                  <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">{t('layoverDetails.sources')}</p>
+                  <ul className="space-y-1.5">
+                    {data.sources.filter(src => /^https?:\/\//i.test(src?.url || '')).map((src, i) => (
+                      <li key={i}>
+                        <a data-tid="layover-details.source" href={src.url} target="_blank" rel="noopener noreferrer"
+                          className="inline-flex items-start gap-1 text-xs text-teal-700 hover:text-teal-900 font-medium">
+                          <ExternalLink size={11} className="mt-0.5 shrink-0" aria-hidden="true" />
+                          <span>{src.title || src.publisher || src.url}{src.as_of ? ` · ${src.as_of}` : ''}</span>
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {data.disclaimer && (
+                <p className="text-[11px] text-gray-400 border-t border-gray-100 pt-3">{data.disclaimer}</p>
+              )}
+            </>
+          )}
+        </div>
+        <div className="flex items-center justify-end gap-2 px-6 py-3 border-t border-gray-100 bg-gray-50">
+          <button type="button" data-tid="layover-details.close-btn" onClick={onClose}
+            className="px-3 py-2 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-400">
+            {t('layoverDetails.close')}
+          </button>
+          <button type="button" data-tid="layover-details.add-to-plan" onClick={onAddToPlan} disabled={status !== 'done' || !data}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500">
+            <Plus size={14} aria-hidden="true" /> {t('layoverDetails.addToPlan')}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 // ─── Trip Remix ───────────────────────────────────────────────────────────────
 
 function RemixBar({ searchData, onRemix }) {
@@ -3873,6 +3998,9 @@ export default function ResultsPage() {
   const cityNameFn = useAirportCities([searchData?.origin, searchData?.destination, ...(searchData?.destinations || [])].filter(Boolean))
   const nm = cityNameFn || ((v) => v)
   const { config: pageConfig } = useClientConfig()
+  // Layover Details icon shows only when the backend advertises the route
+  // (feature-detect; an older backend omits the flag → icon hidden).
+  const layoverDetailsEnabled = featureOn(pageConfig, 'layover_details')
   // Item 7: true until the user edits the plan name, so a late catchy name
   // from the backend only replaces an untouched auto-generated one.
   const planNameAutoRef = useRef(true)
@@ -3908,7 +4036,7 @@ export default function ResultsPage() {
   const toggleSection = (agent) => setCollapsedSections(prev => ({ ...prev, [agent]: prev[agent] === false }))
   const [planName,   setPlanName]   = useState(() => i18n.t('sections:drawer.defaultPlanName'))
   const [selections, setSelections] = useState({
-    flight: null, flights: [], hotel: null, activities: [], places_to_see: [], walking_tours: [], sim: null, tips: [], getting_around: [], events: [],
+    flight: null, flights: [], hotel: null, activities: [], places_to_see: [], walking_tours: [], sim: null, tips: [], getting_around: [], events: [], layovers: [],
     itinerary_notes: {}, itinerary_edits: {}, itinerary_slots: [], itinerary_layout: null,
   })
   // Selections as they were just before "Add all to My Plan" (for Undo)
@@ -3946,6 +4074,8 @@ export default function ResultsPage() {
   }, [])
   const [remixInfo, setRemixInfo] = useState(null)  // { label, before } while comparing a remixed run
   const [layoverInfo, setLayoverInfo] = useState(null)  // { city, airport, duration_hours, status, data }
+  // Layover Details modal (source-grounded info): { airport, label, leg, body, status, data, message }
+  const [layoverDetails, setLayoverDetails] = useState(null)
   // Health Check re-run against the edited itinerary: { data, forLayoutFingerprint }.
   // Kept apart from results.stress_test, which stays the original audit.
   const [recheck, setRecheck] = useState(null)
@@ -4250,7 +4380,7 @@ export default function ResultsPage() {
     if (preloadSelections) {
       setSelections(preloadSelections)
     } else {
-      setSelections({ flight: null, flights: [], hotel: null, activities: [], places_to_see: [], walking_tours: [], sim: null, tips: [], getting_around: [], events: [], itinerary_notes: {}, itinerary_edits: {}, itinerary_slots: [], itinerary_layout: null })
+      setSelections({ flight: null, flights: [], hotel: null, activities: [], places_to_see: [], walking_tours: [], sim: null, tips: [], getting_around: [], events: [], layovers: [], itinerary_notes: {}, itinerary_edits: {}, itinerary_slots: [], itinerary_layout: null })
     }
 
     // Small delay so state resets before the effect re-fires
@@ -4307,6 +4437,61 @@ export default function ResultsPage() {
     } catch {
       setLayoverInfo(prev => prev && { ...prev, status: 'error' })
     }
+  }
+
+  // Layover Details: honest, source-grounded info for a flight's layover
+  // airport. The request body is derived from the layover + leg the flight
+  // already carries; dedup key is airport + leg (origin→destination).
+  const loadLayoverDetails = async (ctx) => {
+    const body = {
+      airport_code: ctx.airport,
+      city: ctx.city || undefined,
+      airline: ctx.airline || undefined,
+      layover_minutes: ctx.layover_minutes || undefined,
+    }
+    setLayoverDetails({ ...ctx, status: 'loading', data: null, message: null })
+    try {
+      const data = await fetchLayoverDetails(body, token)
+      if (data?.error) {
+        // Backend error text is human-readable (e.g. the AI-limit message).
+        setLayoverDetails(prev => prev && { ...prev, status: 'error', message: data.error })
+        return
+      }
+      setLayoverDetails(prev => prev && { ...prev, status: 'done', data })
+    } catch (e) {
+      // An older backend has no /layover/details route → honest error state.
+      setLayoverDetails(prev => prev && { ...prev, status: 'error', message: axiosErrorDetail(e) })
+    }
+  }
+
+  const handleLayoverDetails = (lv, leg, direction) => {
+    const label = lv.city || lv.airport
+    const legKey = `${leg?.origin || ''}-${leg?.destination || ''}:${direction || ''}`
+    const ctx = {
+      airport: lv.airport,
+      city: lv.city || null,
+      label,
+      leg: legKey,
+      airline: leg?.airline || null,
+      layover_minutes: lv.duration_hours ? Math.round(lv.duration_hours * 60) : null,
+    }
+    track('layover_details_opened', 'results', { airport: ctx.airport })
+    loadLayoverDetails(ctx)
+  }
+
+  const handleAddLayoverToPlan = (ctx, data) => {
+    const plan = data?.plan || {}
+    const value = {
+      id: `${ctx.airport}|${ctx.leg}`,
+      airport_code: ctx.airport,
+      leg: ctx.leg,
+      title: plan.title || ctx.label,
+      summary: plan.summary || data?.overview || '',
+      bullets: Array.isArray(plan.bullets) ? plan.bullets : [],
+      sources: Array.isArray(data?.sources) ? data.sources.filter(s => s?.url) : [],
+    }
+    handleSelect('layovers', value)
+    track('layover_details_added_to_plan', 'results', { airport: ctx.airport })
   }
 
   // Re-plan on a date picked in the fare calendar: a full new search, which
@@ -4453,7 +4638,7 @@ export default function ResultsPage() {
   if (!searchData) return null
 
   const completedCount = Object.values(statuses).filter(s => s === 'done' || s === 'enhancing').length
-  const selectedCount  = (selections.flight ? 1 : 0) + (selections.flights?.length || 0) + (selections.hotel ? 1 : 0) + selections.activities.length + (selections.places_to_see?.length || 0) + (selections.walking_tours?.length || 0) + (selections.sim ? 1 : 0) + (selections.getting_around?.length || 0) + (selections.events?.length || 0) + (selections.itinerary_slots?.length || 0) + (selections.place_facts?.length || 0)
+  const selectedCount  = (selections.flight ? 1 : 0) + (selections.flights?.length || 0) + (selections.hotel ? 1 : 0) + selections.activities.length + (selections.places_to_see?.length || 0) + (selections.walking_tours?.length || 0) + (selections.sim ? 1 : 0) + (selections.getting_around?.length || 0) + (selections.events?.length || 0) + (selections.itinerary_slots?.length || 0) + (selections.place_facts?.length || 0) + (selections.layovers?.length || 0)
 
   const handleSelect = (type, value) => {
     if (type === 'activities') {
@@ -4471,6 +4656,13 @@ export default function ResultsPage() {
         const list = s.place_facts || []
         const already = list.some(f => f.id === value.id)
         return { ...s, place_facts: already ? list.filter(f => f.id !== value.id) : [...list, value] }
+      })
+    } else if (type === 'layovers') {
+      // Dedup by id (airport_code + leg); re-adding replaces the entry.
+      setSelections(s => {
+        const list = s.layovers || []
+        const rest = list.filter(l => l.id !== value.id)
+        return { ...s, layovers: [...rest, value] }
       })
     } else if (type === 'getting_around') {
       setSelections(s => {
@@ -4525,6 +4717,8 @@ export default function ResultsPage() {
       setSelections(s => ({ ...s, tips: s.tips.filter(t => t.title !== value.title) }))
     } else if (type === 'place_facts') {
       setSelections(s => ({ ...s, place_facts: (s.place_facts || []).filter(f => f.id !== value.id) }))
+    } else if (type === 'layovers') {
+      setSelections(s => ({ ...s, layovers: (s.layovers || []).filter(l => l.id !== value.id) }))
     } else if (type === 'places_to_see') {
       setSelections(s => ({ ...s, places_to_see: (s.places_to_see || []).filter(p => p.name !== value.name) }))
     } else if (type === 'walking_tours') {
@@ -4642,7 +4836,7 @@ export default function ResultsPage() {
     if (status === 'waiting') return null
     const data = results[agent]
     const renderers = {
-      flights:        (d = data) => <FlightsSection    data={d} {...sectionProps} pricingData={pricingData} departureDate={searchData.departure_date} onLayover={handleLayover} budget={flightBudget} travellers={travellersOf(searchData)}
+      flights:        (d = data) => <FlightsSection    data={d} {...sectionProps} pricingData={pricingData} departureDate={searchData.departure_date} onLayover={handleLayover} onLayoverDetails={layoverDetailsEnabled ? handleLayoverDetails : undefined} budget={flightBudget} travellers={travellersOf(searchData)}
         fareCalendar={canShowFareCalendar && isFareCalendarOpen ? <FareCalendarStrip searchData={searchData} token={token} onReplan={handleFareReplan} /> : null} />,
       weather:        () => <WeatherSection    data={data} />,
       hotels:         (d = data) => <HotelsSection     data={d} {...sectionProps} budget={hotelBudget} searchData={searchData} />,
@@ -5011,6 +5205,14 @@ export default function ResultsPage() {
       />
 
       {layoverInfo && <LayoverModal info={layoverInfo} onClose={() => setLayoverInfo(null)} />}
+      {layoverDetails && (
+        <LayoverDetailsModal
+          info={layoverDetails}
+          onRetry={() => loadLayoverDetails(layoverDetails)}
+          onAddToPlan={() => { handleAddLayoverToPlan(layoverDetails, layoverDetails.data); setLayoverDetails(null) }}
+          onClose={() => setLayoverDetails(null)}
+        />
+      )}
 
       {viewingPlan && (
         <PlanViewModal

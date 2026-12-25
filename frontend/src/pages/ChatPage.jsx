@@ -910,6 +910,22 @@ export function ChatPlanDrawer({ isOpen, onClose, selections, searchContext, pla
             </div>
           )}
 
+          {selections.layovers?.length > 0 && (
+            <div className="border border-teal-200 bg-teal-50 rounded-xl p-3">
+              <div className="text-xs font-semibold text-teal-700 uppercase mb-2"><Info size={11} className="inline" /> {t('drawer.layoversCount', { n: selections.layovers.length })}</div>
+              {selections.layovers.map((lo) => (
+                <div key={lo.id} className="flex items-start justify-between text-xs py-1 border-b border-teal-100 last:border-0">
+                  <div className="flex-1 min-w-0 mr-2">
+                    <p className="font-medium text-gray-800 truncate">{lo.title}</p>
+                    {lo.summary && <p className="text-gray-500 mt-0.5 line-clamp-2">{lo.summary}</p>}
+                    {(lo.sources || []).length > 0 && lo.sources[0]?.url && <a href={lo.sources[0].url} target="_blank" rel="noopener noreferrer" data-tid="chat.layover-source" className="text-teal-600 text-[10px]"><ExternalLink size={8} className="inline" /> {t('action.info')}</a>}
+                  </div>
+                  <button onClick={() => onRemoveSelection('layovers', lo)} data-tid="chat.remove-layover" aria-label={t('action.remove')} className="text-gray-400 hover:text-red-500 shrink-0"><X size={12} /></button>
+                </div>
+              ))}
+            </div>
+          )}
+
           {selections.tips?.length > 0 && (
             <div className="border border-amber-200 bg-amber-50 rounded-xl p-3">
               <div className="text-xs font-semibold text-amber-700 uppercase mb-2"><Lightbulb size={11} className="inline" /> {t('drawer.tipsCount', { n: selections.tips.length })}</div>
@@ -1348,6 +1364,7 @@ export default function ChatPage({ embedded = false, seed = null } = {}) {
     else if (type === 'tips') setSelections(s => ({ ...s, tips: s.tips.filter(t => t.title !== value.title) }))
     else if (type === 'getting_around') setSelections(s => ({ ...s, getting_around: s.getting_around.filter(a => a.name !== value.name) }))
     else if (type === 'itinerary_slots') setSelections(s => ({ ...s, itinerary_slots: (s.itinerary_slots || []).filter(sl => sl.key !== value.key) }))
+    else if (type === 'layovers') setSelections(s => ({ ...s, layovers: (s.layovers || []).filter(l => l.id !== value.id) }))
     else setSelections(s => ({ ...s, [type]: null }))
   }
 

@@ -178,7 +178,8 @@
       "failed": "Save failed",
       "sentBack": "Plan sent back!",
       "planSaved": "Plan saved!"
-    }
+    },
+    "layoversCount": "Layover details ({{n}})"
   },
   "trip": {
     "origin": "Origin",

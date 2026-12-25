@@ -179,7 +179,8 @@
       "failed": "Échec de l’enregistrement",
       "sentBack": "Plan renvoyé !",
       "planSaved": "Plan enregistré !"
-    }
+    },
+    "layoversCount": "Détails d'escale ({{n}})"
   },
   "trip": {
     "origin": "Origine",

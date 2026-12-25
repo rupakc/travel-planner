@@ -178,7 +178,8 @@
       "failed": "Speichern fehlgeschlagen",
       "sentBack": "Plan zurückgelegt!",
       "planSaved": "Plan gespeichert!"
-    }
+    },
+    "layoversCount": "Zwischenstopp-Details ({{n}})"
   },
   "trip": {
     "origin": "Start",

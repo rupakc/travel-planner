@@ -32,7 +32,8 @@
       "itinerarySlots": "Itinerary Slots ({{count}})",
       "fullItinerary_one": "Full Itinerary ({{count}} day)",
       "fullItinerary_other": "Full Itinerary ({{count}} days)",
-      "placeFacts": "Place facts ({{count}})"
+      "placeFacts": "Place facts ({{count}})",
+      "layovers": "Layover details ({{count}})"
     },
     "flight": {
       "outbound": "Outbound:",
@@ -232,7 +233,8 @@
       "sim": "SIM / eSIM",
       "gettingAround": "Getting around",
       "tips": "Tips",
-      "placeFacts": "Place facts"
+      "placeFacts": "Place facts",
+      "layovers": "Layover details"
     },
     "factAi": "AI-suggested, not verified"
   },

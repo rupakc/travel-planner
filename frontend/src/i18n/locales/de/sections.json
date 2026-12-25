@@ -178,7 +178,9 @@
     "watch": "Preisalarm",
     "placeFacts": "Fakten zum Ort ({{count}})",
     "factAi": "KI-Vorschlag, nicht geprüft",
-    "removeFact": "Fakt entfernen"
+    "removeFact": "Fakt entfernen",
+    "layovers": "Zwischenstopp-Details ({{count}})",
+    "removeLayover": "Zwischenstopp entfernen"
   },
   "emergency": {
     "disclaimer": "Prüfe alle Angaben vor der Reise – sie können veraltet sein. Lass sie dir bei der Ankunft an der Hotelrezeption bestätigen.",

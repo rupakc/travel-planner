@@ -32,7 +32,8 @@
       "itinerarySlots": "Programmpunkte ({{count}})",
       "fullItinerary_one": "Kompletter Reiseverlauf ({{count}} Tag)",
       "fullItinerary_other": "Kompletter Reiseverlauf ({{count}} Tage)",
-      "placeFacts": "Fakten zum Ort ({{count}})"
+      "placeFacts": "Fakten zum Ort ({{count}})",
+      "layovers": "Zwischenstopp-Details ({{count}})"
     },
     "flight": {
       "outbound": "Hinflug:",
@@ -232,7 +233,8 @@
       "sim": "SIM / eSIM",
       "gettingAround": "Fortbewegung",
       "tips": "Tipps",
-      "placeFacts": "Fakten zum Ort"
+      "placeFacts": "Fakten zum Ort",
+      "layovers": "Zwischenstopp-Details"
     },
     "factAi": "KI-Vorschlag, nicht geprüft"
   },

@@ -6,7 +6,7 @@ import {
   X, Plane, Hotel, MapPin, Map as MapIcon, Smartphone, Calendar,
   Save, Trash2, Loader2, Check, PenLine, ExternalLink,
   ChevronDown, ChevronUp, DollarSign, Star, Lightbulb, Bus, Wifi,
-  PartyPopper, Share2, Footprints, BookOpen
+  PartyPopper, Share2, Footprints, BookOpen, Info
 } from 'lucide-react'
 import WatchFareButton from './alerts/WatchFareButton'
 import WatchTripButton from './alerts/WatchTripButton'
@@ -74,7 +74,7 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
   // Stops are kept as airport codes: look their cities up, so the money ledger can place a hotel by its city
   useAirportCities(plan.search_data?.destinations || [])
   const [sel,  setSel]            = useState(() => ({
-    flight: null, flights: [], hotel: null, activities: [], places_to_see: [], sim: null, tips: [], getting_around: [], events: [], walking_tours: [],
+    flight: null, flights: [], hotel: null, activities: [], places_to_see: [], sim: null, tips: [], getting_around: [], events: [], walking_tours: [], layovers: [],
     itinerary_notes: {}, itinerary_edits: {}, itinerary_slots: [],
     ...(plan.selections || {}),
   }))
@@ -118,6 +118,8 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
       setSel(s => ({ ...s, tips: (s.tips || []).filter(t => t.title !== value.title) }))
     } else if (type === 'place_facts') {
       setSel(s => ({ ...s, place_facts: (s.place_facts || []).filter(f => f.id !== value.id) }))
+    } else if (type === 'layovers') {
+      setSel(s => ({ ...s, layovers: (s.layovers || []).filter(l => l.id !== value.id) }))
     } else if (type === 'getting_around') {
       setSel(s => ({ ...s, getting_around: (s.getting_around || []).filter(a => a.name !== value.name) }))
     } else if (type === 'walking_tours') {
@@ -183,7 +185,7 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
     } finally { setDeleting(false) }
   }
 
-  const hasSelections = sel.flight || sel.flights?.length || sel.hotel || sel.activities?.length || sel.places_to_see?.length || sel.sim || sel.getting_around?.length || sel.tips?.length || sel.place_facts?.length || sel.events?.length || sel.walking_tours?.length || sel.itinerary_slots?.length
+  const hasSelections = sel.flight || sel.flights?.length || sel.hotel || sel.activities?.length || sel.places_to_see?.length || sel.sim || sel.getting_around?.length || sel.tips?.length || sel.place_facts?.length || sel.events?.length || sel.walking_tours?.length || sel.layovers?.length || sel.itinerary_slots?.length
 
   const card = (
       <>
@@ -481,6 +483,30 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
                     </div>
                     {canEdit && (
                       <button data-tid="plan.remove-place-facts" aria-label={t('modal.delete')} onClick={() => removeItem('place_facts', f)} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors shrink-0">
+                        <Trash2 size={13} />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </Section>
+          )}
+
+          {/* Layover details */}
+          {sel.layovers?.length > 0 && (
+            <Section title={t('modal.section.layovers', { count: sel.layovers.length })} tid="layovers" color="teal" icon={Info}>
+              <div className="space-y-2">
+                {sel.layovers.map((l) => (
+                  <div key={l.id} className="flex items-start justify-between py-1.5 border-b border-gray-100 last:border-0">
+                    <div className="flex-1 min-w-0 mr-2">
+                      <p className="text-sm font-medium text-gray-800">{l.title}</p>
+                      {l.summary && <p className="text-xs text-gray-500 mt-0.5">{l.summary}</p>}
+                      {(l.sources || []).filter((s) => s && /^https?:\/\//i.test(s.url || '')).slice(0, 3).map((s, i) => (
+                        <a key={i} data-tid="plan.layover-source" href={s.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-teal-600 hover:text-teal-800 font-medium mr-2 mt-0.5"><ExternalLink size={9} /> {s.title || s.publisher || s.url}</a>
+                      ))}
+                    </div>
+                    {canEdit && (
+                      <button data-tid="plan.remove-layovers" aria-label={t('modal.delete')} onClick={() => removeItem('layovers', l)} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors shrink-0">
                         <Trash2 size={13} />
                       </button>
                     )}
