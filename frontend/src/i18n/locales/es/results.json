@@ -764,6 +764,11 @@
     "retry": "Reintentar",
     "generalGuidance": "Orientación general: consulta las fuentes",
     "sources": "Fuentes",
-    "addToPlan": "Añadir al plan"
+    "addToPlan": "Añadir al plan",
+    "viewDetails": "Ver detalles de la escala",
+    "canLeave": "Puedes salir del aeropuerto",
+    "airsideOnly": "Solo zona de embarque",
+    "transitUnknown": "Reglas de tránsito sin confirmar",
+    "planGeneralGuidance": "Un plan general adaptado a tu viaje, no específico del aeropuerto. Confirma los detalles antes de viajar."
   }
 }

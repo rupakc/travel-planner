@@ -39,6 +39,7 @@ import ItemPhotoProvider from '../components/items/ItemPhotoProvider'
 import SectionFooter from '../components/SectionFooter'
 import { useAirportCities } from '../hooks/useAirportCities'
 import { mergeSlots, removeSlotsByKey } from '../utils/itineraryPlan'
+import { layoverBucket, pickPrefetchedLayover, layoverPlanSelection } from '../utils/layover'
 import { WeatherSection, WeatherAdvice } from '../components/results/WeatherForecast'
 import { FlightBookButton, FlightCompareLinks } from '../components/results/FlightBookLinks'
 import EmissionsChip from '../components/EmissionsChip'
@@ -473,13 +474,21 @@ function FlightLeg({ leg, direction, onLayover, onLayoverDetails }) {
                   🛬 {lv.duration_hours ? t('flights.layoverIn', { hours: lv.duration_hours, place: label }) : t('flights.stopIn', { place: label })}
                 </span>
                 {onLayoverDetails && lv.airport && (
-                  <button type="button" data-tid="results.flight.layover-details"
-                    aria-label={t('layoverDetails.open', { place: label })}
-                    title={t('layoverDetails.title')}
-                    onClick={e => { e.stopPropagation(); onLayoverDetails(lv, leg, direction) }}
-                    className="inline-flex items-center justify-center min-w-[2rem] min-h-[2rem] rounded-full border border-teal-200 text-teal-700 hover:bg-teal-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 transition-colors">
-                    <Info size={14} aria-hidden="true" />
-                  </button>
+                  <>
+                    <button type="button" data-tid="results.flight.layover-details"
+                      aria-label={t('layoverDetails.open', { place: label })}
+                      title={t('layoverDetails.title')}
+                      onClick={e => { e.stopPropagation(); onLayoverDetails(lv, leg, direction) }}
+                      className="inline-flex items-center justify-center min-w-[2rem] min-h-[2rem] rounded-full border border-teal-200 text-teal-700 hover:bg-teal-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 transition-colors">
+                      <Info size={14} aria-hidden="true" />
+                    </button>
+                    <button type="button" data-tid="results.flight.layover-details-link"
+                      aria-label={t('layoverDetails.open', { place: label })}
+                      onClick={e => { e.stopPropagation(); onLayoverDetails(lv, leg, direction) }}
+                      className="px-1 py-0.5 text-[11px] font-semibold text-teal-700 hover:text-teal-900 underline decoration-dotted underline-offset-2 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 transition-colors">
+                      {t('layoverDetails.viewDetails')}
+                    </button>
+                  </>
                 )}
                 {isLong && onLayover && (
                   <button type="button" data-tid="results.flight.layover"
@@ -3799,6 +3808,59 @@ function LayoverModal({ info, onClose }) {
   )
 }
 
+// Layover Details v2: the personalized mini-itinerary. SELECTS, ORDERS and
+// PHRASES among the grounded facts + the user's taste/duration — planning, not
+// new facts, so NO badge. Feasibility (can you leave the airport) is derived
+// server-side from the grounded transit/terminal facts + the layover duration;
+// `null` = transit rules unconfirmed. Rendered only when the plan carries v2
+// signals, so an older backend's v1 plan leaves the view byte-identical.
+function LayoverPlan({ plan, t }) {
+  if (!plan) return null
+  const steps = Array.isArray(plan.steps) ? plan.steps : []
+  const hasV2 = Boolean(plan.headline) || steps.length > 0 ||
+    plan.can_leave_airport !== undefined || Boolean(plan.leave_airport_note)
+  if (!hasV2) return null
+  const feas = plan.can_leave_airport
+  const feasLabel = feas === true
+    ? t('layoverDetails.canLeave')
+    : feas === false
+      ? t('layoverDetails.airsideOnly')
+      : t('layoverDetails.transitUnknown')
+  const feasClasses = feas === true
+    ? 'bg-green-50 text-green-700 border-green-200'
+    : feas === false
+      ? 'bg-gray-50 text-gray-600 border-gray-200'
+      : 'bg-amber-50 text-amber-700 border-amber-200'
+  return (
+    <div data-tid="layover-details.plan" className="rounded-xl border border-teal-100 bg-teal-50/40 p-3 space-y-2.5">
+      {plan.headline && <p className="text-sm font-bold text-gray-800">{plan.headline}</p>}
+      <div className="flex items-start gap-2">
+        <span className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-semibold ${feasClasses}`}>
+          {feas === true ? <MapPin size={11} aria-hidden="true" /> : <Info size={11} aria-hidden="true" />}
+          {feasLabel}
+        </span>
+        {plan.leave_airport_note && <p className="text-xs text-gray-600 flex-1">{plan.leave_airport_note}</p>}
+      </div>
+      {steps.length > 0 && (
+        <ol className="space-y-2">
+          {steps.map((s, i) => (
+            <li key={i} className="flex gap-2.5">
+              <span className="shrink-0 flex items-center justify-center w-5 h-5 rounded-full bg-teal-700 text-white text-[11px] font-bold mt-0.5" aria-hidden="true">{i + 1}</span>
+              <div className="min-w-0">
+                {s?.title && <p className="text-sm font-semibold text-gray-800">{s.title}</p>}
+                {s?.detail && <p className="text-xs text-gray-600 mt-0.5">{s.detail}</p>}
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+      {plan.grounded === false && (
+        <p className="text-[11px] text-gray-400 italic">{t('layoverDetails.planGeneralGuidance')}</p>
+      )}
+    </div>
+  )
+}
+
 // Layover Details: honest, source-grounded info for a flight's layover airport.
 // Sections marked grounded:false are shown as general guidance (no badge —
 // owner's rule). Sources are always http(s) links the user can verify.
@@ -3837,6 +3899,7 @@ export function LayoverDetailsModal({ info, onClose, onRetry, onAddToPlan }) {
           )}
           {status === 'done' && data && (
             <>
+              <LayoverPlan plan={data.plan} t={t} />
               {data.overview && <p className="text-sm text-gray-700">{data.overview}</p>}
               {(data.sections || []).map((s) => (
                 <div key={s.key} className="border border-gray-100 rounded-xl p-3">
@@ -4076,6 +4139,10 @@ export default function ResultsPage() {
   const [layoverInfo, setLayoverInfo] = useState(null)  // { city, airport, duration_hours, status, data }
   // Layover Details modal (source-grounded info): { airport, label, leg, body, status, data, message }
   const [layoverDetails, setLayoverDetails] = useState(null)
+  // Layover Details v2 pre-fetch: a map airport_code -> { city, country,
+  // buckets: { <bucket>: <LayoverDetails-with-plan> } } streamed during the
+  // search (SLA < 2s on open: the modal reads this, no network). Reset per run.
+  const [layoverPrefetch, setLayoverPrefetch] = useState(null)
   // Health Check re-run against the edited itinerary: { data, forLayoutFingerprint }.
   // Kept apart from results.stress_test, which stays the original audit.
   const [recheck, setRecheck] = useState(null)
@@ -4373,6 +4440,7 @@ export default function ResultsPage() {
     setFilterErrors({})
     setConfidenceData(null)
     setPricingData(null)
+    setLayoverPrefetch(null)
     setIsFareCalendarOpen(false)
     hasStarted.current = false
     pendingSelections.current = preloadSelections
@@ -4448,6 +4516,9 @@ export default function ResultsPage() {
       city: ctx.city || undefined,
       airline: ctx.airline || undefined,
       layover_minutes: ctx.layover_minutes || undefined,
+      // v2: optional personalization context for the on-demand fallback. An
+      // older backend ignores unknown fields; taste is applied server-side.
+      interests: Array.isArray(searchData?.interests) && searchData.interests.length ? searchData.interests : undefined,
     }
     setLayoverDetails({ ...ctx, status: 'loading', data: null, message: null })
     try {
@@ -4470,6 +4541,7 @@ export default function ResultsPage() {
     // flight+layover dedupes across devices: "<dir>|<origin>-<destination>".
     const dir = direction === 'return' ? 'ret' : 'out'
     const legKey = `${dir}|${leg?.origin || ''}-${leg?.destination || ''}`
+    const bucket = layoverBucket(lv.duration_hours)
     const ctx = {
       airport: lv.airport,
       city: lv.city || null,
@@ -4477,28 +4549,26 @@ export default function ResultsPage() {
       leg_key: legKey,
       airline: leg?.airline || null,
       layover_minutes: lv.duration_hours ? Math.round(lv.duration_hours * 60) : null,
+      bucket,
     }
-    track('layover_details_opened', 'results', { airport: ctx.airport })
+    track('layover_details_opened', 'results', { airport: ctx.airport, bucket })
+    // Instant path (SLA < 2s): read the pre-fetched LayoverDetails for this
+    // (airport, duration-bucket) out of the already-loaded search results and
+    // render immediately with NO network call. Only on a miss (older saved
+    // results, a cache gap) fall back to the on-demand endpoint.
+    const prefetched = pickPrefetchedLayover(layoverPrefetch, ctx.airport, lv.duration_hours)
+    if (prefetched) {
+      setLayoverDetails({ ...ctx, status: 'done', data: prefetched, message: null })
+      return
+    }
     loadLayoverDetails(ctx)
   }
 
   const handleAddLayoverToPlan = (ctx, data) => {
-    const plan = data?.plan || {}
     // Stored shape is byte-identical to the Android client (the canonical):
     // { airport_code, leg_key, title, summary, bullets, sources }. No `id`.
-    const value = {
-      airport_code: ctx.airport,
-      leg_key: ctx.leg_key,
-      title: plan.title || ctx.label,
-      summary: plan.summary || data?.overview || '',
-      bullets: Array.isArray(plan.bullets) ? plan.bullets : [],
-      sources: Array.isArray(data?.sources)
-        ? data.sources
-            .filter(s => s?.url)
-            .map(s => ({ title: s.title || null, url: s.url, publisher: s.publisher || null, as_of: s.as_of || null }))
-        : [],
-    }
-    handleSelect('layovers', value)
+    // The plan is re-derived on open, never stored (see layoverPlanSelection).
+    handleSelect('layovers', layoverPlanSelection(ctx, data))
     track('layover_details_added_to_plan', 'results', { airport: ctx.airport })
   }
 
@@ -4558,6 +4628,23 @@ export default function ResultsPage() {
             setResults(r => (data?.error && hasPlaceFacts(r.facts)) ? r : { ...r, facts: data })
           })
           setFactsStatus(prev => (source === 'crawler' && prev !== 'done') ? 'enhancing' : 'done')
+          return
+        }
+        if (type === 'layover_details') {
+          // Pre-fetched during the search so opening the modal is instant (no
+          // network). `data.airports` = [{airport_code, city, country, buckets:
+          // {bucket: LayoverDetails}}]. Re-streamed after enrichment simply
+          // overwrites the matching airports. Optional (older backends omit it).
+          const list = Array.isArray(data?.airports) ? data.airports : []
+          if (list.length) {
+            setLayoverPrefetch(prev => {
+              const next = { ...(prev || {}) }
+              for (const a of list) {
+                if (a?.airport_code) next[a.airport_code] = a
+              }
+              return next
+            })
+          }
           return
         }
         if (!AGENT_ORDER.includes(type)) return

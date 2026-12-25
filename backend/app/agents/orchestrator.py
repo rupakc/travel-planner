@@ -13,6 +13,7 @@ from ..services import (
     itinerary_optimization,
     trip_checks,
 )
+from ..services import layover_details as layover_details_svc
 from ..services.must_include import ensure_must_include
 from ..services.party import party_size
 from ..services.verification import attach_verification
@@ -25,6 +26,7 @@ from .forex_agent import ForexAgent
 from .getting_around_agent import GettingAroundAgent
 from .hotels_agent import HotelsAgent
 from .itinerary_agent import ItineraryAgent
+from .layover_details_agent import LayoverDetailsAgent
 from .packing_list_agent import PackingListAgent
 from .place_facts_agent import PlaceFactsAgent, crawler_section
 from .places_agent import PlacesAgent
@@ -193,6 +195,7 @@ class TravelOrchestrator:
         self.stress_test = StressTestAgent(agents_dir)
         self.place_facts = PlaceFactsAgent(agents_dir)
         self.travel_ease = TravelEaseAgent(agents_dir)
+        self.layover_details = LayoverDetailsAgent(agents_dir)
 
     def _facts_agent(self):
         """The place facts agent when the feature is on (tests that build the
@@ -294,6 +297,95 @@ class TravelOrchestrator:
     async def _run_facts(self, request: TravelSearchRequest):
         agent = self._facts_agent()
         return None if agent is None else await agent.run(request)
+
+    async def _build_layover_details(
+        self, request: TravelSearchRequest, flights_result: dict
+    ) -> dict | None:
+        """Pre-compute one LayoverDetails per distinct ``(airport, bucket)``
+        across every flight layover, bounded + deduped, for the modal to open
+        instantly (streamed with the search and cached with it).
+
+        Returns the ``layover_details`` event payload's ``data`` (an ``airports``
+        list) or ``None`` when there is nothing to send (feature off, no flights,
+        no layovers, or every compute errored). Never raises — layover enrichment
+        must never break search."""
+        if not settings.layover_details_enabled:
+            return None
+        try:
+            targets = layover_details_svc.collect_layover_targets(flights_result)
+        except Exception as e:  # pragma: no cover - collect is pure
+            logger.warning("Layover target collection failed: %s", e)
+            return None
+        if not targets:
+            return None
+
+        # Bound the work: a deterministic cap on distinct (airport, bucket)
+        # computes (ordered airport then bucket so the cap is stable).
+        max_targets = max(1, int(getattr(settings, "layover_prefetch_max_targets", 12)))
+        targets.sort(
+            key=lambda t: (
+                t["airport_code"],
+                layover_details_svc.BUCKET_ORDER.index(t["bucket"])
+                if t["bucket"] in layover_details_svc.BUCKET_ORDER
+                else 99,
+            )
+        )
+        targets = targets[:max_targets]
+
+        concurrency = max(1, int(getattr(settings, "layover_prefetch_concurrency", 3)))
+        sem = asyncio.Semaphore(concurrency)
+
+        async def one(target: dict) -> dict | None:
+            async with sem:
+                try:
+                    details = await self.layover_details.build_for_search(
+                        request,
+                        airport_code=target["airport_code"],
+                        bucket=target["bucket"],
+                        minutes=target.get("minutes"),
+                        city=target.get("city"),
+                    )
+                except Exception as e:
+                    logger.warning(
+                        "Layover details compute failed for %s/%s: %s",
+                        target["airport_code"],
+                        target["bucket"],
+                        e,
+                    )
+                    return None
+                # An AI error (spend cap etc.) is skipped, not shown.
+                if not isinstance(details, dict) or details.get("error"):
+                    return None
+                return {"target": target, "details": details}
+
+        computed = await asyncio.gather(*(one(t) for t in targets))
+
+        # Group by airport, keyed by bucket.
+        airports: dict[str, dict] = {}
+        for item in computed:
+            if not item:
+                continue
+            target, details = item["target"], item["details"]
+            code = target["airport_code"]
+            ap = details.get("airport") or {}
+            entry = airports.setdefault(
+                code,
+                {
+                    "airport_code": code,
+                    "city": ap.get("city") or target.get("city"),
+                    "country": ap.get("country"),
+                    "buckets": {},
+                },
+            )
+            # Prefer the most complete airport labels seen across buckets.
+            entry["city"] = entry["city"] or ap.get("city")
+            entry["country"] = entry["country"] or ap.get("country")
+            entry["buckets"][target["bucket"]] = details
+
+        airports_list = [a for a in airports.values() if a["buckets"]]
+        if not airports_list:
+            return None
+        return {"airports": airports_list}
 
     async def _optimize_plan(
         self,
@@ -438,6 +530,8 @@ class TravelOrchestrator:
         travel_ease_task = None
         stress_test_task = None
         stress_started_at = None
+        # Layover Details v2: pre-fetch per (airport, bucket) once flights are in
+        layover_task = None
 
         async def run_agent(name: str, coro):
             try:
@@ -686,6 +780,21 @@ class TravelOrchestrator:
                     self.pricing_advisor.run(request, flights=flights_result)
                 )
 
+            # Layover Details v2: once flights are known, pre-compute every
+            # distinct (airport, bucket) layover in the background and stream it
+            # with the search (cached with the run) so the modal opens instantly.
+            # Layovers are stable from the first flights result (URL enrichment
+            # only adds booking links), so start as soon as flights arrive.
+            if (
+                layover_task is None
+                and name == "flights"
+                and not result.get("error")
+                and settings.layover_details_enabled
+            ):
+                layover_task = asyncio.create_task(
+                    self._build_layover_details(request, result)
+                )
+
         # ── Phase 2: Drain remaining enrichments + itinerary + deferred ─────────────
         if itinerary_task is None:
             itinerary_task = asyncio.create_task(
@@ -725,6 +834,13 @@ class TravelOrchestrator:
         travel_ease_done = travel_ease_task is None
         packing_done = packing_list_task is None
         pricing_done = pricing_advisor_task is None
+        # True when no prefetch was started (no flights/layovers) — then it
+        # never holds the stream; otherwise it resolves when the task finishes
+        # or hits its deadline.
+        layover_done = layover_task is None
+        layover_timeout = max(
+            1, int(getattr(settings, "layover_prefetch_timeout_s", 150))
+        )
         # Deferred agents share the LLM concurrency semaphore with ~12
         # enrichment calls, so under contention they can sit queued for a
         # while before their first token — deadlines must absorb that.
@@ -760,9 +876,32 @@ class TravelOrchestrator:
             or not pricing_done
             or not travel_ease_done
             or not stress_done
+            or not layover_done
         ):
             now = asyncio.get_event_loop().time()
             elapsed = now - timer_start
+
+            # Layover Details pre-fetch: stream the event as soon as it is ready
+            # (cached with the run). A bounded deadline keeps it from holding the
+            # stream; on timeout the client simply falls back to on-demand.
+            if not layover_done and layover_task is not None:
+                if layover_task.done():
+                    try:
+                        layover_data = layover_task.result()
+                    except Exception as e:
+                        logger.warning("Layover details pre-fetch failed: %s", e)
+                        layover_data = None
+                    if layover_data:
+                        yield f"data: {json.dumps({'type': 'layover_details', 'data': layover_data})}\n\n"
+                    layover_done = True
+                    continue
+                if elapsed > layover_timeout:
+                    layover_task.cancel()
+                    logger.warning(
+                        "Layover details pre-fetch timed out after %ds", layover_timeout
+                    )
+                    layover_done = True
+                    continue
 
             while review_progress and not stress_done:
                 step = review_progress.pop(0)

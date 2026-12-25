@@ -744,6 +744,11 @@
     "retry": "Try again",
     "generalGuidance": "General guidance — see sources",
     "sources": "Sources",
-    "addToPlan": "Add to Plan"
+    "addToPlan": "Add to Plan",
+    "viewDetails": "View Layover Details",
+    "canLeave": "You can leave the airport",
+    "airsideOnly": "Airside only",
+    "transitUnknown": "Transit rules unconfirmed",
+    "planGeneralGuidance": "A general plan shaped by your trip — not airport-specific. Confirm the details before you travel."
   }
 }

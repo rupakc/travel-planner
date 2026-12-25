@@ -64,6 +64,16 @@ class Settings(BaseSettings):
     # Layover Details modal + POST /api/layover/details (docs/Layover-Details.md):
     # source-grounded info for a flight's layover airport. On by default.
     layover_details_enabled: bool = True
+    # Layover Details v2 pre-fetch: during /api/search, once flights are known,
+    # the orchestrator computes a per-(airport, duration bucket) LayoverDetails
+    # for every distinct flight layover in the background and streams a
+    # `layover_details` SSE event, cached with the 30-min search cache, so the
+    # modal opens instantly (SLA < 2s). Never blocks the flights stream, never
+    # raises. These bound the work: concurrent model calls, total distinct
+    # targets, and the overall prefetch deadline (seconds).
+    layover_prefetch_concurrency: int = 3
+    layover_prefetch_max_targets: int = 12
+    layover_prefetch_timeout_s: int = 150
     # The money and carbon ledgers (docs/Verification-Architecture.md, step
     # 1b): the Trip Health Check carries a rule-based budget check
     # (services/trip_cost.py) and POST /api/carbon/trip answers whether a

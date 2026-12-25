@@ -11,6 +11,7 @@ import '../i18n'
 import { FlightsSection, LayoverDetailsModal } from './ResultsPage'
 import { buildPlanPrintHtml } from '../utils/planPrint'
 import { EMPTY_SELECTIONS, countSelections, layoverKey } from '../utils/planHelpers'
+import { layoverBucket, pickPrefetchedLayover, layoverPlanSelection } from '../utils/layover'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
@@ -63,6 +64,7 @@ afterEach(() => {
 const render = (ui) => act(() => root.render(ui))
 const dialog = () => document.body.querySelector('[role="dialog"][aria-modal="true"]')
 const icon = () => container.querySelector('[data-tid="results.flight.layover-details"]')
+const detailsLink = () => container.querySelector('[data-tid="results.flight.layover-details-link"]')
 
 describe('Layover Details icon', () => {
   it('shows when a flight has a layover and the handler is wired', () => {
@@ -92,6 +94,129 @@ describe('Layover Details icon', () => {
     expect(lv).toMatchObject({ airport: 'ICN' })
     expect(leg).toMatchObject({ origin: 'JFK', destination: 'HND' })
     expect(direction).toBe('outbound')
+  })
+
+  // Owner addition: a "View Layover Details" text label next to the icon that
+  // opens the SAME modal via the SAME handler. Accessible + own data-tid.
+  it('shows a "View Layover Details" label that is an accessible button', () => {
+    render(<FlightsSection data={{ results: [LAYOVER_FLIGHT] }} {...flightProps} onLayoverDetails={() => {}} />)
+    const link = detailsLink()
+    expect(link).toBeTruthy()
+    expect(link.tagName).toBe('BUTTON')
+    expect(link.textContent).toMatch(/View Layover Details/i)
+    expect(link.getAttribute('aria-label')).toMatch(/Seoul/)
+  })
+
+  it('the label fires the same handler as the icon, with the same arguments', () => {
+    const spy = vi.fn()
+    render(<FlightsSection data={{ results: [LAYOVER_FLIGHT] }} {...flightProps} onLayoverDetails={spy} />)
+    act(() => detailsLink().click())
+    expect(spy).toHaveBeenCalledTimes(1)
+    const [lv, leg, direction] = spy.mock.calls[0]
+    expect(lv).toMatchObject({ airport: 'ICN' })
+    expect(leg).toMatchObject({ origin: 'JFK', destination: 'HND' })
+    expect(direction).toBe('outbound')
+  })
+
+  it('does not show the label when the feature is not wired', () => {
+    render(<FlightsSection data={{ results: [LAYOVER_FLIGHT] }} {...flightProps} onLayoverDetails={undefined} />)
+    expect(detailsLink()).toBeNull()
+  })
+})
+
+describe('Layover bucket + pre-fetch lookup (SLA < 2s, no network)', () => {
+  it('picks the bucket from the layover duration (half-open boundaries)', () => {
+    expect(layoverBucket(0)).toBe('short')
+    expect(layoverBucket(2.9)).toBe('short')
+    expect(layoverBucket(3)).toBe('medium')
+    expect(layoverBucket(5.9)).toBe('medium')
+    expect(layoverBucket(6)).toBe('long')
+    expect(layoverBucket(11.9)).toBe('long')
+    expect(layoverBucket(12)).toBe('extended')
+    expect(layoverBucket(30)).toBe('extended')
+    // Unknown/invalid duration falls back to the smallest (safest) plan
+    expect(layoverBucket(undefined)).toBe('short')
+    expect(layoverBucket(NaN)).toBe('short')
+  })
+
+  // The pre-fetch map streamed during the search. A hit means the modal reads
+  // this already-loaded object and renders with NO network call.
+  const PREFETCH = {
+    ICN: { airport_code: 'ICN', city: 'Seoul', country: 'South Korea', buckets: { medium: { ...DATA, _bucket: 'medium' }, long: { ...DATA, _bucket: 'long' } } },
+    FRA: { airport_code: 'FRA', city: 'Frankfurt', country: 'Germany', buckets: { short: { error: 'boom' } } },
+  }
+
+  it('returns the pre-fetched details for (airport, duration-bucket) — the instant path', () => {
+    expect(pickPrefetchedLayover(PREFETCH, 'ICN', 4)._bucket).toBe('medium')  // 4h -> medium
+    expect(pickPrefetchedLayover(PREFETCH, 'ICN', 8)._bucket).toBe('long')    // 8h -> long
+  })
+
+  it('falls back (null) on a miss: unknown airport, missing bucket, or empty map', () => {
+    expect(pickPrefetchedLayover(PREFETCH, 'ICN', 2)).toBeNull()   // short not pre-fetched
+    expect(pickPrefetchedLayover(PREFETCH, 'LHR', 4)).toBeNull()   // airport not pre-fetched
+    expect(pickPrefetchedLayover(null, 'ICN', 4)).toBeNull()       // older saved results
+  })
+
+  it('treats a pre-fetched error entry as a miss (never shows a stale error)', () => {
+    expect(pickPrefetchedLayover(PREFETCH, 'FRA', 2)).toBeNull()
+  })
+})
+
+describe('Layover Details modal — v2 mini-itinerary', () => {
+  const V2 = {
+    ...DATA,
+    plan: {
+      headline: 'Your 4-hour layover at Incheon',
+      duration_bucket: 'medium',
+      can_leave_airport: true,
+      leave_airport_note: 'Transit visa-free up to 24h for most nationalities — confirm officially.',
+      steps: [
+        { title: 'Freshen up in a lounge', detail: 'Matcha Lounge is airside near gate 253.', tie: 'lounges' },
+        { title: 'Grab Korean fried chicken', detail: 'Food court, Terminal 1 landside.', tie: 'shopping_dining' },
+      ],
+      personalized_for: ['food', 'architecture'],
+      grounded: true,
+    },
+  }
+
+  it('renders the headline, feasibility line and ordered steps, then the 7 sections, no badge', () => {
+    render(<LayoverDetailsModal info={{ label: 'Seoul', status: 'done', data: V2 }} onClose={() => {}} onRetry={() => {}} onAddToPlan={() => {}} />)
+    const d = dialog()
+    const planBlock = d.querySelector('[data-tid="layover-details.plan"]')
+    expect(planBlock).toBeTruthy()
+    expect(planBlock.textContent).toMatch(/Your 4-hour layover at Incheon/)
+    // Feasibility: can_leave_airport true -> "You can leave the airport" + note
+    expect(planBlock.textContent).toMatch(/You can leave the airport/i)
+    expect(planBlock.textContent).toMatch(/Transit visa-free up to 24h/)
+    // Ordered steps
+    const steps = [...planBlock.querySelectorAll('ol > li')]
+    expect(steps.length).toBe(2)
+    expect(steps[0].textContent).toMatch(/Freshen up in a lounge/)
+    expect(steps[1].textContent).toMatch(/Korean fried chicken/)
+    // The 7 grounded sections still render after the plan
+    expect(d.textContent).toMatch(/Switching terminals/)
+    expect(d.textContent).toMatch(/Good to know/)
+    // No trust/verification badge (owner's rule)
+    expect(d.querySelector('[data-tid="results.item.verified"]')).toBeNull()
+    expect(d.querySelector('[data-tid="section.verification"]')).toBeNull()
+  })
+
+  it('shows "Transit rules unconfirmed" when can_leave_airport is null', () => {
+    const info = { label: 'Seoul', status: 'done', data: { ...V2, plan: { ...V2.plan, can_leave_airport: null } } }
+    render(<LayoverDetailsModal info={info} onClose={() => {}} onRetry={() => {}} onAddToPlan={() => {}} />)
+    expect(dialog().querySelector('[data-tid="layover-details.plan"]').textContent).toMatch(/Transit rules unconfirmed/i)
+  })
+
+  it('shows a general-guidance note when the plan is ungrounded', () => {
+    const info = { label: 'Seoul', status: 'done', data: { ...V2, plan: { ...V2.plan, grounded: false } } }
+    render(<LayoverDetailsModal info={info} onClose={() => {}} onRetry={() => {}} onAddToPlan={() => {}} />)
+    expect(dialog().querySelector('[data-tid="layover-details.plan"]').textContent).toMatch(/general plan shaped by your trip/i)
+  })
+
+  it('renders no v2 plan block for an older backend\'s v1 plan (headline/steps absent)', () => {
+    // DATA.plan is the v1 shape {title, summary, bullets} — no v2 signals.
+    render(<LayoverDetailsModal info={{ label: 'Seoul', status: 'done', data: DATA }} onClose={() => {}} onRetry={() => {}} onAddToPlan={() => {}} />)
+    expect(dialog().querySelector('[data-tid="layover-details.plan"]')).toBeNull()
   })
 })
 
@@ -169,5 +294,55 @@ describe('Layover in the plan', () => {
     expect(html).toContain('Layover at ICN (3h)')
     expect(html).toContain('A 3h layover at Incheon.')
     expect(html).toContain('https://www.airport.kr/transit')
+  })
+
+  // The stored entry is built ONLY from the v1 fields plan.title/summary/
+  // bullets, which the backend ALWAYS populates (v2 plan is a superset). The v2
+  // display fields (headline/steps) are NEVER stored. This keeps the stored
+  // entry byte-identical to Android.
+  const ctx = { airport: 'ICN', leg_key: 'out|JFK-ICN', label: 'Seoul' }
+
+  it('reads the v1 fields (title/summary/bullets) from a v2 superset plan, ignoring headline/steps', () => {
+    const data = {
+      overview: 'Incheon is a large, modern hub.',
+      plan: {
+        // v2 display fields — must NOT reach the stored entry
+        headline: 'Your 4-hour layover at Incheon',
+        steps: [{ title: 'Freshen up in a lounge', detail: 'Matcha Lounge, airside' }],
+        can_leave_airport: true,
+        // v1 fields the backend always populates — the ONLY source of the entry
+        title: 'Layover at ICN (4h)',
+        summary: 'A 4h layover at Incheon.',
+        bullets: ['Check bags are through-checked', 'Allow a security buffer'],
+      },
+      sources: [{ title: 'Incheon — Transit', url: 'https://www.airport.kr/transit', publisher: 'airport.kr', as_of: null }],
+    }
+    const entry = layoverPlanSelection(ctx, data)
+    expect(entry).toEqual({
+      airport_code: 'ICN',
+      leg_key: 'out|JFK-ICN',
+      title: 'Layover at ICN (4h)',
+      summary: 'A 4h layover at Incheon.',
+      bullets: ['Check bags are through-checked', 'Allow a security buffer'],
+      sources: [{ title: 'Incheon — Transit', url: 'https://www.airport.kr/transit', publisher: 'airport.kr', as_of: null }],
+    })
+    // Dedupe key is still airport_code + leg_key
+    expect(layoverKey(entry)).toBe('ICN|out|JFK-ICN')
+  })
+
+  it('reads the same v1 fields from an older v1 backend', () => {
+    const data = { plan: { title: 'Layover at ICN (3h)', summary: 'A 3h layover at Incheon.', bullets: ['Check bags'] }, sources: [] }
+    const entry = layoverPlanSelection(ctx, data)
+    expect(entry.title).toBe('Layover at ICN (3h)')
+    expect(entry.summary).toBe('A 3h layover at Incheon.')
+    expect(entry.bullets).toEqual(['Check bags'])
+    expect(entry.sources).toEqual([])
+  })
+
+  it('falls back to the layover label / overview when the plan omits v1 fields', () => {
+    const entry = layoverPlanSelection(ctx, { overview: 'A layover at Incheon.', plan: {}, sources: [] })
+    expect(entry.title).toBe('Seoul')
+    expect(entry.summary).toBe('A layover at Incheon.')
+    expect(entry.bullets).toEqual([])
   })
 })
