@@ -178,11 +178,14 @@ in a corner. Signs, shop names and lettering that are part of the real scene are
 - "photo": true for a real photograph a travel page could show to everyone. False for logos, maps, \
 drawings, posters, flyers, screenshots, menus, collages, text cards, product shots, portraits of an \
 identifiable stranger, and anything sexual, violent or disturbing.
-- "same": true only when the picture shows this very item: the named hotel, place, activity or event \
-in the named destination. The caption may use another language, spelling or wording. False when the \
-caption is about a different hotel, venue or city, or when you can't tell.
-- "kind": true when the picture shows the same kind of activity or event in a setting that fits the \
-destination, even if it is not certainly this very one.
+- "same": true ONLY when you are confident the picture shows this very item — the named hotel, place, \
+activity or event, in the named destination (its city and country). The caption may use another \
+language, spelling or wording. Answer false when the picture is of a different hotel, venue or subject, \
+when it is of a place in another city or country than the destination, or whenever you cannot tell. \
+When in doubt, answer false — a wrong photo is worse than none.
+- "kind": true when the picture shows the same kind of activity or event in a setting that clearly fits \
+the named destination, even if it is not certainly this very one. False if the setting looks like a \
+different country or region.
 Judge every photo, once."""
 
 _EXPAND_SYSTEM = """You help a travel app find a photo for items its first image search missed. The item \

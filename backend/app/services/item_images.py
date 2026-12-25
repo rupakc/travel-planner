@@ -274,6 +274,40 @@ def _city_name(place: str) -> str:
     return re.sub(r"^\s*[A-Z]{3}\s*[—–:-]\s*", "", name).strip()
 
 
+def _country(item: dict, dests: list[str]) -> str:
+    """The country (or region) for this item, used to pin an image search to
+    the right place and to give the subject check the destination's country
+    ("Kyoto, Japan" → "Japan"), so a Pyongyang sight never keeps a Seoul photo.
+
+    The item's own ``country`` wins. Otherwise, on a multi-country trip, the
+    country of the destination this item's own city belongs to — so a Seoul item
+    on a Kyoto+Seoul trip gets "South Korea", not Japan, and a correct Seoul
+    photo is not rejected as wrong-country. Falls back to the first destination
+    that names a country only when the item's city matches none of them."""
+    own = _str(item.get("country"))
+    if own:
+        return own
+    item_city = _compact(_city_name(_str(item.get("city"))))
+    fallback = ""
+    for dest in dests:
+        parts = [p.strip() for p in _str(dest).split(",") if p.strip()]
+        if len(parts) < 2:
+            continue
+        if item_city and _compact(_city_name(parts[0])) == item_city:
+            return parts[-1]
+        if not fallback:
+            fallback = parts[-1]
+    return fallback
+
+
+def _item_place(item: dict, dests: list[str]) -> str:
+    """ "City, Country" for the subject check — the item's own city and the
+    country it belongs to (multi-country aware)."""
+    cities = _city_names(item, dests)
+    country = _country(item, dests)
+    return ", ".join(dict.fromkeys(c for c in [*cities[:1], country] if c))
+
+
 def _compact(text: str) -> str:
     """Letters and digits of any script, without case, accents or spaces."""
     norm = unicodedata.normalize("NFKD", text or "").casefold()
@@ -312,15 +346,23 @@ def name_matches(name: str, title: str, exclude: list[str]) -> bool:
     return bool(title_words) and title_words <= words(name_f)
 
 
-def _mentions_place(text: str, cities: list[str]) -> bool:
+def _mentions_place(text: str, cities: list[str], country: str = "") -> bool:
+    """The text names one of ``cities`` and, when a ``country`` is given, that
+    country too — so a Wikipedia article about a same-named place in another
+    country (Tripoli LB vs LY, two Victorias) does not pass as this item."""
     if not cities:
         return True  # nothing to disambiguate against
     folded = _fold(text)
-    for city in cities:
-        cw = words(_fold(city))
-        if cw and match_score(cw, folded) >= min_matches(cw):
-            return True
-    return False
+    if not any(
+        (cw := words(_fold(city))) and match_score(cw, folded) >= min_matches(cw)
+        for city in cities
+    ):
+        return False
+    if country:
+        cw = words(_fold(country))
+        if cw and match_score(cw, folded) < min_matches(cw):
+            return False
+    return True
 
 
 # ── Image URL checks ─────────────────────────────────────────────────────────
@@ -739,19 +781,24 @@ def _from_commons(photo: dict, alt: str, depicts: str | None = None) -> dict:
     )
 
 
-async def _commons_image_by_name(alt: str, cities: list[str]) -> dict | None:
+async def _commons_image_by_name(
+    alt: str, cities: list[str], country: str = ""
+) -> dict | None:
     """A Commons photo whose title names the item (and the place, when we know
     one: there are many Grand Hotels)."""
     for photo in await _commons_photos(f"{alt} {cities[0]}" if cities else alt):
         title = photo["title"].replace("_", " ")
         if name_matches(alt, title, cities) and (
-            _mentions_place(title, cities) or len(distinctive_words(_fold(alt))) > 1
+            _mentions_place(title, cities, country)
+            or len(distinctive_words(_fold(alt))) > 1
         ):
             return _from_commons(photo, alt)
     return None
 
 
-async def _wiki_image(item: dict, alt: str, cities: list[str]) -> dict | None:
+async def _wiki_image(
+    item: dict, alt: str, cities: list[str], country: str = ""
+) -> dict | None:
     query = f"{_fold(alt)} {cities[0]}" if cities else _fold(alt)
     found = await _wiki_get(
         {
@@ -791,7 +838,7 @@ async def _wiki_image(item: dict, alt: str, cities: list[str]) -> dict | None:
         context = " ".join(
             [title, _str(page.get("description")), _str(page.get("extract"))]
         )
-        if not _mentions_place(context, cities):
+        if not _mentions_place(context, cities, country):
             continue
         return await _commons_image(file_name, page, alt)
     return None
@@ -1048,7 +1095,9 @@ async def _default_rest_fetch(url: str) -> link_fetch.FetchedPage:
     return await link_fetch.fetch_url(url, accept=link_fetch.JSON_TYPES)
 
 
-async def _wiki_rest_image(item: dict, alt: str, cities: list[str]) -> dict | None:
+async def _wiki_rest_image(
+    item: dict, alt: str, cities: list[str], country: str = ""
+) -> dict | None:
     """Wikipedia REST ``page/summary`` lead image for a place, when the article
     names the item and mentions the destination (places_to_see fallback)."""
     title = _fold(alt).strip()
@@ -1080,7 +1129,7 @@ async def _wiki_rest_image(item: dict, alt: str, cities: list[str]) -> dict | No
     context = " ".join(
         [rtitle, _str(body.get("description")), _str(body.get("extract"))]
     )
-    if not _mentions_place(context, cities):
+    if not _mentions_place(context, cities, country):
         return None
     for node in (body.get("originalimage"), body.get("thumbnail")):
         if not isinstance(node, dict):
@@ -1160,14 +1209,15 @@ async def _lookup(
         return None
 
     exclude = list(dict.fromkeys([*cities, *dests]))
+    country = _country(item, dests)
     og = (
         (lambda: _og_image(item, url, alt, exclude, page_sem))
         if url and is_item_page(url)
         else None
     )
-    wiki = lambda: _wiki_image(item, alt, cities)  # noqa: E731
-    rest = lambda: _wiki_rest_image(item, alt, cities)  # noqa: E731
-    commons = lambda: _commons_image_by_name(alt, cities)  # noqa: E731
+    wiki = lambda: _wiki_image(item, alt, cities, country)  # noqa: E731
+    rest = lambda: _wiki_rest_image(item, alt, cities, country)  # noqa: E731
+    commons = lambda: _commons_image_by_name(alt, cities, country)  # noqa: E731
     steps: list[Callable[[], Awaitable[dict | None]] | None] = (
         [wiki, og, rest, commons] if section == "places_to_see" else [og, wiki, commons]
     )
@@ -1201,35 +1251,59 @@ def _drop_shared_og(images: dict[int, dict], names: dict[int, str]) -> None:
         del images[idx]
 
 
-async def _drop_marked_og(
-    section: str, images: dict[int, dict], names: dict[int, str], place: str
+# Quick-pass images we derived by TEXT match (a page's og:image, a Wikipedia /
+# Wikimedia article image, a Wikipedia-REST lead image): each is shown AS THE
+# ITEM, so each must pass the model subject check. ``provider`` / ``serp`` images
+# come straight from live search data already attributed to the item, so — like
+# any live data — they are trusted, not re-judged.
+_REVIEWABLE_QUICK_SOURCES = ("og", "wikimedia", "search")
+
+
+async def _gate_quick_images(
+    section: str, images: dict[int, dict], named: dict[int, dict], dests: list[str]
 ) -> set[int]:
-    """Look at the pages' own images too: some are logos or carry a watermark.
-    One nobody could look at stays, as the listing's own picture, but isn't kept
-    for later searches. Returns those that passed."""
-    idxs = [i for i, img in images.items() if img.get("source") == "og"]
+    """Subject-check every quick-pass image shown AS THE ITEM (og page images,
+    Wikipedia/Wikimedia and Wikipedia-REST). Each is put to the model with the
+    item's name and its city+country: an image is kept only when the model
+    agrees it shows this item (``same``). A watermark/logo, or a photo of a
+    different subject or a same-named place in the wrong country, is dropped —
+    the search pass then finds a gated photo or a clearly-labelled area one.
+
+    When the model could not look (outage), a strong-provenance image stays: its
+    page title, or its Wikipedia article name AND country, were matched before it
+    got here, so it is the item's own photo far more often than not — the floor
+    is still a labelled area photo, never a wrong item photo. Returns the indices
+    the model positively confirmed (those, and only those, may be cached)."""
+    idxs = [
+        i for i, img in images.items() if img.get("source") in _REVIEWABLE_QUICK_SOURCES
+    ]
     photos = await _load_photos([images[i]["url"] for i in idxs])
     looked = [
         (
             i,
             Candidate(
-                section,
-                names[i],
-                place,
-                names[i],
-                _str(images[i]["attribution"]),
-                p,
-                True,
+                section=section,
+                name=_str(named[i].get("name")),
+                place=_item_place(named[i], dests),
+                caption=_str(named[i].get("name")),
+                site=_str(images[i].get("attribution")),
+                photo=p,
+                titled=True,
+                about=_str(named[i].get("description")),
             ),
         )
         for i, p in zip(idxs, photos, strict=True)
         if isinstance(p, Photo)
     ]
     verdicts = await _review([c for _, c in looked])
+    confirmed: set[int] = set()
     for n, (i, _) in enumerate(looked):
-        if n in verdicts and not verdicts[n].clean:
+        verdict = verdicts.get(n)
+        if verdict is not None and (not verdict.clean or not verdict.same):
             del images[i]
-    return {i for n, (i, _) in enumerate(looked) if n in verdicts and i in images}
+        elif verdict is not None:
+            confirmed.add(i)
+    return confirmed
 
 
 # ── Second pass: search, look, widen, and the area ───────────────────────────
@@ -1267,18 +1341,31 @@ class _Search:
     name: str
     cities: list[str]
     queries: list[str]
+    region: str = ""  # the destination country, for a stricter subject check
     scene: str = ""
     similar: dict | None = None  # clean, but not certainly this very item
 
+    @property
+    def place(self) -> str:
+        """City (and country, when known) shown to the subject check."""
+        return ", ".join(dict.fromkeys(c for c in [*self.cities, self.region] if c))
 
-def _first_queries(name: str, cities: list[str], item: dict) -> list[str]:
+
+def _first_queries(
+    name: str, cities: list[str], item: dict, country: str = ""
+) -> list[str]:
     city = cities[0] if cities else ""
     first = name if city and _compact(city) in _compact(name) else f"{name} {city}"
-    queries = [first.strip()]
+    first = first.strip()
+    # The country pins the search to the right place when two cities share a
+    # name, so the search is specific rather than a bare term (never generic).
+    if country and _compact(country) not in _compact(first):
+        first = f"{first} {country}".strip()
+    queries = [first]
     venue = _str(item.get("venue"))
     if venue and _compact(venue) not in _compact(name):
-        queries.append(f"{name} {venue}")
-    return queries
+        queries.append(f"{name} {venue} {city}".strip())
+    return [q for q in dict.fromkeys(queries) if q]
 
 
 async def _candidates(s: _Search, section: str, commons: bool) -> list[_Found]:
@@ -1366,7 +1453,7 @@ async def _round(
             Candidate(
                 section=section,
                 name=s.name,
-                place=", ".join(s.cities) or place,
+                place=s.place or place,
                 caption=f.caption,
                 site=f.site,
                 photo=f.photo,
@@ -1381,12 +1468,15 @@ async def _round(
         if s.idx in exact or f.url in used:
             continue
         verdict = verdicts.get(n)
-        if verdict is None:  # nobody looked: only what is safe unseen
-            if not (f.titled and f.known):
-                continue
-        elif not verdict.clean:
+        # The subject check is authoritative: a photo is shown as THIS item's
+        # own only when the model looked and agreed it depicts this very item
+        # (verdict.same). A caption that loosely names the item, even on a
+        # reputable host, is never enough on its own — captions match loosely and
+        # a site's picture may be a different subject. When the model could not
+        # look (verdict is None), we show no image rather than risk a wrong one.
+        if verdict is None or not verdict.clean:
             continue
-        elif not verdict.same:
+        if not verdict.same:
             # Labelled with what it is: the place, or the source's own caption.
             # Never another hotel or sight in place of this one.
             label = f.stands_for or (
@@ -1515,7 +1605,15 @@ async def _search_missing(
     searches: list[_Search] = []
     for idx, item in missing.items():
         name, cities = _str(item.get("name")), _city_names(item, dests)
-        s = _Search(idx, item, name, cities, _first_queries(name, cities, item))
+        country = _country(item, dests)
+        s = _Search(
+            idx,
+            item,
+            name,
+            cities,
+            _first_queries(name, cities, item, country),
+            region=country,
+        )
         kept = await _cached(_cache_key(section, item, cities))
         if kept and kept["url"] not in avoid and kept.get("depicts"):
             s.similar = kept
@@ -1657,7 +1755,6 @@ async def quick_images(
                 images[tasks[task]] = task.result()
         names = {i: _str(item.get("name")) for i, item in named.items()}
         _drop_shared_og(images, names)
-        place = _city_name(dests[0]) if dests else ""
         fresh = {
             i: img
             for i, img in images.items()
@@ -1665,14 +1762,19 @@ async def quick_images(
             != img["url"]
         }
         kept = dict(fresh)
-        passed = await _until(
-            asyncio.get_running_loop().time() + OG_REVIEW_S,
-            _drop_marked_og(section, kept, names, place),
+        confirmed = (
+            await _until(
+                asyncio.get_running_loop().time() + OG_REVIEW_S,
+                _gate_quick_images(section, kept, named, dests),
+            )
+            or set()
         )
         for i, img in fresh.items():
             if i not in kept:
-                del images[i]
-            elif img["source"] == "wikimedia" or i in (passed or ()):
+                del images[i]  # the model judged it a watermark or the wrong item
+            elif i in confirmed:
+                # cache only subject-confirmed photos; a strong-provenance image
+                # kept during a model outage is shown but looked up again next time
                 key = _cache_key(section, named[i], _city_names(named[i], dests))
                 await _remember(key, img)
         logger.info(
