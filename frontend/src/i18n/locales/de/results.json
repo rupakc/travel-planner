@@ -744,6 +744,11 @@
     "retry": "Erneut versuchen",
     "generalGuidance": "Allgemeine Hinweise – siehe Quellen",
     "sources": "Quellen",
-    "addToPlan": "Zum Plan hinzufügen"
+    "addToPlan": "Zum Plan hinzufügen",
+    "viewDetails": "Zwischenstopp-Details ansehen",
+    "canLeave": "Du kannst den Flughafen verlassen",
+    "airsideOnly": "Nur im Sicherheitsbereich",
+    "transitUnknown": "Transitregeln unbestätigt",
+    "planGeneralGuidance": "Ein allgemeiner, auf deine Reise zugeschnittener Plan – nicht flughafenspezifisch. Bestätige die Details vor der Reise."
   }
 }

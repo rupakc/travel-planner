@@ -724,6 +724,11 @@
     "retry": "重试",
     "generalGuidance": "一般指引 — 请查看来源",
     "sources": "来源",
-    "addToPlan": "加入计划"
+    "addToPlan": "加入计划",
+    "viewDetails": "查看中转详情",
+    "canLeave": "你可以出机场",
+    "airsideOnly": "仅限安检区内",
+    "transitUnknown": "中转规定未确认",
+    "planGeneralGuidance": "根据你的行程定制的通用计划，并非针对该机场。出行前请确认细节。"
   }
 }
