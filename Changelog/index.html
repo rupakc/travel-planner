@@ -1657,6 +1657,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#2026-12-24-trip-pace-on-the-web-search-form-parity-with-the-mobile-app" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2026-12-24: Trip pace on the web search form (parity with the mobile app)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#2026-12-24-ready-for-an-own-domain" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2107,6 +2118,14 @@
 
 <h1 id="changelog">Changelog</h1>
 <p>Changes since the project started on 2026-05-17. From 2026-08-30 on, every change went through a pull request; dates are merge dates (UTC). A "(#N)" inside a PR title refers to a backlog item, not a PR.</p>
+<hr />
+<h2 id="2026-12-24-trip-pace-on-the-web-search-form-parity-with-the-mobile-app">2026-12-24: Trip pace on the web search form (parity with the mobile app)</h2>
+<p>The Android search form already offered a <strong>Trip pace</strong> control (relaxed / balanced / packed) and the backend already accepted <code>TravelSearchRequest.pace</code>, but the web form had no way to set it. This closes that parity gap and makes pace shape the plan end to end.</p>
+<ul>
+<li><strong>Web.</strong> A Trip pace chip group (Relaxed / Balanced / Packed) sits with the other optional inputs under the known-destination search form, defaulting to Balanced. It is form-local (not a stored preference, mirroring the mobile app) and its value rides into the search request alongside <code>serendipity</code>. Strings in all seven languages (<code>search:pace.*</code>). <code>frontend/src/pages/SearchPage.jsx</code>, <code>frontend/src/utils/tripOptions.js</code> (<code>PACE_VALUES</code>, <code>DEFAULT_PACE</code>, <code>normalizePace</code>).</li>
+<li><strong>Agents.</strong> Pace now reaches the whole planning workflow, not only the day-by-day itinerary: the search <code>itinerary</code> agent keeps reading <code>request.pace</code> directly, and <code>backend/app/agents/trip_context.py</code> now also gives <code>chat-itinerary</code> the same pacing guidance and the volume agents (activities, places, walking tours, events) a "shorter, higher-quality shortlist" (relaxed) or "generous, varied set" (packed) instruction. A balanced (default) pace produces <code>None</code> everywhere, so default requests keep byte-identical prompts and cache keys.</li>
+<li><strong>Compatibility.</strong> <code>pace</code> has been an optional backend field for both clients, so an older backend simply ignores it and an older SPA never sends it; nothing is removed or renamed.</li>
+</ul>
 <hr />
 <h2 id="2026-12-24-ready-for-an-own-domain">2026-12-24: ready for an own domain</h2>
 <ul>
