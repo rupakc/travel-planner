@@ -321,6 +321,9 @@ def test_no_code_turns_the_style_into_dollars():
                 "preferences.py",
                 "preferences_db.py",
                 "client_config.py",  # a comment beside the flag
+                # the co-pilot's update_preferences tool allows the style as a
+                # passthrough preference key (no $ map; same preferences_db path)
+                "account.py",
             }, path
 
 

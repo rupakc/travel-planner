@@ -205,5 +205,10 @@
     "mustSee": "À voir absolument",
     "dining": "Restauration",
     "estCovers": "Estimation de l’IA par personne : activités et repas, sans les vols ni l’hôtel"
+  },
+  "copilot": {
+    "confirm": "Confirmer",
+    "cancel": "Annuler",
+    "working": "En cours…"
   }
 }

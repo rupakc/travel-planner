@@ -201,5 +201,10 @@
     "mustSee": "Highlights",
     "dining": "Essen",
     "estCovers": "KI-Schätzung pro Person: Aktivitäten und Mahlzeiten, ohne Flüge und Hotel"
+  },
+  "copilot": {
+    "confirm": "Bestätigen",
+    "cancel": "Abbrechen",
+    "working": "Wird ausgeführt…"
   }
 }

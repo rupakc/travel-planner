@@ -42,6 +42,7 @@ def test_config_shape(client, monkeypatch):
         "optimization_replan": True,
         "plan_namer": True,
         "spending_style": True,
+        "copilot_v2": True,
     }
     assert body["alerts"] == {
         "api": 2,

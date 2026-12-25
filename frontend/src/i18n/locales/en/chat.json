@@ -201,5 +201,10 @@
     "mustSee": "Must See",
     "dining": "Dining",
     "estCovers": "AI estimate per person: activities and meals, without flights or the hotel"
+  },
+  "copilot": {
+    "confirm": "Confirm",
+    "cancel": "Cancel",
+    "working": "Working…"
   }
 }

@@ -85,6 +85,32 @@ describe('CoPilotDrawer', () => {
     expect(streamCoPilot).toHaveBeenCalledTimes(1)
   })
 
+  it('sends page_context and client_capabilities (co-pilot v2)', () => {
+    render({})
+    act(() => q('workspace.copilot.quick-food').dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    const [args] = streamCoPilot.mock.calls[0]
+    expect(args.clientCapabilities).toEqual({ tools: true, confirm: true, chips_v2: true })
+    expect(args.pageContext.surface).toBe('drawer')
+    expect(args.pageContext.search_criteria.destination).toBe('Tokyo')
+  })
+
+  it('renders typed chips and round-trips an action chip', () => {
+    render({})
+    act(() => q('workspace.copilot.quick-food').dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    const [, handlers] = streamCoPilot.mock.calls[0]
+    act(() => { handlers.onDelta('Added.', false) })
+    act(() => handlers.onEvent({ type: 'chips', chips: [
+      { id: 'a1', kind: 'action', label: 'Open My Plan', tool: 'list_my_plan', args: {}, confirm: false },
+    ] }))
+    act(() => handlers.onDone())
+    const chip = q('copilot.chip-action')
+    expect(chip).toBeTruthy()
+    streamCoPilot.mockClear()
+    act(() => chip.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    expect(streamCoPilot).toHaveBeenCalledTimes(1)
+    expect(streamCoPilot.mock.calls[0][0].action).toEqual({ tool: 'list_my_plan', args: {}, confirm_token: undefined })
+  })
+
   it('close button calls onClose', () => {
     const onClose = vi.fn()
     render({ onClose })

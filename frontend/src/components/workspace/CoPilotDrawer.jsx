@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { Sparkles, Send, X, AlertTriangle } from 'lucide-react'
 import { streamCoPilot } from '../../utils/coPilotStream'
 import { MarkdownContent } from '../MarkdownContent'
+import CoPilotChips from './CoPilotChips'
+import { COPILOT_CAPABILITIES, buildPageContext } from '../../utils/coPilot'
 
 // Workspace co-pilot (Workspace v2): a docked, collapsible side panel that holds
 // a short, context-aware conversation about the trip the user is currently
@@ -63,10 +65,19 @@ export default function CoPilotDrawer({
     interests: interests && interests.length ? interests : undefined,
   }
 
-  const sendPrompt = useCallback((text, intent) => {
+  const pageContext = buildPageContext({
+    page,
+    searchData,
+    surface: 'drawer',
+    signedIn: !!token,
+  })
+
+  // One stream run: a typed message, or a tapped action/confirm chip (`action`).
+  const runStream = useCallback(({ text, intent, action } = {}) => {
     const q = (text || '').trim()
-    if (!q || isStreaming) return
-    const history = [...messages, { role: 'user', content: q }]
+    if (isStreaming) return
+    if (!q && !action) return
+    const history = q ? [...messages, { role: 'user', content: q }] : [...messages]
     const assistantIdx = history.length
     setMessages([...history, { role: 'assistant', content: '', streaming: true }])
     setInput('')
@@ -74,7 +85,11 @@ export default function CoPilotDrawer({
 
     const apiMessages = history.map((m) => ({ role: m.role, content: m.content }))
     cleanupRef.current = streamCoPilot(
-      { messages: apiMessages, token, selections, searchResults: results, sessionContext, intent },
+      {
+        messages: apiMessages, token, selections, searchResults: results,
+        sessionContext, intent, pageContext,
+        clientCapabilities: COPILOT_CAPABILITIES, action,
+      },
       {
         onDelta: (chunk, replace) => setMessages((prev) => {
           const u = [...prev]
@@ -82,6 +97,23 @@ export default function CoPilotDrawer({
           u[assistantIdx] = { ...cur, content: replace ? chunk : (cur.content + chunk) }
           return u
         }),
+        onEvent: (event) => {
+          if (!event || !event.type) return
+          setMessages((prev) => {
+            const u = [...prev]
+            const cur = u[assistantIdx] || { role: 'assistant', content: '' }
+            if (event.type === 'chips' && Array.isArray(event.chips)) {
+              u[assistantIdx] = { ...cur, chips: event.chips }
+            } else if (event.type === 'tool_proposed') {
+              u[assistantIdx] = { ...cur, toolRunning: event.tool }
+            } else if (event.type === 'tool_result') {
+              u[assistantIdx] = { ...cur, toolRunning: null, toolOk: event.ok }
+            } else if (event.type === 'confirm_required') {
+              u[assistantIdx] = { ...cur }
+            }
+            return u
+          })
+        },
         onError: (err) => setMessages((prev) => {
           const u = [...prev]
           u[assistantIdx] = { role: 'assistant', content: '', error: (err && err.message) || String(err) }
@@ -91,13 +123,18 @@ export default function CoPilotDrawer({
           setIsStreaming(false)
           setMessages((prev) => {
             const u = [...prev]
-            if (u[assistantIdx]) u[assistantIdx] = { ...u[assistantIdx], streaming: false }
+            if (u[assistantIdx]) u[assistantIdx] = { ...u[assistantIdx], streaming: false, toolRunning: null }
             return u
           })
         },
       },
     )
-  }, [messages, isStreaming, token, selections, results, sessionContext])
+  }, [messages, isStreaming, token, selections, results, sessionContext, pageContext])
+
+  const sendPrompt = useCallback((text, intent) => runStream({ text, intent }), [runStream])
+  const sendAction = useCallback((chip) => runStream({
+    action: { tool: chip.tool, args: chip.args || {}, confirm_token: chip.confirm_token },
+  }), [runStream])
 
   // Seeded prompt from an inline action (e.g. an itinerary "Why here?" pill):
   // when the drawer is open and a new seed arrives, send it once. The nonce
@@ -178,6 +215,14 @@ export default function CoPilotDrawer({
                       <MarkdownContent text={m.content} />
                       {m.streaming && <span className="animate-pulse">▋</span>}
                     </div>
+                  )}
+                  {m.role === 'assistant' && !m.error && !m.streaming && m.chips?.length > 0 && (
+                    <CoPilotChips
+                      chips={m.chips}
+                      disabled={isStreaming}
+                      onQuestion={(prompt) => sendPrompt(prompt)}
+                      onAction={(chip) => sendAction(chip)}
+                    />
                   )}
                 </div>
               </div>

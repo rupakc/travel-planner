@@ -58,6 +58,10 @@ def client_config(response: Response) -> dict:
             "carbon": 1 if settings.carbon_footprint_enabled else 0,
             # Place facts section + POST /place-facts (docs/Place-Facts.md)
             "place_facts": 1 if settings.place_facts_enabled else 0,
+            # Trip Co-pilot v2: context digest, tool registry + confirm flow,
+            # typed chips / tool_* SSE events. Clients feature-detect this and
+            # send client_capabilities on /api/chat; absent/false ⇒ v1 chat.
+            "copilot_v2": bool(settings.copilot_v2_enabled),
             # Budget check on the Trip Health Check + carbon target check
             "trip_ledgers": 1 if settings.trip_ledgers_enabled else 0,
             # Search request fields + re-plan buttons (TravelSearchRequest:
