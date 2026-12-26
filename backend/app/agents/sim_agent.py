@@ -90,6 +90,19 @@ class SimAgent(ToolAgent, _URLSearchMixin):
                 sl["available"] = None
             if not isinstance(sl.get("locations"), list):
                 sl["locations"] = []
+            # Never let the model override our curated, verified coverage table:
+            # for a country we actually know, trust the static value (replacing
+            # the block wholesale so notes/locations stay consistent); for a
+            # country we don't know, never surface a guessed "available: true"
+            # — fall back to the honest static (null/unconfirmed) block. This
+            # closes the one path a hallucinated "Available" could reach the UI.
+            curated = _static_starlink(destination)
+            cur_av = curated.get("available")
+            if cur_av in (True, False):
+                if sl.get("available") != cur_av:
+                    result["starlink"] = curated
+            elif sl.get("available") is True:
+                result["starlink"] = curated
 
     async def _enrich_urls(self, data: dict) -> dict:
         items = data.get("results", data.get("plans", []))

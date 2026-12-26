@@ -57,7 +57,9 @@ def test_portable_wifi_global_options_everywhere():
     """A destination with no local pocket-WiFi market still gets global routers."""
     pw = s.get_static_sim(_req("Reykjavik, Iceland"))["portable_wifi"]
     assert pw["available"] is True
-    assert all(isinstance(it["locations"], list) and it["locations"] for it in pw["items"])
+    assert all(
+        isinstance(it["locations"], list) and it["locations"] for it in pw["items"]
+    )
 
 
 # ── Starlink: always an as-of year, honest tri-state availability ────────────
@@ -123,6 +125,28 @@ def test_backfill_never_leaves_a_guessed_starlink_yes_no():
     assert result["starlink"]["as_of"]  # always filled
 
 
+def test_backfill_clamps_model_starlink_to_curated_table():
+    agent = SimAgent(settings.agents_dir)
+    # Known country the curated table marks NOT available (India, pending): a
+    # hallucinated model "available: true" must be overridden to the verified
+    # value — no false positive can reach the UI.
+    result = {
+        "plans": [],
+        "starlink": {"available": True, "service": "Roam", "locations": ["India"]},
+    }
+    agent._backfill_connectivity(result, "Mumbai, India")
+    assert result["starlink"]["available"] is False
+    # Unknown country (not in the table): a model "available: true" is a guess,
+    # so it is downgraded to the honest null (unconfirmed), never shown.
+    result2 = {
+        "plans": [],
+        "starlink": {"available": True, "service": "Roam", "locations": ["Narnia"]},
+    }
+    agent._backfill_connectivity(result2, "Reykjavik, Iceland")
+    assert result2["starlink"]["available"] is None
+    assert result2["starlink"]["as_of"]
+
+
 def test_backfill_strips_model_written_booking_url():
     agent = SimAgent(settings.agents_dir)
     result = {
@@ -135,7 +159,12 @@ def test_backfill_strips_model_written_booking_url():
             ],
             "notes": "",
         },
-        "starlink": {"available": True, "service": "Roam", "locations": ["X"], "as_of": "2026"},
+        "starlink": {
+            "available": True,
+            "service": "Roam",
+            "locations": ["X"],
+            "as_of": "2026",
+        },
     }
     agent._backfill_connectivity(result, "Tokyo, Japan")
     items = result["portable_wifi"]["items"]
