@@ -762,13 +762,16 @@
     "loading": "Cargando detalles de la escala…",
     "error": "No pudimos cargar los detalles de la escala. Inténtalo de nuevo.",
     "retry": "Reintentar",
-    "generalGuidance": "Orientación general: consulta las fuentes",
     "sources": "Fuentes",
     "addToPlan": "Añadir al plan",
     "viewDetails": "Ver detalles de la escala",
     "canLeave": "Puedes salir del aeropuerto",
     "airsideOnly": "Solo zona de embarque",
     "transitUnknown": "Reglas de tránsito sin confirmar",
-    "planGeneralGuidance": "Un plan general adaptado a tu viaje, no específico del aeropuerto. Confirma los detalles antes de viajar."
+    "transitHeading": "Tránsito y normas de entrada",
+    "transitFor": "Para titulares de pasaporte de {{nationality}}",
+    "official": "Oficial",
+    "source": "Fuente",
+    "toggleSection": "Mostrar u ocultar {{title}}"
   }
 }

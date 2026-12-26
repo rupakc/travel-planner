@@ -1,93 +1,179 @@
-"""Tests for the Layover Details feature — POST /api/layover/details, the
-grounding/honesty guarantees in services/layover_details.py, and the My Plan
-``layovers`` selection round-trip. Models and network are stubbed (conftest);
-``gather_sources`` is patched so no test touches the real web."""
+"""Layover Details v3 — airport-specific sourced items, visa-agent transit
+rules, hide-empty sections, the My Plan round-trip, and the honesty guarantees
+in services/layover_details.py. Models and network are stubbed (conftest);
+``gather_sources`` and ``VisaAgent.run`` are patched so no test touches the web.
+"""
 
+import copy
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 import pytest
 
-# A representative model reply. It deliberately includes a FABRICATED source
-# URL and grounded=true to prove the server never trusts either.
+# A representative v3 model reply. It deliberately includes:
+#  - an item citing an OUT-OF-RANGE source index (must be dropped),
+#  - an empty section (must be hidden),
+#  - a FABRICATED response-level source + a bad step tie + a ghost interest
+#    (all must be scrubbed by the server).
 _MODEL_REPLY = {
-    "overview": "Incheon is a large, modern hub well set up for layovers.",
     "sections": [
         {
-            "key": "transit_terminals",
-            "title": "Switching terminals",
-            "body": "A free shuttle train connects the terminals in a few minutes.",
-            "tips": ["Follow the Transfer signs", "Keep your boarding pass"],
-            "grounded": True,
-        },
-        {
-            "key": "regulations",
-            "title": "Rules & connection time",
-            "body": "Transit and entry rules vary by nationality — confirm officially.",
-            "grounded": False,
+            "key": "terminal_transfer",
+            "title": "Getting between terminals",
+            "items": [
+                {
+                    "name": "CDGVAL shuttle",
+                    "location": "airside, links all terminals",
+                    "detail": "Free automatic driverless train",
+                    "hours": "24h",
+                    "source": 0,
+                }
+            ],
         },
         {
             "key": "shopping_dining",
             "title": "Shopping & dining",
-            "body": "Large hubs usually have plenty of shops and restaurants airside.",
-            "grounded": False,
+            "items": [
+                {
+                    "name": "Ladurée",
+                    "location": "Terminal 2E, Hall L (after security)",
+                    "detail": "Macaron patisserie & café",
+                    "hours": "06:00–21:30",
+                    "cost": "€€",
+                    "source": 1,
+                },
+                {"name": "Ghost café (unsourced)", "detail": "x", "source": 99},
+            ],
         },
-        {
-            "key": "lounges",
-            "title": "Lounges",
-            "body": "Paid lounges are common.",
-            "grounded": False,
-        },
+        {"key": "lounges", "title": "Lounges", "items": []},  # empty → hidden
         {
             "key": "amenities",
             "title": "Amenities",
-            "body": "Family rooms, nurseries and rest zones are typical at big hubs.",
-            "grounded": False,
+            "items": [{"name": "Shower rooms", "location": "Terminal 2E", "source": 0}],
         },
         {
             "key": "accessibility",
             "title": "Accessibility",
-            "body": "Request special assistance from your airline in advance.",
-            "grounded": False,
+            "items": [
+                {"name": "Assistance desks", "location": "all halls", "source": 1}
+            ],
         },
         {
-            "key": "other",
+            "key": "good_to_know",
             "title": "Good to know",
-            "body": "Mind the time zone.",
-            "grounded": False,
+            "items": [{"name": "Terminal 1 is a circular building", "source": 0}],
         },
     ],
-    "sources": [{"title": "FAKE", "url": "https://totally-made-up.example/never"}],
     "plan": {
-        "title": "Layover at ICN (3h)",
-        "summary": "A 3h layover at Incheon.",
-        "bullets": ["Check bags are through-checked", "Allow security buffer"],
+        "title": "Layover at CDG (4h)",
+        "summary": "A 4h layover at Paris–Charles de Gaulle.",
+        "bullets": ["Check bags are through-checked", "Allow a security buffer"],
+        "headline": "Your 4-hour layover at Paris",
+        "personalized_for": ["food", "architecture", "ghost-interest"],
+        "steps": [
+            {"title": "Freshen up in a lounge", "detail": "Rest.", "tie": "lounges"},
+            {
+                "title": "Eat local airside",
+                "detail": "A meal.",
+                "tie": "shopping_dining",
+            },
+            {"title": "Bad tie", "detail": "z", "tie": "not_a_section"},
+        ],
     },
+    # The model is forbidden to write sources; the server discards these.
+    "sources": [{"title": "FAKE", "url": "https://totally-made-up.example/never"}],
 }
 
+# Real retrieved sources (the index space for items[].source): index 0 and 1.
 _REAL_SOURCES = [
     {
-        "title": "Incheon Airport — Transit",
-        "url": "https://www.airport.kr/transit",
-        "publisher": "airport.kr",
+        "title": "Paris CDG — Terminals & transfers",
+        "url": "https://www.parisaeroport.fr/transfers",
+        "publisher": "parisaeroport.fr",
         "as_of": None,
-    }
+    },
+    {
+        "title": "Paris CDG — Shops & restaurants",
+        "url": "https://www.parisaeroport.fr/shops",
+        "publisher": "parisaeroport.fr",
+        "as_of": None,
+    },
 ]
 
+# A visa-agent result for the transit layer (requirement + crawler entries).
+_VISA_RESULT = {
+    "requirement": {
+        "visa_type": "visa-free",
+        "max_stay_days": 90,
+        "fee_usd": 0,
+        "notes": "Valid passport required.",
+        "official_url": "https://immigration.example/entry",
+    },
+    "official_entry": [
+        {
+            "country": "South Korea",
+            "rules": [
+                {
+                    "visa_type": "K-ETA / visa-free transit",
+                    "max_stay_days": 90,
+                    "source": {
+                        "title": "Official entry rules",
+                        "url": "https://official.example/entry",
+                        "publisher": "Immigration",
+                        "as_of": "2026-01-01",
+                    },
+                }
+            ],
+            "advisories": [
+                {
+                    "issuer": "US State Dept",
+                    "level_label": "Exercise normal precautions",
+                    "source": {
+                        "url": "https://travel.state.gov/kr",
+                        "title": "US advisory",
+                        "publisher": "state.gov",
+                    },
+                }
+            ],
+            "cross_check": {
+                "requirement": "visa-free",
+                "max_stay_days": 90,
+                "source": {
+                    "url": "https://en.wikipedia.org/wiki/visa_policy",
+                    "title": "Wikipedia cross-check",
+                },
+            },
+        }
+    ],
+}
 
-def _post(client, body, *, reply=_MODEL_REPLY, sources=None):
+
+def _post(client, body, *, reply=None, sources=None, visa=None):
+    if reply is None:
+        reply = _MODEL_REPLY
     if sources is None:
         sources = list(_REAL_SOURCES)
-    with (
+    patches = [
         patch(
             "app.services.layover_details.gather_sources",
             new=AsyncMock(return_value=(sources, "ref" if sources else "")),
         ),
         patch(
             "app.agents.layover_details_agent.LayoverDetailsAgent.execute",
-            new=AsyncMock(return_value=reply),
+            new=AsyncMock(return_value=copy.deepcopy(reply)),
         ),
-    ):
+        patch(
+            "app.agents.visa_agent.VisaAgent.run",
+            new=AsyncMock(return_value=copy.deepcopy(visa) if visa else None),
+        ),
+    ]
+    for p in patches:
+        p.start()
+    try:
         return client.post("/api/layover/details", json=body)
+    finally:
+        for p in reversed(patches):
+            p.stop()
 
 
 class TestResolveAirport:
@@ -96,8 +182,7 @@ class TestResolveAirport:
 
         rec = resolve_airport("JFK")
         assert rec["code"] == "JFK"
-        assert rec["name"]  # a real airport name from the committed table
-        assert rec["city"]
+        assert rec["name"] and rec["city"]
 
     def test_unknown_code_uses_client_values_never_invents(self):
         from app.services.layover_details import resolve_airport
@@ -118,65 +203,161 @@ class TestResolveAirport:
         assert rec["name"] is None and rec["city"] is None
 
 
-class TestRouteShape:
-    def test_contract_shape_and_section_order(self, client):
-        resp = _post(
-            client,
-            {"airport_code": "ICN", "layover_minutes": 180},
-        )
-        assert resp.status_code == 200
-        data = resp.json()
+class TestRouteShapeV3:
+    def test_sections_hold_sourced_items_empty_hidden(self, client):
+        data = _post(client, {"airport_code": "ICN", "layover_minutes": 240}).json()
         assert data["airport"]["code"] == "ICN"
-        assert data["layover_minutes"] == 180
-        assert data["overview"]
-        assert data["disclaimer"]
+        assert data["layover_minutes"] == 240
+        # v3 removed overview + disclaimer entirely
+        assert "overview" not in data
+        assert "disclaimer" not in data
         keys = [s["key"] for s in data["sections"]]
+        # lounges had an empty items list → hidden; the rest survive, in order
         assert keys == [
-            "transit_terminals",
-            "regulations",
+            "terminal_transfer",
             "shopping_dining",
-            "lounges",
             "amenities",
             "accessibility",
-            "other",
+            "good_to_know",
         ]
-        assert data["plan"]["title"] and data["plan"]["bullets"]
+        # every section has >= 1 item and every item carries a valid source idx
+        n_sources = len(data["sources"])
+        for s in data["sections"]:
+            assert s["items"]
+            for it in s["items"]:
+                assert it["name"]
+                assert isinstance(it["source"], int) and 0 <= it["source"] < n_sources
 
-    def test_tiny_or_absent_layover_still_returns_guidance(self, client):
-        resp = _post(client, {"airport_code": "ICN"})
-        assert resp.status_code == 200
-        assert resp.json()["sections"]
+    def test_unsourced_item_is_dropped(self, client):
+        data = _post(client, {"airport_code": "ICN"}).json()
+        dining = next(s for s in data["sections"] if s["key"] == "shopping_dining")
+        names = [it["name"] for it in dining["items"]]
+        assert "Ladurée" in names
+        assert "Ghost café (unsourced)" not in names  # source index 99 invalid
+
+    def test_plan_has_v1_and_v2_fields_and_ties_cleaned(self, client):
+        plan = _post(client, {"airport_code": "ICN", "layover_minutes": 240}).json()[
+            "plan"
+        ]
+        for key in (
+            "title",
+            "summary",
+            "bullets",
+            "headline",
+            "duration_bucket",
+            "steps",
+            "personalized_for",
+        ):
+            assert key in plan
+        assert plan["duration_bucket"] == "medium"
+        ties = [s["tie"] for s in plan["steps"]]
+        assert "lounges" in ties and "shopping_dining" in ties
+        from app.services.layover_details import _TIE_KEYS
+
+        assert all(t in (*_TIE_KEYS, None) for t in ties)
+
+    def test_personalized_for_is_a_true_echo(self, client):
+        data = _post(
+            client, {"airport_code": "ICN", "interests": ["food", "history"]}
+        ).json()
+        assert data["plan"]["personalized_for"] == ["food"]
+
+    def test_tiny_or_absent_layover_still_returns_items(self, client):
+        data = _post(client, {"airport_code": "ICN"}).json()
+        assert data["sections"]
+
+
+class TestHideEmpty:
+    def test_no_sources_and_no_transit_returns_minimal_no_sections(self, client):
+        # Nothing could be sourced and no nationality → no transit. The modal
+        # still gets an honest minimal object: no sections, plan + official link.
+        data = _post(client, {"airport_code": "ICN"}, sources=[]).json()
+        assert data["sections"] == []
+        assert "transit" not in data
+        assert any(s.get("official_search") for s in data["sources"])
+        assert data["plan"]["title"]  # plan always populated for Add to Plan
+
+    def test_empty_model_sections_hidden_when_sourced(self, client):
+        empty = copy.deepcopy(_MODEL_REPLY)
+        for s in empty["sections"]:
+            s["items"] = []
+        # No items at all AND no transit → minimal (no sections)
+        data = _post(client, {"airport_code": "ICN"}, reply=empty).json()
+        assert data["sections"] == []
+
+
+class TestTransitFromVisaAgent:
+    def _body(self, **kw):
+        base = {
+            "airport_code": "ICN",
+            "layover_minutes": 240,
+            "nationality": "American",
+        }
+        base.update(kw)
+        return base
+
+    def test_transit_rules_sources_official_flag_and_feasibility(self, client):
+        data = _post(client, self._body(), visa=_VISA_RESULT).json()
+        transit = data["transit"]
+        assert transit["nationality"] == "American"
+        assert transit["rules"]
+        # every rule's source is a valid index into transit.sources
+        for r in transit["rules"]:
+            if "source" in r:
+                assert 0 <= r["source"] < len(transit["sources"])
+        # at least one official source (crawler/official entry)
+        assert any(s.get("official") is True for s in transit["sources"])
+        # visa-free + medium bucket → can_leave_airport derived True
+        assert transit["can_leave_airport"] is True
+
+    def test_short_layover_is_airside_only(self, client):
+        data = _post(client, self._body(layover_minutes=120), visa=_VISA_RESULT).json()
+        assert data["transit"]["can_leave_airport"] is False
+
+    def test_no_nationality_means_no_transit(self, client):
+        data = _post(client, {"airport_code": "ICN", "layover_minutes": 240}).json()
+        assert "transit" not in data
+
+    def test_visa_required_cannot_leave(self, client):
+        visa = copy.deepcopy(_VISA_RESULT)
+        visa["requirement"]["visa_type"] = "visa-required"
+        visa["official_entry"] = []
+        data = _post(client, self._body(), visa=visa).json()
+        assert data["transit"]["can_leave_airport"] is False
+
+    def test_e_visa_feasibility_undeterminable_omitted(self, client):
+        visa = copy.deepcopy(_VISA_RESULT)
+        visa["requirement"]["visa_type"] = "e-visa"
+        visa["official_entry"] = []
+        data = _post(client, self._body(), visa=visa).json()
+        assert "can_leave_airport" not in data["transit"]
+
+
+class TestMapVisaToTransit:
+    def test_pure_mapping(self):
+        from app.services.layover_details import map_visa_to_transit
+
+        base = map_visa_to_transit(_VISA_RESULT, "American", "South Korea")
+        assert base["visa_type"] == "visa-free"
+        assert base["rules"]
+        assert base["sources"]
+        # the Wikipedia cross-check source is marked NOT official
+        assert any(s.get("official") is False for s in base["sources"])
+
+    def test_no_rules_returns_none(self):
+        from app.services.layover_details import map_visa_to_transit
+
+        assert map_visa_to_transit({}, "American", "France") is None
+        assert map_visa_to_transit({"error": "x"}, "American", "France") is None
 
 
 class TestGroundingHonesty:
-    def test_fabricated_source_is_dropped(self, client):
+    def test_fabricated_source_dropped_official_link_kept(self, client):
         data = _post(client, {"airport_code": "ICN"}).json()
         urls = [s["url"] for s in data["sources"]]
         assert "https://totally-made-up.example/never" not in urls
-        # the real retrieved source is kept
-        assert "https://www.airport.kr/transit" in urls
-
-    def test_official_site_search_link_always_present(self, client):
-        # Even with NO retrieved sources, an honest official-site search link
-        # is offered and it never claims to be the official page.
-        data = _post(client, {"airport_code": "ICN"}, sources=[]).json()
-        official = [s for s in data["sources"] if s.get("official_search")]
-        assert len(official) == 1
-        assert official[0]["url"].startswith("https://www.google.com/search?")
-        assert official[0]["publisher"] == "Web search"
-
-    def test_no_retrieval_forces_every_section_ungrounded(self, client):
-        data = _post(client, {"airport_code": "ICN"}, sources=[]).json()
-        assert all(s["grounded"] is False for s in data["sections"])
-
-    def test_grounded_true_only_with_a_real_source(self, client):
-        # With a real source, a section the model marked grounded stays grounded.
-        data = _post(client, {"airport_code": "ICN"}).json()
-        transit = next(s for s in data["sections"] if s["key"] == "transit_terminals")
-        assert transit["grounded"] is True
-        # a section the model marked false stays false
-        reg = next(s for s in data["sections"] if s["key"] == "regulations")
-        assert reg["grounded"] is False
+        assert "https://www.parisaeroport.fr/transfers" in urls
+        assert any(s.get("official_search") for s in data["sources"])
 
     def test_all_shown_sources_are_http(self, client):
         data = _post(client, {"airport_code": "ICN"}).json()
@@ -184,33 +365,128 @@ class TestGroundingHonesty:
             s["url"].startswith(("http://", "https://")) for s in data["sources"]
         )
 
-    def test_sources_without_snippets_do_not_ground(self):
-        # A retrieved LINK alone is not grounding: if no snippet reached the
-        # model (reference_text empty), every section must be general guidance,
-        # even the one the model marked grounded=true. The official-site search
-        # link is still appended.
-        from app.api.routes.layover import LayoverDetailsRequest
+
+class TestNoGenericCopy:
+    def test_no_general_guidance_or_plan_in_output(self, client):
+        import json as _json
+
+        data = _post(
+            client,
+            {"airport_code": "ICN", "layover_minutes": 240, "nationality": "American"},
+            visa=_VISA_RESULT,
+        ).json()
+        blob = _json.dumps(data).lower()
+        assert "general guidance" not in blob
+        assert "general plan" not in blob
+
+    def test_no_general_guidance_or_plan_in_prompt(self):
         from app.services import layover_details
 
-        airport = {"code": "ICN", "name": "Incheon", "city": "Seoul", "country": "KR"}
-        body = LayoverDetailsRequest(airport_code="ICN")
-        out = layover_details.finalize(
-            dict(_MODEL_REPLY), airport, body, list(_REAL_SOURCES), reference_text=""
-        )
-        assert all(s["grounded"] is False for s in out["sections"])
-        assert any(s.get("official_search") for s in out["sources"])
+        airport = {
+            "code": "CDG",
+            "name": "Paris CDG",
+            "city": "Paris",
+            "country": "France",
+        }
+        body = SimpleNamespace(layover_minutes=240)
+        prompt = layover_details.build_prompt(
+            airport, body, "RETRIEVED REFERENCE DATA:\n[S0] x: y", bucket="medium"
+        ).lower()
+        assert "general guidance" not in prompt
+        assert "general plan" not in prompt
 
-    def test_sources_with_snippets_can_ground(self):
-        from app.api.routes.layover import LayoverDetailsRequest
+    def test_agent_definition_has_no_general_guidance(self):
+        from pathlib import Path
+
+        from app.core.config import settings
+
+        text = Path(settings.agents_dir, "layover_details.md").read_text().lower()
+        assert "general guidance" not in text
+        assert "general plan" not in text
+
+
+class TestGatherSources:
+    @pytest.mark.anyio
+    async def test_fetches_pages_and_builds_indexed_reference(self, monkeypatch):
         from app.services import layover_details
 
-        airport = {"code": "ICN", "name": "Incheon", "city": "Seoul", "country": "KR"}
-        body = LayoverDetailsRequest(airport_code="ICN")
-        out = layover_details.finalize(
-            dict(_MODEL_REPLY), airport, body, list(_REAL_SOURCES), reference_text="ref"
+        raw = (
+            "Title: Incheon International Airport Transfer Guide\n"
+            "URL: https://www.airport.kr/transfer\n"
+            "Snippet: How to move between terminals at Incheon.\n"
+            "\n"
+            "Title: Gimpo Airport shopping\n"
+            "URL: https://unrelated.example/gimpo\n"
+            "Snippet: Not this airport.\n"
+            "\n"
         )
-        transit = next(s for s in out["sections"] if s["key"] == "transit_terminals")
-        assert transit["grounded"] is True
+        monkeypatch.setattr(
+            "app.agents.web_tools.execute_tool", AsyncMock(return_value=raw)
+        )
+
+        async def fake_fetch(url, **kw):
+            return SimpleNamespace(
+                text="<html><body><p>Incheon terminal transfer by shuttle train.</p></body></html>",
+                final_url=url,
+            )
+
+        monkeypatch.setattr("app.services.link_fetch.fetch_url", fake_fetch)
+        airport = {
+            "code": "ICN",
+            "name": "Incheon International",
+            "city": "Seoul",
+            "country": "South Korea",
+        }
+        sources, ref = await layover_details.gather_sources(airport)
+        urls = [s["url"] for s in sources]
+        assert "https://www.airport.kr/transfer" in urls
+        assert "https://unrelated.example/gimpo" not in urls  # wrong airport dropped
+        assert "[S0]" in ref  # indexed reference the model cites
+        assert "shuttle train" in ref
+
+    @pytest.mark.anyio
+    async def test_search_failure_degrades_to_empty(self, monkeypatch):
+        from app.services import layover_details
+
+        monkeypatch.setattr(
+            "app.agents.web_tools.execute_tool",
+            AsyncMock(side_effect=RuntimeError("offline")),
+        )
+        sources, ref = await layover_details.gather_sources(
+            {"code": "ICN", "name": "Incheon", "city": "Seoul", "country": "KR"}
+        )
+        assert sources == [] and ref == ""
+
+    @pytest.mark.anyio
+    async def test_fetch_failure_yields_links_but_no_reference(self, monkeypatch):
+        # A relevant link that cannot be fetched is kept as a clickable source
+        # but contributes no reference text, so no section can be sourced.
+        from app.services import layover_details
+
+        raw = (
+            "Title: Incheon International Airport Guide\n"
+            "URL: https://www.airport.kr/guide\n"
+            "Snippet: ...\n"
+            "\n"
+        )
+        monkeypatch.setattr(
+            "app.agents.web_tools.execute_tool", AsyncMock(return_value=raw)
+        )
+
+        async def boom(url, **kw):
+            raise RuntimeError("blocked")
+
+        monkeypatch.setattr("app.services.link_fetch.fetch_url", boom)
+        sources, ref = await layover_details.gather_sources(
+            {
+                "code": "ICN",
+                "name": "Incheon International",
+                "city": "Seoul",
+                "country": "South Korea",
+            }
+        )
+        assert [s["url"] for s in sources] == ["https://www.airport.kr/guide"]
+        assert ref == ""
 
 
 class TestErrorsAndLocale:
@@ -225,11 +501,13 @@ class TestErrorsAndLocale:
         from app.agents.layover_details_agent import LayoverDetailsAgent
         from app.api.routes.layover import LayoverDetailsRequest
 
-        agent = LayoverDetailsAgent.__new__(LayoverDetailsAgent)
-        agent.execute = AsyncMock(return_value=dict(_MODEL_REPLY))
+        agent = LayoverDetailsAgent(
+            __import__("app.core.config", fromlist=["settings"]).settings.agents_dir
+        )
+        agent.execute = AsyncMock(return_value=copy.deepcopy(_MODEL_REPLY))
         with patch(
             "app.services.layover_details.gather_sources",
-            new=AsyncMock(return_value=([], "")),
+            new=AsyncMock(return_value=(list(_REAL_SOURCES), "ref")),
         ):
             await agent.run(LayoverDetailsRequest(airport_code="ICN", locale="es"))
         assert agent.execute.call_args.kwargs.get("locale") == "es"
@@ -247,80 +525,6 @@ class TestErrorsAndLocale:
 
     def test_validation_requires_code(self, client):
         assert client.post("/api/layover/details", json={}).status_code == 422
-
-
-class TestGatherSources:
-    @pytest.mark.anyio
-    async def test_relevant_real_results_kept_wrong_airport_dropped(self, monkeypatch):
-        from app.services import layover_details
-
-        raw = (
-            "Title: Incheon International Airport Transfer Guide\n"
-            "URL: https://www.airport.kr/transfer\n"
-            "Snippet: How to move between terminals at Incheon.\n"
-            "\n"
-            "Title: Gimpo Airport shopping\n"
-            "URL: https://unrelated.example/gimpo\n"
-            "Snippet: Not this airport.\n"
-            "\n"
-        )
-        # execute_tool is imported lazily inside gather_sources from web_tools
-        monkeypatch.setattr(
-            "app.agents.web_tools.execute_tool", AsyncMock(return_value=raw)
-        )
-        airport = {
-            "code": "ICN",
-            "name": "Incheon International",
-            "city": "Seoul",
-            "country": "South Korea",
-        }
-        sources, ref = await layover_details.gather_sources(airport)
-        urls = [s["url"] for s in sources]
-        assert "https://www.airport.kr/transfer" in urls
-        assert "https://unrelated.example/gimpo" not in urls
-        assert "ICN" in ref or "Incheon" in ref
-
-    @pytest.mark.anyio
-    async def test_search_failure_degrades_to_empty(self, monkeypatch):
-        from app.services import layover_details
-
-        monkeypatch.setattr(
-            "app.agents.web_tools.execute_tool",
-            AsyncMock(side_effect=RuntimeError("offline")),
-        )
-        sources, ref = await layover_details.gather_sources(
-            {"code": "ICN", "name": "Incheon", "city": "Seoul", "country": "KR"}
-        )
-        assert sources == [] and ref == ""
-
-    @pytest.mark.anyio
-    async def test_relevant_result_without_snippet_yields_no_reference_text(
-        self, monkeypatch
-    ):
-        # A relevant link with an EMPTY snippet is kept as a source (the user
-        # can click it) but contributes no reference text, so finalize will not
-        # let any section claim grounding.
-        from app.services import layover_details
-
-        raw = (
-            "Title: Incheon International Airport Transfer Guide\n"
-            "URL: https://www.airport.kr/transfer\n"
-            "Snippet: \n"
-            "\n"
-        )
-        monkeypatch.setattr(
-            "app.agents.web_tools.execute_tool", AsyncMock(return_value=raw)
-        )
-        sources, ref = await layover_details.gather_sources(
-            {
-                "code": "ICN",
-                "name": "Incheon International",
-                "city": "Seoul",
-                "country": "South Korea",
-            }
-        )
-        assert [s["url"] for s in sources] == ["https://www.airport.kr/transfer"]
-        assert ref == ""
 
 
 class TestMyPlanRoundTrip:

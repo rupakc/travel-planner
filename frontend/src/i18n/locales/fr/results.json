@@ -762,13 +762,16 @@
     "loading": "Chargement des détails de l'escale…",
     "error": "Impossible de charger les détails de l'escale. Veuillez réessayer.",
     "retry": "Réessayer",
-    "generalGuidance": "Conseils généraux — voir les sources",
     "sources": "Sources",
     "addToPlan": "Ajouter au plan",
     "viewDetails": "Voir les détails de l'escale",
     "canLeave": "Vous pouvez sortir de l'aéroport",
     "airsideOnly": "Côté piste uniquement",
     "transitUnknown": "Règles de transit non confirmées",
-    "planGeneralGuidance": "Un plan général adapté à votre voyage, pas propre à l'aéroport. Vérifiez les détails avant de partir."
+    "transitHeading": "Transit et règles d'entrée",
+    "transitFor": "Pour les titulaires d'un passeport {{nationality}}",
+    "official": "Officiel",
+    "source": "Source",
+    "toggleSection": "Afficher/masquer {{title}}"
   }
 }

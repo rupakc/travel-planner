@@ -3808,39 +3808,16 @@ function LayoverModal({ info, onClose }) {
   )
 }
 
-// Layover Details v2: the personalized mini-itinerary. SELECTS, ORDERS and
-// PHRASES among the grounded facts + the user's taste/duration — planning, not
-// new facts, so NO badge. Feasibility (can you leave the airport) is derived
-// server-side from the grounded transit/terminal facts + the layover duration;
-// `null` = transit rules unconfirmed. Rendered only when the plan carries v2
-// signals, so an older backend's v1 plan leaves the view byte-identical.
+// Layover Details v3: the personalized mini-itinerary. SELECTS, ORDERS and
+// PHRASES among the airport-specific sourced items + the user's taste/duration
+// — planning, not new facts, so NO badge.
 function LayoverPlan({ plan, t }) {
   if (!plan) return null
   const steps = Array.isArray(plan.steps) ? plan.steps : []
-  const hasV2 = Boolean(plan.headline) || steps.length > 0 ||
-    plan.can_leave_airport !== undefined || Boolean(plan.leave_airport_note)
-  if (!hasV2) return null
-  const feas = plan.can_leave_airport
-  const feasLabel = feas === true
-    ? t('layoverDetails.canLeave')
-    : feas === false
-      ? t('layoverDetails.airsideOnly')
-      : t('layoverDetails.transitUnknown')
-  const feasClasses = feas === true
-    ? 'bg-green-50 text-green-700 border-green-200'
-    : feas === false
-      ? 'bg-gray-50 text-gray-600 border-gray-200'
-      : 'bg-amber-50 text-amber-700 border-amber-200'
+  if (!plan.headline && steps.length === 0) return null
   return (
     <div data-tid="layover-details.plan" className="rounded-xl border border-teal-100 bg-teal-50/40 p-3 space-y-2.5">
       {plan.headline && <p className="text-sm font-bold text-gray-800">{plan.headline}</p>}
-      <div className="flex items-start gap-2">
-        <span className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-semibold ${feasClasses}`}>
-          {feas === true ? <MapPin size={11} aria-hidden="true" /> : <Info size={11} aria-hidden="true" />}
-          {feasLabel}
-        </span>
-        {plan.leave_airport_note && <p className="text-xs text-gray-600 flex-1">{plan.leave_airport_note}</p>}
-      </div>
       {steps.length > 0 && (
         <ol className="space-y-2">
           {steps.map((s, i) => (
@@ -3854,16 +3831,122 @@ function LayoverPlan({ plan, t }) {
           ))}
         </ol>
       )}
-      {plan.grounded === false && (
-        <p className="text-[11px] text-gray-400 italic">{t('layoverDetails.planGeneralGuidance')}</p>
+    </div>
+  )
+}
+
+// Transit & entry rules (v3) — authoritative, from the visa agent + official
+// entry rules. Shown prominently: feasibility (derived from the rules + the
+// layover length) + each rule with its source link and a small TEXTUAL
+// "Official" marker (never a badge/chip). Rendered only when real rules exist.
+function LayoverTransit({ transit, t }) {
+  const rules = Array.isArray(transit?.rules) ? transit.rules : []
+  if (rules.length === 0) return null
+  const sources = Array.isArray(transit.sources) ? transit.sources : []
+  const feas = transit.can_leave_airport
+  const feasLabel = feas === true
+    ? t('layoverDetails.canLeave')
+    : feas === false
+      ? t('layoverDetails.airsideOnly')
+      : t('layoverDetails.transitUnknown')
+  const feasClasses = feas === true
+    ? 'bg-green-50 text-green-700 border-green-200'
+    : feas === false
+      ? 'bg-gray-50 text-gray-600 border-gray-200'
+      : 'bg-amber-50 text-amber-700 border-amber-200'
+  return (
+    <div data-tid="layover-details.transit" className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-3 space-y-2">
+      <p className="text-sm font-semibold text-gray-800 flex items-center gap-1.5">
+        <Info size={14} className="text-indigo-600" aria-hidden="true" /> {t('layoverDetails.transitHeading')}
+      </p>
+      <div className="flex items-center gap-2 flex-wrap">
+        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-semibold ${feasClasses}`}>
+          {feas === true ? <MapPin size={11} aria-hidden="true" /> : <Info size={11} aria-hidden="true" />}
+          {feasLabel}
+        </span>
+        {transit.nationality && (
+          <span className="text-[11px] text-gray-500">{t('layoverDetails.transitFor', { nationality: transit.nationality })}</span>
+        )}
+      </div>
+      <ul className="space-y-1.5">
+        {rules.map((r, i) => {
+          const src = typeof r.source === 'number' ? sources[r.source] : null
+          const hasLink = src?.url && /^https?:\/\//i.test(src.url)
+          return (
+            <li key={i} className="text-xs text-gray-700">
+              <span>{r.text}</span>
+              {hasLink && (
+                <a data-tid="layover-details.transit-source" href={src.url} target="_blank" rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 ml-1.5 text-indigo-700 hover:text-indigo-900 font-medium align-baseline">
+                  <ExternalLink size={9} aria-hidden="true" />
+                  <span>{src.publisher || src.title || t('layoverDetails.source')}{src.as_of ? ` · ${src.as_of}` : ''}</span>
+                </a>
+              )}
+              {src?.official && (
+                <span className="ml-1.5 text-[10px] font-semibold uppercase tracking-wide text-indigo-600">· {t('layoverDetails.official')}</span>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
+
+// One expandable, interactive section of sourced, airport-specific items.
+// Backend omits empty sections entirely; this also guards against an empty
+// items list. Each item carries a per-item source link.
+function LayoverSection({ section, sources, t }) {
+  const items = Array.isArray(section.items) ? section.items : []
+  const [open, setOpen] = useState(true)
+  if (items.length === 0) return null
+  return (
+    <div className="border border-gray-100 rounded-xl overflow-hidden" data-tid="layover-details.section">
+      <button type="button" data-tid="layover-details.section-toggle" aria-expanded={open}
+        aria-label={t('layoverDetails.toggleSection', { title: section.title })}
+        onClick={() => setOpen(o => !o)}
+        className="w-full flex items-center justify-between px-3 py-2.5 text-left hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500">
+        <span className="text-sm font-semibold text-gray-800">{section.title}</span>
+        <span className="flex items-center gap-2">
+          <span className="text-[11px] text-gray-400">{items.length}</span>
+          <ChevronDown size={16} aria-hidden="true" className={`text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`} />
+        </span>
+      </button>
+      {open && (
+        <ul className="px-3 pb-3 space-y-2.5">
+          {items.map((it, i) => {
+            const src = typeof it.source === 'number' ? sources[it.source] : null
+            const hasLink = src?.url && /^https?:\/\//i.test(src.url)
+            return (
+              <li key={i} className="border-t border-gray-50 pt-2 first:border-0 first:pt-0" data-tid="layover-details.item">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="text-sm font-medium text-gray-800">{it.name}</p>
+                  <div className="flex items-center gap-1 shrink-0">
+                    {it.hours && <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-gray-100 text-gray-600 whitespace-nowrap">{it.hours}</span>}
+                    {it.cost && <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-gray-100 text-gray-600 whitespace-nowrap">{it.cost}</span>}
+                  </div>
+                </div>
+                {it.location && <p className="text-xs text-gray-500 mt-0.5">{it.location}</p>}
+                {it.detail && <p className="text-xs text-gray-600 mt-0.5">{it.detail}</p>}
+                {hasLink && (
+                  <a data-tid="layover-details.item-source" href={src.url} target="_blank" rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 mt-1 text-[11px] text-teal-700 hover:text-teal-900 font-medium">
+                    <ExternalLink size={9} aria-hidden="true" />
+                    <span>{src.publisher || src.title || t('layoverDetails.source')}</span>
+                  </a>
+                )}
+              </li>
+            )
+          })}
+        </ul>
       )}
     </div>
   )
 }
 
-// Layover Details: honest, source-grounded info for a flight's layover airport.
-// Sections marked grounded:false are shown as general guidance (no badge —
-// owner's rule). Sources are always http(s) links the user can verify.
+// Layover Details v3: airport-specific, source-linked info for a flight's
+// layover airport. Transit rules come from the visa agent; each section is an
+// expandable list of sourced items; empty sections are hidden. No badge.
 export function LayoverDetailsModal({ info, onClose, onRetry, onAddToPlan }) {
   const { t } = useTranslation('results')
   if (!info) return null
@@ -3900,20 +3983,9 @@ export function LayoverDetailsModal({ info, onClose, onRetry, onAddToPlan }) {
           {status === 'done' && data && (
             <>
               <LayoverPlan plan={data.plan} t={t} />
-              {data.overview && <p className="text-sm text-gray-700">{data.overview}</p>}
+              <LayoverTransit transit={data.transit} t={t} />
               {(data.sections || []).map((s) => (
-                <div key={s.key} className="border border-gray-100 rounded-xl p-3">
-                  <p className="text-sm font-semibold text-gray-800">{s.title}</p>
-                  {s.body && <p className="text-sm text-gray-600 mt-1">{s.body}</p>}
-                  {(s.tips || []).length > 0 && (
-                    <ul className="text-xs text-gray-500 space-y-1 list-disc pl-4 mt-1.5">
-                      {s.tips.map((tip, i) => <li key={i}>{tip}</li>)}
-                    </ul>
-                  )}
-                  {!s.grounded && (
-                    <p className="text-[11px] text-gray-400 mt-1.5 italic">{t('layoverDetails.generalGuidance')}</p>
-                  )}
-                </div>
+                <LayoverSection key={s.key} section={s} sources={data.sources || []} t={t} />
               ))}
               {(data.sources || []).length > 0 && (
                 <div>
@@ -3930,9 +4002,6 @@ export function LayoverDetailsModal({ info, onClose, onRetry, onAddToPlan }) {
                     ))}
                   </ul>
                 </div>
-              )}
-              {data.disclaimer && (
-                <p className="text-[11px] text-gray-400 border-t border-gray-100 pt-3">{data.disclaimer}</p>
               )}
             </>
           )}
@@ -4519,6 +4588,11 @@ export default function ResultsPage() {
       // v2: optional personalization context for the on-demand fallback. An
       // older backend ignores unknown fields; taste is applied server-side.
       interests: Array.isArray(searchData?.interests) && searchData.interests.length ? searchData.interests : undefined,
+      // v3: nationality/permits/visas let the fallback run the visa agent for
+      // the airport's country so the transit rules still show on a cache miss.
+      nationality: searchData?.nationality || undefined,
+      residence_permits: Array.isArray(searchData?.residence_permits) && searchData.residence_permits.length ? searchData.residence_permits : undefined,
+      existing_visas: Array.isArray(searchData?.existing_visas) && searchData.existing_visas.length ? searchData.existing_visas : undefined,
     }
     setLayoverDetails({ ...ctx, status: 'loading', data: null, message: null })
     try {

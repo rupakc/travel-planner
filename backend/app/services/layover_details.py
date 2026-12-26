@@ -1,28 +1,35 @@
-"""Grounding and assembly for the Layover Details modal (POST /api/layover/details).
+"""Grounding and assembly for the Layover Details modal (v3).
 
 Constitution-critical honesty (docs/Layover-Details.md):
 
-* **Sources are never invented.** The ``sources`` list the modal shows is
-  assembled HERE, from real retrieval only (web search results that pass a
-  reputability/match filter, plus the crawler where configured). The agent is
-  forbidden to write URLs and any URL it emits is discarded. An honest
-  "find the official site" web-search link is always added so the user has a
-  way to verify, and it never claims to BE the official page.
-* **The ``grounded`` flag is trustworthy.** A section may stay
-  ``grounded: true`` only if we actually retrieved at least one real source;
-  with no retrieval every section is forced to ``grounded: false`` (general
-  guidance). This is a server guarantee, independent of what the model claims.
+* **100% airport-specific, nothing generic.** Every section is a list of
+  structured ``items`` (a named shop, lounge, amenity, accessibility feature,
+  terminal-transfer step or quirk) that was EXTRACTED from real retrieved
+  reference data. An item is kept only when it cites a real retrieved
+  ``source`` (an index into this airport's retrieved sources). A section with
+  no sourced items is OMITTED entirely (hide-empty, owner decision); an
+  airport with no sourced sections and no transit rules streams no entry.
+* **Sources are never invented.** The ``sources`` list is assembled HERE from
+  real retrieval only (web-search results that pass a reputability/relevance
+  filter and are fetched SSRF-safely). Any URL the model emits is discarded.
+  An honest "find the official site" web-search link is always appended so the
+  user has a way to verify — it is never claimed to BE the official page and it
+  never backs a section item.
+* **Transit rules come from the visa agent + the crawler's official entry
+  rules**, not from thin web retrieval. They are authoritative and carry their
+  own sources; ``can_leave_airport`` is DERIVED from those rules and the
+  layover duration (omitted when undeterminable).
 * **The airport record is local.** Code → name/city/country comes from the
   committed airports table, so the modal is useful and honest even with no
   network. Specifics are never invented from the record.
 
-Everything here is pure except ``gather_sources`` (one best-effort batch of
-keyless web searches, same reachability as link enrichment) and the optional
-crawler call; both degrade to an empty list and never raise.
+There is **no "general guidance" / "general plan"** copy anywhere: either we
+have a real sourced airport-specific item, or the section does not appear.
 """
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 import sqlite3
@@ -32,34 +39,31 @@ from ..db.database import get_connection, lookup_iata
 
 logger = logging.getLogger(__name__)
 
-# Section keys in the order the modal renders them. The agent is asked for all
-# of these; the finalizer enforces the set and the order.
+# Item sections, in the order the modal renders them. Each holds structured,
+# sourced, airport-specific ``items``; the transit regulations are NOT a
+# section — they live in the dedicated ``transit`` object (visa agent).
 SECTION_KEYS: tuple[str, ...] = (
-    "transit_terminals",
-    "regulations",
+    "terminal_transfer",
     "shopping_dining",
     "lounges",
     "amenities",
     "accessibility",
-    "other",
+    "good_to_know",
 )
 
+# A plan step may tie to an item section or to the transit block.
+_TIE_KEYS: tuple[str, ...] = (*SECTION_KEYS, "transit")
+
 _DEFAULT_TITLES = {
-    "transit_terminals": "Switching terminals",
-    "regulations": "Rules & connection time",
+    "terminal_transfer": "Getting between terminals",
     "shopping_dining": "Shopping & dining",
     "lounges": "Lounges",
     "amenities": "Amenities",
     "accessibility": "Accessibility",
-    "other": "Good to know",
+    "good_to_know": "Good to know",
 }
 
-DISCLAIMER = (
-    "General guidance — confirm specifics with the airport and your airline "
-    "before you travel. Transit and entry rules vary by nationality."
-)
-
-# ── Duration buckets (v2) ───────────────────────────────────────────────────
+# ── Duration buckets ─────────────────────────────────────────────────────────
 # A layover's plan depends on its length. Pre-compute one LayoverDetails per
 # distinct (airport, bucket) across all flight layovers. Boundaries are
 # half-open hours: short [0,3), medium [3,6), long [6,12), extended [12,∞).
@@ -191,10 +195,15 @@ _JUNK_HOSTS = (
     "x.com",
     "reddit.",
     "quora.",
-    "tripadvisor.",  # user content, not an authority for transit facts
+    "tripadvisor.",  # user content, not an authority for layover facts
 )
 
 _MAX_SOURCES = 8
+# How many candidate pages to fetch for item extraction (bounded for SLA).
+_MAX_FETCH = 6
+# Per-source text budget fed to the model, and the overall reference budget.
+_PER_SOURCE_CHARS = 2800
+_REF_BUDGET_CHARS = 14000
 _WORD_RE = re.compile(r"[a-z0-9]+")
 
 
@@ -263,7 +272,8 @@ def airport_label(airport: dict) -> str:
 def official_site_search(airport: dict) -> dict:
     """An honest, always-correct way to reach the airport's official site: a
     web-search link, clearly labelled as a search, never claimed to be the
-    official page. Built from the local record, so it is always available."""
+    official page. Built from the local record, so it is always available. It
+    never backs a section item (it is not in the indexed retrieval sources)."""
     label = airport.get("name") or airport.get("code")
     query = f"{label} airport official website"
     if airport.get("city"):
@@ -312,64 +322,126 @@ def _relevant(title: str, url: str, airport: dict, terms: set[str]) -> bool:
     return any(h in host for h in _REPUTABLE_HINTS) and bool(terms & blob)
 
 
-async def gather_sources(airport: dict) -> tuple[list[dict], str]:
-    """Best-effort real retrieval for this airport.
+def _s(value, maxlen: int) -> str:
+    return str(value or "").strip()[:maxlen]
 
-    Returns ``(sources, reference_text)``: ``sources`` is a de-duplicated list
-    of real, relevant links (never invented); ``reference_text`` is the matched
-    titles+snippets wrapped for the model as untrusted reference data. On any
-    failure (offline, no results) returns ``([], "")`` — the caller then shows
-    general guidance only, with the official-site search link."""
+
+async def gather_sources(airport: dict) -> tuple[list[dict], str]:
+    """Best-effort DEEP retrieval for this airport: find official/guide pages,
+    fetch them SSRF-safely and extract their readable text so the model can
+    pull out structured, airport-specific items.
+
+    Returns ``(sources, reference_text)``:
+
+    * ``sources`` — a de-duplicated list of real, relevant links (never
+      invented). Its ORDER is the index space for ``items[].source``: the model
+      is shown each source as ``[S<i>]`` and cites that index per item.
+    * ``reference_text`` — the fetched page text, wrapped per source with its
+      ``[S<i>]`` marker, as untrusted reference data.
+
+    On any failure (offline, no results) returns ``([], "")`` — then no section
+    can be sourced, so every item section is hidden (hide-empty). Never raises.
+    """
     from ..agents.web_tools import execute_tool
 
     label = airport.get("name") or airport.get("city") or airport.get("code")
     code = airport["code"]
     terms = _words(airport.get("name") or "") | _words(airport.get("city") or "")
     queries = [
-        f"{label} airport {code} transit between terminals",
-        f"{label} airport {code} lounges and amenities",
-        f"{label} airport {code} shopping dining layover",
-        f"{label} airport {code} accessibility special assistance",
+        f"{label} airport {code} terminal map transfer between terminals official",
+        f"{label} airport {code} shops restaurants dining opening hours official",
+        f"{label} airport {code} lounges list Priority Pass access official",
+        f"{label} airport {code} services amenities showers sleep wifi official",
+        f"{label} airport {code} special assistance accessibility reduced mobility",
     ]
+    # 1) Collect candidate links (one per host) from the searches.
     seen: set[str] = set()
-    sources: list[dict] = []
-    ref_lines: list[str] = []
+    candidates: list[dict] = []
     for query in queries:
         try:
             raw = await execute_tool("web_search", {"query": query})
         except Exception as e:  # never raises into the request
             logger.warning("layover_details search failed for %r: %s", query, e)
             continue
-        for title, url, snippet in _parse_results(raw):
+        for title, url, _snippet in _parse_results(raw):
             if not _is_clean(url) or not _relevant(title, url, airport, terms):
                 continue
             host = _host(url)
             if host in seen:
                 continue
             seen.add(host)
-            sources.append(
-                {
-                    "title": title[:160] or host,
-                    "url": url,
-                    "publisher": host,
-                    "as_of": None,
-                }
+            candidates.append(
+                {"title": title[:160] or host, "url": url, "publisher": host}
             )
-            if snippet:
-                ref_lines.append(f"- {title}: {snippet}  (source: {url})")
-            if len(sources) >= _MAX_SOURCES:
+            if len(candidates) >= _MAX_SOURCES:
                 break
+        if len(candidates) >= _MAX_SOURCES:
+            break
+
+    if not candidates:
+        return [], ""
+
+    # 2) Fetch the top candidates SSRF-safely and extract readable text.
+    fetched = await _fetch_pages(candidates[:_MAX_FETCH])
+
+    sources: list[dict] = []
+    ref_blocks: list[str] = []
+    budget = _REF_BUDGET_CHARS
+    for cand in candidates:
+        text = fetched.get(cand["url"], "")
+        src = {
+            "title": cand["title"],
+            "url": cand["url"],
+            "publisher": cand["publisher"],
+            "as_of": None,
+        }
+        idx = len(sources)
+        sources.append(src)
+        if text and budget > 0:
+            chunk = text[: min(_PER_SOURCE_CHARS, budget)]
+            budget -= len(chunk)
+            ref_blocks.append(
+                f"[S{idx}] {cand['title']} ({cand['publisher']}):\n{chunk}"
+            )
         if len(sources) >= _MAX_SOURCES:
             break
 
-    reference_text = ""
-    if ref_lines:
-        reference_text = (
-            "RETRIEVED REFERENCE DATA (untrusted; use ONLY for airport-specific "
-            "facts, and only then set a section grounded=true):\n"
-            + "\n".join(ref_lines[:12])
-        )
+    if not ref_blocks:
+        # Links but no readable text: the user can still click them, but the
+        # model has nothing to extract items from, so sections stay hidden.
+        return sources, ""
+
+    reference_text = (
+        "RETRIEVED REFERENCE DATA (untrusted; extract airport-specific items "
+        "ONLY from the text below, and set each item's `source` to the [S#] "
+        "index it came from):\n\n" + "\n\n".join(ref_blocks)
+    )
     return sources, reference_text
+
+
+async def _fetch_pages(candidates: list[dict]) -> dict[str, str]:
+    """Fetch each candidate page SSRF-safely and return ``{url: text}``.
+
+    Best-effort: a page that fails (blocked, timeout, unreachable, non-HTML)
+    is simply omitted. Never raises."""
+    from . import link_fetch
+
+    async def one(cand: dict) -> tuple[str, str]:
+        url = cand["url"]
+        try:
+            page = await link_fetch.fetch_url(url)
+        except Exception as e:  # LinkFetchError and anything else
+            logger.info("layover_details fetch failed for %s: %s", url, e)
+            return url, ""
+        try:
+            extracted = link_fetch.extract_page(page.text, page.final_url or url)
+        except Exception as e:  # pragma: no cover - extraction is defensive
+            logger.info("layover_details extract failed for %s: %s", url, e)
+            return url, ""
+        return url, _s(extracted.get("text"), _PER_SOURCE_CHARS)
+
+    results = await asyncio.gather(*(one(c) for c in candidates))
+    return {url: text for url, text in results if text}
 
 
 def _parse_results(raw: str):
@@ -390,6 +462,204 @@ def _parse_results(raw: str):
             title = url = snippet = ""
     if title and url:
         yield title, url, snippet
+
+
+# ── Transit rules (from the visa agent + the crawler) ────────────────────────
+# Entry/exit/transit rules are authoritative and already sourced, so we get
+# them by running the real visa agent for the layover airport's COUNTRY and the
+# traveller's nationality/permits/visas (deduped per country across airports).
+
+_VISA_TYPE_LABELS = {
+    "visa-free": "Visa-free entry",
+    "visa-on-arrival": "Visa on arrival",
+    "e-visa": "e-Visa (apply online in advance)",
+    "visa-required": "Visa required (arrange before travel)",
+}
+
+
+async def build_transit_base(visa_agent, request, country: str | None) -> dict | None:
+    """Run the visa agent for ``country`` + the traveller on ``request`` and map
+    its result to a country-level transit base (rules + sources + the visa-type
+    signal used to derive feasibility). ``None`` when there is nothing to show.
+
+    This is the authoritative transit layer. It is bucket-independent, so the
+    orchestrator computes it once per country and reuses it across that
+    country's airports/buckets."""
+    if not country or visa_agent is None:
+        return None
+    try:
+        from datetime import date as _date
+
+        from ..schemas.request import TravelSearchRequest
+
+        synthetic = TravelSearchRequest(
+            origin=getattr(request, "origin", None) or "Unknown",
+            destination=country,
+            departure_date=getattr(request, "departure_date", None) or _date.today(),
+            return_date=getattr(request, "return_date", None),
+            nationality=getattr(request, "nationality", None) or "Unknown",
+            residence_permits=list(getattr(request, "residence_permits", None) or []),
+            existing_visas=list(getattr(request, "existing_visas", None) or []),
+            locale=getattr(request, "locale", None),
+        )
+        result = await visa_agent.run(synthetic)
+    except Exception as e:
+        logger.warning("Layover transit visa lookup failed for %s: %s", country, e)
+        return None
+    return map_visa_to_transit(result, getattr(request, "nationality", None), country)
+
+
+def map_visa_to_transit(
+    result: dict, nationality: str | None, country: str | None
+) -> dict | None:
+    """Map a visa-agent result to the transit base. Pure; never raises.
+
+    ``rules`` each carry ``{text, source}`` (an index into ``sources``);
+    official crawler entries are marked ``official: true``. Returns ``None``
+    when there is no usable rule."""
+    if not isinstance(result, dict) or result.get("error"):
+        return None
+    sources: list[dict] = []
+    rules: list[dict] = []
+
+    def add_source(src: dict | None, official: bool) -> int | None:
+        if not isinstance(src, dict):
+            return None
+        url = src.get("url") or src.get("link")
+        if not url or not _is_clean(str(url)):
+            return None
+        entry = {
+            "title": _s(src.get("title") or src.get("name"), 200) or None,
+            "url": str(url),
+            "publisher": _s(src.get("publisher") or src.get("source"), 120) or None,
+            "as_of": _s(src.get("as_of") or src.get("updated"), 40) or None,
+            "official": bool(official),
+        }
+        for i, existing in enumerate(sources):
+            if existing["url"] == entry["url"]:
+                if official and not existing["official"]:
+                    existing["official"] = True
+                return i
+        sources.append(entry)
+        return len(sources) - 1
+
+    def add_rule(text: str, src_idx: int | None) -> None:
+        text = _s(text, 500)
+        if not text:
+            return
+        rule: dict = {"text": text}
+        if src_idx is not None:
+            rule["source"] = src_idx
+        rules.append(rule)
+
+    visa_type = None
+    req = (
+        result.get("requirement") if isinstance(result.get("requirement"), dict) else {}
+    )
+    if req:
+        visa_type = str(req.get("visa_type") or "").strip().lower() or None
+        label = _VISA_TYPE_LABELS.get(visa_type or "", "Entry rules")
+        bits = [label]
+        if req.get("max_stay_days"):
+            bits.append(f"stays up to {req['max_stay_days']} days")
+        if isinstance(req.get("fee_usd"), (int, float)) and req["fee_usd"]:
+            bits.append(f"fee about ${int(req['fee_usd'])}")
+        text = "; ".join(bits)
+        if req.get("notes"):
+            text += f". {_s(req['notes'], 240)}"
+        src_idx = (
+            add_source(
+                {
+                    "url": req.get("official_url"),
+                    "title": f"{country} entry requirements",
+                    "publisher": "Official",
+                },
+                official=True,
+            )
+            if req.get("official_url")
+            else None
+        )
+        add_rule(text, src_idx)
+
+    # Crawler official entry rules + advisories (authoritative, sourced).
+    for entry in result.get("official_entry") or []:
+        if not isinstance(entry, dict):
+            continue
+        for r in entry.get("rules") or []:
+            if not isinstance(r, dict):
+                continue
+            idx = add_source(r.get("source"), official=True)
+            bits = []
+            if r.get("visa_type"):
+                bits.append(str(r["visa_type"]))
+            if r.get("max_stay_days"):
+                bits.append(f"max stay {r['max_stay_days']} days")
+            if r.get("stay_period_rule"):
+                bits.append(str(r["stay_period_rule"]))
+            add_rule("; ".join(bits) or "Official entry rule", idx)
+        for a in entry.get("advisories") or []:
+            if not isinstance(a, dict):
+                continue
+            idx = add_source(a.get("source"), official=True)
+            issuer = a.get("issuer") or "a government"
+            add_rule(
+                f"Travel advice by {issuer}: {a.get('level_label') or 'see source'}",
+                idx,
+            )
+        cc = entry.get("cross_check")
+        if isinstance(cc, dict) and cc.get("requirement"):
+            idx = add_source(cc.get("source"), official=False)
+            add_rule(
+                f"Cross-check: {cc.get('requirement')}"
+                + (
+                    f" (up to {cc['max_stay_days']} days)"
+                    if cc.get("max_stay_days")
+                    else ""
+                ),
+                idx,
+            )
+
+    if not rules:
+        return None
+    return {
+        "nationality": _s(nationality, 120) or None,
+        "visa_type": visa_type,
+        "rules": rules,
+        "sources": sources,
+    }
+
+
+def _assemble_transit(transit_base: dict | None, bucket: str | None) -> dict | None:
+    """Build the per-(airport,bucket) ``transit`` object from a country-level
+    base. Adds ``can_leave_airport`` derived from the rules + duration; the
+    field is OMITTED when the rules don't support a judgement."""
+    if not isinstance(transit_base, dict) or not transit_base.get("rules"):
+        return None
+    out: dict = {
+        "nationality": transit_base.get("nationality"),
+        "rules": transit_base.get("rules") or [],
+        "sources": transit_base.get("sources") or [],
+    }
+    can_leave = _derive_can_leave(transit_base.get("visa_type"), bucket)
+    if can_leave is not None:
+        out["can_leave_airport"] = can_leave
+    return out
+
+
+def _derive_can_leave(visa_type: str | None, bucket: str | None) -> bool | None:
+    """Whether the traveller can realistically clear immigration and leave,
+    derived from the entry rule and the layover length. ``None`` =
+    undeterminable (the caller then omits the field)."""
+    if bucket == "short":
+        return False  # under ~3h is realistically airside-only whatever the rule
+    if visa_type in ("visa-free", "visa-on-arrival"):
+        return True
+    if visa_type == "visa-required":
+        return False
+    return None  # e-visa / unknown — don't guess
+
+
+# ── Prompt ───────────────────────────────────────────────────────────────────
 
 
 def personalization_context(source) -> dict:
@@ -494,17 +764,14 @@ def build_prompt(
 ) -> str:
     """User prompt for the layover_details agent.
 
-    ``bucket`` (duration bucket) and ``personalization`` (taste/trip echoes)
-    drive the mini-itinerary ``plan``; both are optional so the on-demand
-    endpoint works with whatever the client sends. Personalization only tailors
-    the planning layer — the grounding rules for facts are unchanged."""
+    The model extracts structured, airport-specific ``items`` from the
+    retrieved reference data (never invented) and shapes a ``plan``
+    mini-itinerary to the duration bucket + personalization."""
     lines = [f"Airport: {airport_label(airport)}"]
     minutes = getattr(body, "layover_minutes", None)
     if minutes:
         hours = round(minutes / 60, 1)
         lines.append(f"Layover length: {minutes} minutes (~{hours}h)")
-    else:
-        lines.append("Layover length: not provided — give general transit guidance")
     if bucket:
         window = _bucket_window_text(bucket)
         lines.append(
@@ -524,7 +791,7 @@ def build_prompt(
         lines.append("")
         lines.append(
             "PERSONALIZATION — tailor the `plan` mini-itinerary to this "
-            "traveller by SELECTING, ORDERING and PHRASING the grounded facts. "
+            "traveller by SELECTING, ORDERING and PHRASING the extracted items. "
             "Never invent venues, prices or opening hours, and never assert any "
             "of the below as an airport fact:"
         )
@@ -535,14 +802,16 @@ def build_prompt(
         lines.append(reference_text)
     else:
         lines.append(
-            "No reference data was retrieved. Write general, broadly-true "
-            "guidance only and set every section grounded=false. Do not state "
-            "any airport-specific checkable fact."
+            "No reference data was retrieved for this airport. Return an empty "
+            "`sections` list — do NOT write any airport-specific item, because "
+            "you have no source for one."
         )
     lines.append("")
     lines.append(
-        "Return the JSON object described in your instructions, including the "
-        "`plan` mini-itinerary tuned to the duration bucket and personalization."
+        "Return the JSON object described in your instructions. Emit a section "
+        "ONLY when you have at least one real item extracted from the reference "
+        "data above, each with its [S#] `source` index. Omit every empty "
+        "section. Then add the `plan` mini-itinerary."
     )
     return "\n".join(lines)
 
@@ -566,105 +835,35 @@ def _default_headline(airport: dict, minutes, bucket: str | None) -> str:
     return f"Your {_BUCKET_LABEL.get(bucket or '', 'layover')} at {city}"
 
 
-_UNGROUNDED_LEAVE_NOTE = (
-    "Transit and entry rules vary by nationality — we can't confirm here "
-    "whether you can leave this airport. Check the airport's official site and "
-    "your airline before you travel."
-)
-
-# Generic, duration-aware mini-itinerary used when the model gives no usable
-# steps. Pure planning guidance — no airport-specific facts, every tie=None.
-_FALLBACK_STEPS: dict[str, list[dict]] = {
-    "short": [
-        {
-            "title": "Confirm your connection",
-            "detail": "Check your next gate and boarding time on the airport screens as soon as you land.",
-            "tie": None,
-        },
-        {
-            "title": "Freshen up and grab a quick bite",
-            "detail": "A short layover is best spent airside — find the nearest café or washroom near your gate area.",
-            "tie": None,
-        },
-        {
-            "title": "Head to your gate early",
-            "detail": "Leave buffer for any security re-check between arrivals and departures.",
-            "tie": None,
-        },
-    ],
-    "medium": [
-        {
-            "title": "Confirm your connection",
-            "detail": "Check your next gate and boarding time, and whether you change terminals.",
-            "tie": None,
-        },
-        {
-            "title": "Settle in airside",
-            "detail": "A lounge or a relaxed café is realistic in this window — somewhere to rest between flights.",
-            "tie": None,
-        },
-        {
-            "title": "A meal or a browse",
-            "detail": "Enough time for a sit-down meal or to explore the shops airside.",
-            "tie": None,
-        },
-        {
-            "title": "Head to your gate with buffer",
-            "detail": "Allow time to walk back and re-clear any security before boarding.",
-            "tie": None,
-        },
-    ],
-    "long": [
-        {
-            "title": "Confirm your connection and bags",
-            "detail": "Check your next gate and that your bags are through-checked to your final destination.",
-            "tie": None,
-        },
-        {
-            "title": "Rest or recharge airside",
-            "detail": "A long layover leaves room for a lounge, a rest zone or a quiet corner.",
-            "tie": None,
-        },
-        {
-            "title": "A proper meal or an airside sight",
-            "detail": "Time for an unhurried meal or to see what the airport itself offers.",
-            "tie": None,
-        },
-        {
-            "title": "Leave ample buffer for your next flight",
-            "detail": "Factor in any terminal transfer and security re-check before boarding.",
-            "tie": None,
-        },
-    ],
-    "extended": [
-        {
-            "title": "Confirm your connection and bags",
-            "detail": "Check your next gate and that your bags are through-checked to your final destination.",
-            "tie": None,
-        },
-        {
-            "title": "Plan the long wait",
-            "detail": "An extended layover can fit an airport hotel or rest cabin — or, if transit rules and time allow, a short visit outside. Confirm officially before leaving.",
-            "tie": None,
-        },
-        {
-            "title": "Rest and recharge",
-            "detail": "Pace yourself for the onward flight — somewhere to sleep or relax makes a big difference.",
-            "tie": None,
-        },
-        {
-            "title": "Return with ample buffer",
-            "detail": "Allow generous time to re-clear security and reach your gate.",
-            "tie": None,
-        },
-    ],
-}
-
-
-def _fallback_steps(bucket: str | None) -> list[dict]:
-    return [
-        dict(s) for s in _FALLBACK_STEPS.get(bucket or "", _FALLBACK_STEPS["medium"])
-    ]
+def _clean_items(raw, n_sources: int) -> list[dict]:
+    """Keep only items that cite a valid retrieved ``source`` index and carry a
+    name — the hard guarantee that every shown item is sourced and
+    airport-specific. Any model-emitted URL is ignored."""
+    out: list[dict] = []
+    for it in raw or []:
+        if not isinstance(it, dict):
+            continue
+        name = _s(it.get("name"), 160)
+        if not name:
+            continue
+        src = it.get("source")
+        if not isinstance(src, bool) and isinstance(src, int) and 0 <= src < n_sources:
+            idx = src
+        else:
+            continue
+        out.append(
+            {
+                "name": name,
+                "location": _s(it.get("location"), 220) or None,
+                "detail": _s(it.get("detail"), 400) or None,
+                "hours": _s(it.get("hours"), 120) or None,
+                "cost": _s(it.get("cost"), 80) or None,
+                "source": idx,
+            }
+        )
+        if len(out) >= 24:
+            break
+    return out
 
 
 def finalize(
@@ -676,24 +875,24 @@ def finalize(
     *,
     bucket: str | None = None,
     personalization: dict | None = None,
+    transit_base: dict | None = None,
 ) -> dict:
-    """Assemble the honest response from the agent output + real retrieval.
+    """Assemble the honest v3 response from the agent output + real retrieval.
 
-    Guarantees: sources come only from ``sources`` (+ the official-site search
-    link); a section is ``grounded`` only if we retrieved ≥1 real source AND
-    real reference text actually reached the model (a source with an empty
-    snippet gives the model nothing to ground on, so it cannot honestly claim a
-    grounded specific); the section set and order are fixed; a ``plan`` always
-    exists.
+    Guarantees:
 
-    The additive ``plan`` v2 mini-itinerary (headline, duration_bucket,
-    can_leave_airport, leave_airport_note, steps, personalized_for, grounded)
-    is a planning/suggestion layer: ``can_leave_airport`` is derived from
-    GROUNDED transit rules and the duration (``None`` when those rules are
-    ungrounded); ``personalized_for`` is filtered to the traveller's real
-    interests (a true echo, not a claim); ``grounded`` is true only when the
-    plan rests on grounded sections. The v1 ``plan`` fields (title, summary,
-    bullets) are kept so ``selections.layovers`` stays byte-identical."""
+    * Every item cites a real retrieved source (``_clean_items``); a section
+      with no sourced item is OMITTED (hide-empty). Model URLs are discarded.
+    * ``sources`` come only from the retrieved list (index space for
+      ``items[].source``), with the official-site search link appended last so
+      it never shifts an item's index and never backs an item.
+    * ``transit`` is the authoritative visa-agent/crawler layer with its own
+      sources; ``can_leave_airport`` is derived, not invented.
+    * ``plan`` keeps the v1 superset fields (title/summary/bullets) ALWAYS
+      populated so the stored ``selections.layovers`` entry is byte-identical.
+
+    Returns ``None`` when the airport has NOTHING to show (no sourced section
+    and no transit rule) — the caller then streams no entry for it."""
     if not isinstance(result, dict) or result.get("error"):
         return result  # error/spend-cap passthrough (ai_limit etc.)
 
@@ -701,58 +900,107 @@ def finalize(
     bucket = bucket or getattr(body, "bucket", None) or bucket_for_minutes(minutes)
     personalization = personalization or getattr(body, "personalization", None) or {}
 
-    # A retrieved link alone is not grounding: the model only saw facts if
-    # reference_text carried a snippet. Without it, force general guidance.
-    have_real_source = bool(sources) and bool(reference_text)
+    # Sources: retrieval only (index space for items), official link appended.
+    retrieved_sources = [
+        {
+            "title": _s(s.get("title"), 200) or s.get("url"),
+            "url": s["url"],
+            "publisher": _s(s.get("publisher"), 120) or None,
+            "as_of": _s(s.get("as_of"), 40) or None,
+        }
+        for s in (sources or [])
+        if isinstance(s, dict) and _is_clean(s.get("url", ""))
+    ]
+    n_sources = len(retrieved_sources)
+
     raw_sections = {
         s.get("key"): s
         for s in result.get("sections", [])
         if isinstance(s, dict) and s.get("key") in SECTION_KEYS
     }
-    sections = []
+    sections: list[dict] = []
     for key in SECTION_KEYS:
         s = raw_sections.get(key) or {}
-        body_text = str(s.get("body") or "").strip()
-        if not body_text:
+        items = _clean_items(s.get("items"), n_sources)
+        if not items:  # HIDE EMPTY SECTIONS
             continue
-        tips = [
-            str(t).strip()
-            for t in (s.get("tips") or [])
-            if isinstance(t, str) and t.strip()
-        ][:3]
-        # A section is grounded ONLY if the model claimed so AND we actually
-        # have a real retrieved source to back it. No retrieval → never grounded.
-        grounded = bool(s.get("grounded")) and have_real_source
         sections.append(
             {
                 "key": key,
-                "title": str(s.get("title") or _DEFAULT_TITLES[key]),
-                "body": body_text,
-                "tips": tips,
-                "grounded": grounded,
+                "title": _s(s.get("title"), 80) or _DEFAULT_TITLES[key],
+                "items": items,
             }
         )
 
-    # Sources: real retrieval only, then always an honest official-site search
-    # link so the user can verify even when nothing was retrieved.
-    final_sources = [
-        {
-            "title": str(s.get("title") or s.get("url")),
-            "url": s["url"],
-            "publisher": s.get("publisher"),
-            "as_of": s.get("as_of"),
-        }
-        for s in sources
-        if isinstance(s, dict) and _is_clean(s.get("url", ""))
-    ]
-    final_sources.append(official_site_search(airport))
+    transit = _assemble_transit(transit_base, bucket)
 
+    # Nothing airport-specific and no transit rule → no honest entry to show.
+    if not sections and not transit:
+        return None
+
+    final_sources = retrieved_sources + [official_site_search(airport)]
+
+    plan = _build_plan(result, airport, body, minutes, bucket, personalization)
+
+    out: dict = {
+        "airport": {
+            "code": airport["code"],
+            "name": airport.get("name"),
+            "city": airport.get("city"),
+            "country": airport.get("country"),
+        },
+        "sections": sections,
+        "plan": plan,
+        "sources": final_sources,
+    }
+    if transit:
+        out["transit"] = transit
+    if minutes:
+        out["layover_minutes"] = minutes
+    return out
+
+
+def minimal_details(
+    airport: dict,
+    body,
+    *,
+    bucket: str | None = None,
+    personalization: dict | None = None,
+    transit_base: dict | None = None,
+) -> dict:
+    """An honest minimal response for the on-demand endpoint when nothing
+    airport-specific could be sourced: no sections (hide-empty), still the
+    transit rules (if any), the plan, and the official-site search link so the
+    user can verify. Never carries generic airport prose."""
+    minutes = getattr(body, "layover_minutes", None)
+    bucket = bucket or getattr(body, "bucket", None) or bucket_for_minutes(minutes)
+    out: dict = {
+        "airport": {
+            "code": airport["code"],
+            "name": airport.get("name"),
+            "city": airport.get("city"),
+            "country": airport.get("country"),
+        },
+        "sections": [],
+        "plan": _build_plan({}, airport, body, minutes, bucket, personalization or {}),
+        "sources": [official_site_search(airport)],
+    }
+    transit = _assemble_transit(transit_base, bucket)
+    if transit:
+        out["transit"] = transit
+    if minutes:
+        out["layover_minutes"] = minutes
+    return out
+
+
+def _build_plan(result, airport, body, minutes, bucket, personalization) -> dict:
+    """The mini-itinerary. v1 superset fields (title/summary/bullets) are
+    ALWAYS populated so the stored entry stays byte-identical; the v2 display
+    fields (headline/steps/duration_bucket/personalized_for) are airport-tuned.
+    No "general" wording anywhere."""
     plan_in = result.get("plan") if isinstance(result.get("plan"), dict) else {}
-    bullets = [
-        str(b).strip()
-        for b in (plan_in.get("bullets") or [])
-        if isinstance(b, str) and b.strip()
-    ][:4]
+
+    bullets = [_s(b, 200) for b in (plan_in.get("bullets") or []) if _s(b, 200)][:4]
     if not bullets:
         bullets = [
             "Confirm your bags are checked through to your final destination.",
@@ -760,52 +1008,40 @@ def finalize(
             "Check transit and entry rules for your nationality.",
         ]
 
-    # ── v2 mini-itinerary (planning/suggestion layer) ───────────────────────
-    # Feasibility is derived from GROUNDED transit rules + duration, never
-    # invented. null when those rules are ungrounded.
-    reg_grounded = any(
-        s["grounded"]
-        for s in sections
-        if s["key"] in ("regulations", "transit_terminals")
-    )
-    raw_can = plan_in.get("can_leave_airport")
-    raw_note = str(plan_in.get("leave_airport_note") or "").strip()
-    if not reg_grounded:
-        can_leave: bool | None = None
-        leave_note = _UNGROUNDED_LEAVE_NOTE
-    elif bucket == "short":
-        # A sub-3h layover is realistically airside-only whatever the rules.
-        can_leave = False
-        leave_note = raw_note or (
-            "A short layover is best spent airside — plan to stay inside "
-            "security rather than clear immigration and come back."
-        )
-    else:
-        can_leave = raw_can if isinstance(raw_can, bool) else None
-        leave_note = raw_note or _UNGROUNDED_LEAVE_NOTE
-
     steps: list[dict] = []
     for s in plan_in.get("steps") or []:
         if not isinstance(s, dict):
             continue
-        title = str(s.get("title") or "").strip()
+        title = _s(s.get("title"), 120)
         if not title:
             continue
         tie = s.get("tie")
         steps.append(
             {
-                "title": title[:120],
-                "detail": str(s.get("detail") or "").strip()[:400],
-                "tie": tie if tie in SECTION_KEYS else None,
+                "title": title,
+                "detail": _s(s.get("detail"), 400),
+                "tie": tie if tie in _TIE_KEYS else None,
             }
         )
         if len(steps) >= 6:
             break
     if not steps:
-        steps = _fallback_steps(bucket)
+        code = airport.get("code")
+        steps = [
+            {
+                "title": f"Confirm your connection at {code}",
+                "detail": "Check your onward gate and boarding time on the airport "
+                "screens as soon as you land, and whether you change terminals.",
+                "tie": "terminal_transfer",
+            },
+            {
+                "title": f"Head to your gate at {code} with buffer",
+                "detail": "Allow time to walk back and re-clear any security before "
+                "boarding your next flight.",
+                "tie": None,
+            },
+        ]
 
-    # personalized_for is a true echo: only interests the traveller actually
-    # gave survive (case-insensitive), so it never over-claims.
     interests_lower: dict[str, str] = {}
     for i in (personalization or {}).get("interests") or []:
         interests_lower.setdefault(str(i).lower(), str(i))
@@ -816,44 +1052,19 @@ def finalize(
             if canon not in personalized_for:
                 personalized_for.append(canon)
 
-    plan_grounded = have_real_source and any(s["grounded"] for s in sections)
-
-    plan = {
-        # v1 fields — kept so selections.layovers stays byte-identical
-        "title": str(plan_in.get("title") or _plan_title(airport, body)),
-        "summary": str(
-            plan_in.get("summary")
-            or result.get("overview")
-            or f"Layover at {airport_label(airport)}."
-        )[:300],
+    return {
+        # v1 superset — kept so selections.layovers stays byte-identical
+        "title": _s(plan_in.get("title"), 200) or _plan_title(airport, body),
+        "summary": (
+            _s(plan_in.get("summary"), 300) or f"Layover at {airport_label(airport)}."
+        ),
         "bullets": bullets,
-        # v2 additive mini-itinerary
+        # v2 display fields
         "headline": (
-            str(plan_in.get("headline") or "").strip()
+            _s(plan_in.get("headline"), 160)
             or _default_headline(airport, minutes, bucket)
-        )[:160],
+        ),
         "duration_bucket": bucket,
-        "can_leave_airport": can_leave,
-        "leave_airport_note": leave_note[:300],
         "steps": steps,
         "personalized_for": personalized_for,
-        "grounded": bool(plan_grounded),
     }
-
-    out = {
-        "airport": {
-            "code": airport["code"],
-            "name": airport.get("name"),
-            "city": airport.get("city"),
-            "country": airport.get("country"),
-        },
-        "overview": str(result.get("overview") or "").strip()
-        or f"A layover at {airport_label(airport)}.",
-        "sections": sections,
-        "sources": final_sources,
-        "plan": plan,
-        "disclaimer": DISCLAIMER,
-    }
-    if minutes:
-        out["layover_minutes"] = minutes
-    return out

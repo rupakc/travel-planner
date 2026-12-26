@@ -72,6 +72,13 @@ class LayoverDetailsRequest(BaseModel):
     airline: str | None = Field(None, max_length=200)
     locale: _Locale | None = None
 
+    # Transit rules (v3): when a nationality is sent, the fallback path runs the
+    # visa agent for the airport's country so the modal still shows the
+    # authoritative transit/entry rules on a cache miss. All optional/additive.
+    nationality: str | None = Field(None, max_length=200)
+    residence_permits: Tags = Field(default_factory=list)
+    existing_visas: Tags = Field(default_factory=list)
+
     # Personalization / search context (all optional, additive)
     interests: Tags = Field(default_factory=list)
     pace: str | None = Field(None, max_length=40)
