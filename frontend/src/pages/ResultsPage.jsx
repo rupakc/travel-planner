@@ -3893,9 +3893,12 @@ function LayoverTransit({ transit, t }) {
   )
 }
 
-// One expandable, interactive section of sourced, airport-specific items.
-// Backend omits empty sections entirely; this also guards against an empty
-// items list. Each item carries a per-item source link.
+// One expandable, interactive section of airport-specific items. In v3.1 these
+// are AI-knowledge items with NO source (covered by the modal's AI-generated
+// disclaimer), so no per-item source link renders. The source link is kept
+// conditional purely for backward-compat with an older v3 backend that still
+// sends item.source. Backend omits empty sections entirely; this also guards
+// against an empty items list.
 function LayoverSection({ section, sources, t }) {
   const items = Array.isArray(section.items) ? section.items : []
   const [open, setOpen] = useState(true)
@@ -3944,9 +3947,11 @@ function LayoverSection({ section, sources, t }) {
   )
 }
 
-// Layover Details v3: airport-specific, source-linked info for a flight's
-// layover airport. Transit rules come from the visa agent; each section is an
-// expandable list of sourced items; empty sections are hidden. No badge.
+// Layover Details v3.1: airport-specific info for a flight's layover airport.
+// Section content is AI-knowledge (independently reviewed, no web scrape),
+// carries no source links, and is covered by the AI-generated disclaimer; only
+// the transit block is sourced (visa agent). Each section is an expandable list
+// of items; empty sections are hidden. No badge.
 export function LayoverDetailsModal({ info, onClose, onRetry, onAddToPlan }) {
   const { t } = useTranslation('results')
   if (!info) return null
@@ -4006,15 +4011,23 @@ export function LayoverDetailsModal({ info, onClose, onRetry, onAddToPlan }) {
             </>
           )}
         </div>
-        <div className="flex items-center justify-end gap-2 px-6 py-3 border-t border-gray-100 bg-gray-50">
-          <button type="button" data-tid="layover-details.close-btn" onClick={onClose}
-            className="px-3 py-2 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-400">
-            {t('layoverDetails.close')}
-          </button>
-          <button type="button" data-tid="layover-details.add-to-plan" onClick={onAddToPlan} disabled={status !== 'done' || !data}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500">
-            <Plus size={14} aria-hidden="true" /> {t('layoverDetails.addToPlan')}
-          </button>
+        <div className="px-6 py-3 border-t border-gray-100 bg-gray-50 space-y-2.5">
+          {status === 'done' && data && (
+            <p data-tid="layover-details.ai-disclaimer" className="text-[11px] leading-snug text-gray-500 flex items-start gap-1.5">
+              <Info size={12} className="mt-px shrink-0 text-gray-400" aria-hidden="true" />
+              <span>{t('layoverDetails.aiDisclaimer')}</span>
+            </p>
+          )}
+          <div className="flex items-center justify-end gap-2">
+            <button type="button" data-tid="layover-details.close-btn" onClick={onClose}
+              className="px-3 py-2 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-400">
+              {t('layoverDetails.close')}
+            </button>
+            <button type="button" data-tid="layover-details.add-to-plan" onClick={onAddToPlan} disabled={status !== 'done' || !data}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500">
+              <Plus size={14} aria-hidden="true" /> {t('layoverDetails.addToPlan')}
+            </button>
+          </div>
         </div>
       </div>
     </div>

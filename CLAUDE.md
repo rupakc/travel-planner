@@ -17,7 +17,7 @@ The backend uses a **three-phase orchestrator pattern** (`backend/app/agents/orc
 3. **Phase 2** — The itinerary agent synthesises activities + hotels into a day-by-day plan. Starts as soon as both inputs are ready, with a 60-second timeout and template fallback. Once the itinerary is final, an adversarial optimisation loop (`services/itinerary_optimization.py`) runs: the stress-test agent audits the plan (pacing, timings, visa deadlines, weather clashes, carbon), the itinerary agent revises it to fix every high-risk finding (`must_fix`, at most 2 revisions, kept only if no worse: fewer high findings, or as many with a score at least as good), and the stress test re-audits with its prior findings; 150 s total budget, 160 s outer deadline. The stream sends itinerary v1, then the revised itinerary, then the final `stress_test` (`findings` with ids, `mitigated` high-risk items, `iterations`, `revisions`); every itinerary carries per-day `carbon` (`services/carbon_daily.py`, labelled estimates) and `carbon_total_kg`.
    **Background enrichment.** After URL enrichment, hotels/activities/places_to_see/events get a real photo each (`services/item_images.py`), in two passes: `quick_images` (item page og:image, Wikipedia, Wikimedia Commons, cache) with the enriched section, then `complete_images` as one more background task and re-stream (keyless **DuckDuckGo image search** / SerpAPI, every candidate shown to the model for watermark and right item in `image_review.py`, model-widened queries, last a licensed photo of the area marked `depicts`). **Never show a watermarked picture**: stock sites are refused in `image_rules.py` and `frontend/src/utils/stockPhotos.js`; never a model URL, never a placeholder; `strip_model_images` runs after each agent), and flights/activities/places_to_see/events plus visa/emergency_card get independent multi-verifier checks (`services/item_verification.py`, `services/emergency_verification.py`, `item_verifier` agent: link check, web search, AI cross-check, reference tables; `verified` needs two different websites (`site_of`, registered domain) and no contradiction — the AI cross-check and our tables never count). Each section streams first with `pending` ("Checking…"), then once more with the results; kill switches `ITEM_IMAGES_ENABLED`, `ITEM_VERIFICATION_ENABLED`.
 
-Agent definitions live in `.agents/*.md` (28 files) using YAML frontmatter (`name`, `description`) and a markdown body for the system prompt. They are loaded by `backend/app/agents/loader.py`. `BaseAgent.execute()` makes one model call per attempt through `core/llm.py` (agent model, JSON output, `max_tokens` 16384, no tools), behind a global concurrency semaphore (`AGENT_MAX_CONCURRENCY`, default 6), with up to 4 attempts, exponential backoff on rate limits and a compact-retry when output hits the token cap.
+Agent definitions live in `.agents/*.md` (31 files) using YAML frontmatter (`name`, `description`) and a markdown body for the system prompt. They are loaded by `backend/app/agents/loader.py`. `BaseAgent.execute()` makes one model call per attempt through `core/llm.py` (agent model, JSON output, `max_tokens` 16384, no tools), behind a global concurrency semaphore (`AGENT_MAX_CONCURRENCY`, default 6), with up to 4 attempts, exponential backoff on rate limits and a compact-retry when output hits the token cap.
 
 Each specialist agent subclass in `backend/app/agents/` overrides `run(request)` to build a user prompt and parse the JSON result. All execution goes through `BaseAgent` — no per-agent API plumbing. `ToolAgent.enrich()` does background link lookups (DuckDuckGo via `ddgs` in `web_tools.py`; Serper as tier 2).
 
@@ -74,12 +74,13 @@ Six agents are backed by static lookup tables in `static_results.py` (visa, SIM,
 ## Project Layout
 
 ```
-.agents/                28 agent definitions (name + description frontmatter, prompt body):
-                        flights, weather, hotels, activities, places, walking_tours, events,
-                        visa, sim, tips, emergency_card, getting-around, forex, place_facts,
-                        packing_list, pricing_advisor, itinerary, stress_test, discovery,
-                        layover, link_import, booking_import, chat, chat-itinerary, travel_ease,
-                        item_verifier, plan_namer, orchestrator (descriptive only)
+.agents/                31 agent definitions (name + description frontmatter, prompt body):
+                        flights, weather, hotels, activities, places, walking_tours,
+                        walking_tour_about, events, visa, sim, tips, emergency_card,
+                        getting-around, forex, place_facts, packing_list, pricing_advisor,
+                        itinerary, stress_test, discovery, layover, layover_details,
+                        layover_reviewer, link_import, booking_import, chat, chat-itinerary,
+                        travel_ease, item_verifier, plan_namer, orchestrator (descriptive only)
 .github/workflows/      ci.yml (also reusable; PRs/branches: build-only image checks, path-filtered),
                         docs.yml, prod-scan.yml (daily Trivy of both :prod images), deploy.yml (push to
                         main + weekly no-cache refresh, also forced by any run when prod's io.voyager.fresh-at is >8 days old: `ci` ∥ `build-app` / `build-caddy` [skip if `prod`'s

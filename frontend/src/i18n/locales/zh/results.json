@@ -732,6 +732,7 @@
     "transitFor": "适用于{{nationality}}护照持有者",
     "official": "官方",
     "source": "来源",
-    "toggleSection": "切换{{title}}"
+    "toggleSection": "切换{{title}}",
+    "aiDisclaimer": "此处部分信息由 AI 生成，可能有误。过境与入境规则来自官方来源。"
   }
 }

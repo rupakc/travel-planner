@@ -335,12 +335,11 @@ class TravelOrchestrator:
         concurrency = max(1, int(getattr(settings, "layover_prefetch_concurrency", 3)))
         sem = asyncio.Semaphore(concurrency)
 
-        # Per-run caches so the heavy work runs ONCE, never per bucket:
-        #  - deep web retrieval is per airport (sections are airport-specific)
-        #  - authoritative transit rules (visa agent + crawler) are per country
-        # Each is memoized by a shared awaitable Task so concurrent buckets of
-        # the same airport/country await the same single computation.
-        retrieval_cache: dict[str, asyncio.Task] = {}
+        # Per-run cache so the heavy work runs ONCE, never per bucket: the
+        # authoritative transit rules (visa agent + crawler) are per country,
+        # memoized by a shared awaitable Task so concurrent buckets of the same
+        # country await the same single computation. The AI generation + review
+        # calls run per (airport, bucket); there is NO network fetch (v3.1).
         transit_cache: dict[str, asyncio.Task] = {}
         resolved_cache: dict[str, dict] = {}
 
@@ -350,14 +349,6 @@ class TravelOrchestrator:
                     code, None, city, None
                 )
             return resolved_cache[code]
-
-        def _retrieval(airport: dict) -> asyncio.Task:
-            code = airport["code"]
-            if code not in retrieval_cache:
-                retrieval_cache[code] = asyncio.create_task(
-                    layover_details_svc.gather_sources(airport)
-                )
-            return retrieval_cache[code]
 
         def _transit(country: str | None) -> asyncio.Task | None:
             if not country:
@@ -373,7 +364,6 @@ class TravelOrchestrator:
             async with sem:
                 try:
                     airport = _airport(target["airport_code"], target.get("city"))
-                    retrieval = await _retrieval(airport)
                     transit_task = _transit(airport.get("country"))
                     transit_base = await transit_task if transit_task else None
                     details = await self.layover_details.build_for_search(
@@ -382,7 +372,6 @@ class TravelOrchestrator:
                         bucket=target["bucket"],
                         minutes=target.get("minutes"),
                         city=target.get("city"),
-                        retrieval=retrieval,
                         transit_base=transit_base,
                     )
                 except Exception as e:

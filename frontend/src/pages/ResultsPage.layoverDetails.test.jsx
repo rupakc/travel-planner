@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
-// Layover Details v3: the info icon + "View Layover Details" label open the
-// modal; the modal renders the transit block, the personalized plan and each
-// section as an EXPANDABLE list of sourced, airport-specific items; empty
-// sections are hidden; no trust badge and no "general guidance"/"general plan"
-// copy; Add to Plan fires; the layovers selection round-trips into print/export.
+// Layover Details v3.1: the info icon + "View Layover Details" label open the
+// modal; the modal renders the transit block (still SOURCED), the personalized
+// plan and each section as an EXPANDABLE list of airport-specific AI-knowledge
+// items that carry NO source link (covered by the AI-generated disclaimer in
+// the footer); empty sections are hidden; no trust badge and no "general
+// guidance"/"general plan" copy; Add to Plan fires; the layovers selection
+// round-trips into print/export.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -30,20 +32,21 @@ const DIRECT_FLIGHT = {
   outbound: { airline: 'ANA', origin: 'JFK', destination: 'HND', stops: 0, layovers: [] },
 }
 
-// A v3 LayoverDetails payload: sourced items[], a transit block, a plan, and a
-// deliberately EMPTY section that must be hidden.
+// A v3.1 LayoverDetails payload: AI-knowledge items[] (NO source), a SOURCED
+// transit block, a plan, a deliberately EMPTY section that must be hidden, and
+// a response-level `sources` holding only the official-site search link.
 const DATA = {
   airport: { code: 'CDG', name: 'Paris–Charles de Gaulle', city: 'Paris', country: 'France' },
   layover_minutes: 240,
   sections: [
     { key: 'terminal_transfer', title: 'Getting between terminals', items: [
-      { name: 'CDGVAL shuttle', location: 'airside, all terminals', detail: 'Free automatic train', hours: '24h', source: 0 },
+      { name: 'CDGVAL shuttle', location: 'airside, all terminals', detail: 'Free automatic train', hours: '24h' },
     ] },
     { key: 'shopping_dining', title: 'Shopping & dining', items: [
-      { name: 'Ladurée', location: 'Terminal 2E, Hall L', detail: 'Macaron patisserie', hours: '06:00–21:30', cost: '€€', source: 1 },
+      { name: 'Ladurée', location: 'Terminal 2E, Hall L', detail: 'Macaron patisserie', hours: '06:00–21:30', cost: '€€' },
     ] },
     { key: 'lounges', title: 'Lounges', items: [
-      { name: 'Air France Lounge', location: 'Terminal 2E', detail: 'Priority Pass accepted', source: 1 },
+      { name: 'Air France Lounge', location: 'Terminal 2E', detail: 'Priority Pass accepted' },
     ] },
   ],
   transit: {
@@ -69,8 +72,6 @@ const DATA = {
     ],
   },
   sources: [
-    { title: 'Paris CDG — Transfers', url: 'https://www.parisaeroport.fr/transfers', publisher: 'parisaeroport.fr', as_of: null },
-    { title: 'Paris CDG — Shops', url: 'https://www.parisaeroport.fr/shops', publisher: 'parisaeroport.fr', as_of: null },
     { title: 'Find the official website for Paris–Charles de Gaulle', url: 'https://www.google.com/search?q=cdg', publisher: 'Web search', official_search: true },
   ],
 }
@@ -210,7 +211,7 @@ describe('Layover Details modal — v3', () => {
     expect(transit.textContent).toMatch(/Official/)
   })
 
-  it('renders each non-empty section as an expandable list of sourced items', () => {
+  it('renders each non-empty section as an expandable list of AI items WITHOUT a source link', () => {
     open()
     const d = dialog()
     const sections = [...d.querySelectorAll('[data-tid="layover-details.section"]')]
@@ -218,12 +219,30 @@ describe('Layover Details modal — v3', () => {
     expect(sections.length).toBe(3)
     expect(d.textContent).toMatch(/Getting between terminals/)
     expect(d.textContent).toMatch(/Ladurée/)
-    // item carries hours/cost + a per-item source link
+    // item carries hours/cost when present…
     expect(d.textContent).toMatch(/06:00–21:30/)
     expect(d.textContent).toMatch(/€€/)
+    // …but AI-knowledge items carry NO per-item source link (v3.1, disclaimer-covered)
     const itemSources = [...d.querySelectorAll('[data-tid="layover-details.item-source"]')]
-    expect(itemSources.length).toBeGreaterThanOrEqual(1)
-    itemSources.forEach((a) => expect(a.getAttribute('href')).toMatch(/^https?:\/\//))
+    expect(itemSources.length).toBe(0)
+  })
+
+  it('shows the AI-generated disclaimer in the footer, covering the non-transit content', () => {
+    open()
+    const note = dialog().querySelector('[data-tid="layover-details.ai-disclaimer"]')
+    expect(note).toBeTruthy()
+    expect(note.textContent).toMatch(/AI-generated/i)
+    // and it distinguishes the sourced transit/entry layer
+    expect(note.textContent).toMatch(/official sources/i)
+  })
+
+  it('still renders the transit block with real per-rule SOURCE links + Official marker', () => {
+    open()
+    const transit = dialog().querySelector('[data-tid="layover-details.transit"]')
+    const srcLinks = [...transit.querySelectorAll('[data-tid="layover-details.transit-source"]')]
+    expect(srcLinks.length).toBeGreaterThanOrEqual(1)
+    srcLinks.forEach((a) => expect(a.getAttribute('href')).toMatch(/^https?:\/\//))
+    expect(transit.textContent).toMatch(/Official/)
   })
 
   it('a section toggle collapses and expands its items', () => {
@@ -245,10 +264,10 @@ describe('Layover Details modal — v3', () => {
     expect(dialog().textContent).not.toMatch(/Amenities/)
   })
 
-  it('renders the consolidated sources list incl. the official-site search link', () => {
+  it('renders the consolidated sources list with ONLY the official-site search link (no AI item sources)', () => {
     open()
     const sources = [...dialog().querySelectorAll('[data-tid="layover-details.source"]')]
-    expect(sources.length).toBe(3)
+    expect(sources.length).toBe(1)
     sources.forEach((a) => expect(a.getAttribute('href')).toMatch(/^https?:\/\//))
     expect(dialog().textContent).toMatch(/Find the official website/)
   })
