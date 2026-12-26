@@ -1,11 +1,12 @@
-"""Layover Details v3 — pre-fetch during search: duration buckets, dedupe of
-distinct (airport, bucket) computes, PER-AIRPORT retrieval and PER-COUNTRY
-transit deduping, the personalized mini-itinerary ``plan``, hide-empty, no
-trust badge, and the stored-entry guarantee.
+"""Layover Details v3.1 — pre-fetch during search: duration buckets, dedupe of
+distinct (airport, bucket) computes, PER-COUNTRY transit deduping, the
+generation + independent-review pair (NO network fetch), the personalized
+mini-itinerary ``plan``, hide-empty, no trust badge, and the stored-entry
+guarantee.
 
-Models and network are stubbed: the layover agent's ``execute`` is an
-AsyncMock, ``gather_sources`` is patched, and the visa agent's ``run`` is a
-spy, so no test touches the web."""
+Models are stubbed: the layover agent's ``execute`` (generation) and the
+reviewer's ``execute`` are AsyncMocks, and the visa agent's ``run`` is a spy.
+No test touches the web — the section path makes NO network fetch."""
 
 import asyncio
 import copy
@@ -20,31 +21,29 @@ from app.core.config import settings
 from app.schemas.request import TravelSearchRequest
 from app.services import layover_details as lod
 
-# A v3 model reply: sourced items[] per section + the plan. It includes an
-# out-of-range source index (dropped), an empty section (hidden), a bad step
-# tie and a ghost interest (both scrubbed).
+# A v3.1 GENERATION reply: airport-specific items[] written from the agent's own
+# knowledge (no source indices). It includes an empty section (hidden), a bad
+# step tie and a ghost interest (both scrubbed).
 MODEL_REPLY = {
     "sections": [
         {
             "key": "terminal_transfer",
             "title": "Getting between terminals",
-            "items": [
-                {"name": "Shuttle train", "detail": "Free airside train", "source": 0}
-            ],
+            "items": [{"name": "Shuttle train", "detail": "Free airside train"}],
         },
         {
             "key": "shopping_dining",
             "title": "Shopping & dining",
             "items": [
-                {"name": "Local eatery", "location": "airside", "source": 0},
-                {"name": "Ghost (unsourced)", "source": 42},
+                {"name": "Local eatery", "location": "airside"},
+                {"name": "Duty-free hall", "detail": "Perfume & spirits"},
             ],
         },
         {"key": "lounges", "title": "Lounges", "items": []},  # empty → hidden
         {
             "key": "amenities",
             "title": "Amenities",
-            "items": [{"name": "Rest zone", "source": 0}],
+            "items": [{"name": "Rest zone"}],
         },
     ],
     "plan": {
@@ -65,15 +64,6 @@ MODEL_REPLY = {
     },
     "sources": [{"title": "FAKE", "url": "https://totally-made-up.example/never"}],
 }
-
-REAL_SOURCES = [
-    {
-        "title": "Airport — Transit",
-        "url": "https://www.airport.example/transit",
-        "publisher": "airport.example",
-        "as_of": None,
-    }
-]
 
 VISA_RESULT = {
     "requirement": {
@@ -128,8 +118,8 @@ FLIGHTS = {
     ]
 }
 
-# One airport (NRT, Japan) in TWO buckets — for per-airport retrieval and
-# per-country transit dedupe (one gather_sources + one visa run, two models).
+# One airport (NRT, Japan) in TWO buckets — for per-country transit dedupe (one
+# visa run, two generation+review pairs).
 FLIGHTS_SAME_COUNTRY = {
     "results": [
         {
@@ -166,14 +156,11 @@ def _req(**kw):
     return TravelSearchRequest(**base)
 
 
-def _orchestrator(
-    flights, *, reply=MODEL_REPLY, sources=None, ref="ref", visa=VISA_RESULT
-):
+def _orchestrator(flights, *, reply=MODEL_REPLY, visa=VISA_RESULT):
     """A hand-built orchestrator: every agent is a no-op fake except flights
-    (given), a real LayoverDetailsAgent whose model + retrieval are stubbed,
-    and a visa spy used for the transit layer."""
-    if sources is None:
-        sources = list(REAL_SOURCES)
+    (given), a real LayoverDetailsAgent whose generation model is stubbed, and
+    a visa spy used for the transit layer. The reviewer model is stubbed in
+    ``_stream`` (a no-op pass-through by default)."""
     orch = TravelOrchestrator.__new__(TravelOrchestrator)
     for attr in [
         "hotels",
@@ -202,17 +189,23 @@ def _orchestrator(
 
     orch.layover_details = LayoverDetailsAgent(settings.agents_dir)
     orch.layover_details.execute = AsyncMock(return_value=copy.deepcopy(reply))
-    orch._gather = AsyncMock(return_value=(sources, ref))
     return orch
 
 
-async def _stream(orch, request, monkeypatch):
+async def _stream(orch, request, monkeypatch, *, review=None):
     # Pre-fetch must not run images/verification on the fake sections.
     monkeypatch.setattr(settings, "item_images_enabled", False)
     monkeypatch.setattr(settings, "item_verification_enabled", False)
-    with patch("app.services.layover_details.gather_sources", orch._gather):
+    # The independent reviewer: a no-op pass-through unless a test supplies one.
+    reviewer = AsyncMock(
+        return_value=copy.deepcopy(review) if review is not None else {}
+    )
+    with patch(
+        "app.agents.layover_details_agent.LayoverReviewerAgent.execute", new=reviewer
+    ):
         chunks = [c async for c in orch.stream_run(request)]
     events = [json.loads(c[6:]) for c in chunks if c.startswith("data: ")]
+    orch._reviewer_calls = reviewer.await_count
     return chunks, events
 
 
@@ -302,10 +295,26 @@ class TestPrefetchStream:
         assert set(airports["PEK"]["buckets"]) == {"long"}
         assert airports["NRT"]["city"]
 
-    async def test_one_compute_per_distinct_pair(self, monkeypatch):
+    async def test_one_generation_and_one_review_per_distinct_pair(self, monkeypatch):
         orch = _orchestrator(FLIGHTS)
         await _stream(orch, _req(), monkeypatch)
-        assert orch.layover_details.execute.await_count == 2
+        assert orch.layover_details.execute.await_count == 2  # generation per pair
+        assert orch._reviewer_calls == 2  # one independent review per pair
+
+    async def test_no_network_fetch_on_prefetch(self, monkeypatch):
+        orch = _orchestrator(FLIGHTS)
+        with (
+            patch(
+                "app.services.link_fetch.fetch_url",
+                new=AsyncMock(side_effect=AssertionError("no fetch in pre-fetch")),
+            ),
+            patch(
+                "app.agents.web_tools.execute_tool",
+                new=AsyncMock(side_effect=AssertionError("no web search in pre-fetch")),
+            ),
+        ):
+            _, events = await _stream(orch, _req(), monkeypatch)
+        assert [e for e in events if e["type"] == "layover_details"]
 
     async def test_sections_hold_items_and_empty_hidden(self, monkeypatch):
         orch = _orchestrator(FLIGHTS)
@@ -319,7 +328,27 @@ class TestPrefetchStream:
         assert "terminal_transfer" in keys
         dining = next(s for s in details["sections"] if s["key"] == "shopping_dining")
         names = [it["name"] for it in dining["items"]]
-        assert "Local eatery" in names and "Ghost (unsourced)" not in names
+        assert "Local eatery" in names
+        # AI items carry no source/URL
+        for s in details["sections"]:
+            for it in s["items"]:
+                assert "source" not in it and "url" not in it
+
+    async def test_reviewer_prunes_in_prefetch(self, monkeypatch):
+        orch = _orchestrator(FLIGHTS)
+        review = {
+            "sections": [
+                {"key": "terminal_transfer", "items": [{"name": "Shuttle train"}]},
+                {"key": "shopping_dining", "items": [{"name": "Local eatery"}]},
+                {"key": "amenities", "items": [{"name": "Rest zone"}]},
+            ]
+        }
+        _, events = await _stream(orch, _req(), monkeypatch, review=review)
+        lo = [e for e in events if e["type"] == "layover_details"][0]
+        details = lo["data"]["airports"][0]["buckets"]["medium"]
+        dining = next(s for s in details["sections"] if s["key"] == "shopping_dining")
+        names = [it["name"] for it in dining["items"]]
+        assert "Local eatery" in names and "Duty-free hall" not in names
 
     async def test_cached_with_the_run(self, monkeypatch):
         from app.api.routes.search import _is_cacheable_run
@@ -337,9 +366,7 @@ class TestPrefetchStream:
 
     async def test_slow_prefetch_never_delays_done(self, monkeypatch):
         # Regression for the search-502 incident: a slow/stuck layover pre-fetch
-        # must NOT hold the stream. The search finishes (``done``) within the
-        # short grace, without the layover event, and the stuck task is
-        # cancelled — the modal then uses the on-demand fallback.
+        # must NOT hold the stream.
         orch = _orchestrator(FLIGHTS)
         monkeypatch.setattr(settings, "layover_prefetch_grace_s", 0)
 
@@ -350,7 +377,6 @@ class TestPrefetchStream:
         monkeypatch.setattr(orch, "_build_layover_details", _stuck)
         t0 = time.monotonic()
         _, events = await _stream(orch, _req(), monkeypatch)
-        # The stream must finish promptly, NOT wait out the 30s pre-fetch.
         assert time.monotonic() - t0 < 20
         assert events[-1]["type"] == "done"
         assert not [e for e in events if e["type"] == "layover_details"]
@@ -369,31 +395,32 @@ class TestPrefetchStream:
         total = sum(len(a["buckets"]) for a in lo["data"]["airports"])
         assert total == 1
 
-    async def test_airport_with_nothing_sourced_is_skipped(self, monkeypatch):
-        # No retrieval and no transit rule → finalize returns None → no entry.
-        orch = _orchestrator(FLIGHTS, sources=[], ref="", visa={"results": []})
+    async def test_airport_with_nothing_to_show_is_skipped(self, monkeypatch):
+        # No AI sections and no transit rule → finalize returns None → no entry.
+        empty = copy.deepcopy(MODEL_REPLY)
+        for s in empty["sections"]:
+            s["items"] = []
+        orch = _orchestrator(FLIGHTS, reply=empty, visa={"results": []})
         _, events = await _stream(orch, _req(), monkeypatch)
         assert not [e for e in events if e["type"] == "layover_details"]
 
 
-# ── Dedupe: per-airport retrieval, per-country transit ───────────────────────
-class TestRetrievalAndTransitDedupe:
+# ── Dedupe: per-country transit ──────────────────────────────────────────────
+class TestTransitDedupe:
     async def test_transit_computed_once_per_country(self, monkeypatch):
-        # NRT appears in two buckets (same country, Japan): the visa agent and
-        # the retrieval each run ONCE; the model runs per bucket (twice).
+        # NRT appears in two buckets (same country, Japan): the visa agent runs
+        # ONCE for the transit layer; the model runs per bucket (generation +
+        # review, twice each).
         orch = _orchestrator(FLIGHTS_SAME_COUNTRY)
         await _stream(orch, _req(), monkeypatch)
-        # The visa agent also runs for the normal visa section; the transit
-        # layer adds exactly ONE call per layover country ("Japan" here),
-        # reused across both NRT buckets.
         transit_calls = [
             c
             for c in orch.visa.run.await_args_list
             if getattr(c.args[0] if c.args else None, "destination", None) == "Japan"
         ]
         assert len(transit_calls) == 1
-        assert orch._gather.await_count == 1  # retrieval deduped per airport
-        assert orch.layover_details.execute.await_count == 2  # model per bucket
+        assert orch.layover_details.execute.await_count == 2  # generation per bucket
+        assert orch._reviewer_calls == 2  # review per bucket
 
     async def test_transit_rendered_with_sources_and_feasibility(self, monkeypatch):
         orch = _orchestrator(FLIGHTS_SAME_COUNTRY)
@@ -404,9 +431,7 @@ class TestRetrievalAndTransitDedupe:
         assert transit["rules"] and transit["sources"]
         assert any(s.get("official") is True for s in transit["sources"])
         assert transit["can_leave_airport"] is True  # visa-free + medium
-        assert (
-            buckets["long"]["transit"]["can_leave_airport"] is True
-        )  # visa-free + long
+        assert buckets["long"]["transit"]["can_leave_airport"] is True
 
 
 # ── Personalization ──────────────────────────────────────────────────────────
@@ -443,9 +468,9 @@ class TestPersonalization:
         assert all(t in (*lod._TIE_KEYS, None) for t in ties)
 
 
-# ── Finalize (constitution: sourced items, hide-empty, transit) ──────────────
+# ── Finalize (constitution: AI items unsourced, hide-empty, transit sourced) ──
 class TestFinalize:
-    def _finalize(self, *, minutes, sources, ref, transit_base=None, reply=None):
+    def _finalize(self, *, minutes, transit_base=None, reply=None, review=None):
         airport = {
             "code": "ICN",
             "name": "Incheon",
@@ -453,47 +478,52 @@ class TestFinalize:
             "country": "South Korea",
         }
         body = SimpleNamespace(layover_minutes=minutes)
+        result = copy.deepcopy(reply or MODEL_REPLY)
+        sections = lod.clean_sections(result)
+        if review is not None:
+            sections = lod.apply_review(sections, review)
         return lod.finalize(
-            copy.deepcopy(reply or MODEL_REPLY),
-            airport,
-            body,
-            sources,
-            ref,
-            transit_base=transit_base,
+            result, airport, body, sections=sections, transit_base=transit_base
         )
 
     def test_nothing_sourced_no_transit_returns_none(self):
-        out = self._finalize(minutes=240, sources=[], ref="")
+        empty = copy.deepcopy(MODEL_REPLY)
+        for s in empty["sections"]:
+            s["items"] = []
+        out = self._finalize(minutes=240, reply=empty)
         assert out is None
 
-    def test_items_need_a_valid_source_index(self):
-        out = self._finalize(minutes=240, sources=list(REAL_SOURCES), ref="ref")
-        dining = next(s for s in out["sections"] if s["key"] == "shopping_dining")
-        assert all(0 <= it["source"] < len(out["sources"]) for it in dining["items"])
+    def test_items_carry_no_source(self):
+        out = self._finalize(minutes=240)
+        for s in out["sections"]:
+            for it in s["items"]:
+                assert "source" not in it and "url" not in it
 
     def test_transit_only_still_emits_entry(self):
-        # No sourced sections, but transit present → entry with no sections.
+        empty = copy.deepcopy(MODEL_REPLY)
+        for s in empty["sections"]:
+            s["items"] = []
         base = lod.map_visa_to_transit(VISA_RESULT, "American", "Japan")
-        out = self._finalize(minutes=240, sources=[], ref="", transit_base=base)
+        out = self._finalize(minutes=240, reply=empty, transit_base=base)
         assert out is not None
         assert out["sections"] == []
         assert out["transit"]["rules"]
 
     def test_plan_always_has_v1_fields(self):
-        out = self._finalize(minutes=240, sources=list(REAL_SOURCES), ref="ref")
+        out = self._finalize(minutes=240)
         plan = out["plan"]
         assert plan["title"] and plan["summary"] and plan["bullets"]
         assert plan["steps"] and plan["headline"]
 
-    def test_fabricated_source_dropped_official_link_kept(self):
-        out = self._finalize(minutes=240, sources=list(REAL_SOURCES), ref="ref")
+    def test_sources_hold_only_official_search_link(self):
+        out = self._finalize(minutes=240)
         urls = [s["url"] for s in out["sources"]]
         assert "https://totally-made-up.example/never" not in urls
-        assert "https://www.airport.example/transit" in urls
-        assert any(s.get("official_search") for s in out["sources"])
+        assert len(out["sources"]) == 1
+        assert out["sources"][0].get("official_search") is True
 
 
-# ── Stored entry stays byte-identical to v2 ──────────────────────────────────
+# ── Stored entry stays byte-identical cross-platform ─────────────────────────
 class TestStoredEntry:
     def test_plan_and_sources_support_byte_identical_entry(self):
         airport = {
@@ -503,9 +533,8 @@ class TestStoredEntry:
             "country": "South Korea",
         }
         body = SimpleNamespace(layover_minutes=240)
-        out = lod.finalize(
-            copy.deepcopy(MODEL_REPLY), airport, body, list(REAL_SOURCES), "ref"
-        )
+        result = copy.deepcopy(MODEL_REPLY)
+        out = lod.finalize(result, airport, body, sections=lod.clean_sections(result))
         # The stored entry is built from plan.title/summary/bullets + response
         # sources → {title,url,publisher,as_of}. Confirm exactly those fields.
         plan = out["plan"]
@@ -532,12 +561,9 @@ class TestStoredEntry:
                 if s.get("url")
             ],
         }
-        assert entry["sources"][0] == {
-            "title": "Airport — Transit",
-            "url": "https://www.airport.example/transit",
-            "publisher": "airport.example",
-            "as_of": None,
-        }
+        # The sole source is the honest official-site search link.
+        assert entry["sources"][0]["url"].startswith("https://www.google.com/search?")
+        assert entry["sources"][0]["publisher"] == "Web search"
 
 
 # ── No badge ─────────────────────────────────────────────────────────────────

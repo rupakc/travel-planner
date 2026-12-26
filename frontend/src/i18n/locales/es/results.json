@@ -772,6 +772,7 @@
     "transitFor": "Para titulares de pasaporte de {{nationality}}",
     "official": "Oficial",
     "source": "Fuente",
-    "toggleSection": "Mostrar u ocultar {{title}}"
+    "toggleSection": "Mostrar u ocultar {{title}}",
+    "aiDisclaimer": "Algunos datos aquí se generan con IA y pueden contener errores. Las normas de tránsito y entrada provienen de fuentes oficiales."
   }
 }

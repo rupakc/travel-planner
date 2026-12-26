@@ -752,6 +752,7 @@
     "transitFor": "For {{nationality}} passport holders",
     "official": "Official",
     "source": "Source",
-    "toggleSection": "Toggle {{title}}"
+    "toggleSection": "Toggle {{title}}",
+    "aiDisclaimer": "Some details here are AI-generated and may contain mistakes. Transit & entry rules come from official sources."
   }
 }

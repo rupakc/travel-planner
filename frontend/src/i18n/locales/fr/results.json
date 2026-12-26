@@ -772,6 +772,7 @@
     "transitFor": "Pour les titulaires d'un passeport {{nationality}}",
     "official": "Officiel",
     "source": "Source",
-    "toggleSection": "Afficher/masquer {{title}}"
+    "toggleSection": "Afficher/masquer {{title}}",
+    "aiDisclaimer": "Certaines informations ici sont générées par IA et peuvent contenir des erreurs. Les règles de transit et d'entrée proviennent de sources officielles."
   }
 }

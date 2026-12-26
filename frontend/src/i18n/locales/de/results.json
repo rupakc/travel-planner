@@ -752,6 +752,7 @@
     "transitFor": "Für Passinhaber aus {{nationality}}",
     "official": "Offiziell",
     "source": "Quelle",
-    "toggleSection": "{{title}} ein-/ausklappen"
+    "toggleSection": "{{title}} ein-/ausklappen",
+    "aiDisclaimer": "Einige Angaben hier sind KI-generiert und können Fehler enthalten. Transit- und Einreiseregeln stammen aus offiziellen Quellen."
   }
 }

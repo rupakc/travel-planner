@@ -752,6 +752,7 @@
     "transitFor": "{{nationality}} পাসপোর্টধারীদের জন্য",
     "official": "সরকারি",
     "source": "উৎস",
-    "toggleSection": "{{title}} টগল করুন"
+    "toggleSection": "{{title}} টগল করুন",
+    "aiDisclaimer": "এখানে কিছু তথ্য AI-উৎপন্ন এবং এতে ভুল থাকতে পারে। ট্রানজিট ও প্রবেশের নিয়ম সরকারি উৎস থেকে নেওয়া।"
   }
 }
