@@ -2092,6 +2092,11 @@ You are a flight search specialist...
 <td>Phase 0 SIM</td>
 </tr>
 <tr>
+<td><code>_GLOBAL_PORTABLE_WIFI</code> / <code>_LOCAL_PORTABLE_WIFI</code> / <code>_STARLINK</code></td>
+<td>2 global routers / 1 country / 10 countries</td>
+<td>SIM v2 portable WiFi + Starlink</td>
+</tr>
+<tr>
 <td><code>_UNIVERSAL_TIPS</code> / <code>_DESTINATION_TIPS</code></td>
 <td>universal + 6 countries</td>
 <td>Phase 0 tips</td>
@@ -2109,6 +2114,7 @@ You are a flight search specialist...
 </tbody>
 </table>
 <p><strong>Six agents are static-backed</strong>: visa, sim, tips, getting_around, forex and emergency_card. Phase 0 sends their static result; Phase 1 replaces it with the AI result; if the AI fails, the error is suppressed and the static data stays. Phase 0 also sends a <code>confidence</code> event with the Travel Ease grade.</p>
+<p><strong>SIM v2 — portable WiFi + Starlink (additive).</strong> Alongside the existing <code>plans</code> list the <code>sim</code> section carries two optional blocks: <code>portable_wifi</code> (pocket-WiFi / portable routers — country-specific rentals where a market exists, e.g. Japan's NINJA WiFi, plus global cloud-SIM routers GlocalMe/Solis; each item has <code>name</code>, <code>type</code>, <code>provider_location</code>, a labelled-estimate <code>price_info</code>, <code>coverage</code>, <code>device</code>, <code>tips</code>, a <code>booking_url</code> filled <strong>only</strong> by real URL enrichment, and a <code>locations</code> array of informational place tags) and <code>starlink</code> (whether Starlink is usable at the destination — a checkable fact: <code>available</code> is <code>true</code>/<code>false</code>/<code>null</code> (never a guessed yes/no), plus <code>service</code>, <code>locations</code>, <code>notes</code>, and a mandatory <code>as_of</code> year). <code>SimAgent</code> backfills either block from the static seed if the model omits it, coerces a malformed <code>available</code> to <code>null</code>, and always keeps <code>as_of</code>. The <code>locations</code> tags render as neutral informational chips on web and Android — <strong>not</strong> trust/verification badges. Additive and independent-deploy safe: older clients ignore the blocks; an older backend omits them.</p>
 <p><strong>Matching a destination to a table country</strong> (<code>_place_country</code>) uses whole names only, never substrings. A stated country wins. Otherwise the city map is used, including St/Saint variants and city aliases, and checked against a stated region or ISO code ("Miami, FL", "Perth, WA", "Berlin, DE", "Cartagena, ES" → Spain). A city not in the map falls back to the GeoNames place resolver ("Zermatt" → Switzerland), then to unique region names or codes, then to "City Country" written without a comma.</p>
 <hr />
 <h2 id="source-verification">Source verification</h2>
