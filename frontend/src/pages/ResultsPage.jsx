@@ -2038,7 +2038,7 @@ export function ForexSection({ data }) {
             {data.atm_info.networks && <p><span className="font-medium text-gray-700">{t('forex.networks')}</span> {data.atm_info.networks}</p>}
             {data.atm_info.withdrawal_limit && <p><span className="font-medium text-gray-700">{t('forex.limit')}</span> {data.atm_info.withdrawal_limit}</p>}
             {data.atm_info.fees && <p><span className="font-medium text-gray-700">{t('forex.fees')}</span> {data.atm_info.fees}</p>}
-            {data.atm_info.best_option && <p className="text-emerald-700 font-medium col-span-2">{data.atm_info.best_option}</p>}
+            {data.atm_info.best_option && <p className="text-emerald-700 font-medium md:col-span-2">{data.atm_info.best_option}</p>}
           </div>
         </div>
       )}
