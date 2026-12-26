@@ -350,6 +350,89 @@ class TestMapVisaToTransit:
         assert map_visa_to_transit({}, "American", "France") is None
         assert map_visa_to_transit({"error": "x"}, "American", "France") is None
 
+    def _assert_every_rule_sourced(self, base):
+        assert base is not None
+        n = len(base["sources"])
+        assert base["rules"]
+        for r in base["rules"]:
+            assert "source" in r, f"rule without a source: {r}"
+            assert isinstance(r["source"], int) and 0 <= r["source"] < n
+
+    def test_every_rule_has_a_resolvable_source(self):
+        # The fully-sourced fixture: every rule resolves into transit.sources.
+        from app.services.layover_details import map_visa_to_transit
+
+        self._assert_every_rule_sourced(
+            map_visa_to_transit(_VISA_RESULT, "American", "South Korea")
+        )
+
+    def test_requirement_without_official_url_gets_verify_link(self):
+        # Constitution: a requirement rule with NO official_url must still carry
+        # a source — the country entry-requirements verify link.
+        from app.services.layover_details import map_visa_to_transit
+
+        visa = {"requirement": {"visa_type": "visa-free", "max_stay_days": 90}}
+        base = map_visa_to_transit(visa, "American", "France")
+        self._assert_every_rule_sourced(base)
+        link = base["sources"][base["rules"][0]["source"]]
+        assert link.get("official_search") is True
+        assert link.get("official") is False
+        assert link["url"].startswith("https://www.google.com/search?")
+
+    def test_crawler_entries_with_missing_sources_get_verify_link(self):
+        # Crawler rule/advisory/cross-check with NO source dict must still be
+        # sourced via the verify link (never rendered sourceless).
+        from app.services.layover_details import map_visa_to_transit
+
+        visa = {
+            "requirement": {"visa_type": "visa-free", "max_stay_days": 90},
+            "official_entry": [
+                {
+                    "country": "France",
+                    "rules": [{"visa_type": "Schengen", "max_stay_days": 90}],
+                    "advisories": [
+                        {"issuer": "US State Dept", "level_label": "Normal"}
+                    ],
+                    "cross_check": {"requirement": "visa-free", "max_stay_days": 90},
+                }
+            ],
+        }
+        base = map_visa_to_transit(visa, "American", "France")
+        self._assert_every_rule_sourced(base)
+        # exactly one verify link added, reused across the sourceless rules
+        verify = [s for s in base["sources"] if s.get("official_search")]
+        assert len(verify) == 1
+
+    def test_sourceless_rule_dropped_when_no_country(self):
+        # With no country we cannot even build a verify link, so a rule that has
+        # no specific source is DROPPED rather than shown sourceless.
+        from app.services.layover_details import map_visa_to_transit
+
+        visa = {"requirement": {"visa_type": "visa-free", "max_stay_days": 90}}
+        assert map_visa_to_transit(visa, "American", None) is None
+
+    def test_route_transit_rules_all_sourced(self, client):
+        # End-to-end through the route with a gappy visa result.
+        visa = {
+            "requirement": {"visa_type": "visa-free", "max_stay_days": 90},
+            "official_entry": [
+                {
+                    "country": "South Korea",
+                    "rules": [{"visa_type": "K-ETA", "max_stay_days": 90}],
+                    "advisories": [],
+                    "cross_check": None,
+                }
+            ],
+        }
+        data = _post(
+            client,
+            {"airport_code": "ICN", "layover_minutes": 240, "nationality": "American"},
+            visa=visa,
+        ).json()
+        n = len(data["transit"]["sources"])
+        for r in data["transit"]["rules"]:
+            assert 0 <= r["source"] < n
+
 
 class TestGroundingHonesty:
     def test_fabricated_source_dropped_official_link_kept(self, client):

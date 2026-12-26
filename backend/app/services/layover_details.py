@@ -287,6 +287,23 @@ def official_site_search(airport: dict) -> dict:
     }
 
 
+def official_entry_search(country: str) -> dict:
+    """An honest verify link for a country's official entry/visa requirements: a
+    web-search link, clearly labelled as a search, never claimed to BE an
+    official page. Used so EVERY transit rule carries a resolvable source even
+    when the visa agent gave no specific URL for that rule (constitution:
+    everything source-linked; we never invent a source)."""
+    query = f"{country} official entry visa requirements"
+    return {
+        "title": f"Official entry requirements for {country}",
+        "url": f"https://www.google.com/search?q={quote_plus(query)}",
+        "publisher": "Web search",
+        "as_of": None,
+        "official": False,
+        "official_search": True,
+    }
+
+
 def _host(url: str) -> str:
     try:
         return (urlsplit(url).hostname or "").lower()
@@ -543,14 +560,41 @@ def map_visa_to_transit(
         sources.append(entry)
         return len(sources) - 1
 
+    verify_memo: list[int | None] = []
+
+    def verify_idx() -> int | None:
+        """Index of the country entry-requirements verify link, appended once.
+        ``None`` only when we have no country to search for."""
+        if verify_memo:
+            return verify_memo[0]
+        if not country:
+            verify_memo.append(None)
+            return None
+        link = official_entry_search(country)
+        idx = None
+        for i, existing in enumerate(sources):
+            if existing["url"] == link["url"]:
+                idx = i
+                break
+        if idx is None:
+            sources.append(link)
+            idx = len(sources) - 1
+        verify_memo.append(idx)
+        return idx
+
     def add_rule(text: str, src_idx: int | None) -> None:
         text = _s(text, 500)
         if not text:
             return
-        rule: dict = {"text": text}
-        if src_idx is not None:
-            rule["source"] = src_idx
-        rules.append(rule)
+        # Constitution: every transit rule MUST carry a resolvable source. When
+        # a rule has no specific source, fall back to the country's official
+        # entry-requirements verify link; if even that can't be built (no
+        # country), drop the rule rather than show it sourceless.
+        if src_idx is None:
+            src_idx = verify_idx()
+        if src_idx is None:
+            return
+        rules.append({"text": text, "source": src_idx})
 
     visa_type = None
     req = (
