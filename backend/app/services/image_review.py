@@ -55,6 +55,7 @@ class Photo:
     jpeg: bytes  # small copy for the review
     width: int  # of the original
     height: int
+    phash: int = 0  # 64-bit perceptual (difference) hash; 0 = not computed
 
 
 @dataclass
@@ -99,6 +100,27 @@ def _open(data: bytes) -> Image.Image:
         return Image.open(io.BytesIO(data), formats=_FORMATS)
 
 
+_HASH_SIZE = 8  # dHash grid → 8 × 8 = 64 bits
+
+
+def dhash(img: Image.Image) -> int:
+    """A 64-bit perceptual difference hash: the picture shrunk to a tiny
+    greyscale grid, each pixel compared with its right neighbour. The same photo
+    at another size, quality or address hashes the same (or within a few bits),
+    so ``item_images`` can tell two cards apart from the same picture shown
+    twice. Content only — never the file bytes — so a re-encode doesn't fool it.
+    """
+    grid = img.convert("L").resize(
+        (_HASH_SIZE + 1, _HASH_SIZE), Image.Resampling.LANCZOS
+    )
+    px = grid.load()
+    bits = 0
+    for y in range(_HASH_SIZE):
+        for x in range(_HASH_SIZE):
+            bits = (bits << 1) | int(px[x, y] < px[x + 1, y])
+    return bits
+
+
 def _shrink(data: bytes) -> Photo:
     try:
         with _open(data) as img:
@@ -113,9 +135,10 @@ def _shrink(data: bytes) -> Photo:
             small.thumbnail((REVIEW_PX, REVIEW_PX))
             if all(hi - lo < 12 for lo, hi in small.getextrema()):
                 raise Unusable("blank")
+            phash = dhash(small)
             out = io.BytesIO()
             small.save(out, format="JPEG", quality=80)
-            return Photo(out.getvalue(), width, height)
+            return Photo(out.getvalue(), width, height, phash)
     except Unusable:
         raise
     except (
