@@ -372,7 +372,17 @@
     "unlimited": "Unlimited data",
     "validity_one": "{{count}} day validity",
     "validity_other": "{{count}} days validity",
-    "getPlan": "Get Plan"
+    "getPlan": "Get Plan",
+    "portableWifiTitle": "Portable WiFi & pocket routers",
+    "starlinkTitle": "Starlink satellite internet",
+    "starlinkAvailable": "Available",
+    "starlinkUnavailable": "Not available",
+    "starlinkUnknown": "Coverage unconfirmed",
+    "asOf": "As of {{year}}",
+    "serviceLabel": "{{service}} service",
+    "typeRental": "Rental",
+    "typePurchase": "Buy",
+    "coverageLabel": "Coverage:"
   },
   "tips": {
     "none": "No travel tips available yet",

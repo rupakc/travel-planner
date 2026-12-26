@@ -2394,8 +2394,184 @@ _LOCAL_SIMS = {
 }
 
 
+# ── Portable WiFi / pocket routers (SIM v2) ──────────────────────────────────
+# Portable-WiFi options for travellers. Prices are LABELLED ESTIMATES;
+# ``booking_url`` is null here and only ever filled by real URL enrichment in
+# the agent (never a model-invented link). ``locations`` are INFORMATIONAL
+# place labels (where the option applies), not trust/verification markers.
+# Global cloud-SIM routers work in many countries and apply everywhere.
+_GLOBAL_PORTABLE_WIFI = [
+    {
+        "name": "GlocalMe (cloud-SIM router)",
+        "type": "purchase",
+        "provider_location": "Online (GlocalMe store / Amazon); ships worldwide",
+        "price_info": "≈$120–160 device, data from ≈$5–9/day (estimate)",
+        "coverage": "140+ countries, multi-network 4G",
+        "device": "Pocket router, up to 5–10 devices, ~12h battery",
+        "booking_url": None,
+        "tips": "Buy the device once, then top up pay-as-you-go data per trip — no local SIM swap needed.",
+        "locations": ["Worldwide (140+ countries)"],
+    },
+    {
+        "name": "Solis (Skyroam) hotspot",
+        "type": "rental",
+        "provider_location": "Online rental or purchase; kiosks in some airport hubs",
+        "price_info": "≈$9/day unlimited daypass; device ≈$150 (estimate)",
+        "coverage": "130+ countries, 4G LTE",
+        "device": "Pocket router, up to 10 devices, ~16h battery",
+        "booking_url": None,
+        "tips": "Daypasses are pay-per-use — good for short trips or a group sharing one device.",
+        "locations": ["Worldwide (130+ countries)"],
+    },
+]
+
+# Country-specific pocket-WiFi markets with well-known, real providers.
+_LOCAL_PORTABLE_WIFI = {
+    "japan": [
+        {
+            "name": "NINJA WiFi",
+            "type": "rental",
+            "provider_location": "Narita, Haneda, Kansai & other airport counters; online pre-order",
+            "price_info": "≈¥900–1,300/day (estimate)",
+            "coverage": "Nationwide 4G LTE / 5G",
+            "device": "Pocket router, up to ~10 devices, ~8h battery",
+            "booking_url": None,
+            "tips": "Reserve online, collect at the airport counter on arrival, return in a post box on departure.",
+            "locations": ["Japan"],
+        },
+        {
+            "name": "Japan Wireless",
+            "type": "rental",
+            "provider_location": "Delivered to your hotel or airport; online pre-order",
+            "price_info": "≈¥800–1,200/day (estimate)",
+            "coverage": "Nationwide 4G LTE",
+            "device": "Pocket router, up to ~10 devices, ~10h battery",
+            "booking_url": None,
+            "tips": "Order ahead for hotel delivery; a prepaid return envelope is included.",
+            "locations": ["Japan"],
+        },
+    ],
+}
+
+# Starlink availability is a CHECKABLE FACT — Starlink publishes country
+# coverage. Always carry an as-of year (coverage changes). ``available`` is
+# null only when genuinely uncertain — we never guess a definite yes/no.
+# Source: Starlink official availability map (captured 2026).
+_STARLINK_AS_OF = "2026"
+
+_STARLINK = {
+    "japan": {
+        "available": True,
+        "service": "Roam",
+        "locations": ["Japan"],
+        "notes": "Starlink Roam works across Japan. Needs a dish + active subscription — best for remote or rural stays where cellular is weak, not a substitute for a local SIM or pocket WiFi in cities.",
+    },
+    "usa": {
+        "available": True,
+        "service": "Roam",
+        "locations": ["United States"],
+        "notes": "Starlink Roam works nationwide, including remote areas. Needs a dish + active subscription — aimed at RVs, boats and rural stays rather than city travel, where a local SIM is simpler.",
+    },
+    "uk": {
+        "available": True,
+        "service": "Roam",
+        "locations": ["United Kingdom"],
+        "notes": "Starlink Roam is available across the UK. Needs a dish + active subscription — most useful for remote countryside stays; a local SIM covers towns and cities.",
+    },
+    "france": {
+        "available": True,
+        "service": "Roam",
+        "locations": ["France"],
+        "notes": "Starlink Roam is available in France. Needs a dish + active subscription — best for rural or off-grid stays, not a substitute for a local SIM in cities.",
+    },
+    "australia": {
+        "available": True,
+        "service": "Roam",
+        "locations": ["Australia"],
+        "notes": "Starlink Roam covers Australia, including the outback. Needs a dish + active subscription — ideal for remote road trips; cities are well served by local SIMs.",
+    },
+    "singapore": {
+        "available": True,
+        "service": "Roam",
+        "locations": ["Singapore"],
+        "notes": "Starlink is available in Singapore. Given the city-state's dense cellular coverage, a local SIM or eSIM is the practical choice for travellers; Starlink suits fixed or specialised use.",
+    },
+    "indonesia": {
+        "available": True,
+        "service": "Roam",
+        "locations": ["Indonesia"],
+        "notes": "Starlink is available in Indonesia, including Bali and remote islands. Needs a dish + active subscription — valuable where terrestrial networks are weak; a local SIM covers most tourist areas.",
+    },
+    "uae": {
+        "available": True,
+        "service": "Roam",
+        "locations": ["United Arab Emirates"],
+        "notes": "Starlink launched in the UAE in 2026 under a national licence. Aimed mainly at fixed residential and business use; for travellers a local SIM or eSIM is the simpler option in cities.",
+    },
+    "india": {
+        "available": False,
+        "service": "Roam",
+        "locations": [],
+        "notes": "Starlink is not yet available for consumer use in India — pending regulatory approval as of 2026. Use a local SIM, eSIM or pocket WiFi.",
+    },
+    "thailand": {
+        "available": False,
+        "service": "Roam",
+        "locations": [],
+        "notes": "Starlink is not yet available for consumer use in Thailand — pending regulatory approval as of 2026. Use a local SIM, eSIM or pocket WiFi.",
+    },
+}
+
+# When the destination country is unknown or Starlink coverage cannot be
+# confirmed, we state uncertainty rather than guess (available: null).
+_STARLINK_DEFAULT = {
+    "available": None,
+    "service": "Roam",
+    "locations": [],
+    "notes": "Starlink coverage for this destination could not be confirmed. Check Starlink's official availability map before relying on it — a local SIM, eSIM or pocket WiFi is the dependable option for travellers.",
+}
+
+
+def _static_portable_wifi(destination: str) -> dict:
+    """Portable-WiFi block: country-specific options (if any) + global ones."""
+    items: list[dict] = []
+    key = _match_table_key(destination, _LOCAL_PORTABLE_WIFI)
+    if key:
+        items.extend(dict(it) for it in _LOCAL_PORTABLE_WIFI[key])
+    items.extend(dict(it) for it in _GLOBAL_PORTABLE_WIFI)
+    for it in items:
+        it["locations"] = list(it["locations"])
+    return {
+        "available": bool(items),
+        "items": items,
+        "notes": (
+            "Portable WiFi (pocket routers) share one connection across several "
+            "devices — handy for families and groups. Prices are estimates; book "
+            "only through the provider's own site."
+        ),
+    }
+
+
+def _static_starlink(destination: str) -> dict:
+    """Starlink availability block, always carrying an as-of year."""
+    key = _match_table_key(destination, _STARLINK)
+    base = _STARLINK[key] if key else _STARLINK_DEFAULT
+    return {
+        "available": base["available"],
+        "service": base["service"],
+        "locations": list(base["locations"]),
+        "notes": base["notes"],
+        "as_of": _STARLINK_AS_OF,
+    }
+
+
 def get_static_sim(request: TravelSearchRequest) -> dict:
-    """Return instant SIM plans from lookup. Always returns global eSIMs + local if known."""
+    """Return instant SIM plans from lookup. Always returns global eSIMs + local if known.
+
+    Additive SIM v2 blocks (``portable_wifi``, ``starlink``) ride alongside the
+    existing ``plans`` list. Older clients ignore them; the schema never changes
+    ``plans``.
+    """
     plans = []
 
     # Find local SIMs
@@ -2406,7 +2582,11 @@ def get_static_sim(request: TravelSearchRequest) -> dict:
     # Always add global eSIMs
     plans.extend(_GLOBAL_ESIMS)
     plans.sort(key=lambda p: p["price_usd"])
-    return {"plans": plans}
+    return {
+        "plans": plans,
+        "portable_wifi": _static_portable_wifi(request.destination),
+        "starlink": _static_starlink(request.destination),
+    }
 
 
 # ── Tips static lookup ────────────────────────────────────────────────────────

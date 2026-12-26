@@ -372,7 +372,17 @@
     "unlimited": "আনলিমিটেড ডেটা",
     "validity_one": "{{count}} দিনের মেয়াদ",
     "validity_other": "{{count}} দিনের মেয়াদ",
-    "getPlan": "প্ল্যান নিন"
+    "getPlan": "প্ল্যান নিন",
+    "portableWifiTitle": "পোর্টেবল ওয়াইফাই ও পকেট রাউটার",
+    "starlinkTitle": "স্টারলিংক স্যাটেলাইট ইন্টারনেট",
+    "starlinkAvailable": "উপলব্ধ",
+    "starlinkUnavailable": "উপলব্ধ নয়",
+    "starlinkUnknown": "কভারেজ অনিশ্চিত",
+    "asOf": "{{year}} সাল পর্যন্ত",
+    "serviceLabel": "{{service}} পরিষেবা",
+    "typeRental": "ভাড়া",
+    "typePurchase": "কেনা",
+    "coverageLabel": "কভারেজ:"
   },
   "tips": {
     "none": "এখনও কোনো ভ্রমণ টিপস নেই",

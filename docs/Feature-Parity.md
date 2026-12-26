@@ -51,6 +51,7 @@ Legend: ✅ shipped · ⏳ Phase N planned · — not offered · ? not stated in
 | Verification chip and popover per section | ✅ | ✅ | ⏳ Phase 7 |
 | Estimates labelled as such | ✅ | ✅ | ⏳ Phase 7 |
 | Individual sections (flights, weather, hotels, activities, places, walking tours, events, visa, SIM, tips, emergency card, getting around, forex, packing list, pricing advice) | ✅ | ? | ⏳ Phase 7 |
+| SIM v2: portable WiFi / pocket routers + Starlink availability, with informational location tags (`as_of` on Starlink) | ✅ | ⏳ | ⏳ Phase 7 |
 | Day-by-day itinerary, drag and drop, stress-test Re-check | ✅ | ? | ⏳ Phase 7 |
 | Best-value package (total for the whole party) | ✅ | ✅ | ⏳ Phase 7 |
 | Budget planner (the budget and every share are for the whole party) | ✅ | ✅ | ⏳ Phase 7 |
