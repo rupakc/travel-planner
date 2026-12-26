@@ -372,7 +372,17 @@
     "unlimited": "Unbegrenztes Datenvolumen",
     "validity_one": "{{count}} Tag gültig",
     "validity_other": "{{count}} Tage gültig",
-    "getPlan": "Tarif holen"
+    "getPlan": "Tarif holen",
+    "portableWifiTitle": "Mobiles WLAN & Pocket-Router",
+    "starlinkTitle": "Starlink-Satelliteninternet",
+    "starlinkAvailable": "Verfügbar",
+    "starlinkUnavailable": "Nicht verfügbar",
+    "starlinkUnknown": "Abdeckung unbestätigt",
+    "asOf": "Stand {{year}}",
+    "serviceLabel": "{{service}}-Dienst",
+    "typeRental": "Miete",
+    "typePurchase": "Kauf",
+    "coverageLabel": "Abdeckung:"
   },
   "tips": {
     "none": "Noch keine Reisetipps verfügbar",

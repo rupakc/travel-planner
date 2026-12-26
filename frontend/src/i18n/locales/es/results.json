@@ -382,7 +382,17 @@
     "validity_one": "Validez: {{count}} día",
     "validity_other": "Validez: {{count}} días",
     "validity_many": "Validez: {{count}} días",
-    "getPlan": "Contratar plan"
+    "getPlan": "Contratar plan",
+    "portableWifiTitle": "WiFi portátil y routers de bolsillo",
+    "starlinkTitle": "Internet por satélite Starlink",
+    "starlinkAvailable": "Disponible",
+    "starlinkUnavailable": "No disponible",
+    "starlinkUnknown": "Cobertura sin confirmar",
+    "asOf": "A fecha de {{year}}",
+    "serviceLabel": "Servicio {{service}}",
+    "typeRental": "Alquiler",
+    "typePurchase": "Compra",
+    "coverageLabel": "Cobertura:"
   },
   "tips": {
     "none": "Aún no hay consejos de viaje",

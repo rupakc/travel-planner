@@ -382,7 +382,17 @@
     "validity_one": "Valable {{count}} jour",
     "validity_other": "Valable {{count}} jours",
     "validity_many": "Valable {{count}} jours",
-    "getPlan": "Choisir ce forfait"
+    "getPlan": "Choisir ce forfait",
+    "portableWifiTitle": "WiFi portable et routeurs de poche",
+    "starlinkTitle": "Internet par satellite Starlink",
+    "starlinkAvailable": "Disponible",
+    "starlinkUnavailable": "Non disponible",
+    "starlinkUnknown": "Couverture non confirmée",
+    "asOf": "En date de {{year}}",
+    "serviceLabel": "Service {{service}}",
+    "typeRental": "Location",
+    "typePurchase": "Achat",
+    "coverageLabel": "Couverture :"
   },
   "tips": {
     "none": "Pas encore de conseils de voyage",

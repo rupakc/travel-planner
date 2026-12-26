@@ -148,11 +148,14 @@ What builds on the lists reads the verdict (`affordable`): the itinerary agent a
 | `_EMERGENCY_NUMBERS` | 40 | Phase 0 emergency card, emergency verification |
 | `_CITY_TO_COUNTRY` | 204 | Matching a destination to a table country |
 | `_GLOBAL_ESIMS` / `_LOCAL_SIMS` | 4 / 10 countries | Phase 0 SIM |
+| `_GLOBAL_PORTABLE_WIFI` / `_LOCAL_PORTABLE_WIFI` / `_STARLINK` | 2 global routers / 1 country / 10 countries | SIM v2 portable WiFi + Starlink |
 | `_UNIVERSAL_TIPS` / `_DESTINATION_TIPS` | universal + 6 countries | Phase 0 tips |
 | `_GETTING_AROUND_TABLE` | 13 | Phase 0 getting around |
 | `_FOREX_TABLE`, `_DEST_CURRENCY`, `_NATIONALITY_TO_CURRENCY` | 6, 52, 37 | Phase 0 forex |
 
 **Six agents are static-backed**: visa, sim, tips, getting_around, forex and emergency_card. Phase 0 sends their static result; Phase 1 replaces it with the AI result; if the AI fails, the error is suppressed and the static data stays. Phase 0 also sends a `confidence` event with the Travel Ease grade.
+
+**SIM v2 — portable WiFi + Starlink (additive).** Alongside the existing `plans` list the `sim` section carries two optional blocks: `portable_wifi` (pocket-WiFi / portable routers — country-specific rentals where a market exists, e.g. Japan's NINJA WiFi, plus global cloud-SIM routers GlocalMe/Solis; each item has `name`, `type`, `provider_location`, a labelled-estimate `price_info`, `coverage`, `device`, `tips`, a `booking_url` filled **only** by real URL enrichment, and a `locations` array of informational place tags) and `starlink` (whether Starlink is usable at the destination — a checkable fact: `available` is `true`/`false`/`null` (never a guessed yes/no), plus `service`, `locations`, `notes`, and a mandatory `as_of` year). `SimAgent` backfills either block from the static seed if the model omits it, coerces a malformed `available` to `null`, and always keeps `as_of`. The `locations` tags render as neutral informational chips on web and Android — **not** trust/verification badges. Additive and independent-deploy safe: older clients ignore the blocks; an older backend omits them.
 
 **Matching a destination to a table country** (`_place_country`) uses whole names only, never substrings. A stated country wins. Otherwise the city map is used, including St/Saint variants and city aliases, and checked against a stated region or ISO code ("Miami, FL", "Perth, WA", "Berlin, DE", "Cartagena, ES" → Spain). A city not in the map falls back to the GeoNames place resolver ("Zermatt" → Switzerland), then to unique region names or codes, then to "City Country" written without a comma.
 

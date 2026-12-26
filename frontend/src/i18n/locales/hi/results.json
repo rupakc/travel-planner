@@ -372,7 +372,17 @@
     "unlimited": "अनलिमिटेड डेटा",
     "validity_one": "{{count}} दिन की वैधता",
     "validity_other": "{{count}} दिन की वैधता",
-    "getPlan": "प्लान लें"
+    "getPlan": "प्लान लें",
+    "portableWifiTitle": "पोर्टेबल वाईफ़ाई और पॉकेट राउटर",
+    "starlinkTitle": "स्टारलिंक सैटेलाइट इंटरनेट",
+    "starlinkAvailable": "उपलब्ध",
+    "starlinkUnavailable": "उपलब्ध नहीं",
+    "starlinkUnknown": "कवरेज अपुष्ट",
+    "asOf": "{{year}} के अनुसार",
+    "serviceLabel": "{{service}} सेवा",
+    "typeRental": "किराया",
+    "typePurchase": "खरीद",
+    "coverageLabel": "कवरेज:"
   },
   "tips": {
     "none": "अभी कोई यात्रा सुझाव उपलब्ध नहीं",

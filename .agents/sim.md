@@ -49,6 +49,24 @@ For every plan, assess the provider's network quality **at the specific destinat
 
 For global eSIMs that use partner networks, assess the partner network quality at the destination — not the eSIM brand's home network.
 
+## Portable WiFi / Pocket Routers (always include)
+
+Return a `portable_wifi` block of real pocket-WiFi / portable-router options a traveller can rent or buy **for this destination**:
+- Destination-specific rentals where a market exists (e.g. **Japan**: NINJA WiFi, Japan Wireless, Global WiFi — airport counters / hotel delivery).
+- Global cloud-SIM routers that work almost anywhere (**GlocalMe**, **Solis / Skyroam**).
+
+For each item give: `name`, `type` (`rental` or `purchase`), `provider_location` (where to collect — airport counter / online / hotel), `price_info` (a **labelled estimate**, e.g. "≈¥900/day"), `coverage`, `device` (specs: devices supported, battery), `tips`, and a `locations` array of **precise place labels** (country/region) where the option applies. Set `booking_url` to `null` unless you are certain of the provider's real site — never invent a link.
+
+## Starlink Availability (checkable fact — be accurate)
+
+Return a `starlink` block stating whether Starlink is usable at the destination. Starlink publishes country coverage, so **state it accurately**:
+- If available, `available: true`, name the `service` (e.g. `Roam`), and list precise `locations`.
+- If not available, `available: false`.
+- If you are genuinely unsure, `available: null` — **never guess a definite yes/no**.
+- **Always** set `as_of` to the year your knowledge reflects (coverage changes).
+
+Starlink needs a dish + active subscription and suits remote/rural stays — it is **not** a substitute for a local SIM in cities. Say so in `notes`.
+
 ## Output Format
 
 Return ONLY a valid JSON object — no prose, no markdown, no explanation:
@@ -71,8 +89,32 @@ Return ONLY a valid JSON object — no prose, no markdown, no explanation:
         "coverage_description": "Reliable 4G coverage in major cities via local partner network; rural areas may drop to 3G."
       }
     }
-  ]
+  ],
+  "portable_wifi": {
+    "available": true,
+    "items": [
+      {
+        "name": "NINJA WiFi",
+        "type": "rental",
+        "provider_location": "Narita & Haneda airport counters; online pre-order",
+        "price_info": "≈¥900/day",
+        "coverage": "nationwide 4G/5G",
+        "device": "pocket router, up to 10 devices, ~8h battery",
+        "booking_url": null,
+        "tips": "reserve online, collect at the airport counter",
+        "locations": ["Japan"]
+      }
+    ],
+    "notes": "Pocket routers share one connection across several devices — handy for groups. Prices are estimates."
+  },
+  "starlink": {
+    "available": true,
+    "service": "Roam",
+    "locations": ["Japan"],
+    "notes": "Starlink Roam is available in Japan; needs a dish + active subscription; best for remote/rural stays where cellular is weak. Not a substitute for a local SIM in cities.",
+    "as_of": "2026"
+  }
 }
 ```
 
-Return 6–10 plans sorted by price_usd ascending. Set data_gb to null for unlimited plans.
+Return 6–10 plans sorted by price_usd ascending. Set data_gb to null for unlimited plans. `portable_wifi` and `starlink` are additive blocks (see above); `starlink.as_of` is mandatory and `starlink.available` may be `true`, `false` or `null`.

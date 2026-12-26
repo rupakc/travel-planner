@@ -3,6 +3,7 @@ import logging
 from ..schemas.request import TravelSearchRequest
 from .base_agent import ToolAgent, _URLSearchMixin, locale_kw
 from .loader import load_agent_definition
+from .static_results import _static_portable_wifi, _static_starlink
 
 logger = logging.getLogger(__name__)
 
@@ -27,6 +28,21 @@ class SimAgent(ToolAgent, _URLSearchMixin):
             f"coverage_rating ('excellent'/'good'/'moderate'/'limited'), and coverage_description "
             f"(one sentence about real-world coverage at {request.destination}). "
             f"For global eSIMs, assess the partner network quality at {request.destination}."
+            "\n\nALSO return two additive blocks for the destination country:\n"
+            "1. portable_wifi — real pocket-WiFi / portable-router options a traveller "
+            "can actually rent or buy for this destination (providers genuinely present, "
+            "where to collect them — airport counters / online / hotel delivery — a daily "
+            "price band as a LABELLED estimate, coverage, and device specs). Include global "
+            "cloud-SIM routers (e.g. GlocalMe, Solis) as a fallback. Set booking_url to null "
+            "unless you are certain of the provider's real site. Each item carries a "
+            "`locations` array of precise place labels (country/region) where it applies.\n"
+            "2. starlink — whether Starlink is usable at the destination. This is a CHECKABLE "
+            "fact: state it accurately for the destination country. If Starlink (Roam or fixed) "
+            "is available, set available:true, name the `service` (e.g. Roam), and list precise "
+            "`locations`. If it is not available, set available:false. If you are NOT sure, set "
+            "available:null — NEVER guess a definite yes/no. ALWAYS set `as_of` to the year your "
+            "knowledge reflects (coverage changes). Note that Starlink needs a dish + subscription "
+            "and is not a substitute for a local SIM in cities."
         )
         if request.is_multi_city:
             prompt += (
@@ -37,7 +53,56 @@ class SimAgent(ToolAgent, _URLSearchMixin):
                 "cities for any country-specific SIM."
             )
         self._destination = request.destination
-        return await self.execute(prompt, **locale_kw(request))
+        result = await self.execute(prompt, **locale_kw(request))
+        self._backfill_connectivity(result, request.destination)
+        return result
+
+    def _backfill_connectivity(self, result: dict, destination: str) -> None:
+        """Guarantee the additive portable_wifi/starlink blocks are present.
+
+        The AI replaces the static Phase-0 data wholesale, so if the model
+        omitted (or malformed) a block we fall back to the curated static seed
+        — which is accurate and always carries starlink.as_of. We never let a
+        model invent a definite Starlink yes/no: an unparseable or missing
+        ``available`` becomes the honest static value (often null).
+        """
+        if not isinstance(result, dict) or result.get("error"):
+            return
+        pw = result.get("portable_wifi")
+        if not isinstance(pw, dict) or not isinstance(pw.get("items"), list):
+            result["portable_wifi"] = _static_portable_wifi(destination)
+        else:
+            # Model-written booking links are never trusted — enrichment fills them.
+            for it in pw["items"]:
+                if isinstance(it, dict):
+                    url = it.get("booking_url")
+                    if not (isinstance(url, str) and self._is_clean_url(url)):
+                        it["booking_url"] = None
+        sl = result.get("starlink")
+        if not isinstance(sl, dict) or sl.get("available", "missing") == "missing":
+            result["starlink"] = _static_starlink(destination)
+        else:
+            # as_of must always be present and the availability must be a real
+            # tri-state (true / false / null) — coerce anything else honestly.
+            if not sl.get("as_of"):
+                sl["as_of"] = _static_starlink(destination)["as_of"]
+            if sl.get("available") not in (True, False, None):
+                sl["available"] = None
+            if not isinstance(sl.get("locations"), list):
+                sl["locations"] = []
+            # Never let the model override our curated, verified coverage table:
+            # for a country we actually know, trust the static value (replacing
+            # the block wholesale so notes/locations stay consistent); for a
+            # country we don't know, never surface a guessed "available: true"
+            # — fall back to the honest static (null/unconfirmed) block. This
+            # closes the one path a hallucinated "Available" could reach the UI.
+            curated = _static_starlink(destination)
+            cur_av = curated.get("available")
+            if cur_av in (True, False):
+                if sl.get("available") != cur_av:
+                    result["starlink"] = curated
+            elif sl.get("available") is True:
+                result["starlink"] = curated
 
     async def _enrich_urls(self, data: dict) -> dict:
         items = data.get("results", data.get("plans", []))
@@ -64,4 +129,30 @@ class SimAgent(ToolAgent, _URLSearchMixin):
                         it["url"] = url
                 logger.info(f"SIM URL: {provider} -> {url}")
 
+        await self._enrich_portable_wifi(data)
         return data
+
+    async def _enrich_portable_wifi(self, data: dict) -> None:
+        """Fill portable-WiFi booking URLs from a real web search only.
+
+        A booking_url is set only when enrichment returns a clean, real URL
+        that matches the provider name — never a model-written or guessed link.
+        """
+        pw = data.get("portable_wifi")
+        if not isinstance(pw, dict):
+            return
+        items = pw.get("items")
+        if not isinstance(items, list):
+            return
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            name = item.get("name", "")
+            existing = item.get("booking_url")
+            if not name or (existing and self._is_clean_url(existing)):
+                continue
+            url = await self._search_url(
+                f"{name} portable WiFi pocket router {self._destination} rent buy",
+                match_name=name,
+            )
+            item["booking_url"] = url if url else None

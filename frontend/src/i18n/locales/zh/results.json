@@ -362,7 +362,17 @@
     "dataGb": "{{gb}}GB 流量",
     "unlimited": "不限流量",
     "validity_other": "有效期 {{count}} 天",
-    "getPlan": "获取套餐"
+    "getPlan": "获取套餐",
+    "portableWifiTitle": "便携式 WiFi 和随身路由器",
+    "starlinkTitle": "Starlink 卫星互联网",
+    "starlinkAvailable": "可用",
+    "starlinkUnavailable": "不可用",
+    "starlinkUnknown": "覆盖情况未确认",
+    "asOf": "截至 {{year}} 年",
+    "serviceLabel": "{{service}} 服务",
+    "typeRental": "租赁",
+    "typePurchase": "购买",
+    "coverageLabel": "覆盖范围："
   },
   "tips": {
     "none": "暂无旅行贴士",

@@ -12,7 +12,7 @@ import {
   Bus, Map as MapIcon, SlidersHorizontal, Wifi, Bath, Cloud,
   ShoppingBag, TrendingUp, CalendarDays, HeartPulse,
   Wand2, ArrowDown, ArrowUp, PartyPopper, Share2, Footprints, Link2, BookOpen,
-  Package, Wallet, Leaf
+  Package, Wallet, Leaf, Satellite, Router
 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { streamSearch, searchFlightsFiltered, searchHotelsFiltered, searchActivitiesFiltered, saveRecentSearch, recheckStressTest, getSerpapiConfigured, generatePlanNameRemote, fetchLayoverDetails } from '../services/api'
@@ -1741,12 +1741,93 @@ export function VisaSection({ data }) {
   )
 }
 
+// SIM v2: informational location-tag chips (where a connectivity option
+// applies). These are NOT trust/verification badges — just neutral place
+// labels, so they use a calm slate pill distinct from any verified styling.
+function LocationTags({ locations }) {
+  const list = (Array.isArray(locations) ? locations : []).filter(l => typeof l === 'string' && l.trim())
+  if (!list.length) return null
+  return (
+    <div className="flex flex-wrap gap-1 mt-1" data-tid="results.sim.location-tags">
+      {list.map((loc, i) => (
+        <span key={i} className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 text-[10px] font-medium whitespace-nowrap">
+          <MapPin size={9} className="shrink-0" /> {loc}
+        </span>
+      ))}
+    </div>
+  )
+}
+
+function PortableWifiBlock({ data }) {
+  const { t } = useTranslation('results')
+  const items = (data?.items || []).filter(it => it && it.name)
+  if (!data || data.available === false || !items.length) return null
+  return (
+    <div className="pt-1" data-tid="results.sim.portable-wifi">
+      <h3 className="text-sm font-bold text-gray-800 flex items-center gap-1.5 mb-3"><Router size={15} className="text-pink-500 shrink-0" /> {t('sim.portableWifiTitle')}</h3>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {items.map((it, i) => (
+          <div key={i} className="border border-gray-200 rounded-xl p-4 hover:shadow-md transition-all">
+            <div className="flex items-start justify-between gap-2 mb-1.5">
+              <h4 className="font-semibold text-gray-900 text-sm leading-snug">{it.name}</h4>
+              {it.type && <span className="shrink-0 px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 text-[10px] font-semibold uppercase tracking-wide">{it.type === 'purchase' ? t('sim.typePurchase') : t('sim.typeRental')}</span>}
+            </div>
+            <LocationTags locations={it.locations} />
+            <div className="space-y-1 text-xs text-gray-600 mt-2">
+              {it.price_info && <div className="flex items-start gap-1.5"><DollarSign size={11} className="text-pink-400 mt-0.5 shrink-0" /><span>{it.price_info}</span></div>}
+              {it.coverage && <div className="flex items-start gap-1.5"><Globe size={11} className="text-pink-400 mt-0.5 shrink-0" /><span><span className="font-medium">{t('sim.coverageLabel')}</span> {it.coverage}</span></div>}
+              {it.device && <div className="flex items-start gap-1.5"><Smartphone size={11} className="text-pink-400 mt-0.5 shrink-0" /><span>{it.device}</span></div>}
+              {it.provider_location && <div className="flex items-start gap-1.5"><MapPin size={11} className="text-pink-400 mt-0.5 shrink-0" /><span>{it.provider_location}</span></div>}
+            </div>
+            {it.tips && <p className="text-[11px] text-gray-400 italic leading-snug mt-2">{it.tips}</p>}
+            {it.booking_url && (
+              <a href={it.booking_url} target="_blank" rel="noopener noreferrer" data-tid="results.sim.portable-wifi-book" className="inline-flex items-center gap-1 text-xs text-pink-600 hover:text-pink-800 font-medium mt-2"><ExternalLink size={10} /> {t('sim.getPlan')}</a>
+            )}
+          </div>
+        ))}
+      </div>
+      {data.notes && <p className="text-[11px] text-gray-400 leading-snug mt-2">{data.notes}</p>}
+    </div>
+  )
+}
+
+function StarlinkBlock({ data }) {
+  const { t } = useTranslation('results')
+  if (!data) return null
+  const avail = data.available
+  // Informational availability status (not a trust badge): calm colours.
+  const status = avail === true
+    ? { label: t('sim.starlinkAvailable'), cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' }
+    : avail === false
+      ? { label: t('sim.starlinkUnavailable'), cls: 'bg-gray-100 text-gray-500 border-gray-200' }
+      : { label: t('sim.starlinkUnknown'), cls: 'bg-amber-50 text-amber-700 border-amber-200' }
+  return (
+    <div className="pt-1" data-tid="results.sim.starlink">
+      <h3 className="text-sm font-bold text-gray-800 flex items-center gap-1.5 mb-3"><Satellite size={15} className="text-indigo-500 shrink-0" /> {t('sim.starlinkTitle')}</h3>
+      <div className="border border-gray-200 rounded-xl p-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className={`inline-flex items-center px-2 py-0.5 rounded-full border text-[11px] font-semibold ${status.cls}`}>{status.label}</span>
+          {avail === true && data.service && <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600 border border-indigo-200 text-[10px] font-medium">{t('sim.serviceLabel', { service: data.service })}</span>}
+          {data.as_of && <span className="text-[10px] text-gray-400 ml-auto">{t('sim.asOf', { year: data.as_of })}</span>}
+        </div>
+        {avail === true && <LocationTags locations={data.locations} />}
+        {data.notes && <p className="text-xs text-gray-600 leading-snug mt-2">{data.notes}</p>}
+      </div>
+    </div>
+  )
+}
+
 export function SimSection({ data, selections, onSelect }) {
   const { t } = useTranslation('results')
-  if (!data?.plans?.length) return <div className="p-4 text-sm text-gray-500">{t('sim.none')}</div>
+  const hasPlans = data?.plans?.length
+  const hasPortable = data?.portable_wifi && data.portable_wifi.available !== false && (data.portable_wifi.items || []).some(it => it && it.name)
+  const hasStarlink = !!data?.starlink
+  if (!hasPlans && !hasPortable && !hasStarlink) return <div className="p-4 text-sm text-gray-500">{t('sim.none')}</div>
   const selected = selections.sim
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 p-4">
+    <div className="p-4 space-y-6">
+      {hasPlans && (
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
       {data.plans.map((p, i) => {
         const isSelected = selected && selected.provider === p.provider && selected.plan_name === p.plan_name
         return (
@@ -1779,6 +1860,10 @@ export function SimSection({ data, selections, onSelect }) {
           </div>
         )
       })}
+    </div>
+      )}
+      {hasPortable && <PortableWifiBlock data={data.portable_wifi} />}
+      {hasStarlink && <StarlinkBlock data={data.starlink} />}
     </div>
   )
 }
