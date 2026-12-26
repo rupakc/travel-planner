@@ -875,13 +875,16 @@ class TravelOrchestrator:
         travel_ease_done = travel_ease_task is None
         packing_done = packing_list_task is None
         pricing_done = pricing_advisor_task is None
-        # True when no prefetch was started (no flights/layovers) — then it
-        # never holds the stream; otherwise it resolves when the task finishes
-        # or hits its deadline.
+        # The layover pre-fetch is best-effort and MUST NOT hold the search
+        # stream: it streams opportunistically from the loop below the instant it
+        # is ready, and if it is not ready by the time the real search work is
+        # done it gets only a short grace (below) before the stream finishes
+        # without it — the modal then falls back to the on-demand endpoint. It is
+        # deliberately NOT part of the while-loop exit condition, so a slow
+        # pre-fetch can never keep the connection open long enough for the
+        # gateway to 502 or leave the client with partial results.
         layover_done = layover_task is None
-        layover_timeout = max(
-            1, int(getattr(settings, "layover_prefetch_timeout_s", 150))
-        )
+        layover_grace = max(0, int(getattr(settings, "layover_prefetch_grace_s", 6)))
         # Deferred agents share the LLM concurrency semaphore with ~12
         # enrichment calls, so under contention they can sit queued for a
         # while before their first token — deadlines must absorb that.
@@ -917,32 +920,25 @@ class TravelOrchestrator:
             or not pricing_done
             or not travel_ease_done
             or not stress_done
-            or not layover_done
         ):
             now = asyncio.get_event_loop().time()
             elapsed = now - timer_start
 
-            # Layover Details pre-fetch: stream the event as soon as it is ready
-            # (cached with the run). A bounded deadline keeps it from holding the
-            # stream; on timeout the client simply falls back to on-demand.
-            if not layover_done and layover_task is not None:
-                if layover_task.done():
-                    try:
-                        layover_data = layover_task.result()
-                    except Exception as e:
-                        logger.warning("Layover details pre-fetch failed: %s", e)
-                        layover_data = None
-                    if layover_data:
-                        yield f"data: {json.dumps({'type': 'layover_details', 'data': layover_data})}\n\n"
-                    layover_done = True
-                    continue
-                if elapsed > layover_timeout:
-                    layover_task.cancel()
-                    logger.warning(
-                        "Layover details pre-fetch timed out after %ds", layover_timeout
-                    )
-                    layover_done = True
-                    continue
+            # Layover Details pre-fetch: stream the event as soon as it is ready,
+            # WITHOUT gating the loop (not in the while condition above), so it
+            # never holds the search stream open. If it is still running when the
+            # real work finishes, the post-loop grace below waits briefly and
+            # then lets the stream finish without it (the modal falls back to the
+            # on-demand endpoint).
+            if not layover_done and layover_task is not None and layover_task.done():
+                try:
+                    layover_data = layover_task.result()
+                except Exception as e:
+                    logger.warning("Layover details pre-fetch failed: %s", e)
+                    layover_data = None
+                if layover_data:
+                    yield f"data: {json.dumps({'type': 'layover_details', 'data': layover_data})}\n\n"
+                layover_done = True
 
             while review_progress and not stress_done:
                 step = review_progress.pop(0)
@@ -1126,6 +1122,34 @@ class TravelOrchestrator:
                         )
             except TimeoutError:
                 yield ": keepalive\n\n"
+
+        # The real search work is done. Give the best-effort layover pre-fetch a
+        # SHORT grace to land (it has usually finished during Phase 2 already);
+        # if it is not ready in time, finish the stream without it rather than
+        # holding the connection open — the modal falls back to the on-demand
+        # endpoint. Never raises; always cancels a still-running task so it does
+        # not leak past the stream.
+        if not layover_done and layover_task is not None:
+            # Wait at most ``layover_grace`` for it; ``asyncio.wait`` does not
+            # cancel on timeout, so we cancel explicitly below — a not-ready
+            # pre-fetch is abandoned (the modal uses the on-demand fallback)
+            # rather than holding the stream open.
+            finished, _ = await asyncio.wait({layover_task}, timeout=layover_grace)
+            if layover_task in finished:
+                try:
+                    layover_data = layover_task.result()
+                    if layover_data:
+                        yield f"data: {json.dumps({'type': 'layover_details', 'data': layover_data})}\n\n"
+                except Exception as e:  # never let enrichment break the stream
+                    logger.warning("Layover details pre-fetch failed: %s", e)
+            else:
+                logger.info(
+                    "Layover details pre-fetch not ready within %ds grace — "
+                    "finishing search; modal will use on-demand fallback",
+                    layover_grace,
+                )
+            if not layover_task.done():
+                layover_task.cancel()
 
         yield f"data: {json.dumps({'type': 'done'})}\n\n"
 

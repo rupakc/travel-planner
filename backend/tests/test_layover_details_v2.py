@@ -7,8 +7,10 @@ Models and network are stubbed: the layover agent's ``execute`` is an
 AsyncMock, ``gather_sources`` is patched, and the visa agent's ``run`` is a
 spy, so no test touches the web."""
 
+import asyncio
 import copy
 import json
+import time
 from datetime import date
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
@@ -331,6 +333,26 @@ class TestPrefetchStream:
     async def test_no_layovers_streams_nothing(self, monkeypatch):
         orch = _orchestrator({"results": [{"outbound": {"layovers": []}}]})
         _, events = await _stream(orch, _req(), monkeypatch)
+        assert not [e for e in events if e["type"] == "layover_details"]
+
+    async def test_slow_prefetch_never_delays_done(self, monkeypatch):
+        # Regression for the search-502 incident: a slow/stuck layover pre-fetch
+        # must NOT hold the stream. The search finishes (``done``) within the
+        # short grace, without the layover event, and the stuck task is
+        # cancelled — the modal then uses the on-demand fallback.
+        orch = _orchestrator(FLIGHTS)
+        monkeypatch.setattr(settings, "layover_prefetch_grace_s", 0)
+
+        async def _stuck(*a, **k):
+            await asyncio.sleep(10)
+            return {"airports": []}
+
+        monkeypatch.setattr(orch, "_build_layover_details", _stuck)
+        t0 = time.monotonic()
+        _, events = await _stream(orch, _req(), monkeypatch)
+        # The stream must finish promptly, NOT wait out the 30s pre-fetch.
+        assert time.monotonic() - t0 < 20
+        assert events[-1]["type"] == "done"
         assert not [e for e in events if e["type"] == "layover_details"]
 
     async def test_disabled_streams_nothing(self, monkeypatch):

@@ -71,8 +71,18 @@ class Settings(BaseSettings):
     # modal opens instantly (SLA < 2s). Never blocks the flights stream, never
     # raises. These bound the work: concurrent model calls, total distinct
     # targets, and the overall prefetch deadline (seconds).
-    layover_prefetch_concurrency: int = 3
-    layover_prefetch_max_targets: int = 12
+    # Layover Details search-time pre-fetch. Kept deliberately light: it runs on
+    # the small production VM alongside the main search agents, so a big fan-out
+    # of deep retrieval + LLM calls per search would starve CPU/RAM/LLM slots and
+    # slow (or 502) the search itself. It never gates the search stream — see
+    # ``layover_prefetch_grace_s``; anything not ready in time falls back to the
+    # on-demand endpoint when the modal opens.
+    layover_prefetch_concurrency: int = 2
+    layover_prefetch_max_targets: int = 4
+    # Short grace (seconds) the finished search waits for the pre-fetch before
+    # streaming ``done`` without it. NOT a time budget for the whole pre-fetch —
+    # it streams opportunistically during the search; this only bounds the tail.
+    layover_prefetch_grace_s: int = 6
     layover_prefetch_timeout_s: int = 150
     # The money and carbon ledgers (docs/Verification-Architecture.md, step
     # 1b): the Trip Health Check carries a rule-based budget check
