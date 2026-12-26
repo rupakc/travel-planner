@@ -49,6 +49,10 @@ def _isolated(monkeypatch):
     monkeypatch.setattr(item_images, "_ddg_image_search", no_search)
     monkeypatch.setattr(item_images, "_rest_fetcher", no_rest)
     monkeypatch.setattr(item_images.settings, "serpapi_key", "", raising=False)
+    # Feature ships off by default; these tests exercise the pipeline logic.
+    monkeypatch.setattr(
+        item_images.settings, "item_images_enabled", True, raising=False
+    )
     yield
     item_images.clear_cache()
 

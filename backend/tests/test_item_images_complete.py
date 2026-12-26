@@ -80,6 +80,11 @@ def world(monkeypatch):
     async def loads(url):
         return url not in w.dead
 
+    # The feature ships off by default; these tests exercise the pipeline's
+    # logic, so turn it on for them (see test_hero_images_are_off_by_default).
+    monkeypatch.setattr(
+        item_images.settings, "item_images_enabled", True, raising=False
+    )
     monkeypatch.setattr(item_images, "_ddg_image_search", search)
     monkeypatch.setattr(item_images, "_transport", httpx.MockTransport(wiki))
     monkeypatch.setattr(item_images, "_photo_loader", load_photo)
@@ -957,3 +962,14 @@ def test_a_remote_place_without_city_scenes_falls_back_to_its_country(world):
     assert got is not None
     # Honest: labelled as a scene of the country, not passed off as the ruin.
     assert got["depicts"] == got["alt"] == "Yemen"
+
+
+def test_hero_images_are_off_by_default_on_free_infra():
+    """The feature ships OFF: the always-free production VM cannot serve hero
+    images within SLA (no budget-viable image-search source). Re-enable per
+    environment with ITEM_IMAGES_ENABLED=true. Guards against an accidental
+    global re-enable. (The pipeline itself still works when turned on — every
+    other test in this file exercises it by calling it directly.)"""
+    from app.core.config import Settings
+
+    assert Settings.model_fields["item_images_enabled"].default is False

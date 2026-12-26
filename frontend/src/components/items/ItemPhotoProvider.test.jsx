@@ -50,6 +50,22 @@ describe('ItemHero inside an ItemPhotoProvider', () => {
     ])
   })
 
+  it('is calm and never asks when the feature is off', async () => {
+    // features.item_images is false -> enabled={false}: cards with no photo
+    // render nothing (no shimmer), and the backend is never asked. A card that
+    // already carries its own photo still shows it.
+    fetchItemImages.mockResolvedValue([photo('nope')])
+    show([{ name: 'One' }, { name: 'Has', image: photo('has') }], { enabled: false })
+    await settle()
+    expect(fetchItemImages).not.toHaveBeenCalled()
+    // The photo-less card renders nothing at all (no element, no shimmer); only
+    // the card with its own photo stays.
+    expect(container.querySelectorAll('[data-testid="item-hero"]')).toHaveLength(1)
+    expect([...container.querySelectorAll('img')].map(i => i.getAttribute('src'))).toEqual([
+      'https://x.org/has.jpg',
+    ])
+  })
+
   it('waits until the search has finished', async () => {
     fetchItemImages.mockResolvedValue([photo('one')])
     show([{ name: 'One' }], { ready: false })

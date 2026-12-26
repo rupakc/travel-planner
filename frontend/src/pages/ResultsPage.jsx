@@ -5447,7 +5447,7 @@ export default function ResultsPage() {
 
   return (
     <ActivityTripContext.Provider value={activityTrip}>
-    <ItemPhotoProvider token={token} ready={isDone}>
+    <ItemPhotoProvider token={token} ready={isDone} enabled={featureOn(pageConfig, 'item_images')}>
     <div className="min-h-screen bg-gray-50">
       {/* Sticky header: top bar + badges */}
       <div className="sticky top-14 z-30">
