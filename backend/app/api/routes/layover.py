@@ -99,12 +99,13 @@ async def layover_details(
     request: LayoverDetailsRequest,
     user: dict | None = Depends(get_optional_user),
 ):
-    """Honest, source-grounded info for one airport layover (terminal
-    transfers, rules, shopping & dining, lounges, amenities, accessibility)
-    plus a personalized mini-itinerary ``plan``, for the Layover Details modal.
-    Specifics are stated only when a real retrieved source backs them; sources
-    are never invented; the official-site search link is always offered. See
-    docs/Layover-Details.md."""
+    """Info for one airport layover (terminal transfers, shopping & dining,
+    lounges, amenities, accessibility, good-to-know) plus a personalized
+    mini-itinerary ``plan``, for the Layover Details modal. The section content
+    is written from the layover agent's own knowledge and validated by an
+    independent reviewer agent (no web scrape); it carries no source links and is
+    covered by the modal's AI-generated disclaimer. Only the ``transit`` block is
+    genuinely sourced (visa agent + crawler). See docs/Layover-Details.md."""
     if not settings.layover_details_enabled:
         raise HTTPException(status_code=404, detail="layover_details_disabled")
     # Never trust a client-supplied taste context: derive it from the user.

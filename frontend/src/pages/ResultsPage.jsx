@@ -3947,9 +3947,11 @@ function LayoverSection({ section, sources, t }) {
   )
 }
 
-// Layover Details v3: airport-specific, source-linked info for a flight's
-// layover airport. Transit rules come from the visa agent; each section is an
-// expandable list of sourced items; empty sections are hidden. No badge.
+// Layover Details v3.1: airport-specific info for a flight's layover airport.
+// Section content is AI-knowledge (independently reviewed, no web scrape),
+// carries no source links, and is covered by the AI-generated disclaimer; only
+// the transit block is sourced (visa agent). Each section is an expandable list
+// of items; empty sections are hidden. No badge.
 export function LayoverDetailsModal({ info, onClose, onRetry, onAddToPlan }) {
   const { t } = useTranslation('results')
   if (!info) return null
