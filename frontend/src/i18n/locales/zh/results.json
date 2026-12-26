@@ -390,7 +390,14 @@
     "price": "价格：",
     "hours": "运营时间：",
     "touristPass": "旅游通票：",
-    "moreInfo": "更多信息"
+    "moreInfo": "更多信息",
+    "rentalCars": "租车",
+    "rentalWhere": "地点：",
+    "rentalReqs": "要求：",
+    "rentalNotPractical": "此地不建议租车——公共交通和网约车已能很好地覆盖目的地。",
+    "drivingNotes": "驾车提示",
+    "airportTransfers": "机场 ↔ 市中心",
+    "frequency": "班次："
   },
   "forex": {
     "unavailable": "暂无货币信息，实时汇率请查看 xe.com",

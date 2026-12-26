@@ -6,6 +6,7 @@ immediate data (< 1 second) while AI agents run in the background to
 provide enhanced, web-searched results.
 """
 
+import copy
 import functools
 
 from ..core.places import (
@@ -3832,14 +3833,932 @@ _GETTING_AROUND_TABLE = {
 }
 
 
+# Rental Cars + Airport Transfers (additive, curated) keyed by the same country
+# keys as _GETTING_AROUND_TABLE. Driving facts are country-level; airport
+# transfers describe the main international gateway for the city the table
+# describes (the AI agent replaces this with precise per-destination data in
+# Phase 1; this is the instant Phase-0 placeholder and the retained fallback).
+# Every price/duration is a labelled estimate ("≈", "from ≈", "typical");
+# booking_url is null throughout (real links are added only by enrichment).
+_GETTING_AROUND_EXTRAS = {
+    "japan": {
+        "rental_cars": {
+            "available": True,
+            "items": [
+                {
+                    "name": "Toyota Rent a Car",
+                    "location": "Airport branches (NRT/HND) and city offices near major stations",
+                    "price_info": "from ≈¥7,000/day (~$47, compact, typical)",
+                    "requirements": "Home licence + an official Japanese translation (JAF) or a Geneva-Convention IDP; passport; min age 18; credit card",
+                    "booking_url": None,
+                    "tips": "A non-ETC toll card adds up fast — ask for an ETC card at pickup. English navigation can be set at the desk.",
+                },
+                {
+                    "name": "Nippon Rent-A-Car",
+                    "location": "Narita & Haneda airport desks; branches citywide",
+                    "price_info": "from ≈¥6,500/day (~$43, typical)",
+                    "requirements": "IDP (Geneva Convention) or Japanese translation of home licence; min age 18",
+                    "booking_url": None,
+                    "tips": "Reserve an ETC card and an English GPS online in advance.",
+                },
+                {
+                    "name": "Times Car Rental",
+                    "location": "Airport and city branches",
+                    "price_info": "from ≈¥5,500/day (~$37, typical)",
+                    "requirements": "Valid IDP/translation + home licence; min age 18",
+                    "booking_url": None,
+                    "tips": "Often the cheapest for short city hires; cars are newer and smaller.",
+                },
+            ],
+            "notes": "Drives on the LEFT. Expressway tolls are high and cashless via an ETC card (rent one with the car). Fuel is 'regular' (unleaded) or 'hi-oku' (premium); diesel is 'keiyu'. City parking is scarce and metered — a car is rarely worth it in Tokyo itself but great for rural regions. US citizens need an official Japanese translation of their licence, not an IDP.",
+        },
+        "airport_transfers": [
+            {
+                "airport": "NRT",
+                "airport_name": "Tokyo Narita International",
+                "options": [
+                    {
+                        "mode": "train",
+                        "name": "Narita Express (N'EX)",
+                        "duration": "≈60–90 min to Tokyo/Shinjuku",
+                        "price_info": "≈¥3,070 ($20, typical)",
+                        "frequency": "every 30–60 min",
+                        "hours": "≈07:40–21:45",
+                        "how_to": "Follow 'JR Lines / Narita Express' signs to the B1 station; reserved seats, covered by the Japan Rail Pass.",
+                        "booking_url": None,
+                    },
+                    {
+                        "mode": "train",
+                        "name": "Keisei Skyliner",
+                        "duration": "≈41 min to Ueno",
+                        "price_info": "≈¥2,580 ($17, typical)",
+                        "frequency": "every 20–40 min",
+                        "hours": "≈07:20–23:00",
+                        "how_to": "Follow 'Keisei Line' signs; fastest to northeast/central Tokyo; buy at the Skyliner counter or machine.",
+                        "booking_url": None,
+                    },
+                    {
+                        "mode": "bus",
+                        "name": "Airport Limousine Bus",
+                        "duration": "≈85–120 min (traffic-dependent)",
+                        "price_info": "≈¥3,200 ($21, typical)",
+                        "frequency": "every 20–40 min",
+                        "hours": "≈06:00–23:00",
+                        "how_to": "Buy at the Limousine Bus counter in Arrivals; direct to major hotels — best with heavy luggage.",
+                        "booking_url": None,
+                    },
+                ],
+                "notes": "All of these run city → Narita in reverse; for the airbound trip allow 60–90 min plus check-in. Fixed-fare airport taxis exist but cost ¥20,000+.",
+            }
+        ],
+    },
+    "thailand": {
+        "rental_cars": {
+            "available": True,
+            "items": [
+                {
+                    "name": "Avis",
+                    "location": "Suvarnabhumi (BKK) & Don Muang (DMK) airport desks; city branches",
+                    "price_info": "from ≈฿1,200/day (~$34, typical)",
+                    "requirements": "Home licence + IDP; passport; min age 21; credit card deposit",
+                    "booking_url": None,
+                    "tips": "Traffic in Bangkok is heavy — a car suits beach regions (Phuket, Hua Hin) more than the city.",
+                },
+                {
+                    "name": "Budget",
+                    "location": "Airport desks and major cities",
+                    "price_info": "from ≈฿1,100/day (~$31, typical)",
+                    "requirements": "IDP + home licence; min age 21",
+                    "booking_url": None,
+                    "tips": "Check the excess/insurance — buy the extra coverage for peace of mind.",
+                },
+                {
+                    "name": "Thai Rent A Car",
+                    "location": "Airport and city branches nationwide",
+                    "price_info": "from ≈฿900/day (~$25, typical)",
+                    "requirements": "IDP + home licence; min age 21–23",
+                    "booking_url": None,
+                    "tips": "Well-reviewed local chain, often cheaper than global brands.",
+                },
+            ],
+            "notes": "Drives on the LEFT. A few expressways in Bangkok have tolls (cash). Fuel ('benzin' 95/E20, diesel) is cheap. Driving standards and traffic are challenging — many visitors prefer Grab or a hired car with driver. An IDP is legally required.",
+        },
+        "airport_transfers": [
+            {
+                "airport": "BKK",
+                "airport_name": "Bangkok Suvarnabhumi",
+                "options": [
+                    {
+                        "mode": "train",
+                        "name": "Airport Rail Link (ARL)",
+                        "duration": "≈26 min to Phaya Thai",
+                        "price_info": "≈฿35 ($1, typical)",
+                        "frequency": "every 10–15 min",
+                        "hours": "≈05:30–24:00",
+                        "how_to": "Go to level B1; connects to BTS at Phaya Thai and MRT at Makkasan — the fastest way past traffic.",
+                        "booking_url": None,
+                    },
+                    {
+                        "mode": "taxi",
+                        "name": "Public metered taxi",
+                        "duration": "≈40–70 min (traffic-dependent)",
+                        "price_info": "≈฿300–450 ($9–13) incl. ฿50 airport surcharge + tolls",
+                        "frequency": "on demand",
+                        "hours": "24/7",
+                        "how_to": "Take a ticket at the public taxi rank on level 1 (not the touts inside); insist on the meter.",
+                        "booking_url": None,
+                    },
+                    {
+                        "mode": "rideshare",
+                        "name": "Grab",
+                        "duration": "≈40–70 min",
+                        "price_info": "≈฿350–600 ($10–17, upfront)",
+                        "frequency": "on demand",
+                        "hours": "24/7",
+                        "how_to": "Book in the Grab app; meet your driver at the designated pickup on level 2.",
+                        "booking_url": None,
+                    },
+                ],
+                "notes": "All options run city → airport in reverse; allow 60–90 min in Bangkok traffic plus check-in. The ARL is far more reliable than road at rush hour.",
+            }
+        ],
+    },
+    "france": {
+        "rental_cars": {
+            "available": True,
+            "items": [
+                {
+                    "name": "Europcar",
+                    "location": "CDG & ORY airport desks; city stations (Gare du Nord, etc.)",
+                    "price_info": "from ≈€45/day (typical, compact)",
+                    "requirements": "Home licence (EU/EEA fine); IDP for non-Latin-script licences; min age 21 (young-driver fee under 25); credit card",
+                    "booking_url": None,
+                    "tips": "A car is a liability in central Paris — pick it up when leaving the city, not on arrival.",
+                },
+                {
+                    "name": "Hertz",
+                    "location": "Airport and central rail-station branches",
+                    "price_info": "from ≈€48/day (typical)",
+                    "requirements": "Licence held 1+ year; min age 21; credit card deposit",
+                    "booking_url": None,
+                    "tips": "Diesel vs petrol matters — confirm the fuel type at pickup.",
+                },
+                {
+                    "name": "Sixt",
+                    "location": "CDG/ORY and city branches",
+                    "price_info": "from ≈€42/day (typical)",
+                    "requirements": "Home licence + IDP where required; min age 21",
+                    "booking_url": None,
+                    "tips": "Often competitive on larger/automatic cars; book online for the best rate.",
+                },
+            ],
+            "notes": "Drives on the RIGHT. Motorways (autoroutes) are tolled (péage) — pay by card or use a télépéage tag. Low-emission 'Crit'Air' stickers are required in Paris and other city zones. Fuel is 'sans plomb' (petrol 95/98) and 'gazole' (diesel). Central parking is scarce and expensive.",
+        },
+        "airport_transfers": [
+            {
+                "airport": "CDG",
+                "airport_name": "Paris Charles de Gaulle",
+                "options": [
+                    {
+                        "mode": "train",
+                        "name": "RER B",
+                        "duration": "≈35 min to Gare du Nord/Châtelet",
+                        "price_info": "≈€11.80 (typical)",
+                        "frequency": "every 10–15 min",
+                        "hours": "≈05:00–23:50",
+                        "how_to": "Follow 'Paris by train / RER B' signs; buy at the RATP/SNCF machine or counter before the platform.",
+                        "booking_url": None,
+                    },
+                    {
+                        "mode": "bus",
+                        "name": "Roissybus",
+                        "duration": "≈60–75 min to Opéra",
+                        "price_info": "≈€16.60 (typical)",
+                        "frequency": "every 15–30 min",
+                        "hours": "≈05:15–00:30",
+                        "how_to": "Follow 'Paris by bus' signs to the Roissybus stop; pay contactless or at the machine; good with luggage.",
+                        "booking_url": None,
+                    },
+                    {
+                        "mode": "taxi",
+                        "name": "Official flat-rate taxi",
+                        "duration": "≈45–70 min (traffic-dependent)",
+                        "price_info": "€56 to the Right Bank, €65 to the Left Bank (fixed)",
+                        "frequency": "on demand",
+                        "hours": "24/7",
+                        "how_to": "Use the official taxi rank only; the fare to central Paris is a regulated flat rate — refuse metered/‘deal’ offers from touts.",
+                        "booking_url": None,
+                    },
+                ],
+                "notes": "All options run city → CDG in reverse; the flat-rate taxi price applies only FROM the airport (the reverse trip is metered). Allow extra time on the RER B at peak.",
+            }
+        ],
+    },
+    "uk": {
+        "rental_cars": {
+            "available": True,
+            "items": [
+                {
+                    "name": "Enterprise",
+                    "location": "Heathrow (LHR) & Gatwick desks; branches across London",
+                    "price_info": "from ≈£40/day (typical, compact)",
+                    "requirements": "Home licence (English-language licences recognised); IDP for others; min age 21 (young-driver surcharge under 25)",
+                    "booking_url": None,
+                    "tips": "A car is unnecessary and costly inside London — hire one only for trips out of the city.",
+                },
+                {
+                    "name": "Hertz",
+                    "location": "Airport desks and central London",
+                    "price_info": "from ≈£45/day (typical)",
+                    "requirements": "Licence held 1+ year; min age 23 for some classes",
+                    "booking_url": None,
+                    "tips": "Factor in the £15/day Congestion Charge if driving into central London.",
+                },
+                {
+                    "name": "Europcar",
+                    "location": "LHR/LGW and city branches",
+                    "price_info": "from ≈£38/day (typical)",
+                    "requirements": "Home licence; min age 21",
+                    "booking_url": None,
+                    "tips": "Most UK cars are manual — request automatic in advance (limited and pricier).",
+                },
+            ],
+            "notes": "Drives on the LEFT; cars are mostly manual. Motorways are free, but central London has a £15/day Congestion Charge and ULEZ emissions charges. Fuel is petrol or diesel sold by the litre. Visitors can drive on a valid home licence short-term.",
+        },
+        "airport_transfers": [
+            {
+                "airport": "LHR",
+                "airport_name": "London Heathrow",
+                "options": [
+                    {
+                        "mode": "train",
+                        "name": "Heathrow Express",
+                        "duration": "≈15 min to Paddington",
+                        "price_info": "from ≈£25 (cheaper booked ahead, typical)",
+                        "frequency": "every 15 min",
+                        "hours": "≈05:00–23:50",
+                        "how_to": "Follow 'Heathrow Express' signs from any terminal; buy in the app in advance for the lowest fare.",
+                        "booking_url": None,
+                    },
+                    {
+                        "mode": "train",
+                        "name": "Elizabeth Line",
+                        "duration": "≈30–45 min to central London",
+                        "price_info": "≈£12 (typical, contactless)",
+                        "frequency": "every 10–15 min",
+                        "hours": "≈05:10–23:40",
+                        "how_to": "Tap in with a contactless card or Oyster; stops at Paddington, Bond St, Liverpool St — great value.",
+                        "booking_url": None,
+                    },
+                    {
+                        "mode": "metro",
+                        "name": "Piccadilly line (Underground)",
+                        "duration": "≈50–60 min to central London",
+                        "price_info": "≈£5.60 (typical, contactless off-peak)",
+                        "frequency": "every 5–10 min",
+                        "hours": "≈05:10–23:45 (24h Fri/Sat)",
+                        "how_to": "Follow the Underground signs; tap in/out with contactless — the cheapest route into town.",
+                        "booking_url": None,
+                    },
+                ],
+                "notes": "All options run city → Heathrow in reverse; the same contactless tap applies both ways. Allow for airport check-in; the Tube is slowest but cheapest.",
+            }
+        ],
+    },
+    "usa": {
+        "rental_cars": {
+            "available": True,
+            "items": [
+                {
+                    "name": "Enterprise",
+                    "location": "Airport rental centres and city branches nationwide",
+                    "price_info": "from ≈$45/day (typical, economy)",
+                    "requirements": "Home licence (IDP recommended for non-English); min age 25 (under-25 surcharge, often from 21); credit card",
+                    "booking_url": None,
+                    "tips": "Decline the rental company's insurance if your own policy or credit card covers US rentals.",
+                },
+                {
+                    "name": "Hertz",
+                    "location": "Airport desks and downtown locations",
+                    "price_info": "from ≈$48/day (typical)",
+                    "requirements": "Min age 20–25; credit card deposit",
+                    "booking_url": None,
+                    "tips": "Prepaid fuel is rarely worth it — return the tank full yourself.",
+                },
+                {
+                    "name": "Alamo",
+                    "location": "Major airport rental centres",
+                    "price_info": "from ≈$42/day (typical)",
+                    "requirements": "Home licence; min age 21",
+                    "booking_url": None,
+                    "tips": "Good for leisure trips; skip a car entirely in dense cities like New York.",
+                },
+            ],
+            "notes": "Drives on the RIGHT. Interstates are mostly free; some bridges, tunnels and express lanes use electronic tolls (rent a toll transponder or expect a mailed bill). Fuel ('gas', regular/premium) is sold per gallon. In New York City a car is a burden — use transit; cars make sense for wider US road trips.",
+        },
+        "airport_transfers": [
+            {
+                "airport": "JFK",
+                "airport_name": "New York John F. Kennedy",
+                "options": [
+                    {
+                        "mode": "train",
+                        "name": "AirTrain + Subway (E/A line)",
+                        "duration": "≈50–75 min to Manhattan",
+                        "price_info": "≈$8.50 AirTrain + $2.90 subway (typical)",
+                        "frequency": "every 5–15 min",
+                        "hours": "24/7",
+                        "how_to": "Take the AirTrain to Jamaica or Howard Beach, then the subway (pay with OMNY contactless) — the cheapest route.",
+                        "booking_url": None,
+                    },
+                    {
+                        "mode": "train",
+                        "name": "AirTrain + LIRR",
+                        "duration": "≈35–50 min to Penn Station",
+                        "price_info": "≈$8.50 + $7–11 LIRR (typical)",
+                        "frequency": "every 10–20 min",
+                        "hours": "24/7 (LIRR less frequent overnight)",
+                        "how_to": "AirTrain to Jamaica, then the Long Island Rail Road to Penn Station — fastest to Midtown.",
+                        "booking_url": None,
+                    },
+                    {
+                        "mode": "taxi",
+                        "name": "Yellow cab (flat fare)",
+                        "duration": "≈45–75 min (traffic-dependent)",
+                        "price_info": "$70 flat to Manhattan + tolls & tip (typical ~$90)",
+                        "frequency": "on demand",
+                        "hours": "24/7",
+                        "how_to": "Use the official taxi line outside baggage claim; the Manhattan fare is a fixed $70 plus tolls, surcharges and tip.",
+                        "booking_url": None,
+                    },
+                ],
+                "notes": "All options run city → JFK in reverse; the $70 taxi flat fare applies only from JFK to Manhattan (the reverse is metered). A rush-hour peak surcharge applies to cabs.",
+            }
+        ],
+    },
+    "singapore": {
+        "rental_cars": {
+            "available": False,
+            "items": [],
+            "notes": "Renting a car is rarely worth it: Singapore's public transport is world-class and car costs are among the highest on earth (a certificate of entitlement, ERP road-charging and expensive parking). Drives on the LEFT; an IDP is required if you do rent. Use the MRT, buses and Grab instead.",
+        },
+        "airport_transfers": [
+            {
+                "airport": "SIN",
+                "airport_name": "Singapore Changi",
+                "options": [
+                    {
+                        "mode": "metro",
+                        "name": "MRT (East-West line)",
+                        "duration": "≈45–60 min to the city centre",
+                        "price_info": "≈S$2 (typical, contactless)",
+                        "frequency": "every 5–12 min",
+                        "hours": "≈05:30–23:18",
+                        "how_to": "Follow 'Train to City' signs from Terminals 2/3; change at Tanah Merah; tap in with a contactless card — by far the cheapest.",
+                        "booking_url": None,
+                    },
+                    {
+                        "mode": "taxi",
+                        "name": "Metered taxi",
+                        "duration": "≈20–30 min to the city",
+                        "price_info": "≈S$20–40 incl. airport surcharge (typical)",
+                        "frequency": "on demand",
+                        "hours": "24/7",
+                        "how_to": "Join the taxi queue at Arrivals; a late-night and airport surcharge applies on top of the meter.",
+                        "booking_url": None,
+                    },
+                    {
+                        "mode": "rideshare",
+                        "name": "Grab",
+                        "duration": "≈20–30 min",
+                        "price_info": "≈S$20–35 (upfront, typical)",
+                        "frequency": "on demand",
+                        "hours": "24/7",
+                        "how_to": "Book in the Grab app and meet your driver at the designated pickup level.",
+                        "booking_url": None,
+                    },
+                ],
+                "notes": "All options run city → Changi in reverse; the MRT stops around midnight, so plan a taxi/Grab for very early or late flights.",
+            }
+        ],
+    },
+    "uae": {
+        "rental_cars": {
+            "available": True,
+            "items": [
+                {
+                    "name": "Hertz",
+                    "location": "DXB airport desks (all terminals) and city branches",
+                    "price_info": "from ≈AED 120/day (~$33, typical)",
+                    "requirements": "Home licence + IDP (tourists); passport & visa; min age 21–25; credit card",
+                    "booking_url": None,
+                    "tips": "Salik road tolls are billed automatically — ask how the rental handles them. Fuel is very cheap.",
+                },
+                {
+                    "name": "Avis",
+                    "location": "Airport and city branches",
+                    "price_info": "from ≈AED 110/day (~$30, typical)",
+                    "requirements": "IDP + home licence; min age 21",
+                    "booking_url": None,
+                    "tips": "Roads are excellent and wide — easy driving, but watch for high speeds.",
+                },
+                {
+                    "name": "Thrifty",
+                    "location": "DXB and Dubai city offices",
+                    "price_info": "from ≈AED 95/day (~$26, typical)",
+                    "requirements": "Home licence + IDP; min age 21",
+                    "booking_url": None,
+                    "tips": "Among the cheaper options; book online in advance.",
+                },
+            ],
+            "notes": "Drives on the RIGHT. Tolls ('Salik') are charged electronically at gantries — the cost is passed on by the rental firm. Fuel is inexpensive. Roads are modern but speeds are high and fines for speeding/parking are steep. Tourists can drive on a home licence plus IDP.",
+        },
+        "airport_transfers": [
+            {
+                "airport": "DXB",
+                "airport_name": "Dubai International",
+                "options": [
+                    {
+                        "mode": "metro",
+                        "name": "Dubai Metro (Red Line)",
+                        "duration": "≈20–35 min to Downtown/Marina",
+                        "price_info": "≈AED 3–8.50 (typical, Nol card)",
+                        "frequency": "every 7–10 min",
+                        "hours": "≈05:00–24:00 (later Thu/Fri)",
+                        "how_to": "Terminals 1 & 3 connect directly to the Metro; buy a Nol card at the station — clean, fast and cheap.",
+                        "booking_url": None,
+                    },
+                    {
+                        "mode": "taxi",
+                        "name": "RTA taxi",
+                        "duration": "≈15–30 min to Downtown",
+                        "price_info": "≈AED 50–80 incl. airport surcharge (typical)",
+                        "frequency": "on demand",
+                        "hours": "24/7",
+                        "how_to": "Use the official RTA taxi rank at Arrivals; an AED 20–25 airport starting fee applies.",
+                        "booking_url": None,
+                    },
+                    {
+                        "mode": "rideshare",
+                        "name": "Careem / Uber",
+                        "duration": "≈15–30 min",
+                        "price_info": "≈AED 55–90 (upfront, typical)",
+                        "frequency": "on demand",
+                        "hours": "24/7",
+                        "how_to": "Book in the Careem or Uber app; follow signs to the ride-hailing pickup area.",
+                        "booking_url": None,
+                    },
+                ],
+                "notes": "All options run city → DXB in reverse; the Metro does not run in the early-morning hours, so take a taxi/Careem for dawn flights.",
+            }
+        ],
+    },
+    "italy": {
+        "rental_cars": {
+            "available": True,
+            "items": [
+                {
+                    "name": "Avis",
+                    "location": "Fiumicino (FCO) & Ciampino airport desks; city branches",
+                    "price_info": "from ≈€40/day (typical, compact)",
+                    "requirements": "Home licence (EU fine); IDP for non-EU/non-Latin licences (legally required); min age 21; credit card",
+                    "booking_url": None,
+                    "tips": "Never drive into a ZTL (limited-traffic zone) in historic centres — cameras issue automatic fines.",
+                },
+                {
+                    "name": "Europcar",
+                    "location": "Airport and station branches",
+                    "price_info": "from ≈€38/day (typical)",
+                    "requirements": "IDP + home licence for non-EU; min age 21",
+                    "booking_url": None,
+                    "tips": "Most cars are manual — book automatic early. Pick up outside the city.",
+                },
+                {
+                    "name": "Sixt",
+                    "location": "FCO/CIA and major cities",
+                    "price_info": "from ≈€36/day (typical)",
+                    "requirements": "Home licence + IDP where required; min age 21",
+                    "booking_url": None,
+                    "tips": "Competitive rates; confirm the fuel policy at pickup.",
+                },
+            ],
+            "notes": "Drives on the RIGHT. Motorways (autostrade) are tolled — take a ticket and pay by card at the exit, or use Telepass lanes. Historic centres are ZTL zones closed to non-residents (camera-enforced fines). Fuel is 'benzina' (petrol) or 'gasolio' (diesel). A car suits Tuscany and the countryside, not city centres.",
+        },
+        "airport_transfers": [
+            {
+                "airport": "FCO",
+                "airport_name": "Rome Fiumicino",
+                "options": [
+                    {
+                        "mode": "train",
+                        "name": "Leonardo Express",
+                        "duration": "≈32 min to Roma Termini",
+                        "price_info": "≈€14 (typical)",
+                        "frequency": "every 15–30 min",
+                        "hours": "≈05:35–23:35",
+                        "how_to": "Follow the train signs to the station above the terminal; non-stop to Termini — validate your ticket before boarding.",
+                        "booking_url": None,
+                    },
+                    {
+                        "mode": "train",
+                        "name": "FL1 regional train",
+                        "duration": "≈45–60 min (Trastevere, Ostiense, Tiburtina)",
+                        "price_info": "≈€8 (typical)",
+                        "frequency": "every 15 min",
+                        "hours": "≈05:40–22:00",
+                        "how_to": "Same station; the FL1 is cheaper but stops short of Termini — useful if your hotel is near its stops.",
+                        "booking_url": None,
+                    },
+                    {
+                        "mode": "taxi",
+                        "name": "Official flat-rate taxi",
+                        "duration": "≈45–60 min (traffic-dependent)",
+                        "price_info": "€50 flat within the Aurelian walls (fixed)",
+                        "frequency": "on demand",
+                        "hours": "24/7",
+                        "how_to": "Use the official white taxi rank; the fare to the historic centre is a regulated flat €50 — confirm it before you set off.",
+                        "booking_url": None,
+                    },
+                ],
+                "notes": "All options run city → FCO in reverse; the €50 flat taxi fare applies both ways to/from the walled centre. Allow for check-in on the airbound leg.",
+            }
+        ],
+    },
+    "spain": {
+        "rental_cars": {
+            "available": True,
+            "items": [
+                {
+                    "name": "Europcar",
+                    "location": "Madrid-Barajas (MAD) & city branches",
+                    "price_info": "from ≈€35/day (typical, compact)",
+                    "requirements": "Home licence (EU fine); IDP for non-EU/non-Latin licences; min age 21; credit card",
+                    "booking_url": None,
+                    "tips": "A car is unnecessary in central Madrid (great metro) — hire for day trips to Toledo, Segovia etc.",
+                },
+                {
+                    "name": "Hertz",
+                    "location": "Airport and city centre",
+                    "price_info": "from ≈€38/day (typical)",
+                    "requirements": "Licence held 1+ year; min age 21",
+                    "booking_url": None,
+                    "tips": "Madrid has a 'Madrid 360' low-emission zone — ask if your car is permitted.",
+                },
+                {
+                    "name": "Record Go",
+                    "location": "Airport branches (value local chain)",
+                    "price_info": "from ≈€28/day (typical)",
+                    "requirements": "Home licence + IDP where required; min age 21",
+                    "booking_url": None,
+                    "tips": "Cheaper but read the fuel/deposit terms carefully.",
+                },
+            ],
+            "notes": "Drives on the RIGHT. Some motorways (AP-roads) are tolled, many (A-roads) are free. Central Madrid is a low-emission zone (Madrid 360) with camera-enforced restrictions. Fuel is 'gasolina' (petrol) or 'gasóleo/diésel'. Street parking uses blue (paid) and green (resident) zones.",
+        },
+        "airport_transfers": [
+            {
+                "airport": "MAD",
+                "airport_name": "Madrid-Barajas Adolfo Suárez",
+                "options": [
+                    {
+                        "mode": "metro",
+                        "name": "Metro Line 8",
+                        "duration": "≈15–30 min to Nuevos Ministerios",
+                        "price_info": "≈€4.50–5 incl. €3 airport supplement (typical)",
+                        "frequency": "every 5–10 min",
+                        "hours": "≈06:05–01:30",
+                        "how_to": "Follow the Metro signs; Line 8 links all terminals to the centre — change for other lines at Nuevos Ministerios.",
+                        "booking_url": None,
+                    },
+                    {
+                        "mode": "bus",
+                        "name": "Exprés Aeropuerto (bus 203)",
+                        "duration": "≈40 min to Atocha",
+                        "price_info": "≈€5 (typical)",
+                        "frequency": "every 15–35 min",
+                        "hours": "24/7",
+                        "how_to": "Catch the yellow Airport Express outside Arrivals; runs to Atocha by day, Cibeles overnight — pay the driver.",
+                        "booking_url": None,
+                    },
+                    {
+                        "mode": "taxi",
+                        "name": "Official flat-rate taxi",
+                        "duration": "≈20–35 min to the centre",
+                        "price_info": "€30 flat within the M-30 ring (fixed)",
+                        "frequency": "on demand",
+                        "hours": "24/7",
+                        "how_to": "Use the official taxi rank; the fare to central Madrid is a regulated flat €30.",
+                        "booking_url": None,
+                    },
+                ],
+                "notes": "All options run city → MAD in reverse; the €30 flat taxi fare applies both ways to/from the city centre. The 24h bus is handy for late flights when the Metro is closed.",
+            }
+        ],
+    },
+    "germany": {
+        "rental_cars": {
+            "available": True,
+            "items": [
+                {
+                    "name": "Sixt",
+                    "location": "Frankfurt (FRA) & city branches (German-founded chain)",
+                    "price_info": "from ≈€40/day (typical, compact)",
+                    "requirements": "Home licence (EU fine); IDP for non-EU/non-Latin licences; min age 21; credit card",
+                    "booking_url": None,
+                    "tips": "The Autobahn has no general car toll and some stretches have no speed limit — stay in the right lane unless overtaking.",
+                },
+                {
+                    "name": "Europcar",
+                    "location": "Airport and rail-station branches",
+                    "price_info": "from ≈€38/day (typical)",
+                    "requirements": "Licence held 1+ year; min age 21",
+                    "booking_url": None,
+                    "tips": "Many cities have low-emission 'Umweltzone' zones requiring a green sticker (usually already on rentals).",
+                },
+                {
+                    "name": "Hertz",
+                    "location": "FRA and city centre",
+                    "price_info": "from ≈€42/day (typical)",
+                    "requirements": "Home licence + IDP where required; min age 21",
+                    "booking_url": None,
+                    "tips": "Most cars are manual — request automatic early.",
+                },
+            ],
+            "notes": "Drives on the RIGHT. There is no car toll on the Autobahn (trucks pay); some stretches have no speed limit. Cities enforce low-emission 'Umweltzonen' (a green Plakette sticker — rentals carry one). Fuel is 'Benzin' (petrol) or 'Diesel'. Excellent rail means a car is optional for city stays.",
+        },
+        "airport_transfers": [
+            {
+                "airport": "FRA",
+                "airport_name": "Frankfurt Airport",
+                "options": [
+                    {
+                        "mode": "train",
+                        "name": "S-Bahn (S8/S9)",
+                        "duration": "≈15 min to Frankfurt Hauptbahnhof",
+                        "price_info": "≈€5.80 (typical)",
+                        "frequency": "every 15 min",
+                        "hours": "≈04:30–01:00",
+                        "how_to": "Go to the Regionalbahnhof (regional station) below Terminal 1; buy from the RMV machine — fastest to the centre.",
+                        "booking_url": None,
+                    },
+                    {
+                        "mode": "train",
+                        "name": "ICE / regional long-distance train",
+                        "duration": "varies (direct to other German cities)",
+                        "price_info": "varies by destination (book ahead)",
+                        "frequency": "frequent",
+                        "hours": "≈05:00–23:00",
+                        "how_to": "Use the Fernbahnhof (long-distance station) at Terminal 1 for ICE trains straight to Cologne, Stuttgart and beyond.",
+                        "booking_url": None,
+                    },
+                    {
+                        "mode": "taxi",
+                        "name": "Taxi",
+                        "duration": "≈20–30 min to the centre",
+                        "price_info": "≈€30–35 (metered, typical)",
+                        "frequency": "on demand",
+                        "hours": "24/7",
+                        "how_to": "Use the taxi rank outside the terminals; metered, no flat fare.",
+                        "booking_url": None,
+                    },
+                ],
+                "notes": "All options run city → FRA in reverse; the airport's long-distance station makes the train ideal for onward German cities, not just Frankfurt.",
+            }
+        ],
+    },
+    "india": {
+        "rental_cars": {
+            "available": True,
+            "items": [
+                {
+                    "name": "Zoomcar",
+                    "location": "Self-drive pickup points in major cities (app-based)",
+                    "price_info": "from ≈₹1,500/day (~$18, typical)",
+                    "requirements": "Home licence + IDP; passport; min age 21–25; security deposit",
+                    "booking_url": None,
+                    "tips": "Self-drive is uncommon — many visitors hire a car WITH a driver, which is affordable and far less stressful in Indian traffic.",
+                },
+                {
+                    "name": "Avis India",
+                    "location": "Airport desks and city offices; chauffeur-driven available",
+                    "price_info": "from ≈₹2,500/day with driver (~$30, typical)",
+                    "requirements": "IDP + home licence for self-drive; passport",
+                    "booking_url": None,
+                    "tips": "A car with driver is the norm for tourists — negotiate a day rate including fuel and the driver's allowance.",
+                },
+                {
+                    "name": "Savaari / Ola Rentals",
+                    "location": "App-based car-with-driver hire nationwide",
+                    "price_info": "from ≈₹2,000/day with driver (~$24, typical)",
+                    "requirements": "None for chauffeur hire",
+                    "booking_url": None,
+                    "tips": "Book an outstation package for day trips (e.g. Delhi–Agra).",
+                },
+            ],
+            "notes": "Drives on the LEFT. Traffic is dense, lane discipline is loose and horns are constant — self-driving is not recommended for most visitors; hire a car with a driver instead. Some expressways (e.g. Delhi–Agra) have tolls (FASTag). Fuel is 'petrol' or 'diesel'. An IDP is required to self-drive.",
+        },
+        "airport_transfers": [
+            {
+                "airport": "DEL",
+                "airport_name": "Delhi Indira Gandhi International",
+                "options": [
+                    {
+                        "mode": "metro",
+                        "name": "Airport Express (Orange Line)",
+                        "duration": "≈20 min to New Delhi station",
+                        "price_info": "≈₹60 (~$0.70, typical)",
+                        "frequency": "every 10–15 min",
+                        "hours": "≈04:45–23:30",
+                        "how_to": "Follow 'Metro' signs from Terminal 3; connects to New Delhi station and the wider metro — fast and cheap.",
+                        "booking_url": None,
+                    },
+                    {
+                        "mode": "taxi",
+                        "name": "Prepaid taxi (DTC/police booth)",
+                        "duration": "≈40–60 min to the centre",
+                        "price_info": "≈₹400–600 (~$5–7, typical)",
+                        "frequency": "on demand",
+                        "hours": "24/7",
+                        "how_to": "Pay at the official prepaid taxi counter inside Arrivals and keep the receipt — avoid touts offering rides.",
+                        "booking_url": None,
+                    },
+                    {
+                        "mode": "rideshare",
+                        "name": "Ola / Uber",
+                        "duration": "≈40–60 min",
+                        "price_info": "≈₹400–700 (~$5–8, upfront)",
+                        "frequency": "on demand",
+                        "hours": "24/7",
+                        "how_to": "Book in the app and go to the designated app-cab pickup zone outside the terminal.",
+                        "booking_url": None,
+                    },
+                ],
+                "notes": "All options run city → DEL in reverse; the Airport Express metro is the most reliable way past Delhi's road traffic.",
+            }
+        ],
+    },
+    "australia": {
+        "rental_cars": {
+            "available": True,
+            "items": [
+                {
+                    "name": "Avis",
+                    "location": "Sydney (SYD) & city branches",
+                    "price_info": "from ≈A$55/day (~$36, typical)",
+                    "requirements": "Home licence in English (or a certified translation/IDP); min age 21 (young-driver fee under 25); credit card",
+                    "booking_url": None,
+                    "tips": "Great for coastal road trips; Sydney itself has solid transit, so hire when leaving the city.",
+                },
+                {
+                    "name": "Hertz",
+                    "location": "Airport and downtown",
+                    "price_info": "from ≈A$58/day (typical)",
+                    "requirements": "Licence held 1+ year; min age 21",
+                    "booking_url": None,
+                    "tips": "Sydney motorways use cashless e-tolls — ask how the rental bills them.",
+                },
+                {
+                    "name": "Budget",
+                    "location": "SYD and city branches",
+                    "price_info": "from ≈A$50/day (typical)",
+                    "requirements": "Home licence + IDP where not in English; min age 21",
+                    "booking_url": None,
+                    "tips": "Watch for wildlife at dawn/dusk on rural roads.",
+                },
+            ],
+            "notes": "Drives on the LEFT. Sydney's motorways are cashless electronic tolls — the rental firm passes on the charge or you buy a visitor e-tag pass. Fuel ('petrol' unleaded/premium, diesel) is sold per litre. Distances are vast; plan fuel and rest stops on country roads.",
+        },
+        "airport_transfers": [
+            {
+                "airport": "SYD",
+                "airport_name": "Sydney Kingsford Smith",
+                "options": [
+                    {
+                        "mode": "train",
+                        "name": "Airport Link train",
+                        "duration": "≈13 min to Central",
+                        "price_info": "≈A$20 incl. station access fee (typical, Opal)",
+                        "frequency": "every 10 min",
+                        "hours": "≈05:00–00:00",
+                        "how_to": "Stations are under both terminals; tap on/off with an Opal card or contactless — fastest to the CBD.",
+                        "booking_url": None,
+                    },
+                    {
+                        "mode": "taxi",
+                        "name": "Taxi",
+                        "duration": "≈20–30 min to the CBD",
+                        "price_info": "≈A$50–60 incl. airport toll (typical)",
+                        "frequency": "on demand",
+                        "hours": "24/7",
+                        "how_to": "Use the taxi rank outside each terminal; metered plus an airport access fee.",
+                        "booking_url": None,
+                    },
+                    {
+                        "mode": "rideshare",
+                        "name": "Uber / Ola",
+                        "duration": "≈20–30 min",
+                        "price_info": "≈A$35–55 (upfront, typical)",
+                        "frequency": "on demand",
+                        "hours": "24/7",
+                        "how_to": "Book in the app and follow the signs to the designated rideshare pickup zone.",
+                        "booking_url": None,
+                    },
+                ],
+                "notes": "All options run city → SYD in reverse; the Airport Link's station access fee is charged each way. The train easily beats road at peak.",
+            }
+        ],
+    },
+    "indonesia": {
+        "rental_cars": {
+            "available": True,
+            "items": [
+                {
+                    "name": "Bali Car Rental (with driver)",
+                    "location": "Hotel pickup / Denpasar (DPS); app & agency hire",
+                    "price_info": "from ≈IDR 600,000/day with driver (~$38, typical)",
+                    "requirements": "None for chauffeur hire; IDP + home licence for self-drive",
+                    "booking_url": None,
+                    "tips": "Hiring a car with a driver for the day is the easiest and safest way to tour Bali.",
+                },
+                {
+                    "name": "Avis Indonesia",
+                    "location": "Airport desks in Bali/Jakarta; self-drive and chauffeur",
+                    "price_info": "from ≈IDR 450,000/day self-drive (~$28, typical)",
+                    "requirements": "IDP + home licence; passport; min age 21",
+                    "booking_url": None,
+                    "tips": "Traffic and scooters make self-driving stressful — consider a driver.",
+                },
+                {
+                    "name": "Scooter rental (local shops)",
+                    "location": "Everywhere in tourist areas",
+                    "price_info": "from ≈IDR 70,000/day (~$4.50, typical)",
+                    "requirements": "IDP with the A/motorcycle category; helmet required by law",
+                    "booking_url": None,
+                    "tips": "Police check for a valid IDP motorcycle endorsement; ride only if experienced.",
+                },
+            ],
+            "notes": "Drives on the LEFT. There is no passenger rail on Bali; roads are busy with scooters and signage is limited. An IDP is legally required (with the motorcycle category for scooters). Fuel ('bensin', Pertalite/Pertamax) is cheap. A car with a driver is the norm for visitors.",
+        },
+        "airport_transfers": [
+            {
+                "airport": "DPS",
+                "airport_name": "Bali Ngurah Rai International",
+                "options": [
+                    {
+                        "mode": "taxi",
+                        "name": "Official airport taxi (coupon)",
+                        "duration": "≈20–60 min (area-dependent)",
+                        "price_info": "≈IDR 150,000–300,000 ($10–19, fixed by zone)",
+                        "frequency": "on demand",
+                        "hours": "24/7",
+                        "how_to": "Buy a fixed-price coupon at the official taxi counter in Arrivals — the fare is set by destination zone.",
+                        "booking_url": None,
+                    },
+                    {
+                        "mode": "rideshare",
+                        "name": "Grab / Gojek",
+                        "duration": "≈20–60 min",
+                        "price_info": "≈IDR 80,000–200,000 ($5–13, upfront)",
+                        "frequency": "on demand",
+                        "hours": "24/7",
+                        "how_to": "Book in the app; app pickups are restricted at the airport — follow signs to the designated meeting point just outside.",
+                        "booking_url": None,
+                    },
+                    {
+                        "mode": "shuttle",
+                        "name": "Hotel transfer",
+                        "duration": "varies by resort",
+                        "price_info": "often free or ≈IDR 150,000+ (typical)",
+                        "frequency": "by arrangement",
+                        "hours": "by arrangement",
+                        "how_to": "Arrange with your hotel before arrival — the simplest option with luggage after a long flight.",
+                        "booking_url": None,
+                    },
+                ],
+                "notes": "All options run resort → airport in reverse; there is no train. Traffic to Ubud or the north can take well over an hour — allow generous time for departures.",
+            }
+        ],
+    },
+}
+
+
 def get_static_getting_around(request: TravelSearchRequest) -> dict:
     """Return instant transport options from lookup. Always returns universal options + destination-specific.
 
     Multi-city trips get the lookup for every stop (tagged with its city so
     the UI can attribute and order the options), not just the final city.
+
+    Rental Cars and Airport Transfers (``rental_cars`` / ``airport_transfers``,
+    additive keys, see docs) are attached from the curated extras for every
+    matched destination: ``rental_cars`` from the first match that has it (it
+    is country-level), ``airport_transfers`` collected across all matched
+    cities (one entry per airport). Both are omitted when nothing is seeded.
     """
     cities = request.destinations or [request.destination]
     options = []
+    rental_cars: dict | None = None
+    airport_transfers: list = []
+    seen_airports: set[str] = set()
 
     for city in cities:
         key = _match_table_key(city or "", _GETTING_AROUND_TABLE)
@@ -3849,10 +4768,27 @@ def get_static_getting_around(request: TravelSearchRequest) -> dict:
                 if len(cities) > 1:
                     tagged.setdefault("city", city.split(",")[0].strip())
                 options.append(tagged)
+        extra_key = _match_table_key(city or "", _GETTING_AROUND_EXTRAS)
+        if extra_key:
+            extra = _GETTING_AROUND_EXTRAS[extra_key]
+            if rental_cars is None and extra.get("rental_cars"):
+                rental_cars = copy.deepcopy(extra["rental_cars"])
+            for entry in extra.get("airport_transfers", []):
+                code = entry.get("airport")
+                if code and code in seen_airports:
+                    continue
+                if code:
+                    seen_airports.add(code)
+                airport_transfers.append(copy.deepcopy(entry))
 
     # Always add universal transport tips
     options.extend(_UNIVERSAL_TRANSPORT_TIPS)
-    return {"options": options}
+    result: dict = {"options": options}
+    if rental_cars is not None:
+        result["rental_cars"] = rental_cars
+    if airport_transfers:
+        result["airport_transfers"] = airport_transfers
+    return result
 
 
 # ── Forex static lookup ──────────────────────────────────────────────────────

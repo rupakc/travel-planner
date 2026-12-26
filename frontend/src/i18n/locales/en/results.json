@@ -400,7 +400,14 @@
     "price": "Price:",
     "hours": "Hours:",
     "touristPass": "Tourist Pass:",
-    "moreInfo": "More Info"
+    "moreInfo": "More Info",
+    "rentalCars": "Rental Cars",
+    "rentalWhere": "Where:",
+    "rentalReqs": "Requirements:",
+    "rentalNotPractical": "Renting a car is not recommended here — public transport and rideshares cover the destination well.",
+    "drivingNotes": "Driving notes",
+    "airportTransfers": "Airport ↔ City Center",
+    "frequency": "Frequency:"
   },
   "forex": {
     "unavailable": "Currency info unavailable — check xe.com for live rates",
