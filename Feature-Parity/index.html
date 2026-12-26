@@ -2166,7 +2166,7 @@
 <td>⏳ Phase 7</td>
 </tr>
 <tr>
-<td>A photo on every hotel, activity, place and event card: the item's own page, licensed Wikimedia, or a web image search whose results the AI model checks (right item, no watermark); otherwise a photo of the area labelled "Illustrative photo". Stock-library pictures are never shown, a photo that doesn't load is replaced (<code>fallback_url</code>, <code>POST /api/item-images</code>), and there is no generated art or placeholder; the detail modal is image-free</td>
+<td>A photo on every hotel, activity, place and event card: the item's own page, licensed Wikimedia, or a web image search whose results the AI model checks (right item, no watermark); otherwise a photo of the area labelled "Illustrative photo". Stock-library pictures are never shown, a photo that doesn't load is replaced (<code>fallback_url</code>, <code>POST /api/item-images</code>), and there is no generated art or placeholder; the detail modal is image-free. <strong>Gated by <code>features.item_images</code> (default off on the free production VM, which has no budget-viable image source within SLA): when off the backend attaches no photo and clients show no hero — identical on every client.</strong> Web reads the flag to skip asking <code>/item-images</code> when off (no shimmer); Android still renders no hero either way (its on-demand-ask gate is a Phase-7 follow-up)</td>
 <td>✅</td>
 <td>✅</td>
 <td>⏳ Phase 7</td>
