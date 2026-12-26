@@ -400,7 +400,14 @@
     "price": "Precio:",
     "hours": "Horario:",
     "touristPass": "Pase turístico:",
-    "moreInfo": "Más info"
+    "moreInfo": "Más info",
+    "rentalCars": "Alquiler de coches",
+    "rentalWhere": "Dónde:",
+    "rentalReqs": "Requisitos:",
+    "rentalNotPractical": "No se recomienda alquilar coche aquí: el transporte público y los VTC cubren bien el destino.",
+    "drivingNotes": "Notas de conducción",
+    "airportTransfers": "Aeropuerto ↔ centro",
+    "frequency": "Frecuencia:"
   },
   "forex": {
     "unavailable": "Información de divisas no disponible: consulta xe.com para ver los tipos en directo",

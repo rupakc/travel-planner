@@ -9,7 +9,7 @@ import {
   DollarSign, Users, Globe, Zap, BookmarkPlus, X,
   ChevronDown, ChevronUp, Check, PenLine, MessageSquare, Trash2,
   LogOut, User, Save, RefreshCw, Bookmark, Plus, Minus, Eye,
-  Bus, Map as MapIcon, SlidersHorizontal, Wifi, Bath, Cloud,
+  Bus, Map as MapIcon, SlidersHorizontal, Wifi, Bath, Cloud, Car,
   ShoppingBag, TrendingUp, CalendarDays, HeartPulse,
   Wand2, ArrowDown, ArrowUp, PartyPopper, Share2, Footprints, Link2, BookOpen,
   Package, Wallet, Leaf
@@ -1930,6 +1930,112 @@ export function GettingAroundSection({ data, selections, onSelect }) {
       {renderGroup(t('transport.inCity'), intraCity)}
       {renderGroup(t('transport.betweenCities'), interCity)}
       {renderGroup(t('transport.other'), other)}
+      <RentalCarsSubsection rentalCars={data.rental_cars} />
+      <AirportTransfersSubsection transfers={data.airport_transfers} />
+    </div>
+  )
+}
+
+// Rental Cars subsection (additive, display-only). Hidden when absent or when
+// renting is impractical with nothing useful to say. Mobile-first: provider
+// rows stack to one column on narrow screens and all text wraps (min-w-0 +
+// break-words) so nothing overflows or overlaps.
+export function RentalCarsSubsection({ rentalCars }) {
+  const { t } = useTranslation('results')
+  if (!rentalCars) return null
+  const items = Array.isArray(rentalCars.items) ? rentalCars.items : []
+  const impractical = rentalCars.available === false
+  // Nothing to show at all → hide the whole subsection.
+  if (!items.length && !rentalCars.notes) return null
+
+  return (
+    <div className="space-y-3" data-tid="results.transport.rental-cars">
+      <h3 className="text-sm font-bold text-gray-700 uppercase tracking-wide flex items-center gap-1.5">
+        <Car size={15} className="text-amber-600 shrink-0" /> {t('transport.rentalCars')}
+      </h3>
+      {impractical && (
+        <p className="text-sm text-gray-600">{t('transport.rentalNotPractical')}</p>
+      )}
+      {items.length > 0 && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {items.map((it, i) => (
+            <div key={i} className="border border-gray-200 rounded-xl p-4 hover:shadow-md transition-all min-w-0">
+              <div className="flex items-center gap-2 mb-2 min-w-0">
+                <span className="w-9 h-9 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0"><Car size={16} /></span>
+                <h4 className="font-semibold text-gray-900 text-sm break-words min-w-0">{it.name}</h4>
+              </div>
+              {it.location && <p className="text-sm text-gray-500 mb-1 break-words"><span className="font-medium">{t('transport.rentalWhere')}</span> {it.location}</p>}
+              {it.price_info && <p className="text-sm text-gray-500 mb-1 break-words"><span className="font-medium">{t('transport.price')}</span> {it.price_info}</p>}
+              {it.requirements && <p className="text-sm text-gray-500 mb-1 break-words"><span className="font-medium">{t('transport.rentalReqs')}</span> {it.requirements}</p>}
+              {it.tips && <p className="text-sm text-gray-500 italic mt-1 break-words">{it.tips}</p>}
+              {it.booking_url && (
+                <a href={it.booking_url} target="_blank" rel="noopener noreferrer" data-tid="results.transport.rental-more" className="flex items-center gap-1 text-xs text-amber-700 hover:text-amber-900 font-medium mt-2"><ExternalLink size={10} /> {t('transport.moreInfo')}</a>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+      {rentalCars.notes && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
+          <p className="text-xs font-semibold text-amber-700 uppercase tracking-wide mb-1">{t('transport.drivingNotes')}</p>
+          <p className="text-sm text-amber-900 break-words">{rentalCars.notes}</p>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// Airport ↔ City Center transfers subsection (additive, display-only), grouped
+// per airport. Both directions are covered by the per-airport `notes` (which
+// state the options run in reverse). Mobile-first: option rows stack and wrap.
+export function AirportTransfersSubsection({ transfers }) {
+  const { t } = useTranslation('results')
+  const list = Array.isArray(transfers) ? transfers.filter(e => e && Array.isArray(e.options) && e.options.length) : []
+  if (!list.length) return null
+
+  const modeIcons = {
+    train: <MapIcon size={15} />, metro: <MapIcon size={15} />, bus: <Bus size={15} />,
+    shuttle: <Bus size={15} />, taxi: <Car size={15} />, rideshare: <Car size={15} />, ferry: <MapIcon size={15} />,
+  }
+
+  return (
+    <div className="space-y-3" data-tid="results.transport.airport-transfers">
+      <h3 className="text-sm font-bold text-gray-700 uppercase tracking-wide flex items-center gap-1.5">
+        <Plane size={15} className="text-indigo-600 shrink-0" /> {t('transport.airportTransfers')}
+      </h3>
+      {list.map((entry, ei) => (
+        <div key={ei} className="border border-gray-200 rounded-xl p-4 min-w-0">
+          <div className="flex items-baseline gap-2 flex-wrap mb-3">
+            {entry.airport && <span className="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 text-[11px] font-bold shrink-0">{entry.airport}</span>}
+            {entry.airport_name && <h4 className="font-semibold text-gray-900 text-sm break-words min-w-0">{entry.airport_name}</h4>}
+          </div>
+          <div className="space-y-2.5">
+            {entry.options.map((opt, oi) => (
+              <div key={oi} className="rounded-lg bg-gray-50 border border-gray-100 p-3 min-w-0">
+                <div className="flex items-center gap-2 flex-wrap mb-1 min-w-0">
+                  <span className="w-7 h-7 rounded-md bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">{modeIcons[opt.mode] || <Bus size={15} />}</span>
+                  <span className="font-semibold text-gray-900 text-sm break-words min-w-0">{opt.name}</span>
+                  {opt.duration && <span className="inline-flex items-center gap-1 text-xs text-gray-500 shrink-0"><Clock size={11} /> {opt.duration}</span>}
+                </div>
+                <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-sm text-gray-500">
+                  {opt.price_info && <span className="break-words"><span className="font-medium">{t('transport.price')}</span> {opt.price_info}</span>}
+                  {opt.frequency && <span className="break-words"><span className="font-medium">{t('transport.frequency')}</span> {opt.frequency}</span>}
+                  {opt.hours && <span className="break-words"><span className="font-medium">{t('transport.hours')}</span> {opt.hours}</span>}
+                </div>
+                {opt.how_to && <p className="text-sm text-gray-500 italic mt-1 break-words">{opt.how_to}</p>}
+                {opt.booking_url && (
+                  <a href={opt.booking_url} target="_blank" rel="noopener noreferrer" data-tid="results.transport.transfer-more" className="flex items-center gap-1 text-xs text-indigo-600 hover:text-indigo-800 font-medium mt-1.5"><ExternalLink size={10} /> {t('transport.moreInfo')}</a>
+                )}
+              </div>
+            ))}
+          </div>
+          {entry.notes && (
+            <p className="text-xs text-gray-500 mt-3 flex items-start gap-1.5 break-words">
+              <RefreshCw size={12} className="shrink-0 mt-0.5 text-indigo-400" /> {entry.notes}
+            </p>
+          )}
+        </div>
+      ))}
     </div>
   )
 }

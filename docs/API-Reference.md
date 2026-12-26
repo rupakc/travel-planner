@@ -287,7 +287,7 @@ Two optional fields carry a trip imported with `POST /api/import/extract`:
 
 | Event | Phase | `source` | Notes |
 |---|---|---|---|
-| `visa`, `sim`, `tips`, `getting_around`, `forex` | 0, then 1 | `static`, then `ai` | Static-backed; an AI error is not sent, so the static data stays |
+| `visa`, `sim`, `tips`, `getting_around`, `forex` | 0, then 1 | `static`, then `ai` | Static-backed; an AI error is not sent, so the static data stays. `getting_around` also carries two additive, optional keys alongside `options`: `rental_cars` `{available, items:[{name, location, price_info, requirements, booking_url, tips}], notes}` and `airport_transfers` (one entry per airport) `[{airport, airport_name, options:[{mode, name, duration, price_info, frequency, hours, how_to, booking_url}], notes}]`. Prices/durations are labelled estimates; `booking_url` is `null` unless real URL-enrichment found a link (never model-written); the per-airport `notes` state the options run city→airport in reverse. Both directions are covered by the single options list plus that note. Older clients ignore the keys; an older backend simply omits them |
 | `confidence` | 0 | `static` | Travel Ease grade: total out of 100 and green/amber/red, from visa ease, safety, English friendliness, cost vs budget and tourist infrastructure |
 | `emergency_card` | 0, then 1 | `static`, then `ai` | Static-backed |
 | `agent_status` | — | — | `{agent, status: "searching" \| "done"}` for the 15 agents at start (16 with `facts` when `PLACE_FACTS_ENABLED`), and for `stress_test`. While the itinerary review loop runs, one more `stress_test` event per model call of a round, with `phase` (`revising` \| `checking` \| `fallback`), `round`, `max_rounds` and `high` (the high findings being fixed) |

@@ -390,7 +390,14 @@
     "price": "Preis:",
     "hours": "Zeiten:",
     "touristPass": "Touristenticket:",
-    "moreInfo": "Mehr Infos"
+    "moreInfo": "Mehr Infos",
+    "rentalCars": "Mietwagen",
+    "rentalWhere": "Wo:",
+    "rentalReqs": "Voraussetzungen:",
+    "rentalNotPractical": "Ein Mietwagen wird hier nicht empfohlen – ÖPNV und Fahrdienste decken das Ziel gut ab.",
+    "drivingNotes": "Fahrhinweise",
+    "airportTransfers": "Flughafen ↔ Zentrum",
+    "frequency": "Takt:"
   },
   "forex": {
     "unavailable": "Währungsinfos nicht verfügbar – aktuelle Kurse findest du auf xe.com",
