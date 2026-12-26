@@ -3614,7 +3614,7 @@
 <td><code>visa</code>, <code>sim</code>, <code>tips</code>, <code>getting_around</code>, <code>forex</code></td>
 <td>0, then 1</td>
 <td><code>static</code>, then <code>ai</code></td>
-<td>Static-backed; an AI error is not sent, so the static data stays</td>
+<td>Static-backed; an AI error is not sent, so the static data stays. <code>getting_around</code> also carries two additive, optional keys alongside <code>options</code>: <code>rental_cars</code> <code>{available, items:[{name, location, price_info, requirements, booking_url, tips}], notes}</code> and <code>airport_transfers</code> (one entry per airport) <code>[{airport, airport_name, options:[{mode, name, duration, price_info, frequency, hours, how_to, booking_url}], notes}]</code>. Prices/durations are labelled estimates; <code>booking_url</code> is <code>null</code> unless real URL-enrichment found a link (never model-written); the per-airport <code>notes</code> state the options run city→airport in reverse. Both directions are covered by the single options list plus that note. Older clients ignore the keys; an older backend simply omits them</td>
 </tr>
 <tr>
 <td><code>confidence</code></td>
