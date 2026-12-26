@@ -44,7 +44,12 @@ it only defers the slow ones.
 One photo per trip: pass an :class:`ImageLedger` (one per search run, created by
 the orchestrator and shared by every section) and the same picture is never
 shown twice — not within a section and not across Hotels / Places to see /
-Activities / What's on. Illustrative area photos (the most-repeated kind) prefer
+Activities / What's on. The ledger dedups on two signals: the canonical URL
+(fast, collapses Wikimedia thumb sizes) and, for any picture whose bytes were
+loaded for the model review, a perceptual hash (``image_review.dhash``) — so the
+SAME photograph served from a DIFFERENT URL or host (one stock shot on a blog, a
+booking site and Commons at once) is caught too, which the URL alone cannot see.
+Illustrative area photos (the most-repeated kind) prefer
 a distinct scene and, when a place's distinct scenes run out, an item is left
 without one rather than repeated. A remote place with no city scene falls back to
 a Commons scene of its country, labelled as such. The ledger only *prevents*
@@ -260,46 +265,75 @@ def _dedup_key(url: str) -> str:
     return f"{split.hostname or ''}{split.path}".casefold()
 
 
+# A perceptual (difference) hash this many bits apart, or fewer, is treated as
+# the SAME photograph. dHash is robust to re-encoding and resizing (a few bits at
+# most), so a small threshold catches "same picture, different URL/host/size"
+# without merging genuinely different photos (which differ by far more). Kept
+# deliberately low so a distinct photo is never dropped as a false duplicate.
+HASH_DISTANCE = 5
+
+
+def _hamming(a: int, b: int) -> int:
+    return (a ^ b).bit_count()
+
+
 class ImageLedger:
     """Remembers every photo already shown anywhere in one search run, so the
     SAME illustrative or area photo is never reused within a section or across
     sections (Hotels / Places to see / Activities / What's on). A run creates one
     ledger and passes it to every image pass; ``claim`` is atomic so the parallel
     sections never both take the same picture. Honest by construction: it only
-    *prevents* repeats — it never invents or substitutes an image."""
+    *prevents* repeats — it never invents or substitutes an image.
+
+    Two layers catch a repeat: the URL ``_dedup_key`` (fast, exact, and collapses
+    Wikimedia thumb sizes), and — when the picture's bytes were loaded for the
+    model review — a perceptual ``phash``, which catches the SAME photograph
+    served from a DIFFERENT URL or host (a blog, a booking site and Commons all
+    carrying one stock shot) that the URL key alone cannot see."""
 
     def __init__(self) -> None:
         self._claimed: set[str] = set()
+        self._hashes: list[int] = []
         self._lock = asyncio.Lock()
 
-    async def claim(self, url: str) -> bool:
-        """Reserve ``url`` for one item. Returns ``True`` when it is newly
-        reserved (the caller may show it), ``False`` when another item already
-        took this picture (the caller must skip it)."""
+    def _near(self, phash: int) -> bool:
+        return bool(phash) and any(
+            _hamming(phash, h) <= HASH_DISTANCE for h in self._hashes
+        )
+
+    async def claim(self, url: str, phash: int = 0) -> bool:
+        """Reserve ``url`` (and its ``phash``, when known) for one item. Returns
+        ``True`` when it is newly reserved (the caller may show it), ``False``
+        when another item already took this picture — by URL or by content — so
+        the caller must skip it."""
         key = _dedup_key(url)
-        if not key:
+        if not key and not phash:
             return False
         async with self._lock:
-            if key in self._claimed:
+            if (key and key in self._claimed) or self._near(phash):
                 return False
-            self._claimed.add(key)
+            if key:
+                self._claimed.add(key)
+            if phash:
+                self._hashes.append(phash)
             return True
 
-    async def release(self, url: str) -> None:
+    async def release(self, url: str, phash: int = 0) -> None:
         """Give a reserved picture back (an image that was claimed but then not
         used), so another item may take it."""
         key = _dedup_key(url)
-        if not key:
-            return
         async with self._lock:
-            self._claimed.discard(key)
+            if key:
+                self._claimed.discard(key)
+            if phash and phash in self._hashes:
+                self._hashes.remove(phash)
 
-    async def taken(self, url: str) -> bool:
+    async def taken(self, url: str, phash: int = 0) -> bool:
         key = _dedup_key(url)
-        if not key:
+        if not key and not phash:
             return False
         async with self._lock:
-            return key in self._claimed
+            return (key in self._claimed) or self._near(phash)
 
     def snapshot(self) -> set[str]:
         return set(self._claimed)
@@ -1381,7 +1415,11 @@ _REVIEWABLE_QUICK_SOURCES = ("og", "wikimedia", "search")
 
 
 async def _gate_quick_images(
-    section: str, images: dict[int, dict], named: dict[int, dict], dests: list[str]
+    section: str,
+    images: dict[int, dict],
+    named: dict[int, dict],
+    dests: list[str],
+    hashes: dict[int, int] | None = None,
 ) -> set[int]:
     """Subject-check every quick-pass image shown AS THE ITEM (og page images,
     Wikipedia/Wikimedia and Wikipedia-REST). Each is put to the model with the
@@ -1416,12 +1454,21 @@ async def _gate_quick_images(
         for i, p in zip(idxs, photos, strict=True)
         if isinstance(p, Photo)
     ]
+    if hashes is not None:
+        # The picture's content hash, so the ledger can tell this quick-pass
+        # photo apart from the same shot reached by another item under a
+        # different URL (e.g. the same Commons landmark as a different file).
+        for i, c in looked:
+            if c.photo.phash:
+                hashes[i] = c.photo.phash
     verdicts = await _review([c for _, c in looked])
     confirmed: set[int] = set()
     for n, (i, _) in enumerate(looked):
         verdict = verdicts.get(n)
         if verdict is not None and (not verdict.clean or not verdict.same):
             del images[i]
+            if hashes is not None:
+                hashes.pop(i, None)
         elif verdict is not None:
             confirmed.add(i)
     return confirmed
@@ -1465,6 +1512,8 @@ class _Search:
     region: str = ""  # the destination country, for a stricter subject check
     scene: str = ""
     similar: dict | None = None  # clean, but not certainly this very item
+    phash: int = 0  # perceptual hash of the exact-item photo, for the ledger
+    similar_phash: int = 0  # … and of the illustrative one
 
     @property
     def place(self) -> str:
@@ -1608,11 +1657,13 @@ async def _round(
             if label and s.similar is None:
                 s.similar = await _as_image(f, s.name, depicts=label)
                 if s.similar:
+                    s.similar_phash = f.photo.phash if f.photo else 0
                     used |= {f.url, s.similar["url"]}
             continue
         img = await _as_image(f, s.name)
         if img:
             exact[s.idx] = img
+            s.phash = f.photo.phash if f.photo else 0
             used |= {f.url, img["url"]}
     return exact
 
@@ -1655,6 +1706,8 @@ async def _area_photos(city: str, web_fallback: bool = True) -> list[dict]:
     listed = list(photos.values())[:MAX_ITEMS]
     loaded = await _load_photos([p["url"] for p in listed])
     looked = [(p, img) for p, img in zip(listed, loaded, strict=True) if img]
+    for p, img in looked:
+        p["phash"] = img.phash  # internal only; lets the ledger dedup by content
     verdicts = await _review(
         [
             Candidate("area", city, city, p["title"], "Wikimedia Commons", img, True)
@@ -1685,7 +1738,14 @@ async def _area_from_web(city: str) -> list[dict]:
         if n in verdicts and verdicts[n].clean and verdicts[n].same:
             img = await _as_image(f, city)
             if img:
-                out.append({**img, "title": f.caption, "source": "search"})
+                out.append(
+                    {
+                        **img,
+                        "title": f.caption,
+                        "source": "search",
+                        "phash": f.photo.phash if f.photo else 0,
+                    }
+                )
     return out
 
 
@@ -1771,6 +1831,7 @@ async def _search_missing(
         _area_images([c for c in countries if c], web_fallback=False)
     )
 
+    by_idx = {s.idx: s for s in searches}
     try:
         todo = [s for s in searches if s.similar is None]
         for widened in (False, True):
@@ -1798,9 +1859,12 @@ async def _search_missing(
             for got in await asyncio.gather(*rounds):
                 for idx, img in (got or {}).items():
                     # Claim the photo for one item only; a cross-section (or
-                    # within-section) collision keeps the item in ``todo`` so the
-                    # next round or the area last-resort finds it a distinct one.
-                    if ledger is None or await ledger.claim(img["url"]):
+                    # within-section) collision — by URL or by content (phash) —
+                    # keeps the item in ``todo`` so the next round or the area
+                    # last-resort finds it a distinct one.
+                    if ledger is None or await ledger.claim(
+                        img["url"], by_idx[idx].phash
+                    ):
                         images[idx] = img
             todo = [s for s in todo if s.idx not in images and s.similar is None]
         areas = await _until(deadline, asyncio.shield(area_task)) or {}
@@ -1812,7 +1876,7 @@ async def _search_missing(
     for s in searches:
         fresh = s.idx in images
         if not fresh and s.similar:
-            if ledger is None or await ledger.claim(s.similar["url"]):
+            if ledger is None or await ledger.claim(s.similar["url"], s.similar_phash):
                 images[s.idx], fresh = s.similar, True
                 used.add(s.similar["url"])
         if fresh:
@@ -1838,7 +1902,8 @@ async def _search_missing(
                 free = [
                     p
                     for p in photos
-                    if p["url"] not in used and not await ledger.taken(p["url"])
+                    if p["url"] not in used
+                    and not await ledger.taken(p["url"], p.get("phash", 0))
                 ]
                 # Honour the claim result: ``taken`` and ``claim`` are both
                 # yield points, so two sections filling the same pool at once
@@ -1847,7 +1912,7 @@ async def _search_missing(
                 # go imageless, never repeating.
                 pick = None
                 for candidate in free:
-                    if await ledger.claim(candidate["url"]):
+                    if await ledger.claim(candidate["url"], candidate.get("phash", 0)):
                         pick = candidate
                         break
                 if pick is None:
@@ -1955,10 +2020,11 @@ async def quick_images(
             != img["url"]
         }
         kept = dict(fresh)
+        quick_hashes: dict[int, int] = {}
         confirmed = (
             await _until(
                 asyncio.get_running_loop().time() + OG_REVIEW_S,
-                _gate_quick_images(section, kept, named, dests),
+                _gate_quick_images(section, kept, named, dests, quick_hashes),
             )
             or set()
         )
@@ -1976,7 +2042,7 @@ async def quick_images(
             # background pass finds this item a different, distinct photo. Sorted
             # for a stable winner when two items in this section collide.
             for i in sorted(images):
-                if not await ledger.claim(images[i]["url"]):
+                if not await ledger.claim(images[i]["url"], quick_hashes.get(i, 0)):
                     del images[i]
         logger.info(
             "item_images: %s %d/%d item(s) with image, first pass",

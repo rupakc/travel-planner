@@ -149,6 +149,39 @@ def test_the_area_photo_is_of_the_items_own_city(world):
     assert (porto["depicts"], lisbon["depicts"]) == ("Porto", "Lisbon")
 
 
+def test_same_photo_under_different_urls_not_reused_across_sections(world, monkeypatch):
+    """The reported bug: ONE photograph on several line items in different
+    sections. The URL ledger can't see it when the same shot is served from
+    different URLs/hosts; the perceptual hash can, so the second item falls back
+    to a distinct area photo instead of repeating the picture."""
+    judge(monkeypatch, world, lambda c: Verdict(True, True, True))
+
+    async def no_expand(*_a):
+        return {}
+
+    monkeypatch.setattr(item_images, "_expander", no_expand)
+
+    async def load_photo(url):
+        # Both "shared…" thumbnails are the SAME photograph (one content hash);
+        # every other picture is content-unknown (hash 0), deduped by URL only.
+        return Photo(url.encode(), 1200, 800, 0b1 if "shared" in url else 0)
+
+    monkeypatch.setattr(item_images, "_photo_loader", load_photo)
+    world.web["Alpha Lisbon Portugal"] = [hit("shared", "Alpha", site="a.example")]
+    world.web["Bravo Lisbon Portugal"] = [hit("sharedtoo", "Bravo", site="b.example")]
+    world.commons['"Lisbon" skyline'] = commons("Lisbon A", "Lisbon B")
+
+    ledger = item_images.ImageLedger()
+    (alpha,) = images("activities", "Alpha", ledger=ledger)
+    (bravo,) = images("events", "Bravo", ledger=ledger)
+
+    assert alpha["url"] == "https://a.example/shared.jpg" and "depicts" not in alpha
+    # Bravo must NOT get the same photograph (its hit is the same picture); it
+    # falls back to a distinct, labelled area photo.
+    assert bravo["url"] != alpha["url"]
+    assert bravo.get("depicts") == "Lisbon"
+
+
 def test_the_area_photo_survives_a_search_that_never_answers(world, monkeypatch):
     async def never(_query):
         await asyncio.sleep(60)
@@ -479,6 +512,38 @@ def test_unusable_pictures_are_refused(monkeypatch, body):
 def test_a_site_that_refuses_its_picture_does_not_load(monkeypatch):
     serve(monkeypatch, picture(), status=403)
     assert run(image_review.loads("https://x.example/a")) is False
+
+
+def test_dhash_is_stable_for_the_same_photo_and_differs_for_another(monkeypatch):
+    serve(monkeypatch, picture(1200, 800))
+    a = run(image_review.load_photo("https://x.example/a"))
+    assert a.phash != 0  # a real photo always has a content hash
+    serve(monkeypatch, picture(1200, 800))
+    b = run(image_review.load_photo("https://x.example/b"))
+    assert a.phash == b.phash  # same content, different URL → same hash
+    # A visibly different picture (right half light, left half dark) hashes apart.
+    other = Image.new("RGB", (1200, 800), (12, 12, 12))
+    other.paste((245, 245, 245), (600, 0, 1200, 800))
+    buf = io.BytesIO()
+    other.save(buf, format="JPEG")
+    serve(monkeypatch, buf.getvalue())
+    c = run(image_review.load_photo("https://x.example/c"))
+    assert item_images._hamming(a.phash, c.phash) > item_images.HASH_DISTANCE
+
+
+def test_ledger_dedups_by_url_and_by_content():
+    led = item_images.ImageLedger()
+    assert run(led.claim("https://a/x.jpg")) is True
+    assert run(led.claim("https://a/x.jpg")) is False  # same URL
+    assert run(led.claim("https://b/y.jpg", 0b1010)) is True
+    # One bit apart (≤ HASH_DISTANCE) counts as the same photograph.
+    assert run(led.claim("https://c/z.jpg", 0b1011)) is False
+    assert run(led.taken("https://c/z.jpg", 0b1011)) is True
+    # A clearly different photo is allowed.
+    assert run(led.claim("https://d/w.jpg", 0b1010 ^ ((1 << 60) - 1))) is True
+    # phash 0 means "content unknown": it never collides on content.
+    assert run(led.claim("https://e/1.jpg", 0)) is True
+    assert run(led.claim("https://f/2.jpg", 0)) is True
 
 
 def candidate(name="Lumen Hotel") -> image_review.Candidate:
