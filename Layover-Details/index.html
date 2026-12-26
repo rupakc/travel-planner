@@ -813,15 +813,15 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#v3-airport-specific-sourced-visa-agent-transit-no-generic-filler" class="md-nav__link">
+  <a href="#v31-airport-specific-content-from-the-agents-own-knowledge-independently-reviewed-no-web-scrape" class="md-nav__link">
     <span class="md-ellipsis">
       
-        v3: airport-specific, sourced, visa-agent transit, no generic filler
+        v3.1: airport-specific content from the agent's own knowledge, independently reviewed, no web scrape
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="v3: airport-specific, sourced, visa-agent transit, no generic filler">
+    <nav class="md-nav" aria-label="v3.1: airport-specific content from the agent&#39;s own knowledge, independently reviewed, no web scrape">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -852,15 +852,15 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#the-response-v3" class="md-nav__link">
+  <a href="#the-response-v31" class="md-nav__link">
     <span class="md-ellipsis">
       
-        The response (v3)
+        The response (v3.1)
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="The response (v3)">
+    <nav class="md-nav" aria-label="The response (v3.1)">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -875,10 +875,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#the-two-layers-the-plan-is-suggestion-not-fact" class="md-nav__link">
+  <a href="#the-two-layers" class="md-nav__link">
     <span class="md-ellipsis">
       
-        The two layers (the plan is suggestion, not fact)
+        The two layers
       
     </span>
   </a>
@@ -924,10 +924,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#agent-and-retrieval" class="md-nav__link">
+  <a href="#agents" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Agent and retrieval
+        Agents
       
     </span>
   </a>
@@ -1881,16 +1881,37 @@ dining, lounges, amenities, accessibility and good-to-know facts — <strong>plu
 personalized mini-itinerary</strong> (<code>plan</code>) tuned to the layover's length and the
 traveller's taste. The modal has <strong>Close</strong> and <strong>Add to Plan</strong>; Add to Plan
 stores a compact layover entry in My Plan.</p>
-<p>The feature is served by the <code>layover_details</code> agent (and the real <code>visa</code>
-agent for the transit layer) and is gated by <code>LAYOVER_DETAILS_ENABLED</code>
-(<code>features.layover_details</code> in <code>GET /api/config</code>, default on). Parity: web and
-Android build to the same frozen wire contract.</p>
-<h2 id="v3-airport-specific-sourced-visa-agent-transit-no-generic-filler">v3: airport-specific, sourced, visa-agent transit, no generic filler</h2>
-<p>Everything in the modal is <strong>100% airport-specific</strong> and <strong>sourced</strong>. There is
-<strong>no generic guidance</strong> anywhere: either a section carries at least one real,
-sourced, airport-specific item, or that section is <strong>omitted entirely</strong>
-(hide-empty). The phrases "general guidance" and "general plan" appear nowhere
-in the backend, the response, the clients or any locale.</p>
+<p>The feature is served by the <code>layover_details</code> agent (which writes the section
+content from its own knowledge), an independent <code>layover_reviewer</code> agent (which
+validates and prunes it), and the real <code>visa</code> agent (for the sourced transit
+layer). It is gated by <code>LAYOVER_DETAILS_ENABLED</code> (<code>features.layover_details</code> in
+<code>GET /api/config</code>, default on). Parity: web and Android build to the same frozen
+wire contract.</p>
+<h2 id="v31-airport-specific-content-from-the-agents-own-knowledge-independently-reviewed-no-web-scrape">v3.1: airport-specific content from the agent's own knowledge, independently reviewed, no web scrape</h2>
+<p>The modal used to be slow (an on-demand live web scrape of the airport's pages)
+and still read generic. v3.1 drops the scrape: the <code>layover_details</code> agent
+writes each section's items <strong>from its own internal knowledge</strong> of the specific
+airport — comprehensive, airport-specific and engaging — and a <strong>separate,
+independent <code>layover_reviewer</code> agent</strong> validates and prunes that content before
+it is shown. The footer's "AI-generated, may contain mistakes" disclaimer covers
+this unsourced AI content.</p>
+<p>Per airport this is <strong>one generation call + one review call and NO network
+fetch</strong>, so the on-demand endpoint resolves in a couple of seconds instead of a
+minute.</p>
+<p>There are two cleanly-separated layers, and they are never mixed:</p>
+<ul>
+<li><strong>AI-knowledge sections</strong> (<code>sections[].items[]</code>) — written by the agent from
+  its own knowledge, validated by the reviewer. They are honest AI content:
+  <strong>no source link and no "Official"/"Verified" marker</strong> (never a URL on an
+  item). A section with no surviving item is <strong>omitted</strong> (hide-empty).</li>
+<li><strong>Sourced transit layer</strong> (<code>transit</code>) — the real visa agent + the crawler's
+  official entry rules, each rule carrying its own source and an <code>official</code>
+  flag. This is real, so it keeps its sources and its textual "Official" marker
+  (unchanged from v3).</li>
+</ul>
+<p>There is <strong>no generic guidance</strong> anywhere: the phrases "general guidance" and
+"general plan" appear nowhere in the backend, the response, the clients or any
+locale.</p>
 <h3 id="pre-fetched-during-search-sla-2s-on-open">Pre-fetched during search (SLA &lt; 2s on open)</h3>
 <p>So the modal opens <strong>instantly</strong> rather than firing a network call on open, the
 details are <strong>pre-computed during the search</strong> and streamed with the results
@@ -1898,14 +1919,15 @@ details are <strong>pre-computed during the search</strong> and streamed with th
 orchestrator (<code>backend/app/agents/orchestrator.py</code>) collects every distinct
 <code>(airport_code, duration bucket)</code> layover across <strong>all</strong> flights — outbound,
 return and every multi-city leg — de-dupes them and computes each once in the
-background (bounded concurrency, <code>LAYOVER_PREFETCH_*</code> settings). The heavy work
-is deduped further by a per-run cache:</p>
+background (bounded concurrency, <code>LAYOVER_PREFETCH_*</code> settings). The generation
++ review pair runs per <code>(airport, bucket)</code>; the sourced transit layer is deduped
+by a per-run cache:</p>
 <ul>
-<li><strong>Deep retrieval is per airport</strong> (the airport-specific sections don't depend
-  on the bucket), computed once per airport.</li>
 <li><strong>Transit rules are per country</strong> (the visa agent runs once per layover
   country and is reused across that country's airports/buckets).</li>
 </ul>
+<p>There is <strong>no network fetch</strong> on the section path — the content comes from the
+agent's own knowledge — so the pre-fetch is fast and never blocks the stream.</p>
 <p>Then it streams a new SSE event on <code>/api/search</code>:</p>
 <pre><code class="language-jsonc">{&quot;type&quot;:&quot;layover_details&quot;,&quot;data&quot;:{&quot;airports&quot;:[
   {&quot;airport_code&quot;:&quot;CDG&quot;,&quot;city&quot;:&quot;Paris&quot;,&quot;country&quot;:&quot;France&quot;,
@@ -1957,27 +1979,27 @@ raises, so a failure just means the modal falls back to the on-demand endpoint.<
 (<code>services/layover_details.py</code> <code>bucket_for_hours</code>/<code>bucket_for_minutes</code>). Each
 <code>(airport, bucket)</code> is computed once even when many flights share it
 (<code>collect_layover_targets</code>).</p>
-<h2 id="the-response-v3">The response (v3)</h2>
+<h2 id="the-response-v31">The response (v3.1)</h2>
 <pre><code class="language-jsonc">{
   &quot;airport&quot;: {&quot;code&quot;:&quot;CDG&quot;,&quot;name&quot;:&quot;...&quot;,&quot;city&quot;:&quot;Paris&quot;,&quot;country&quot;:&quot;France&quot;},
   &quot;layover_minutes&quot;: 240,
-  &quot;sections&quot;: [                     // ONLY sections with &gt;=1 sourced item
+  &quot;sections&quot;: [                     // AI-knowledge, independently reviewed; empty sections omitted
     {
       &quot;key&quot;: &quot;shopping_dining&quot;,     // terminal_transfer | shopping_dining |
                                     // lounges | amenities | accessibility | good_to_know
       &quot;title&quot;: &quot;Shopping &amp; dining&quot;,
       &quot;items&quot;: [
         {&quot;name&quot;:&quot;Ladurée&quot;,&quot;location&quot;:&quot;Terminal 2E, Hall L (after security)&quot;,
-         &quot;detail&quot;:&quot;Macaron patisserie &amp; café&quot;,&quot;hours&quot;:&quot;06:00–21:30&quot;,&quot;cost&quot;:&quot;€€&quot;,
-         &quot;source&quot;: 1}              // index into the response-level `sources`
+         &quot;detail&quot;:&quot;Macaron patisserie &amp; café&quot;,&quot;hours&quot;:&quot;06:00–21:30&quot;,&quot;cost&quot;:&quot;€€&quot;}
+                                    // NO `source` on AI items; location/detail/hours/cost optional
       ]
     }
   ],
-  &quot;transit&quot;: {                      // from the visa agent + crawler official entry
+  &quot;transit&quot;: {                      // SOURCED — from the visa agent + crawler official entry
     &quot;nationality&quot;:&quot;American&quot;,
     &quot;can_leave_airport&quot;: true,      // derived from the rules + duration; OMITTED when undeterminable
     &quot;rules&quot;: [ {&quot;text&quot;:&quot;Visa-free airside transit; Schengen entry visa-free up to 90 days&quot;,&quot;source&quot;:0} ],
-    &quot;sources&quot;: [ {&quot;title&quot;,&quot;url&quot;,&quot;publisher&quot;,&quot;as_of&quot;,&quot;official&quot;: true} ]
+    &quot;sources&quot;: [ {&quot;title&quot;,&quot;url&quot;,&quot;publisher&quot;,&quot;as_of&quot;,&quot;official&quot;: true} ]   // indexed by rules[].source
   },
   &quot;plan&quot;: {                         // airport-specific mini-itinerary (no &quot;general plan&quot; wording)
     &quot;title&quot;:&quot;Layover at CDG (4h)&quot;,  // v1 superset — ALWAYS populated (stored entry)
@@ -1987,51 +2009,62 @@ raises, so a failure just means the modal falls back to the on-demand endpoint.<
     &quot;personalized_for&quot;:[&quot;food&quot;],
     &quot;steps&quot;:[ {&quot;title&quot;:&quot;...&quot;,&quot;detail&quot;:&quot;...&quot;,&quot;tie&quot;:&quot;lounges&quot;} ]
   },
-  &quot;sources&quot;: [ {&quot;title&quot;,&quot;url&quot;,&quot;publisher&quot;,&quot;as_of&quot;} ]   // referenced by sections[].items[].source
+  &quot;sources&quot;: [ {&quot;title&quot;,&quot;url&quot;,&quot;publisher&quot;,&quot;as_of&quot;,&quot;official_search&quot;: true} ]  // ONLY the official-site search link
 }
 </code></pre>
 <h3 id="the-honesty-rules-constitution-critical">The honesty rules (constitution-critical)</h3>
-<p>Airports change, and a wrong specific erodes trust. So:</p>
+<p>Airports change, and a wrong specific erodes trust. The owner has explicitly
+authorized AI-knowledge content here, mitigated by the footer disclaimer <strong>and</strong>
+an independent review. We keep the spirit of "never fake Verified":</p>
 <ul>
-<li><strong>Every item is sourced.</strong> Each <code>sections[].items[].source</code> is an index into
-  the response-level <code>sources</code>, which is assembled by the server from <strong>real
-  retrieval only</strong>: a small batch of keyless web searches finds the airport's
-  official pages and reputable guides, which are fetched SSRF-safely
-  (<code>services/link_fetch.py</code>) and their readable text handed to the model as
-  untrusted reference data. The model extracts items and cites the <code>[S#]</code>
-  index; <strong>any URL the model emits is discarded</strong>; an item with no valid source
-  index is dropped. An honest <strong>"Find the official website for …"</strong> web-search
-  link is always appended to <code>sources</code> so the user can verify — it never backs
-  an item and never claims to <em>be</em> the official page.</li>
-<li><strong>Hide empty sections.</strong> A section with no sourced item is omitted; an airport
-  with no sourced section and no transit rule streams no entry at all (the
+<li><strong>AI-knowledge items are plainly AI-generated and carry no source.</strong> The
+  <code>layover_details</code> agent writes <code>sections[].items[]</code> from its own knowledge of
+  the specific airport; it omits any field it is not sure of and never invents a
+  specific dressed as certain. Items carry <strong>no <code>source</code> and no URL</strong> (any
+  source/URL the model emits is simply not copied through) and <strong>no
+  "Official"/"Verified" marker</strong> — the footer disclaimer covers them.</li>
+<li><strong>Independent review.</strong> A <strong>separate</strong> <code>layover_reviewer</code> model call validates
+  and prunes the generated sections: it drops items implausible for this
+  airport, internally contradictory or clearly wrong, may correct an
+  inconsistency, and <strong>can never add a new specific</strong> (the fold matches reviewed
+  items back to generated ones by name). If the reviewer flags the airport as
+  unreliable, no AI section is shown. The review is bounded (one call) and never
+  raises; a reviewer outage falls back to the unreviewed generation so good
+  content is never blanked.</li>
+<li><strong>Hide empty sections.</strong> A section with no surviving item is omitted; an
+  airport with no AI section and no transit rule streams no entry at all (the
   client then shows its neutral empty/cache-miss state).</li>
-<li><strong>Transit rules come from the visa agent + the crawler</strong>, not thin web
-  retrieval. For each layover we run the real <code>visa</code> agent for the airport's
-  <strong>country</strong> and the traveller's nationality / residence permits / existing
-  visas (deduped per country), and surface the requirement + the crawler's
-  <code>official_entry</code> rules/advisories/cross-check as <code>transit.rules</code>, each with
-  its own source and an <code>official</code> flag. <code>can_leave_airport</code> is <strong>derived</strong> from
-  the entry rule and the duration (<code>short</code> is airside-only; visa-free /
-  visa-on-arrival → true at ≥ 3h; visa-required → false; otherwise the field is
-  omitted). Nothing is invented.</li>
-<li><strong>Volatile details (hours/cost)</strong> are shown only when the reference data gives
+<li><strong>Transit rules come from the visa agent + the crawler</strong> and stay genuinely
+  <strong>sourced</strong> (unchanged from v3). For each layover we run the real <code>visa</code> agent
+  for the airport's <strong>country</strong> and the traveller's nationality / residence
+  permits / existing visas (deduped per country), and surface the requirement +
+  the crawler's <code>official_entry</code> rules/advisories/cross-check as <code>transit.rules</code>,
+  each with its own source (indexing <code>transit.sources</code>) and an <code>official</code> flag.
+  <code>can_leave_airport</code> is <strong>derived</strong> from the entry rule and the duration
+  (<code>short</code> is airside-only; visa-free / visa-on-arrival → true at ≥ 3h;
+  visa-required → false; otherwise omitted). Nothing is invented.</li>
+<li><strong>Response-level <code>sources</code></strong> holds <strong>only</strong> the honest <strong>"Find the official
+  website for …"</strong> web-search link so the user can verify — it backs no item and
+  never claims to <em>be</em> the official page. (The transit layer's own sources live
+  in <code>transit.sources</code>.)</li>
+<li><strong>Volatile details (hours/cost)</strong> are shown only when the agent is sure of
   them, carried as <code>hours</code>/<code>cost</code>; never guessed.</li>
 <li><strong>The airport record is local.</strong> Code → name/city/country comes from the
   committed airports table, so the modal degrades honestly with no network.</li>
 </ul>
 <p>There is <strong>no trust/verification badge</strong> anywhere in this feature; the visa
 <code>official</code> marker is a small textual label, not a chip.</p>
-<h3 id="the-two-layers-the-plan-is-suggestion-not-fact">The two layers (the plan is suggestion, not fact)</h3>
+<h3 id="the-two-layers">The two layers</h3>
 <ul>
-<li><strong>Sourced factual layer</strong> — the <code>sections[].items[]</code> and the <code>transit</code> block.</li>
+<li><strong>AI-knowledge factual layer</strong> — the <code>sections[].items[]</code>, written from the
+  agent's knowledge and independently reviewed (disclaimer-covered, unsourced).</li>
+<li><strong>Sourced transit layer</strong> — the <code>transit</code> block (real visa/crawler sources).</li>
 <li><strong>Personalized planning layer</strong> — the additive <code>plan</code> mini-itinerary — which
-  <strong>selects, orders and phrases</strong> among the sourced items and the traveller's
-  taste/interests/duration. It is planning/suggestion, introduces <strong>no new
-  facts</strong>, and never invents a venue, price or opening hour. <code>personalized_for</code>
-  is a <strong>true echo</strong> (only interests the traveller actually gave survive the
-  server filter). The v1 fields <code>plan.title</code>/<code>summary</code>/<code>bullets</code> are <strong>always
-  populated</strong> so the stored My Plan entry stays byte-identical across versions.</li>
+  <strong>selects, orders and phrases</strong> among the items and the traveller's
+  taste/interests/duration. <code>personalized_for</code> is a <strong>true echo</strong> (only
+  interests the traveller actually gave survive the server filter). The v1
+  fields <code>plan.title</code>/<code>summary</code>/<code>bullets</code> are <strong>always populated</strong> so the stored
+  My Plan entry stays byte-identical across versions.</li>
 </ul>
 <h2 id="endpoint">Endpoint</h2>
 <p><code>POST /api/layover/details</code> — optional auth (like the other single-agent
@@ -2070,20 +2103,22 @@ holds.</p>
 <p>When a <code>nationality</code> is sent, the fallback runs the visa agent for the airport's
 country so the <code>transit</code> block still appears on a cache miss. <code>taste_context</code> is
 always set server-side from the signed-in user's Taste Graph (never trusted from
-the client). The response is the v3 shape above; when nothing could be sourced
-for the airport the response has an empty <code>sections</code> list (plus <code>transit</code> if
-any, the <code>plan</code> and the official-site search link). On error (including the AI
-spend cap) the route returns <code>{ "error": "...", "error_code": "..." }</code> like the
-other agents (spend cap → <code>ai_limit</code>); the client shows an honest "couldn't load
-details" state.</p>
+the client). The response is the v3.1 shape above (one generation call + one
+review call, no network fetch, so a cache miss resolves in a couple of seconds);
+when nothing could be shown for the airport the response has an empty <code>sections</code>
+list (plus <code>transit</code> if any, the <code>plan</code> and the official-site search link). On
+error (including the AI spend cap) the route returns <code>{ "error": "...",
+"error_code": "..." }</code> like the other agents (spend cap → <code>ai_limit</code>); the
+client shows an honest "couldn't load details" state.</p>
 <h2 id="my-plan">My Plan</h2>
 <p>Add to Plan stores a selection kind, <code>selections.layovers</code>, with the canonical
 cross-platform shape <code>{ airport_code, leg_key, title, summary, bullets,
 sources }</code> (no <code>id</code>; <code>leg_key</code> = <code>&lt;out|ret&gt;|&lt;origin&gt;-&lt;destination&gt;</code>),
 deduplicated by <code>airport_code + leg_key</code>. It is built from the v1
 <code>plan.title</code>/<code>summary</code>/<code>bullets</code> + the response <code>sources</code> → <code>{title, url,
-publisher, as_of}</code>, so the stored entry is <strong>byte-identical</strong> to v2 and across
-web/Android. The <code>plan</code> display fields, the <code>transit</code> block and the
+publisher, as_of}</code> (now the single official-site search link), so the stored
+entry is <strong>byte-identical</strong> across web/Android. The <code>plan</code> display fields, the
+<code>transit</code> block and the
 <code>sections[].items[]</code> are <strong>not</strong> stored (re-derived when the modal re-opens). It
 persists through the plans API (the selections column is lossless JSON — no
 schema change) and appears in the drawer, plan view, print/export and share like
@@ -2105,13 +2140,18 @@ the other selection kinds.</p>
 </tr>
 <tr>
 <td><code>LAYOVER_PREFETCH_CONCURRENCY</code></td>
-<td><code>3</code></td>
+<td><code>2</code></td>
 <td>max concurrent <code>(airport, bucket)</code> computes</td>
 </tr>
 <tr>
 <td><code>LAYOVER_PREFETCH_MAX_TARGETS</code></td>
-<td><code>12</code></td>
+<td><code>4</code></td>
 <td>cap on distinct <code>(airport, bucket)</code> computed per search</td>
+</tr>
+<tr>
+<td><code>LAYOVER_PREFETCH_GRACE_S</code></td>
+<td><code>6</code></td>
+<td>how long the stream waits for the best-effort pre-fetch after the search is done</td>
 </tr>
 <tr>
 <td><code>LAYOVER_PREFETCH_TIMEOUT_S</code></td>
@@ -2120,20 +2160,27 @@ the other selection kinds.</p>
 </tr>
 </tbody>
 </table>
-<h2 id="agent-and-retrieval">Agent and retrieval</h2>
+<h2 id="agents">Agents</h2>
 <ul>
-<li>Definition: <code>.agents/layover_details.md</code> (system prompt — extracts sourced
-  items, no generic filler).</li>
-<li>Class: <code>backend/app/agents/layover_details_agent.py</code> — on the <code>BaseAgent</code>
-  path (JSON output via <code>core/llm</code>, <code>llm_usage</code>, concurrency, retries,
-  spend-cap handling, locale, 16k max tokens); runs the real <code>VisaAgent</code> for the
-  transit layer.</li>
-<li>Deep retrieval, airport resolution, the visa→transit mapping and the honesty
-  finalizer: <code>backend/app/services/layover_details.py</code>. <code>gather_sources</code> finds
-  and fetches the airport's pages (same reachability as link enrichment) and
-  never raises; <code>build_transit_base</code>/<code>map_visa_to_transit</code> turn the visa
-  result into the <code>transit</code> block; <code>finalize</code> enforces the source/hide-empty
-  guarantees above.</li>
+<li>Generation definition: <code>.agents/layover_details.md</code> (system prompt — writes
+  airport-specific items from the agent's own knowledge, no generic filler, no
+  source/URL).</li>
+<li>Reviewer definition: <code>.agents/layover_reviewer.md</code> (system prompt — a separate,
+  independent validator that prunes implausible/contradictory/wrong items and
+  never adds a new specific).</li>
+<li>Classes: <code>backend/app/agents/layover_details_agent.py</code> — <code>LayoverDetailsAgent</code>
+  (generation + assembly) and <code>LayoverReviewerAgent</code> (the review call), both on
+  the <code>BaseAgent</code> path (JSON output via <code>core/llm</code>, <code>llm_usage</code>, concurrency,
+  retries, spend-cap handling, locale, 16k max tokens); <code>LayoverDetailsAgent</code>
+  also runs the real <code>VisaAgent</code> for the transit layer.</li>
+<li>Prompt building, airport resolution, the visa→transit mapping, the review fold
+  and the honesty finalizer: <code>backend/app/services/layover_details.py</code>.
+  <code>build_prompt</code>/<code>build_review_prompt</code> build the two prompts; <code>clean_sections</code>
+  normalizes the generation and <code>apply_review</code> folds the reviewer's verdict (it
+  can only prune/correct, never add); <code>build_transit_base</code>/<code>map_visa_to_transit</code>
+  turn the visa
+  result into the <code>transit</code> block; <code>finalize</code> assembles the response and
+  enforces the hide-empty guarantee above.</li>
 </ul>
 
 
