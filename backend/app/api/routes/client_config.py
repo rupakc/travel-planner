@@ -60,6 +60,10 @@ def client_config(response: Response) -> dict:
             "place_facts": 1 if settings.place_facts_enabled else 0,
             # Layover Details modal + POST /layover/details (docs/Layover-Details.md)
             "layover_details": 1 if settings.layover_details_enabled else 0,
+            # Hero images on result cards (services/item_images.py). Off by
+            # default on the free production VM; when false, clients neither show
+            # a hero nor ask /item-images, so cards render calmly with no shimmer.
+            "item_images": 1 if settings.item_images_enabled else 0,
             # Trip Co-pilot v2: context digest, tool registry + confirm flow,
             # typed chips / tool_* SSE events. Clients feature-detect this and
             # send client_capabilities on /api/chat; absent/false ⇒ v1 chat.

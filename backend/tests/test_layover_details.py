@@ -278,6 +278,17 @@ class TestRouteShapeV31:
 
 
 class TestIndependentReviewer:
+    """The reviewer runs by default on the background pre-fetch; on the
+    on-demand modal path it is opt-in (``layover_details_review_on_demand``).
+    These tests exercise reviewer behaviour on the on-demand path, so they turn
+    it on explicitly."""
+
+    @pytest.fixture(autouse=True)
+    def _review_on(self, monkeypatch):
+        from app.core.config import settings
+
+        monkeypatch.setattr(settings, "layover_details_review_on_demand", True)
+
     def test_reviewer_prunes_an_implausible_item(self, client):
         # The reviewer drops "Relais H" (keeps only the validated items it
         # returns). apply_review matches by name, so only Ladurée survives in
@@ -622,6 +633,91 @@ class TestNoGenericCopy:
             text = Path(settings.agents_dir, f"{name}.md").read_text().lower()
             assert "general guidance" not in text
             assert "general plan" not in text
+
+
+class TestOnDemandLatency:
+    """The modal's on-demand fallback (POST /api/layover/details) is the path the
+    user waits on. It must be ONE model call: the independent review is skipped
+    (default) and the visa/transit lookup runs concurrently with generation."""
+
+    def test_on_demand_skips_review_by_default(self, client):
+        gen = AsyncMock(return_value=copy.deepcopy(_MODEL_REPLY))
+        rev = AsyncMock(return_value={})
+        with (
+            patch(
+                "app.agents.layover_details_agent.LayoverDetailsAgent.execute", new=gen
+            ),
+            patch(
+                "app.agents.layover_details_agent.LayoverReviewerAgent.execute", new=rev
+            ),
+            patch(
+                "app.agents.visa_agent.VisaAgent.run", new=AsyncMock(return_value=None)
+            ),
+        ):
+            resp = client.post("/api/layover/details", json={"airport_code": "ICN"})
+        assert resp.status_code == 200
+        assert gen.await_count == 1  # exactly one generation call
+        assert rev.await_count == 0  # review skipped on the latency path
+        assert resp.json().get("sections")  # still returns (unreviewed) content
+
+    def test_on_demand_review_runs_when_reenabled(self, client, monkeypatch):
+        from app.core.config import settings
+
+        monkeypatch.setattr(settings, "layover_details_review_on_demand", True)
+        gen = AsyncMock(return_value=copy.deepcopy(_MODEL_REPLY))
+        rev = AsyncMock(return_value={})
+        with (
+            patch(
+                "app.agents.layover_details_agent.LayoverDetailsAgent.execute", new=gen
+            ),
+            patch(
+                "app.agents.layover_details_agent.LayoverReviewerAgent.execute", new=rev
+            ),
+            patch(
+                "app.agents.visa_agent.VisaAgent.run", new=AsyncMock(return_value=None)
+            ),
+        ):
+            client.post("/api/layover/details", json={"airport_code": "ICN"})
+        assert rev.await_count == 1  # opt back in to the review on this path
+
+    @pytest.mark.anyio
+    async def test_visa_and_generation_run_concurrently(self):
+        import asyncio
+        import time
+
+        from app.agents.layover_details_agent import LayoverDetailsAgent
+        from app.api.routes.layover import LayoverDetailsRequest
+        from app.core.config import settings
+
+        agent = LayoverDetailsAgent(settings.agents_dir)
+
+        async def slow_gen(*a, **k):
+            await asyncio.sleep(0.3)
+            return copy.deepcopy(_MODEL_REPLY)
+
+        async def slow_visa(*a, **k):
+            await asyncio.sleep(0.3)
+            return copy.deepcopy(_VISA_RESULT)
+
+        with (
+            patch(
+                "app.agents.layover_details_agent.LayoverDetailsAgent.execute",
+                new=AsyncMock(side_effect=slow_gen),
+            ),
+            patch(
+                "app.agents.visa_agent.VisaAgent.run",
+                new=AsyncMock(side_effect=slow_visa),
+            ),
+        ):
+            t0 = time.perf_counter()
+            out = await agent.run(
+                LayoverDetailsRequest(airport_code="ICN", nationality="American")
+            )
+            elapsed = time.perf_counter() - t0
+
+        # Serial would be ~0.6s; concurrent is ~0.3s. The transit layer still shows.
+        assert elapsed < 0.5
+        assert out and out.get("transit")
 
 
 class TestErrorsAndLocale:

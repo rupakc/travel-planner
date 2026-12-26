@@ -23,6 +23,10 @@ services:
       - DATA_DIR=/data
       - BACKUP_BUCKET=
       - CORS_ORIGINS=http://localhost:8080
+      # Hero images are off by default (the free production VM can't serve them
+      # within SLA). Local dev can reach image sources, so keep them on here;
+      # override with ITEM_IMAGES_ENABLED=false in .env to match production.
+      - ITEM_IMAGES_ENABLED=${ITEM_IMAGES_ENABLED:-true}
     volumes:
       - backend_data:/data
     healthcheck:

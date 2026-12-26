@@ -84,6 +84,14 @@ class Settings(BaseSettings):
     # it streams opportunistically during the search; this only bounds the tail.
     layover_prefetch_grace_s: int = 6
     layover_prefetch_timeout_s: int = 150
+    # On-demand /api/layover/details (the modal's cache-miss fallback) latency.
+    # That path is what the user waits on, so it is kept to a SINGLE model call:
+    # the independent review pass (a best-effort pruning step with a defined
+    # "no review" fallback) is skipped here, and the visa/transit lookup runs
+    # CONCURRENTLY with generation rather than before it. The background search
+    # pre-fetch still reviews (it is not latency-critical). Flip this to True to
+    # also review on the on-demand path (slower: two serial model calls).
+    layover_details_review_on_demand: bool = False
     # The money and carbon ledgers (docs/Verification-Architecture.md, step
     # 1b): the Trip Health Check carries a rule-based budget check
     # (services/trip_cost.py) and POST /api/carbon/trip answers whether a
@@ -107,9 +115,20 @@ class Settings(BaseSettings):
     # Background passes after each search section (never block first paint):
     # real hero images (item page og:image, licensed Wikimedia photos —
     # services/item_images.py) and independent multi-verifier checks
-    # (services/item_verification.py, emergency_verification.py). Kill
-    # switches only: both on by default.
-    item_images_enabled: bool = True
+    # (services/item_verification.py, emergency_verification.py). Kill switches.
+    #
+    # Hero images are OFF BY DEFAULT. Relevant hero images need a reliable,
+    # budget-viable image-search source; the always-free e2-micro production VM
+    # has none (no dedicated image-search key, and the keyless DuckDuckGo image
+    # search is rate-limited/blocked from datacenter IPs), so on that infra the
+    # feature loaded slowly and left many cards imageless. Rather than ship that,
+    # it is disabled until the deployment infrastructure can serve it within SLA.
+    # Re-enable per environment with ``ITEM_IMAGES_ENABLED=true`` (e.g. local dev,
+    # or a VM once a reliable image-search source is configured). The whole
+    # pipeline (quick + complete passes) is gated on this in the orchestrator, so
+    # OFF means no image fetch, no vision review and no latency — cards simply
+    # render with no hero (images are optional/progressive on web and Android).
+    item_images_enabled: bool = False
     # Quick-pass image SLA (seconds): how long the first, user-facing image pass
     # may take before the section streams; slower sources fill in afterwards.
     item_images_quick_budget_s: float = 3.5

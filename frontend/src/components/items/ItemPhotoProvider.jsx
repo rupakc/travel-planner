@@ -66,8 +66,11 @@ export function createPhotoRequests(fetchImages) {
 /**
  * Lets the ItemHero cards inside ask the backend for a missing photo.
  * `ready`: the search has finished, so no photo is still on its way.
+ * `enabled`: the hero-image feature is on (`features.item_images`). When off,
+ * the context is null, exactly as if no provider were mounted, so cards neither
+ * show a hero nor ask `/item-images` — they render calmly with no shimmer.
  */
-export default function ItemPhotoProvider({ token = null, ready = true, children }) {
+export default function ItemPhotoProvider({ token = null, ready = true, enabled = true, children }) {
   const tokenRef = useRef(token)
   useEffect(() => { tokenRef.current = token }, [token])
   // A sign-in changes what the backend answers: start over then
@@ -76,6 +79,6 @@ export default function ItemPhotoProvider({ token = null, ready = true, children
     () => createPhotoRequests((ask) => fetchItemImages(ask, tokenRef.current)),
     [signedIn],
   )
-  const value = useMemo(() => ({ ready, request }), [ready, request])
+  const value = useMemo(() => (enabled ? { ready, request } : null), [enabled, ready, request])
   return <ItemPhotoContext.Provider value={value}>{children}</ItemPhotoContext.Provider>
 }

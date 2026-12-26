@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from types import SimpleNamespace
 
@@ -41,11 +42,18 @@ class LayoverDetailsAgent(BaseAgent):
     independently reviewed, + a personalized mini-itinerary for one airport.
 
     Sibling of :class:`LayoverAgent` (the excursion optimizer): this one feeds
-    the Layover Details modal. Per airport it makes exactly **two model calls
-    and no network fetch** — a generation call (this agent writes each section's
-    items from its own knowledge) and a review call (:class:`LayoverReviewerAgent`
-    validates/prunes them). The authoritative transit/entry rules still come
-    from the real :class:`VisaAgent` and stay sourced. Prompt building, the
+    the Layover Details modal, with no web scrape. A generation call (this agent
+    writes each section's items from its own knowledge) and an independent review
+    call (:class:`LayoverReviewerAgent` validates/prunes them). The authoritative
+    transit/entry rules still come from the real :class:`VisaAgent` and stay
+    sourced.
+
+    Latency: the background search pre-fetch (:meth:`build_for_search`) runs
+    generation + review. The on-demand :meth:`run` path — the modal's cache-miss
+    fallback that the user actually waits on — keeps its critical chain to a
+    SINGLE model call: it runs the visa/transit lookup CONCURRENTLY with
+    generation and skips the review pass by default
+    (``settings.layover_details_review_on_demand``). Prompt building, the
     honesty guarantees and the review fold live in
     ``services/layover_details.py``; execution (core/llm, llm_usage,
     concurrency, retries, spend-cap → ai_limit, locale) goes through
@@ -107,6 +115,46 @@ class LayoverDetailsAgent(BaseAgent):
             return generated
         return layover_details.apply_review(generated, reviewed)
 
+    async def _sections(
+        self,
+        airport: dict,
+        body,
+        *,
+        bucket: str | None,
+        personalization: dict | None,
+        locale: str | None = None,
+        trip_context=None,
+        review: bool = True,
+    ) -> tuple[dict, list[dict] | None]:
+        """Generate the AI-knowledge sections and (optionally) review them.
+
+        Returns ``(result, sections)``. On a generation error/spend-cap,
+        ``sections`` is ``None`` and ``result`` is the error dict to pass
+        through. When ``review`` is False the generated sections are returned
+        unreviewed — the review pass is a best-effort pruning step with a
+        defined no-review fallback, and the on-demand modal path skips it to
+        stay a single model call (see ``settings.layover_details_review_on_demand``)."""
+        prompt = layover_details.build_prompt(
+            airport,
+            body,
+            bucket=bucket,
+            personalization=personalization,
+        )
+        result = await self.execute(prompt, locale=locale, trip_context=trip_context)
+        if not isinstance(result, dict) or result.get("error"):
+            return result, None  # error/spend-cap passthrough; skip the review call
+        generated = layover_details.clean_sections(result)
+        if not review:
+            return result, generated
+        reviewed = await self._review_sections(
+            airport,
+            generated,
+            bucket=bucket,
+            locale=locale,
+            trip_context=trip_context,
+        )
+        return result, reviewed
+
     async def _compute(
         self,
         airport: dict,
@@ -117,31 +165,27 @@ class LayoverDetailsAgent(BaseAgent):
         locale: str | None = None,
         trip_context=None,
         transit_base: dict | None = None,
+        review: bool = True,
     ) -> dict | None:
         # 1) Generation: the agent writes airport-specific items from its own
-        #    knowledge (no web scrape). 2) Independent review validates/prunes.
-        prompt = layover_details.build_prompt(
+        #    knowledge (no web scrape). 2) Independent review validates/prunes
+        #    (unless ``review`` is False, the modal's latency path).
+        result, sections = await self._sections(
             airport,
             body,
             bucket=bucket,
             personalization=personalization,
-        )
-        result = await self.execute(prompt, locale=locale, trip_context=trip_context)
-        if not isinstance(result, dict) or result.get("error"):
-            return result  # error/spend-cap passthrough; skip the review call
-        generated = layover_details.clean_sections(result)
-        reviewed = await self._review_sections(
-            airport,
-            generated,
-            bucket=bucket,
             locale=locale,
             trip_context=trip_context,
+            review=review,
         )
+        if sections is None:
+            return result  # error/spend-cap passthrough
         return layover_details.finalize(
             result,
             airport,
             body,
-            sections=reviewed,
+            sections=sections,
             bucket=bucket,
             personalization=personalization,
             transit_base=transit_base,
@@ -164,7 +208,11 @@ class LayoverDetailsAgent(BaseAgent):
         )
         personalization = layover_details.personalization_context(body)
         locale = getattr(body, "locale", None)
-        transit_base = None
+
+        # The visa/transit lookup is independent of generation, so start it
+        # CONCURRENTLY rather than waiting for it first — on the modal path the
+        # critical chain is then one model call, not two (or three).
+        transit_task: asyncio.Task | None = None
         if getattr(body, "nationality", None) and airport.get("country"):
             transit_req = SimpleNamespace(
                 origin=getattr(body, "origin_city", None) or "Unknown",
@@ -176,15 +224,43 @@ class LayoverDetailsAgent(BaseAgent):
                 existing_visas=list(getattr(body, "existing_visas", None) or []),
                 locale=locale,
             )
-            transit_base = await layover_details.build_transit_base(
-                self._visa(), transit_req, airport["country"]
+            transit_task = asyncio.create_task(
+                layover_details.build_transit_base(
+                    self._visa(), transit_req, airport["country"]
+                )
             )
-        details = await self._compute(
+        try:
+            result, sections = await self._sections(
+                airport,
+                body,
+                bucket=bucket,
+                personalization=personalization,
+                locale=locale,
+                review=settings.layover_details_review_on_demand,
+            )
+            transit_base = None
+            if transit_task is not None:
+                try:
+                    transit_base = await transit_task
+                except Exception as e:  # never let a transit outage blank the modal
+                    logger.warning(
+                        "Layover transit lookup failed for %s: %s",
+                        airport.get("code"),
+                        e,
+                    )
+        finally:
+            if transit_task is not None and not transit_task.done():
+                transit_task.cancel()
+
+        if sections is None:
+            return result  # generation error/spend-cap passthrough
+        details = layover_details.finalize(
+            result,
             airport,
             body,
+            sections=sections,
             bucket=bucket,
             personalization=personalization,
-            locale=locale,
             transit_base=transit_base,
         )
         if details is None:
