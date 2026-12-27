@@ -216,7 +216,9 @@ describe('GettingAround v2 subsections', () => {
     expect(srcLink.getAttribute('rel')).toContain('noopener')
     const web = container.querySelector('a[href="https://www.ratp.fr/en"]')
     expect(web).not.toBeNull()
-    expect(container.querySelector('a[href="tel:+33 1 23 45 67 89"]')).not.toBeNull()
+    // tel: href is sanitized to a valid dial string (no spaces), matching the
+    // EmergencyNumbers helper; the visible text still shows the formatted number.
+    expect(container.querySelector('a[href="tel:+33123456789"]')).not.toBeNull()
     expect(container.querySelector('a[href="mailto:contact@ratp.fr"]')).not.toBeNull()
   })
 
