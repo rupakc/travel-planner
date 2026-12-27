@@ -97,7 +97,12 @@ class TestRuntimePrompt:
             }
         )
         out = await agent.run(TravelSearchRequest(**BASE))
-        assert out["rental_cars"]["items"][0]["booking_url"] is None
+        # Rental cards must ALWAYS have a "More Info" link: the model's URL is
+        # dropped and replaced by a deterministic search link (never null).
+        rental_url = out["rental_cars"]["items"][0]["booking_url"]
+        assert rental_url and rental_url.startswith("https://www.google.com/search")
+        assert "model.example" not in rental_url
+        # airport_transfers keep the null-until-enriched contract (unchanged).
         assert out["airport_transfers"][0]["options"][0]["booking_url"] is None
 
 
@@ -139,8 +144,36 @@ class TestEnrichment:
             ],
         }
         out = await agent._enrich_urls(data)
-        assert out["rental_cars"]["items"][0]["booking_url"] is None
+        # No clean match → a deterministic search link, NOT the model URL and
+        # NOT null (every rental card keeps a working "More Info" link).
+        rental_url = out["rental_cars"]["items"][0]["booking_url"]
+        assert rental_url and rental_url.startswith("https://www.google.com/search")
+        assert "evil.example" not in rental_url
         assert out["airport_transfers"][0]["options"][0]["booking_url"] is None
+
+    @pytest.mark.anyio
+    async def test_every_rental_item_has_a_more_info_link_without_a_match(self):
+        """The core guarantee: with no search match at all, EVERY rental card
+        still has a working More Info link (the reported bug)."""
+        agent = self._agent()
+        agent._search_url = AsyncMock(return_value=None)
+        data = {
+            "options": [],
+            "rental_cars": {
+                "available": True,
+                "items": [
+                    {"name": "Hertz"},
+                    {"name": "Avis"},
+                    {"name": "Island Car Rentals"},
+                    {"name": ""},  # even a nameless card gets a link
+                ],
+                "notes": "",
+            },
+        }
+        out = await agent._enrich_urls(data)
+        for item in out["rental_cars"]["items"]:
+            url = item["booking_url"]
+            assert url and url.startswith("https://"), item
 
     @pytest.mark.anyio
     async def test_real_search_match_fills_rental_url(self):
@@ -184,8 +217,9 @@ class TestStaticSeed:
                 "booking_url",
                 "tips",
             } <= set(it)
-            # no model/curated booking URL leaks in static — always null
-            assert it["booking_url"] is None
+            # No hand-written provider URL leaks in static, but every rental
+            # card still gets a deterministic search link for "More Info".
+            assert it["booking_url"].startswith("https://www.google.com/search")
             # price bands are labelled estimates
             assert any(tok in it["price_info"] for tok in ("\u2248", "typical", "from"))
         transfers = out["airport_transfers"]

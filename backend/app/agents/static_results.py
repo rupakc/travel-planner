@@ -20,6 +20,7 @@ from ..core.places import (
     saint_variants,
 )
 from ..schemas.request import TravelSearchRequest
+from ..services.rental_links import rental_search_url
 
 # ── Visa static lookup ────────────────────────────────────────────────────────
 
@@ -4857,6 +4858,15 @@ def get_static_getting_around(request: TravelSearchRequest) -> dict:
     options.extend(_UNIVERSAL_TRANSPORT_TIPS)
     result: dict = {"options": options}
     if rental_cars is not None:
+        # Every rental-car card must carry a working "More Info" link. The
+        # curated table leaves booking_url null (never a hand-written provider
+        # URL); fill each with a deterministic search link so the retained
+        # static data (shown when the AI agent fails) is never link-less.
+        for item in rental_cars.get("items") or []:
+            if isinstance(item, dict):
+                item["booking_url"] = rental_search_url(
+                    (item.get("name") or "").strip(), request.destination
+                )
         result["rental_cars"] = rental_cars
     if airport_transfers:
         result["airport_transfers"] = airport_transfers

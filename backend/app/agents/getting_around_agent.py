@@ -2,6 +2,7 @@ import logging
 
 from ..schemas.request import TravelSearchRequest
 from ..services.party import budget_line
+from ..services.rental_links import rental_search_url
 from .base_agent import ToolAgent, _URLSearchMixin, locale_kw
 from .loader import load_agent_definition
 
@@ -61,6 +62,12 @@ class GettingAroundAgent(ToolAgent, _URLSearchMixin):
         # /getting-around route and the pre-enrichment first paint included).
         # Real links are added later by URL enrichment on the /search path.
         self._strip_new_booking_urls(data)
+        # Every rental-car card MUST carry a working "More Info" link. Give each
+        # one a deterministic search link now (tier 1) so the single
+        # /getting-around route and the pre-enrichment first paint are never
+        # link-less; /search then upgrades it to the provider's real official
+        # site when verified URL enrichment finds one.
+        self._ensure_rental_links(data, self._destination)
         # Provenance (sources[].url + contact.website) is kept only when the URL
         # passes the same cleanliness bar as booking_url; ungrounded phone/email
         # is dropped. This is pure (no network), so the single /getting-around
@@ -143,6 +150,23 @@ class GettingAroundAgent(ToolAgent, _URLSearchMixin):
         return text, cls._digits(text)
 
     @staticmethod
+    def _ensure_rental_links(data: dict, destination: str) -> None:
+        """Give every rental-car item a deterministic "More Info" search link.
+
+        Pure (no network): a ``<provider> car rental <destination>`` Google
+        search, the same honest, model-free affordance as flights/activities.
+        Enrichment may later replace a value with the provider's real official
+        site, but after this no rental card is ever left without a link."""
+        rental = data.get("rental_cars") if isinstance(data, dict) else None
+        if not isinstance(rental, dict):
+            return
+        for item in rental.get("items") or []:
+            if isinstance(item, dict):
+                item["booking_url"] = rental_search_url(
+                    (item.get("name") or "").strip(), destination
+                )
+
+    @staticmethod
     def _strip_new_booking_urls(data: dict) -> None:
         if not isinstance(data, dict):
             return
@@ -207,8 +231,10 @@ class GettingAroundAgent(ToolAgent, _URLSearchMixin):
         return data
 
     async def _enrich_rental_cars(self, data: dict) -> None:
-        """Fill rental-car booking URLs from real search only; drop any the
-        model wrote. A provider with no clean match keeps ``booking_url: null``."""
+        """Fill rental-car booking URLs from real search; never trust a
+        model-written URL. A provider with no clean match keeps a deterministic
+        ``<provider> car rental <destination>`` search link (never ``null``), so
+        EVERY rental card always has a working "More Info" link."""
         rental = data.get("rental_cars")
         if not isinstance(rental, dict):
             return
@@ -218,20 +244,23 @@ class GettingAroundAgent(ToolAgent, _URLSearchMixin):
         for item in items[: self._MAX_ENRICH_RENTAL]:
             if not isinstance(item, dict):
                 continue
-            item["booking_url"] = None  # never trust a model-written URL
             name = (item.get("name") or "").strip()
-            if not name:
-                continue
-            url = await self._search_url(
-                f"{name} car rental {self._destination}", match_name=name
-            )
+            url = None
+            if name:
+                url = await self._search_url(
+                    f"{name} car rental {self._destination}", match_name=name
+                )
+            # Provider's real official site when found, else the search link.
+            item["booking_url"] = url or rental_search_url(name, self._destination)
             if url:
-                item["booking_url"] = url
                 logger.info(f"Rental car URL: {name} -> {url}")
-        # Any item beyond the enrichment budget must still lose its model URL.
+        # Items beyond the enrichment budget lose any model URL but still keep a
+        # deterministic search link.
         for item in items[self._MAX_ENRICH_RENTAL :]:
             if isinstance(item, dict):
-                item["booking_url"] = None
+                item["booking_url"] = rental_search_url(
+                    (item.get("name") or "").strip(), self._destination
+                )
 
     async def _enrich_airport_transfers(self, data: dict) -> None:
         """Fill airport-transfer booking URLs from real search only; drop any

@@ -27,6 +27,7 @@ Every line of the answer says how it was worked out:
 
   DESNZ publishes these for flights to or from the UK; we use them as distance-band factors for any route. No extra routing uplift is added to the great-circle distance. Note that TIM figures don't include non-CO₂ effects, so a TIM flight and a DESNZ flight of the same length differ.
 - The cabin defaults to economy (`cabin` in the request).
+- **Endpoints by code or by name.** A leg's `origin`/`destination` are looked up as IATA airport codes first. A 3-letter code that isn't a known airport is reported missing (never mistaken for a same-spelled town). When the value isn't a code at all — the flights agent sometimes writes a city name like `Berlin` or `Kingston, Jamaica` instead — the endpoint falls back to that place's coordinates and the direct great-circle is counted, so a flight (the biggest contributor) is never silently dropped.
 
 ### Stays
 
