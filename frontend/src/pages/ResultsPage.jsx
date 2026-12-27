@@ -58,7 +58,7 @@ import { toRecentSearch } from '../utils/recentSearches'
 import { apiReturnDate } from '../utils/compare'
 import TripTypeToggle from '../components/search/TripTypeToggle'
 import CarbonAppetiteSlider from '../components/search/CarbonAppetiteSlider'
-import { tripOptionsPayload, tripTypeForSearch } from '../utils/tripOptions'
+import { tripOptionsPayload, tripTypeForSearch, PACE_VALUES, normalizePace } from '../utils/tripOptions'
 import { responseErrorMessage, axiosErrorDetail } from '../utils/httpError'
 import { saveFailure, isPlanLimit } from '../utils/planSave'
 import { snapshotFromResults, hasSnapshotData, searchMatchesPlan } from '../utils/tripSnapshot'
@@ -3995,8 +3995,19 @@ function SearchPanel({ searchData, isOpen, onToggle, onUpdateSearch }) {
     children: searchData.children ?? 0,
     infants: searchData.infants ?? 0,
     accessibility_needs: searchData.accessibility_needs ?? [],
+    serendipity: searchData.serendipity ?? 0.5,
     // A search from before trip types existed: no return date = one way
     trip_type: tripTypeForSearch(searchData),
+  })
+  // Intermediate stops (multi-city): the journey-ordered `destinations` list
+  // carries the final destination last, so everything before it is a stop on
+  // the way. Edited here as {city, nights(string)} rows, mirroring SearchPage.
+  const [stops, setStops] = useState(() => {
+    const journey = searchData.destinations || []
+    return journey.slice(0, -1).map((city, i) => ({
+      city,
+      nights: searchData.destination_nights?.[i] != null ? String(searchData.destination_nights[i]) : '',
+    }))
   })
   const { t: tSearch } = useTranslation('search')
   const { config: cfg } = useClientConfig()
@@ -4009,10 +4020,16 @@ function SearchPanel({ searchData, isOpen, onToggle, onUpdateSearch }) {
   const handleSubmit = (e) => {
     e.preventDefault()
     const num_travelers = Math.max(1, (form.adults || 0) + (form.seniors || 0) + (form.children || 0) + (form.infants || 0))
-    // The To field is the FINAL destination — keep it in the last slot of the
-    // journey-ordered list when edited (stops on the way stay in front)
-    const destinations = form.destinations?.length > 1 ? [...form.destinations.slice(0, -1), form.destination] : null
-    onUpdateSearch({ ...form, ...tripOptionsPayload(form), num_travelers, destinations, return_date: apiReturnDate(form.return_date), budget_usd: form.budget_usd ? parseFloat(form.budget_usd) : null })
+    // Journey order: stops along the way first, the To city (final
+    // destination) last — rebuilt from the stops editor, mirroring SearchPage.
+    const cleanStops = stops.map(s => ({ city: (s.city || '').trim(), nights: s.nights })).filter(s => s.city)
+    const parseNights = (v) => {
+      const n = parseInt(v, 10)
+      return Number.isFinite(n) && n > 0 ? n : null
+    }
+    const destinations = cleanStops.length ? [...cleanStops.map(s => s.city), form.destination] : null
+    const destination_nights = cleanStops.length ? [...cleanStops.map(s => parseNights(s.nights)), null] : null
+    onUpdateSearch({ ...form, ...tripOptionsPayload(form), num_travelers, destinations, destination_nights, return_date: apiReturnDate(form.return_date), budget_usd: form.budget_usd ? parseFloat(form.budget_usd) : null })
   }
 
   return (
@@ -4043,6 +4060,36 @@ function SearchPanel({ searchData, isOpen, onToggle, onUpdateSearch }) {
               {oneWay && <p id="searchPanel-return-hint" className="mt-1 text-[11px] leading-snug text-gray-500">{tSearch('tripOptions.tripType.tripEndsHint')}</p>}
             </div>
           </div>
+          {/* Intermediate stops — visited on the way to the To city (multi-city) */}
+          <div className="space-y-2">
+            {stops.map((stop, i) => (
+              <div key={i} className="flex items-end gap-2">
+                <div className="flex-1">
+                  <AirportSearch label={tSearch('stops.label', { n: i + 1 })} value={stop.city}
+                    onChange={v => setStops(s => s.map((x, j) => (j === i ? { ...x, city: v } : x)))}
+                    placeholder={tSearch('stops.placeholder')} required />
+                </div>
+                <div className="w-24">
+                  <label className="block text-xs font-medium text-gray-600 mb-1">{tSearch('stops.nights')} <span className="text-gray-400">{tSearch('stops.optional')}</span></label>
+                  <input data-tid="searchPanel.stop-nights" type="number" min="1" max="30" value={stop.nights}
+                    onChange={e => setStops(s => s.map((x, j) => (j === i ? { ...x, nights: e.target.value } : x)))}
+                    placeholder={tSearch('stops.auto')} className={inputClass} />
+                </div>
+                <button type="button" title={tSearch('stops.remove')} data-tid="searchPanel.stop-remove"
+                  onClick={() => setStops(s => s.filter((_, j) => j !== i))}
+                  className="mb-1 p-2 rounded-lg border border-gray-200 text-gray-400 hover:text-red-500 hover:border-red-200 transition-colors">
+                  <X size={14} />
+                </button>
+              </div>
+            ))}
+            {stops.length < 3 && (
+              <button type="button" data-tid="searchPanel.stop-add"
+                onClick={() => setStops(s => [...s, { city: '', nights: '' }])}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-teal-600 hover:text-teal-800 transition-colors">
+                <Plus size={13} /> {tSearch('stops.add')}
+              </button>
+            )}
+          </div>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <div>
               <NationalitySearch
@@ -4052,7 +4099,7 @@ function SearchPanel({ searchData, isOpen, onToggle, onUpdateSearch }) {
                 placeholder={t('searchPanel.nationalityPh')}
               />
             </div>
-            <div><label className="block text-xs font-medium text-gray-600 mb-1">{t('searchPanel.budget')}</label><input type="number" data-tid="searchPanel.budget" value={form.budget_usd} onChange={e=>setForm(f=>({...f,budget_usd:e.target.value}))} placeholder={t('searchPanel.optional')} className={inputClass} /></div>
+            <div><label className="block text-xs font-medium text-gray-600 mb-1">{t('searchPanel.budget')}</label><input type="number" data-tid="searchPanel.budget" value={form.budget_usd} min="0" step="1" onChange={e=>setForm(f=>({...f,budget_usd:e.target.value}))} placeholder={t('searchPanel.optional')} className={inputClass} /></div>
             <div className="col-span-2">
               <label className="block text-xs font-medium text-gray-600 mb-1">{t('searchPanel.travelers')}</label>
               <TravelerPanel form={form} setForm={setForm} />
@@ -4073,12 +4120,47 @@ function SearchPanel({ searchData, isOpen, onToggle, onUpdateSearch }) {
               ))}
             </div>
           </div>
+          {/* Serendipity / Discovery-style dial */}
+          <div className="max-w-md">
+            <div className="flex items-center justify-between mb-1">
+              <label htmlFor="searchPanel-serendipity" className="block text-xs font-medium text-gray-600">{tSearch('dial.label')}</label>
+              <span className="text-xs font-semibold text-teal-600">
+                {form.serendipity < 0.33 ? tSearch('dial.classics') : form.serendipity > 0.66 ? tSearch('dial.gems') : tSearch('dial.balanced')}
+              </span>
+            </div>
+            <input id="searchPanel-serendipity" data-tid="searchPanel.serendipity" type="range" min="0" max="1" step="0.05"
+              value={form.serendipity ?? 0.5}
+              onChange={e => setForm(f => ({ ...f, serendipity: parseFloat(e.target.value) }))}
+              className="w-full accent-teal-600 cursor-pointer" aria-label={tSearch('dial.aria')} />
+            <div className="flex justify-between text-[11px] text-gray-400 mt-0.5">
+              <span>{tSearch('dial.iconic')}</span>
+              <span>{tSearch('dial.offBeaten')}</span>
+            </div>
+          </div>
           {carbonDialOn && (
             <div className="max-w-md">
               <CarbonAppetiteSlider tidPrefix="searchPanel" labelClass="block text-xs font-medium text-gray-600"
                 value={form.carbon_appetite} onChange={v => setForm(f => ({ ...f, carbon_appetite: v }))} />
             </div>
           )}
+          {/* Trip pace: how full each day's itinerary is (optional) */}
+          <div>
+            <label className="block text-xs font-medium text-gray-600 mb-1" id="searchPanel-pace-label">{tSearch('pace.label')}</label>
+            <div role="radiogroup" aria-labelledby="searchPanel-pace-label" className="flex flex-wrap gap-1.5">
+              {PACE_VALUES.map((value) => {
+                const selected = normalizePace(form.pace) === value
+                return (
+                  <button key={value} type="button" role="radio" aria-checked={selected}
+                    data-tid={`searchPanel.pace-${value}`}
+                    onClick={() => setForm(f => ({ ...f, pace: value }))}
+                    className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-all ${selected ? 'bg-teal-700 border-teal-600 text-white' : 'bg-white border-gray-200 text-gray-600 hover:border-teal-300'}`}>
+                    {tSearch(`pace.${value}`)}
+                  </button>
+                )
+              })}
+            </div>
+            <p className="mt-1 text-[11px] text-gray-400">{tSearch('pace.hint')}</p>
+          </div>
           <button type="submit" data-tid="searchPanel.update" className="flex items-center gap-2 px-5 py-2 bg-teal-700 text-white text-sm font-semibold rounded-lg hover:bg-teal-800 transition-colors">
             <RefreshCw size={14} /> {t('searchPanel.update')}
           </button>
@@ -4087,6 +4169,8 @@ function SearchPanel({ searchData, isOpen, onToggle, onUpdateSearch }) {
     </div>
   )
 }
+
+export { SearchPanel }
 
 // ─── Layover Optimizer ──────────────────────────────────────────────────────
 
@@ -4520,6 +4604,10 @@ export default function ResultsPage() {
   // for stress_test: phase, round, max_rounds, high); null before its first
   // round, after it ends and on an older backend.
   const [reviewProgress, setReviewProgress] = useState(null)
+  // A preliminary Trip Optimization snapshot streamed mid-review
+  // (stress_test_partial): same shape as the final stress_test, shown as a
+  // live preview in the Trip Optimization card until the final audit lands.
+  const [stressPreview, setStressPreview] = useState(null)
   const [results,    setResults]    = useState({})
   // Place facts status: null until the (optional) section arrives
   const [factsStatus, setFactsStatus] = useState(null)
@@ -4845,11 +4933,11 @@ export default function ResultsPage() {
 
   // The package's reasons are translated text: rebuild them when the language changes
   const uiLanguage = i18n.language
+  // Builds incrementally: returns null until a flight/hotel exists, then
+  // refines as more results stream in (no longer gated on the stream finishing).
   const bestValue = useMemo(
-    () => (isDone
-      ? buildBestValuePackage(pickable, searchData, budgetTouched && budgetFit ? { caps: capsFromFit(budgetFit) } : undefined)
-      : null),
-    [isDone, pickable, searchData, budgetTouched, budgetFit, uiLanguage],
+    () => buildBestValuePackage(pickable, searchData, budgetTouched && budgetFit ? { caps: capsFromFit(budgetFit) } : undefined),
+    [pickable, searchData, budgetTouched, budgetFit, uiLanguage],
   )
   const handleApplyPackage = () => {
     if (!bestValue) return
@@ -4872,6 +4960,7 @@ export default function ResultsPage() {
   const runSearch = (sd, preloadSelections = null) => {
     setStatuses(Object.fromEntries(AGENT_ORDER.map(a => [a, 'waiting'])))
     setReviewProgress(null)
+    setStressPreview(null)
     setResults({})
     setFactsStatus(null)
     setIsDone(false)
@@ -5070,7 +5159,15 @@ export default function ResultsPage() {
           }
           return
         }
-        if (type === 'stress_test') setReviewProgress(null)
+        // Preliminary Trip Optimization snapshot (same shape as the final
+        // stress_test): stream it into the card as a live preview. Unknown to
+        // older SPAs, which drop it; an older backend never sends it.
+        if (type === 'stress_test_partial') {
+          if (data && typeof data === 'object' && !data.error) setStressPreview(data)
+          return
+        }
+        // The final audit replaces the preview and ends the review progress.
+        if (type === 'stress_test') { setReviewProgress(null); setStressPreview(null) }
         // AI paused (monthly spend cap, billing off): one plain banner, not N failures
         if (data?.error_code === 'ai_limit' || data?.error_code === 'ai_billing') setError(data.error)
         if (type === 'facts') {
@@ -5531,16 +5628,21 @@ export default function ResultsPage() {
     if (tabId === 'itinerary') {
       // The studio leads; the best-value bundle, budget planner and trip carbon
       // footprint (formerly the Deals & Budget tab) close it out, each as a
-      // collapsible card matching the agent section accordions (closed by default).
+      // collapsible card matching the agent section accordions (closed by
+      // default). They are no longer gated on the stream finishing: each is on
+      // screen as soon as it has something to show and fills in incrementally,
+      // mirroring the Logistics & Wallet sections.
       const extras = []
-      if (isDone && bestValue) extras.push(
+      // Best Value: appears once a flight/hotel exists, then refines.
+      if (bestValue) extras.push(
         <CollapsibleCard key="best-value" id="best_value" title={t('plan:best.title')} Icon={Package} color="teal"
           tid="results.best_value.toggle" isOpen={collapsedSections.best_value === false} onToggle={() => toggleSection('best_value')}>
           <BestValuePackage embedded pkg={bestValue} selections={selections} onSelect={handleSelect}
             searchData={searchData} onApply={handleApplyPackage} onUndo={handleUndoPackage} canUndo={!!packageUndo}
             disabledReason={loadedPlanSearchData ? t('page.packageDisabled') : null} />
         </CollapsibleCard>)
-      if (isDone && budgetAllocation && budgetFit) extras.push(
+      // Budget Planner: only when a budget is set (unchanged precondition).
+      if (budgetAllocation && budgetFit) extras.push(
         <CollapsibleCard key="budget-planner" id="budget_planner" title={t('plan:budget.title')} Icon={Wallet} color="cyan"
           tid="results.budget_planner.toggle" isOpen={collapsedSections.budget_planner === false} onToggle={() => toggleSection('budget_planner')}>
           <BudgetPlanner embedded allocation={budgetAllocation} fit={budgetFit}
@@ -5550,23 +5652,49 @@ export default function ResultsPage() {
             onFindCheaperHotels={handleFindCheaperHotels} findingCheaperHotels={isHotelFilterLoading}
             onReplan={handleBudgetReplan} />
         </CollapsibleCard>)
-      if (isDone) extras.push(
+      // Carbon: always on screen; its fetch is gated until flights+hotels are
+      // ready (ResultsPage passes `ready`) so the stream doesn't trigger a
+      // refetch storm. The body mounts only when the card is expanded.
+      extras.push(
         <CollapsibleCard key="carbon" id="carbon" title={t('results:carbon.title')} Icon={Leaf} color="emerald"
           tid="results.carbon.toggle" isOpen={collapsedSections.carbon === false} onToggle={() => toggleSection('carbon')}>
-          <CarbonFootprint embedded mode="results" searchData={searchData} results={affordable} onReplan={handleReplanWith} onPendingChange={recordReplan} />
+          <CarbonFootprint embedded mode="results" searchData={searchData} results={affordable}
+            ready={['done', 'enhancing'].includes(statuses.flights) && ['done', 'enhancing'].includes(statuses.hotels)}
+            onReplan={handleReplanWith} onPendingChange={recordReplan} />
         </CollapsibleCard>)
+      // Trip Optimization (stress test): a persistent header card that is always
+      // on screen while the review runs and fills incrementally — the live
+      // preliminary snapshot (stress_test_partial) shows under the review
+      // progress until the final audit lands, which replaces it with the full
+      // card. Closed by default; the body mounts only when expanded.
+      const stressSlot = results.stress_test
+        ? renderSectionCard('stress_test')
+        : (!isDone ? (() => {
+            const isOpen = collapsedSections.stress_test === false
+            return (
+              <div key="stress_test" id="section-stress_test" className="bg-white rounded-xl shadow-md border border-gray-100 ring-1 ring-black/5 overflow-hidden transition-all duration-500" style={{ animation: 'fadeSlideIn 0.5s ease-out forwards', scrollMarginTop: '12rem' }}>
+                <SectionHeader agent="stress_test" status="loading" isOpen={isOpen} onToggle={() => toggleSection('stress_test')} />
+                {isOpen && (
+                  <div id={sectionBodyId('stress_test')}>
+                    <ReviewProgress progress={reviewProgress} className="px-4 pt-4" />
+                    {stressPreview && (
+                      <StressTestSection data={stressPreview} onReplan={handleReplanWith} onPendingChange={recordReplan} />
+                    )}
+                    <div className="px-4 pb-4">
+                      <SectionFooter onCollapse={() => toggleSection('stress_test')} onScrollTop={() => scrollSectionToTop('stress_test')} tidPrefix="section.stress_test" />
+                    </div>
+                  </div>
+                )}
+              </div>
+            )
+          })() : null)
       return [
         <ItineraryStudio key="itinerary-studio" itineraryData={arrangedItinerary}
           weatherData={results.weather} searchData={searchData}
           itineraryEdits={selections.itinerary_edits}
           onAddItinerarySlot={(slot) => handleSlotPlan(slot.key, slot)}
           {...itineraryPlanProps}
-          stressTest={results.stress_test
-            ? renderSectionCard('stress_test')
-            // The review can take several rounds: say what it is doing, where its card will appear
-            : (statuses.stress_test === 'loading' && !isDone
-              ? <ReviewProgress key="review-progress" progress={reviewProgress} className="rounded-xl border border-gray-100 bg-white px-4 py-3 shadow-sm" />
-              : null)} />,
+          stressTest={stressSlot} />,
         ...extras,
       ]
     }

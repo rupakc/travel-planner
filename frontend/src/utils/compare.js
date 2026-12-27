@@ -34,7 +34,7 @@ export function buildCompareRequests(form) {
     1,
     (shared.adults || 0) + (shared.children || 0) + (shared.seniors || 0) + (shared.infants || 0),
   )
-  const budget = shared.budget_usd ? parseFloat(shared.budget_usd) : null
+  const budget = shared.budget_usd ? parseInt(shared.budget_usd, 10) : null
   return unique.map((destination) => ({
     ...shared,
     num_travelers: travelers,

@@ -161,6 +161,16 @@ describe('Search form — carbon footprint dial', () => {
     await submit()
     expect(lastSearch().carbon_appetite).toBe(0.9)
   })
+
+  it('renders the Trip pace block below the carbon footprint dial', async () => {
+    await mount()
+    const carbon = q('search.carbon-appetite')
+    const pace = document.getElementById('search-pace-label')
+    expect(carbon).toBeTruthy()
+    expect(pace).toBeTruthy()
+    // Carbon dial comes before the Trip pace label in document order
+    expect(carbon.compareDocumentPosition(pace) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
 })
 
 describe('Search form — persistence', () => {

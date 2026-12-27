@@ -53,7 +53,7 @@ const kg1 = (n) => fmtNumber(n, { maximumFractionDigits: n < 10 ? 1 : 0 })
  * "Re-plan trip" button that calls `onReplan({carbon_target_kg,
  * carbon_targets, carbon_appetite})`.
  */
-export default function CarbonFootprint({ mode = 'results', searchData, results, selections, itinerary, compact = false, embedded = false, onReplan, onPendingChange }) {
+export default function CarbonFootprint({ mode = 'results', searchData, results, selections, itinerary, compact = false, embedded = false, ready = true, onReplan, onPendingChange }) {
   const { t } = useTranslation('results')
   const { config } = useClientConfig()
   const on = featureOn(config, 'carbon')
@@ -72,6 +72,11 @@ export default function CarbonFootprint({ mode = 'results', searchData, results,
 
   useEffect(() => {
     if (!on) return undefined
+    // Gated while the inputs are still streaming in (results mode): show a
+    // loading state but hold the POST until the caller says the key sections
+    // (flights, hotels) have arrived, so the stream doesn't trigger a refetch
+    // storm. Defaults to ready for every other caller.
+    if (!ready) { setState({ status: 'loading' }); return undefined }
     const mine = ++seq.current
     setState((s) => (s.status === 'ok' ? { ...s, refreshing: true } : { status: 'loading' }))
     const timer = setTimeout(async () => {
@@ -84,7 +89,7 @@ export default function CarbonFootprint({ mode = 'results', searchData, results,
       }
     }, 350)
     return () => clearTimeout(timer)
-  }, [on, bodyKey])
+  }, [on, ready, bodyKey])
 
   useEffect(() => {
     if (!open) return undefined

@@ -45,6 +45,7 @@ describe('toRecentSearch', () => {
       adults: 2, children: 1, seniors: 0, infants: 0,
       accessibility_needs: [],
       serendipity: 0.7,
+      pace: 'balanced',
       trip_type: 'round_trip',
       carbon_appetite: 0.5,
     })
@@ -100,6 +101,7 @@ describe('recentSearchToForm', () => {
       adults: 2, children: 1, seniors: 0, infants: 0,
       accessibility_needs: [],
       serendipity: 0.7,
+      pace: 'balanced',
       trip_type: 'round_trip',
       carbon_appetite: 0.5,
     })
@@ -133,8 +135,21 @@ describe('recentSearchToForm', () => {
     expect(restored.budget_usd).toBe('')
     expect(restored.serendipity).toBe(0.5)
     expect(restored.carbon_appetite).toBe(0.5)
+    expect(restored.pace).toBe('balanced') // no pace saved → balanced default
     expect(restored.trip_type).toBe('one_way') // no return date and no trip type saved
     expect(extraStops).toEqual([])
+  })
+
+  it('round-trips the trip pace', () => {
+    const packed = toRecentSearch(searchData({ pace: 'packed' }))
+    expect(packed.pace).toBe('packed')
+    expect(recentSearchToForm(packed, '2027-01-15').form.pace).toBe('packed')
+  })
+
+  it('normalises a bad or missing pace to balanced', () => {
+    expect(toRecentSearch(searchData({ pace: 'frantic' })).pace).toBe('balanced')
+    const legacy = { ...toRecentSearch(searchData()), pace: undefined }
+    expect(recentSearchToForm(legacy, '2027-01-15').form.pace).toBe('balanced')
   })
 
   it('round-trips the trip type and the carbon footprint dial', () => {
