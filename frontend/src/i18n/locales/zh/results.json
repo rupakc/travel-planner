@@ -397,7 +397,12 @@
     "rentalNotPractical": "此地不建议租车——公共交通和网约车已能很好地覆盖目的地。",
     "drivingNotes": "驾车提示",
     "airportTransfers": "机场 ↔ 市中心",
-    "frequency": "班次："
+    "frequency": "班次：",
+    "sources": "来源：",
+    "contact": "联系方式：",
+    "website": "官网",
+    "phone": "电话",
+    "email": "电子邮件"
   },
   "forex": {
     "unavailable": "暂无货币信息，实时汇率请查看 xe.com",

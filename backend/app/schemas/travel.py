@@ -167,8 +167,72 @@ class TransportOption(BaseModel):
     tourist_pass: str | None = None
 
 
+class RentalCarItem(BaseModel):
+    name: str | None = None
+    location: str | None = None
+    price_info: str | None = None
+    requirements: str | None = None
+    booking_url: str | None = None
+    tips: str | None = None
+
+
+class RentalCars(BaseModel):
+    available: bool | None = None
+    items: list[RentalCarItem] = []
+    notes: str | None = None
+
+
+class TransferSource(BaseModel):
+    """Grounded provenance for a transfer option's availability/schedule claim.
+
+    Mirrors the layover source object shape ({title, url, publisher, as_of}).
+    """
+
+    title: str | None = None
+    url: str | None = None
+    publisher: str | None = None
+    as_of: str | None = None
+
+
+class TransferContact(BaseModel):
+    """Grounded-only contact info for an airport-transfer operator.
+
+    ``website`` is the operator's official site (verified like ``booking_url``);
+    ``phone``/``email`` are null unless grounded from a cited source — never
+    fabricated by the model.
+    """
+
+    website: str | None = None
+    phone: str | None = None
+    email: str | None = None
+
+
+class TransferOption(BaseModel):
+    mode: str | None = None
+    name: str | None = None
+    duration: str | None = None
+    price_info: str | None = None
+    frequency: str | None = None
+    hours: str | None = None
+    how_to: str | None = None
+    booking_url: str | None = None
+    sources: list[TransferSource] = []
+    contact: TransferContact | None = None
+
+
+class AirportTransfer(BaseModel):
+    airport: str | None = None
+    airport_name: str | None = None
+    options: list[TransferOption] = []
+    notes: str | None = None
+
+
 class GettingAroundResponse(BaseModel):
     options: list[TransportOption] = []
+    # Additive, optional v2/v2.1 keys. `options` is unchanged; an old payload
+    # that omits these decodes fine (defaults), and an old client ignores them.
+    rental_cars: RentalCars | None = None
+    airport_transfers: list[AirportTransfer] = []
 
 
 class ExchangeRate(BaseModel):

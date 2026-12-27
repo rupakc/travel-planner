@@ -417,7 +417,12 @@
     "rentalNotPractical": "La location de voiture n’est pas recommandée ici — les transports en commun et les VTC desservent bien la destination.",
     "drivingNotes": "Conseils de conduite",
     "airportTransfers": "Aéroport ↔ centre-ville",
-    "frequency": "Fréquence :"
+    "frequency": "Fréquence :",
+    "sources": "Sources :",
+    "contact": "Contact :",
+    "website": "Site web",
+    "phone": "Téléphone",
+    "email": "E-mail"
   },
   "forex": {
     "unavailable": "Infos sur la devise indisponibles — consultez xe.com pour les taux en direct",

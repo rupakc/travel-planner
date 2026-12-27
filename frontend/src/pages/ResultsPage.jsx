@@ -12,7 +12,7 @@ import {
   Bus, Map as MapIcon, SlidersHorizontal, Wifi, Bath, Cloud, Car,
   ShoppingBag, TrendingUp, CalendarDays, HeartPulse,
   Wand2, ArrowDown, ArrowUp, PartyPopper, Share2, Footprints, Link2, BookOpen,
-  Package, Wallet, Leaf, Satellite, Router
+  Package, Wallet, Leaf, Satellite, Router, Phone, Mail
 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { streamSearch, searchFlightsFiltered, searchHotelsFiltered, searchActivitiesFiltered, saveRecentSearch, recheckStressTest, getSerpapiConfigured, generatePlanNameRemote, fetchLayoverDetails } from '../services/api'
@@ -2015,9 +2015,50 @@ export function GettingAroundSection({ data, selections, onSelect }) {
       {renderGroup(t('transport.inCity'), intraCity)}
       {renderGroup(t('transport.betweenCities'), interCity)}
       {renderGroup(t('transport.other'), other)}
-      <RentalCarsSubsection rentalCars={data.rental_cars} />
-      <AirportTransfersSubsection transfers={data.airport_transfers} />
+      <RentalCarsSubsection rentalCars={data.rental_cars} selections={selections} onSelect={onSelect} />
+      <AirportTransfersSubsection transfers={data.airport_transfers} selections={selections} onSelect={onSelect} />
     </div>
+  )
+}
+
+// PART A — reuse the EXISTING `getting_around` selection for both new card
+// kinds. Each builds a TransportOption-shaped payload and routes it through the
+// existing add/toggle (no new selection kind, no handleSelect branch). The
+// mapping MUST match Android so selections round-trip.
+function rentalCarPayload(item) {
+  return {
+    name: item.name,
+    type: 'car_rental',
+    scope: 'rental',
+    price_info: item.price_info ?? null,
+    tips: item.tips ?? null,
+    booking_url: item.booking_url ?? null,
+  }
+}
+
+function transferOptionPayload(entry, opt) {
+  const airportLabel = (entry.airport || '').trim() || (entry.airport_name || '').trim()
+  const name = airportLabel ? `${opt.name} (${airportLabel})` : opt.name
+  return {
+    name,
+    type: opt.mode ?? null,
+    scope: 'airport_transfer',
+    price_info: opt.price_info ?? null,
+    operating_hours: opt.hours ?? null,
+    tips: opt.how_to ?? null,
+    booking_url: opt.booking_url ?? null,
+  }
+}
+
+// The +Add pill — visually identical to the ordinary transport pill
+// (data-tid="results.transport.add"), reused on Rental Cars and Airport
+// transfer option cards.
+function AddToPlanPill({ isSelected, onClick, t }) {
+  return (
+    <button type="button" data-tid="results.transport.add" onClick={onClick}
+      className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold transition-all shrink-0 ${isSelected ? 'bg-cyan-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-cyan-100 hover:text-cyan-700'}`}>
+      {isSelected ? <><Check size={11}/> {t('plan.added')}</> : <><Plus size={11}/> {t('plan.add')}</>}
+    </button>
   )
 }
 
@@ -2025,13 +2066,14 @@ export function GettingAroundSection({ data, selections, onSelect }) {
 // renting is impractical with nothing useful to say. Mobile-first: provider
 // rows stack to one column on narrow screens and all text wraps (min-w-0 +
 // break-words) so nothing overflows or overlaps.
-export function RentalCarsSubsection({ rentalCars }) {
+export function RentalCarsSubsection({ rentalCars, selections, onSelect }) {
   const { t } = useTranslation('results')
   if (!rentalCars) return null
   const items = Array.isArray(rentalCars.items) ? rentalCars.items : []
   const impractical = rentalCars.available === false
   // Nothing to show at all → hide the whole subsection.
   if (!items.length && !rentalCars.notes) return null
+  const selectedTransport = selections?.getting_around || []
 
   return (
     <div className="space-y-3" data-tid="results.transport.rental-cars">
@@ -2043,11 +2085,17 @@ export function RentalCarsSubsection({ rentalCars }) {
       )}
       {items.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {items.map((it, i) => (
-            <div key={i} className="border border-gray-200 rounded-xl p-4 hover:shadow-md transition-all min-w-0">
-              <div className="flex items-center gap-2 mb-2 min-w-0">
-                <span className="w-9 h-9 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0"><Car size={16} /></span>
-                <h4 className="font-semibold text-gray-900 text-sm break-words min-w-0">{it.name}</h4>
+          {items.map((it, i) => {
+            const payload = rentalCarPayload(it)
+            const isSelected = selectedTransport.some(a => a.name === payload.name)
+            return (
+            <div key={i} className={`border rounded-xl p-4 transition-all min-w-0 ${isSelected ? 'border-cyan-400 ring-2 ring-cyan-300 bg-cyan-50' : 'border-gray-200 hover:shadow-md'}`}>
+              <div className="flex items-start justify-between gap-2 mb-2 min-w-0">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="w-9 h-9 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0"><Car size={16} /></span>
+                  <h4 className="font-semibold text-gray-900 text-sm break-words min-w-0">{it.name}</h4>
+                </div>
+                {onSelect && <AddToPlanPill isSelected={isSelected} onClick={() => onSelect('getting_around', payload)} t={t} />}
               </div>
               {it.location && <p className="text-sm text-gray-500 mb-1 break-words"><span className="font-medium">{t('transport.rentalWhere')}</span> {it.location}</p>}
               {it.price_info && <p className="text-sm text-gray-500 mb-1 break-words"><span className="font-medium">{t('transport.price')}</span> {it.price_info}</p>}
@@ -2057,7 +2105,8 @@ export function RentalCarsSubsection({ rentalCars }) {
                 <a href={it.booking_url} target="_blank" rel="noopener noreferrer" data-tid="results.transport.rental-more" className="flex items-center gap-1 text-xs text-amber-700 hover:text-amber-900 font-medium mt-2"><ExternalLink size={10} /> {t('transport.moreInfo')}</a>
               )}
             </div>
-          ))}
+            )
+          })}
         </div>
       )}
       {rentalCars.notes && (
@@ -2073,10 +2122,11 @@ export function RentalCarsSubsection({ rentalCars }) {
 // Airport ↔ City Center transfers subsection (additive, display-only), grouped
 // per airport. Both directions are covered by the per-airport `notes` (which
 // state the options run in reverse). Mobile-first: option rows stack and wrap.
-export function AirportTransfersSubsection({ transfers }) {
+export function AirportTransfersSubsection({ transfers, selections, onSelect }) {
   const { t } = useTranslation('results')
   const list = Array.isArray(transfers) ? transfers.filter(e => e && Array.isArray(e.options) && e.options.length) : []
   if (!list.length) return null
+  const selectedTransport = selections?.getting_around || []
 
   const modeIcons = {
     train: <MapIcon size={15} />, metro: <MapIcon size={15} />, bus: <Bus size={15} />,
@@ -2095,12 +2145,26 @@ export function AirportTransfersSubsection({ transfers }) {
             {entry.airport_name && <h4 className="font-semibold text-gray-900 text-sm break-words min-w-0">{entry.airport_name}</h4>}
           </div>
           <div className="space-y-2.5">
-            {entry.options.map((opt, oi) => (
-              <div key={oi} className="rounded-lg bg-gray-50 border border-gray-100 p-3 min-w-0">
-                <div className="flex items-center gap-2 flex-wrap mb-1 min-w-0">
-                  <span className="w-7 h-7 rounded-md bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">{modeIcons[opt.mode] || <Bus size={15} />}</span>
-                  <span className="font-semibold text-gray-900 text-sm break-words min-w-0">{opt.name}</span>
-                  {opt.duration && <span className="inline-flex items-center gap-1 text-xs text-gray-500 shrink-0"><Clock size={11} /> {opt.duration}</span>}
+            {entry.options.map((opt, oi) => {
+              const payload = transferOptionPayload(entry, opt)
+              const isSelected = selectedTransport.some(a => a.name === payload.name)
+              // Feature-detected (older backend omits these): keep only real
+              // https links; absent sources/contact render nothing.
+              const sources = Array.isArray(opt.sources)
+                ? opt.sources.filter(s => /^https?:\/\//i.test(s?.url || ''))
+                : []
+              const contact = opt.contact || null
+              const contactWebsite = /^https?:\/\//i.test(contact?.website || '') ? contact.website : null
+              const hasContact = contactWebsite || contact?.phone || contact?.email
+              return (
+              <div key={oi} className={`rounded-lg border p-3 min-w-0 transition-all ${isSelected ? 'border-cyan-300 ring-2 ring-cyan-200 bg-cyan-50' : 'bg-gray-50 border-gray-100'}`}>
+                <div className="flex items-start justify-between gap-2 mb-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap min-w-0">
+                    <span className="w-7 h-7 rounded-md bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">{modeIcons[opt.mode] || <Bus size={15} />}</span>
+                    <span className="font-semibold text-gray-900 text-sm break-words min-w-0">{opt.name}</span>
+                    {opt.duration && <span className="inline-flex items-center gap-1 text-xs text-gray-500 shrink-0"><Clock size={11} /> {opt.duration}</span>}
+                  </div>
+                  {onSelect && <AddToPlanPill isSelected={isSelected} onClick={() => onSelect('getting_around', payload)} t={t} />}
                 </div>
                 <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-sm text-gray-500">
                   {opt.price_info && <span className="break-words"><span className="font-medium">{t('transport.price')}</span> {opt.price_info}</span>}
@@ -2111,8 +2175,39 @@ export function AirportTransfersSubsection({ transfers }) {
                 {opt.booking_url && (
                   <a href={opt.booking_url} target="_blank" rel="noopener noreferrer" data-tid="results.transport.transfer-more" className="flex items-center gap-1 text-xs text-indigo-600 hover:text-indigo-800 font-medium mt-1.5"><ExternalLink size={10} /> {t('transport.moreInfo')}</a>
                 )}
+                {sources.length > 0 && (
+                  <div className="mt-2" data-tid="results.transport.transfer-sources">
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">{t('transport.sources')}</span>
+                    <ul className="mt-0.5 space-y-0.5">
+                      {sources.map((s, si) => (
+                        <li key={si}>
+                          <a data-tid="results.transport.transfer-source" href={s.url} target="_blank" rel="noopener noreferrer"
+                            className="inline-flex items-start gap-1 text-xs text-indigo-600 hover:text-indigo-800 font-medium break-words">
+                            <ExternalLink size={10} className="mt-0.5 shrink-0" aria-hidden="true" />
+                            <span className="break-words">{s.publisher || s.title || s.url}{s.as_of ? ` · ${s.as_of}` : ''}</span>
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {hasContact && (
+                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs" data-tid="results.transport.transfer-contact">
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">{t('transport.contact')}</span>
+                    {contactWebsite && (
+                      <a data-tid="results.transport.transfer-contact-website" href={contactWebsite} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-800 font-medium break-words"><ExternalLink size={10} className="shrink-0" aria-hidden="true" /> {t('transport.website')}</a>
+                    )}
+                    {contact?.phone && (
+                      <a data-tid="results.transport.transfer-contact-phone" href={`tel:${String(contact.phone).replace(/[^\d+*#]/g, '')}`} className="inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-800 font-medium break-words"><Phone size={10} className="shrink-0" aria-hidden="true" /> {contact.phone}</a>
+                    )}
+                    {contact?.email && (
+                      <a data-tid="results.transport.transfer-contact-email" href={`mailto:${contact.email}`} className="inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-800 font-medium break-words"><Mail size={10} className="shrink-0" aria-hidden="true" /> {contact.email}</a>
+                    )}
+                  </div>
+                )}
               </div>
-            ))}
+              )
+            })}
           </div>
           {entry.notes && (
             <p className="text-xs text-gray-500 mt-3 flex items-start gap-1.5 break-words">

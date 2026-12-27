@@ -139,4 +139,106 @@ describe('GettingAround v2 subsections', () => {
     expect(txt).toContain('Hertz')
     expect(txt).toContain('RER B')
   })
+
+  // PART A — +Add pill on rental & transfer cards reusing getting_around.
+  it('rental +Add builds a car_rental TransportOption payload (scope rental)', () => {
+    const calls = []
+    act(() => root.render(<RentalCarsSubsection rentalCars={rentalCars} selections={{ getting_around: [] }} onSelect={(type, p) => calls.push([type, p])} />))
+    const pill = container.querySelector('[data-tid="results.transport.add"]')
+    expect(pill).not.toBeNull()
+    act(() => pill.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    expect(calls).toHaveLength(1)
+    const [type, payload] = calls[0]
+    expect(type).toBe('getting_around')
+    expect(payload).toEqual({
+      name: 'Hertz',
+      type: 'car_rental',
+      scope: 'rental',
+      price_info: 'from ≈$45/day (typical)',
+      tips: 'Book online in advance.',
+      booking_url: null,
+    })
+  })
+
+  it('rental pill reflects an already-selected item (dedupe by name)', () => {
+    act(() => root.render(<RentalCarsSubsection rentalCars={rentalCars} selections={{ getting_around: [{ name: 'Hertz', type: 'car_rental', scope: 'rental' }] }} onSelect={() => {}} />))
+    expect(container.querySelector('[data-tid="results.transport.add"]').textContent).toContain('Added')
+  })
+
+  it('transfer +Add builds an airport_transfer payload with an airport-qualified name', () => {
+    const calls = []
+    act(() => root.render(<AirportTransfersSubsection transfers={airportTransfers} selections={{ getting_around: [] }} onSelect={(type, p) => calls.push([type, p])} />))
+    const pill = container.querySelector('[data-tid="results.transport.add"]')
+    act(() => pill.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    expect(calls).toHaveLength(1)
+    const [type, payload] = calls[0]
+    expect(type).toBe('getting_around')
+    expect(payload).toEqual({
+      name: 'RER B (CDG)',
+      type: 'train',
+      scope: 'airport_transfer',
+      price_info: '≈€11.80 (typical)',
+      operating_hours: '05:00–23:50',
+      tips: "Follow the 'Paris by train' signs.",
+      booking_url: null,
+    })
+  })
+
+  it('transfer name falls back to the airport_name, then bare name', () => {
+    const calls = []
+    const noCode = [{ airport: '', airport_name: 'Tokyo Narita', options: [{ mode: 'train', name: "N'EX", booking_url: null }], notes: 'reverse' }]
+    act(() => root.render(<AirportTransfersSubsection transfers={noCode} selections={{ getting_around: [] }} onSelect={(type, p) => calls.push(p)} />))
+    act(() => container.querySelector('[data-tid="results.transport.add"]').dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    expect(calls[0].name).toBe("N'EX (Tokyo Narita)")
+  })
+
+  it('shows no +Add pill when onSelect is not provided (display-only callers)', () => {
+    act(() => root.render(<RentalCarsSubsection rentalCars={rentalCars} />))
+    expect(container.querySelector('[data-tid="results.transport.add"]')).toBeNull()
+  })
+
+  // PART B — grounded sources + contact on transfer options.
+  it('renders grounded Sources links and a Contact row when present', () => {
+    const withProvenance = [{
+      airport: 'CDG', airport_name: 'Paris CDG',
+      options: [{
+        mode: 'train', name: 'RER B', booking_url: null,
+        sources: [{ title: 'RER B fares', url: 'https://www.ratp.fr/en/titres-et-tarifs', publisher: 'RATP', as_of: '2026' }],
+        contact: { website: 'https://www.ratp.fr/en', phone: '+33 1 23 45 67 89', email: 'contact@ratp.fr' },
+      }],
+      notes: 'Runs in reverse.',
+    }]
+    act(() => root.render(<AirportTransfersSubsection transfers={withProvenance} selections={{}} onSelect={() => {}} />))
+    const srcLink = container.querySelector('a[href="https://www.ratp.fr/en/titres-et-tarifs"]')
+    expect(srcLink).not.toBeNull()
+    expect(srcLink.textContent).toContain('RATP')
+    expect(srcLink.textContent).toContain('2026')
+    expect(srcLink.getAttribute('rel')).toContain('noopener')
+    const web = container.querySelector('a[href="https://www.ratp.fr/en"]')
+    expect(web).not.toBeNull()
+    // tel: href is sanitized to a valid dial string (no spaces), matching the
+    // EmergencyNumbers helper; the visible text still shows the formatted number.
+    expect(container.querySelector('a[href="tel:+33123456789"]')).not.toBeNull()
+    expect(container.querySelector('a[href="mailto:contact@ratp.fr"]')).not.toBeNull()
+  })
+
+  it('drops non-http source and website URLs (never trust a bad link)', () => {
+    const bad = [{
+      airport: 'CDG',
+      options: [{ mode: 'train', name: 'RER B', booking_url: null,
+        sources: [{ title: 'junk', url: 'javascript:alert(1)', publisher: 'x', as_of: '2026' }],
+        contact: { website: 'ftp://nope', phone: null, email: null } }],
+      notes: 'reverse',
+    }]
+    act(() => root.render(<AirportTransfersSubsection transfers={bad} selections={{}} onSelect={() => {}} />))
+    expect(container.querySelector('[data-tid="results.transport.transfer-sources"]')).toBeNull()
+    expect(container.querySelector('[data-tid="results.transport.transfer-contact"]')).toBeNull()
+  })
+
+  it('is absent-safe: transfer options without sources/contact render nothing extra', () => {
+    act(() => root.render(<AirportTransfersSubsection transfers={airportTransfers} selections={{}} onSelect={() => {}} />))
+    expect(container.querySelector('[data-tid="results.transport.transfer-sources"]')).toBeNull()
+    expect(container.querySelector('[data-tid="results.transport.transfer-contact"]')).toBeNull()
+    expect(container.textContent).toContain('RER B')
+  })
 })

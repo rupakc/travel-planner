@@ -87,7 +87,11 @@ Alongside `options`, ALWAYS include these two keys (they are additive — never 
           "frequency": "every 10–15 min",
           "hours": "05:00–23:50",
           "how_to": "Follow the 'Paris by train / RER' signs; buy at the RATP/SNCF machine or counter before the platform.",
-          "booking_url": null
+          "booking_url": null,
+          "sources": [
+            { "title": "RER B — airport access", "url": "https://www.ratp.fr/en/titres-et-tarifs", "publisher": "RATP", "as_of": "2026" }
+          ],
+          "contact": { "website": "https://www.ratp.fr/en", "phone": null, "email": null }
         }
       ],
       "notes": "These same options run city → airport in reverse; allow extra time at peak and for check-in. Flat-rate taxi fares apply only from the airport into the centre."
@@ -99,6 +103,11 @@ Alongside `options`, ALWAYS include these two keys (they are additive — never 
 **`rental_cars`** — whether renting a car is practical at the destination (`available`), the major providers actually present and **where** (airport desk vs city office) in `location`, a **labelled** typical daily price band in `price_info` (always prefix estimates with "≈", "from ≈" or "typical"), licence/IDP/age/deposit `requirements`, and `notes` covering driving side, tolls, parking, fuel type and any seasonal rules. 3–6 providers. When renting is impractical (dense transit city, no need), set `available: false`, `items: []` and explain in `notes`.
 
 **`airport_transfers`** — one entry per relevant airport serving the destination (the airport codes are given in the prompt; for a multi-city/multi-airport trip, one entry per airport). For each airport list every realistic `mode` (`train`, `metro`, `bus`, `shuttle`, `taxi`, `rideshare`, `ferry`) with a **labelled** `duration` and `price_info` estimate, `frequency`, `hours` and a concrete `how_to` (which signs to follow, where to buy). The `notes` MUST state that the same options run **city → airport in reverse**, plus any asymmetry (e.g. flat-rate taxi only from the airport, a service that runs one way, or different night hours).
+
+For EVERY `airport_transfers` option also return:
+
+- **`sources`** — a list of grounded provenance for the availability/schedule claim, each `{title, url, publisher, as_of}` (the operator's or transit authority's own page; `as_of` is the year the information is from). Use `[]` when you have no real source — **never invent a source**. Only clean, real URLs are kept; the rest are dropped by enrichment.
+- **`contact`** — `{website, phone, email}`. `website` is the operator's **official** site. `phone` and `email` MUST be `null` UNLESS they appear on a cited source — **never fabricate a phone number or email**. Ungrounded contacts (no surviving source) are dropped.
 
 **Booking URLs:** set `booking_url` to `null` for EVERY `rental_cars` item and EVERY `airport_transfers` option. Never write a booking or provider URL yourself — real links are added later by verified URL enrichment.
 
