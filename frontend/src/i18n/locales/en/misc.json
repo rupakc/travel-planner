@@ -189,7 +189,6 @@
     "aroundYou": "Around you",
     "distance": "About {{km}} km from you",
     "attribution": "Places from <src/>",
-    "sources": "Sources",
     "openMaps": "Open in Google Maps",
     "openMapsAria": "Open {{name}} in Google Maps (opens in a new tab)",
     "section": {
@@ -213,6 +212,40 @@
     "api": {
       "network": "We couldn’t reach Voyager. Check your connection and try again.",
       "grounding_unavailable": "Live map results aren’t available on this server right now."
+    },
+    "personalize": "Personalize",
+    "personalizeHint": "Tuned to your tastes",
+    "serendipity": "Serendipity",
+    "serendipityHint": "Hidden gems & surprises",
+    "tuneLabel": "Tune nearby results",
+    "detailAria": "View details for {{name}}",
+    "bucket": {
+      "personalized": "For you",
+      "gem": "Hidden gem"
+    },
+    "pill": {
+      "free": "Free",
+      "distM": "{{m}} m",
+      "distKm": "{{km}} km",
+      "openNow": "Open now",
+      "closed": "Closed",
+      "reviews_one": "{{countText}} review",
+      "reviews_other": "{{countText}} reviews"
+    },
+    "detail": {
+      "view": "View details",
+      "rating": "Rating",
+      "ratingValue": "{{stars}} ({{reviews}})",
+      "price": "Price",
+      "distance": "Distance",
+      "status": "Status",
+      "address": "Address",
+      "about": "About",
+      "why": "Why go",
+      "hours": "Opening hours",
+      "reviews": "What people say",
+      "links": "Links",
+      "website": "Website"
     }
   },
   "share": {

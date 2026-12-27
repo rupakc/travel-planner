@@ -4,6 +4,20 @@ Changes since the project started on 2026-05-17. From 2026-08-30 on, every chang
 
 ---
 
+## 2026-12-27: Near me revamp — pills, rich detail modal, Personalise/Serendipity switches (web + Android parity)
+
+A ground-up redesign of **Near me** so it leads with the most popular and trending places around you, shows real structured facts per card, and lets you tune the list — at full web↔Android parity, with the mobile web matching the Android look and feel.
+
+- **Default = popular & trending.** With no switches on, the Maps-grounded prompt asks for the most popular and currently trending places (`services/nearby_grounded.py`).
+- **Two switches.** **Personalise** (leans to your interests, saved plans and taste graph) and **Serendipity** (hidden gems, off-the-beaten-track) are independent — either, both or neither. Flipping one re-runs the search for the same spot with no new location prompt; both on returns a half-and-half mix. The request carries `personalize`/`serendipity` (both default `false`), and each item gets a `bucket` (`popular`/`personalized`/`gem`) so cards can show a "For you" / "Hidden gem" chip.
+- **Cards with pills + a rich detail modal.** Each card shows pills for whatever is real — rating ★, review count, price (`$`–`$$$$` or Free), distance from you, open-now — and a **View details** button opening an image-free modal (facts, about, "why go", opening hours, up to three real Google review quotes with attribution, Maps + website links), built to the same shape as Activities / Places-to-see / Layover-details. The old **Sources** block is gone (each card already links to Maps); the "Google Maps" attribution stays.
+- **Where the facts come from (hybrid).** Maps grounding chooses the places; when `GOOGLE_PLACES_API_KEY` is set (`features.nearby_places`), `services/nearby_places.py` enriches each place once through the **Google Places Details (New)** API for rating/reviews/price/address/hours/website/open-now. Distance is computed per request from the rounded coordinates. Every field is shown only when real — nothing is invented. Off without the key (byte-identical to before). Hard monthly cap in `api_budget` (`NEARBY_PLACES_BUDGET_CAP`); Place Details **content** cached by `place_id` for `NEARBY_PLACES_CACHE_TTL_S` (6 h) under the Maps terms, while the grounded answer, the coordinates and the distance are never cached or stored.
+- **Responsive & adaptive.** A 1/2/3-column grid on web (`sm`/`lg`) and Android (600/900 dp), so the mobile web matches the native layout.
+- **Setup.** Enable `places.googleapis.com`, create a key restricted to Places API (New), store it in Secret Manager and grant the VM's service account: [Deployment — Near me enrichment](Deployment-GCP.md#near-me-enrichment-google-places-details). Config: [Near me enrichment settings](Configuration.md#near-me-google-places-details-enrichment-optional).
+- **Compatibility.** `personalize`/`serendipity` are optional request fields and every new response field is additive, so an older SPA/app just shows fewer pills and an older backend simply ignores the switches — safe across the independent SPA/backend deploy.
+
+---
+
 ## 2026-12-24: Trip pace on the web search form (parity with the mobile app)
 
 The Android search form already offered a **Trip pace** control (relaxed / balanced / packed) and the backend already accepted `TravelSearchRequest.pace`, but the web form had no way to set it. This closes that parity gap and makes pace shape the plan end to end.

@@ -183,16 +183,18 @@ export default function ItemDetailModal({ open, content, isSelected, onAddToPlan
 
         {/* Footer */}
         <div className="shrink-0 px-4 py-3 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/60 flex items-center gap-2">
-          <button
-            onClick={onAddToPlan}
-            data-tid="modal.add-to-plan"
-            aria-pressed={!!isSelected}
-            className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-xl bg-teal-700 text-white text-sm font-semibold hover:bg-teal-800 active:bg-teal-800 transition-colors"
-          >
-            {isSelected
-              ? (<><Check size={16} aria-hidden="true" /> {t('itemModal.added')}</>)
-              : (<><Plus size={16} aria-hidden="true" /> {t('itemModal.addToPlan')}</>)}
-          </button>
+          {onAddToPlan && (
+            <button
+              onClick={onAddToPlan}
+              data-tid="modal.add-to-plan"
+              aria-pressed={!!isSelected}
+              className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-xl bg-teal-700 text-white text-sm font-semibold hover:bg-teal-800 active:bg-teal-800 transition-colors"
+            >
+              {isSelected
+                ? (<><Check size={16} aria-hidden="true" /> {t('itemModal.added')}</>)
+                : (<><Plus size={16} aria-hidden="true" /> {t('itemModal.addToPlan')}</>)}
+            </button>
+          )}
 
           {showBook && (
             <a
@@ -200,7 +202,7 @@ export default function ItemDetailModal({ open, content, isSelected, onAddToPlan
               target="_blank"
               rel="noopener noreferrer"
               data-tid="modal.book"
-              className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-xl border bg-white dark:bg-transparent text-sm font-semibold transition-colors ${theme.book}`}
+              className={`${onAddToPlan ? '' : 'flex-1'} inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-xl border bg-white dark:bg-transparent text-sm font-semibold transition-colors ${theme.book}`}
             >
               {bookingLabel || t('itemModal.book')}
               <ExternalLink size={14} aria-hidden="true" />

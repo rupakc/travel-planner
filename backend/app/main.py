@@ -636,6 +636,15 @@ def _tripadvisor_budget_ok() -> bool:
         return True
 
 
+def _nearby_places_budget_ok() -> bool:
+    from .services import nearby_places
+
+    try:
+        return nearby_places.budget_ok()
+    except Exception:
+        return True
+
+
 @app.get("/health")
 async def health():
     body = {
@@ -654,6 +663,10 @@ async def health():
         # content-match "tripadvisor_budget_ok":true (false from 80 % on)
         "tripadvisor": _tripadvisor_health(),
         "tripadvisor_budget_ok": _tripadvisor_budget_ok(),
+        # Near Me Google Places enrichment: configured + monthly budget under
+        # 80 % (content-match "nearby_places_budget_ok":true)
+        "nearby_places_configured": bool(_settings.google_places_api_key),
+        "nearby_places_budget_ok": _nearby_places_budget_ok(),
         # Google Travel Impact Model: flights sent today / daily cap
         "travel_impact_model": _tim_health(),
         # Crawler read API (docs/Crawler-Data.md): configured + answering

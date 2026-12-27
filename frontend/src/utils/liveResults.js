@@ -77,6 +77,31 @@ export function roundCoord(v) {
 }
 
 /**
+ * A nearby item's distance as a value + unit for a pill, or null when absent.
+ * Under ~950 m it reads in metres (rounded to 10 m), else in km (1 decimal).
+ * @param {unknown} meters
+ * @returns {{ unit: 'm'|'km', value: number } | null}
+ */
+export function nearbyDistance(meters) {
+  if (typeof meters !== 'number' || !Number.isFinite(meters) || meters < 0) return null
+  if (meters < 950) return { unit: 'm', value: Math.round(meters / 10) * 10 }
+  return { unit: 'km', value: Math.round(meters / 100) / 10 }
+}
+
+/** A price level (0–4) as a symbol string ("Free" is handled by the caller via i18n). */
+export function priceSymbol(level) {
+  if (!Number.isInteger(level) || level < 1 || level > 4) return null
+  return '$'.repeat(level)
+}
+
+/** The accent colour for a nearby card/modal: hidden gems stand out in fuchsia,
+ * otherwise each section keeps its own accent. */
+export function nearbyAccent(sectionId, bucket) {
+  if (bucket === 'gem') return 'fuchsia'
+  return { see: 'teal', eat: 'amber', shop: 'purple', stay: 'sky' }[sectionId] || 'teal'
+}
+
+/**
  * What to tell the user when a live request fails. Handles the string
  * `detail` (429 rate limit, 404 "Watch not found") and the `{code, message}`
  * details (404 no_place, 409 watch_expired, 502 agent_error / live_check_failed, 503 ai_limit /

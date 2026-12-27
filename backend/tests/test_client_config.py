@@ -32,6 +32,7 @@ def test_config_shape(client, monkeypatch):
         "social": 1,
         "live_prices": False,
         "tripadvisor": False,
+        "nearby_places": 0,
         "crawler_data": False,
         "carbon": 1,
         "place_facts": 1,
@@ -104,6 +105,12 @@ def test_config_features_trips(client, monkeypatch):
     monkeypatch.setattr(settings, "offline_pack_enabled", False)
     f = client.get("/api/config").json()["features"]
     assert f["journey"] is False and f["offline_pack"] is False
+
+
+def test_config_features_nearby_places(client, monkeypatch):
+    assert client.get("/api/config").json()["features"]["nearby_places"] == 0
+    monkeypatch.setattr(settings, "google_places_api_key", "a-key")
+    assert client.get("/api/config").json()["features"]["nearby_places"] == 1
 
 
 def test_config_features_workspace_v2(client, monkeypatch):

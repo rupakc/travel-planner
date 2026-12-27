@@ -425,9 +425,15 @@ export async function getTelemetrySummary(days = 30, token) {
 // Both answers are live, grounded results for the signed-in user only: callers
 // keep them in component state and never write them to storage or caches.
 
-/** Places to see / eat / shop / stay around a point (Google Maps grounding). */
-export async function fetchNearby({ lat, lng, language = 'en' }, token) {
-  return (await api.post('/nearby', { lat, lng, sections: true, language }, authHeaders(token))).data
+/** Places to see / eat / shop / stay around a point (Google Maps grounding).
+ * `personalize` tunes to the user's tastes; `serendipity` favours hidden gems;
+ * both on = a half-and-half split. Default off = most popular & trending. */
+export async function fetchNearby({ lat, lng, language = 'en', personalize = false, serendipity = false }, token) {
+  return (await api.post(
+    '/nearby',
+    { lat, lng, sections: true, language, personalize: !!personalize, serendipity: !!serendipity },
+    authHeaders(token),
+  )).data
 }
 
 /** One live web search for a watch the user owns (kind: flight | hotel | activity | trip). */

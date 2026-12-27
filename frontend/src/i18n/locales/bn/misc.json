@@ -189,7 +189,6 @@
     "aroundYou": "আপনার আশেপাশে",
     "distance": "আপনার থেকে প্রায় {{km}} কিমি",
     "attribution": "জায়গার তথ্য: <src/>",
-    "sources": "সূত্র",
     "openMaps": "Google Maps-এ খুলুন",
     "openMapsAria": "{{name}} Google Maps-এ খুলুন (নতুন ট্যাবে খোলে)",
     "section": {
@@ -213,6 +212,40 @@
     "api": {
       "network": "আমরা Voyager-এ পৌঁছাতে পারিনি। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।",
       "grounding_unavailable": "এই সার্ভারে এখন লাইভ ম্যাপ ফলাফল পাওয়া যাচ্ছে না।"
+    },
+    "personalize": "ব্যক্তিগতকৃত করুন",
+    "personalizeHint": "আপনার পছন্দ অনুযায়ী",
+    "serendipity": "অপ্রত্যাশিত আবিষ্কার",
+    "serendipityHint": "লুকানো রত্ন ও চমক",
+    "tuneLabel": "আশেপাশের ফলাফল সাজান",
+    "detailAria": "{{name}} এর বিস্তারিত দেখুন",
+    "bucket": {
+      "personalized": "আপনার জন্য",
+      "gem": "লুকানো রত্ন"
+    },
+    "pill": {
+      "free": "বিনামূল্যে",
+      "distM": "{{m}} মিটার",
+      "distKm": "{{km}} কিমি",
+      "openNow": "এখন খোলা",
+      "closed": "বন্ধ",
+      "reviews_one": "{{countText}}টি রিভিউ",
+      "reviews_other": "{{countText}}টি রিভিউ"
+    },
+    "detail": {
+      "view": "বিস্তারিত দেখুন",
+      "rating": "রেটিং",
+      "ratingValue": "{{stars}} ({{reviews}})",
+      "price": "মূল্য",
+      "distance": "দূরত্ব",
+      "status": "অবস্থা",
+      "address": "ঠিকানা",
+      "about": "পরিচিতি",
+      "why": "কেন যাবেন",
+      "hours": "খোলার সময়",
+      "reviews": "মানুষ যা বলছে",
+      "links": "লিঙ্ক",
+      "website": "ওয়েবসাইট"
     }
   },
   "share": {
