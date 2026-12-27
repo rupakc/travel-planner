@@ -440,7 +440,10 @@ class TestProvenanceVerification:
         assert opt["contact"]["phone"] is None
         assert opt["contact"]["email"] is None
 
-    def test_grounded_phone_email_survive_with_a_clean_source(self):
+    def test_phone_email_survive_only_when_traceable_to_a_source(self):
+        """A contact value survives only when it is actually present in a
+        surviving source (here, captured in the source title) — true grounding,
+        not mere co-presence of an unrelated clean source."""
         data = self._data(
             {
                 "mode": "shuttle",
@@ -448,7 +451,7 @@ class TestProvenanceVerification:
                 "booking_url": None,
                 "sources": [
                     {
-                        "title": "ok",
+                        "title": "Airport Shuttle — call +33 1 23 45 67 89, info@shuttle.example",
                         "url": "https://www.shuttle.example/contact",
                         "publisher": "Shuttle",
                         "as_of": "2026",
@@ -465,6 +468,36 @@ class TestProvenanceVerification:
         contact = data["airport_transfers"][0]["options"][0]["contact"]
         assert contact["phone"] == "+33 1 23 45 67 89"
         assert contact["email"] == "info@shuttle.example"
+        assert contact["website"] == "https://www.shuttle.example"
+
+    def test_fabricated_phone_email_dropped_with_an_unrelated_clean_source(self):
+        """never-invent-data: a phone/email that does NOT appear in any surviving
+        source (nor the website) is dropped even though a clean source exists.
+        The verified website still survives."""
+        data = self._data(
+            {
+                "mode": "shuttle",
+                "name": "Airport Shuttle",
+                "booking_url": None,
+                "sources": [
+                    {
+                        "title": "Schedule",
+                        "url": "https://www.shuttle.example/contact",
+                        "publisher": "Shuttle",
+                        "as_of": "2026",
+                    }
+                ],
+                "contact": {
+                    "website": "https://www.shuttle.example",
+                    "phone": "+33 1 23 45 67 89",
+                    "email": "info@shuttle.example",
+                },
+            }
+        )
+        self._agent()._verify_transfer_provenance(data)
+        contact = data["airport_transfers"][0]["options"][0]["contact"]
+        assert contact["phone"] is None
+        assert contact["email"] is None
         assert contact["website"] == "https://www.shuttle.example"
 
     @pytest.mark.anyio

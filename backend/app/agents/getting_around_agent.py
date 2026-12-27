@@ -76,9 +76,11 @@ class GettingAroundAgent(ToolAgent, _URLSearchMixin):
         - ``sources[].url`` survives only if it passes ``_is_clean_url`` (http,
           not a junk/ad/social/PDF domain) — same bar as ``booking_url``.
         - ``contact.website`` survives only if clean, else null.
-        - ``contact.phone``/``email`` survive ONLY when the option still has at
-          least one verified source (i.e. the model grounded them against a
-          cited source); otherwise they are nulled. Never fabricated.
+        - ``contact.phone``/``email`` survive ONLY when the value itself is
+          traceable to a surviving source (its title/url/publisher) or the
+          verified website — not merely because some unrelated clean source
+          exists. We cannot fetch page content here, so a contact value we
+          cannot trace is dropped. Never fabricated.
         """
         if not isinstance(data, dict):
             return
@@ -107,10 +109,38 @@ class GettingAroundAgent(ToolAgent, _URLSearchMixin):
                     website = (contact.get("website") or "").strip()
                     if not (website and _URLSearchMixin._is_clean_url(website)):
                         contact["website"] = None
-                    # phone/email are grounded only if a source survived
-                    if not clean_sources:
+                    # phone/email survive only when the value is traceable to a
+                    # surviving source or the verified website — never on the
+                    # mere presence of an unrelated clean source.
+                    text_hay, digit_hay = cls._contact_haystacks(
+                        clean_sources, contact.get("website")
+                    )
+                    phone_digits = cls._digits(contact.get("phone") or "")
+                    if not (len(phone_digits) >= 5 and phone_digits in digit_hay):
                         contact["phone"] = None
+                    email = (contact.get("email") or "").strip().lower()
+                    if not (email and email in text_hay):
                         contact["email"] = None
+
+    @staticmethod
+    def _digits(value: str) -> str:
+        return "".join(ch for ch in value if ch.isdigit())
+
+    @classmethod
+    def _contact_haystacks(cls, clean_sources: list, website) -> tuple[str, str]:
+        """Return (lowercased text, digits-only) built from the surviving
+        sources' title/url/publisher plus the verified website, for tracing a
+        contact value back to grounded provenance."""
+        parts: list[str] = []
+        for src in clean_sources:
+            if isinstance(src, dict):
+                parts.append(src.get("title") or "")
+                parts.append(src.get("url") or "")
+                parts.append(src.get("publisher") or "")
+        if website:
+            parts.append(str(website))
+        text = " ".join(parts).lower()
+        return text, cls._digits(text)
 
     @staticmethod
     def _strip_new_booking_urls(data: dict) -> None:

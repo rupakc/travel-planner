@@ -2198,7 +2198,7 @@ export function AirportTransfersSubsection({ transfers, selections, onSelect }) 
                       <a data-tid="results.transport.transfer-contact-website" href={contactWebsite} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-800 font-medium break-words"><ExternalLink size={10} className="shrink-0" aria-hidden="true" /> {t('transport.website')}</a>
                     )}
                     {contact?.phone && (
-                      <a data-tid="results.transport.transfer-contact-phone" href={`tel:${contact.phone}`} className="inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-800 font-medium break-words"><Phone size={10} className="shrink-0" aria-hidden="true" /> {contact.phone}</a>
+                      <a data-tid="results.transport.transfer-contact-phone" href={`tel:${String(contact.phone).replace(/[^\d+]/g, '')}`} className="inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-800 font-medium break-words"><Phone size={10} className="shrink-0" aria-hidden="true" /> {contact.phone}</a>
                     )}
                     {contact?.email && (
                       <a data-tid="results.transport.transfer-contact-email" href={`mailto:${contact.email}`} className="inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-800 font-medium break-words"><Mail size={10} className="shrink-0" aria-hidden="true" /> {contact.email}</a>
