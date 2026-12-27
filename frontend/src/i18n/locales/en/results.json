@@ -373,8 +373,8 @@
     "validity_one": "{{count}} day validity",
     "validity_other": "{{count}} days validity",
     "getPlan": "Get Plan",
-    "portableWifiTitle": "Portable WiFi & pocket routers",
-    "starlinkTitle": "Starlink satellite internet",
+    "portableWifiTitle": "Portable WiFi & Pocket Routers",
+    "starlinkTitle": "Starlink Satellite Internet",
     "starlinkAvailable": "Available",
     "starlinkUnavailable": "Not available",
     "starlinkUnknown": "Coverage unconfirmed",
@@ -382,7 +382,8 @@
     "serviceLabel": "{{service}} service",
     "typeRental": "Rental",
     "typePurchase": "Buy",
-    "coverageLabel": "Coverage:"
+    "coverageLabel": "Coverage:",
+    "sources": "Sources"
   },
   "tips": {
     "none": "No travel tips available yet",

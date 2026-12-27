@@ -392,7 +392,8 @@
     "serviceLabel": "Service {{service}}",
     "typeRental": "Location",
     "typePurchase": "Achat",
-    "coverageLabel": "Couverture :"
+    "coverageLabel": "Couverture :",
+    "sources": "Sources"
   },
   "tips": {
     "none": "Pas encore de conseils de voyage",

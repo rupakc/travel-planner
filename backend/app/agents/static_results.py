@@ -2412,6 +2412,14 @@ _GLOBAL_PORTABLE_WIFI = [
         "booking_url": None,
         "tips": "Buy the device once, then top up pay-as-you-go data per trip — no local SIM swap needed.",
         "locations": ["Worldwide (140+ countries)"],
+        "sources": [
+            {
+                "title": "GlocalMe — portable WiFi hotspots & cloud-SIM data",
+                "url": "https://www.glocalme.com/",
+                "publisher": "GlocalMe",
+                "as_of": "2026",
+            }
+        ],
     },
     {
         "name": "Solis (Skyroam) hotspot",
@@ -2423,6 +2431,14 @@ _GLOBAL_PORTABLE_WIFI = [
         "booking_url": None,
         "tips": "Daypasses are pay-per-use — good for short trips or a group sharing one device.",
         "locations": ["Worldwide (130+ countries)"],
+        "sources": [
+            {
+                "title": "Solis — global WiFi hotspot & data plans",
+                "url": "https://soliswifi.co/",
+                "publisher": "Solis",
+                "as_of": "2026",
+            }
+        ],
     },
 ]
 
@@ -2439,6 +2455,14 @@ _LOCAL_PORTABLE_WIFI = {
             "booking_url": None,
             "tips": "Reserve online, collect at the airport counter on arrival, return in a post box on departure.",
             "locations": ["Japan"],
+            "sources": [
+                {
+                    "title": "NINJA WiFi — pocket WiFi rental for Japan",
+                    "url": "https://ninjawifi.com/en/",
+                    "publisher": "NINJA WiFi",
+                    "as_of": "2026",
+                }
+            ],
         },
         {
             "name": "Japan Wireless",
@@ -2450,6 +2474,14 @@ _LOCAL_PORTABLE_WIFI = {
             "booking_url": None,
             "tips": "Order ahead for hotel delivery; a prepaid return envelope is included.",
             "locations": ["Japan"],
+            "sources": [
+                {
+                    "title": "Japan Wireless — pocket WiFi & SIM rental",
+                    "url": "https://www.japan-wireless.com/",
+                    "publisher": "Japan Wireless",
+                    "as_of": "2026",
+                }
+            ],
         },
     ],
 }
@@ -2459,6 +2491,17 @@ _LOCAL_PORTABLE_WIFI = {
 # null only when genuinely uncertain — we never guess a definite yes/no.
 # Source: Starlink official availability map (captured 2026).
 _STARLINK_AS_OF = "2026"
+
+# The authoritative source for the availability claim (any tri-state): Starlink's
+# own coverage/availability map. A real, clean URL — never fabricated.
+_STARLINK_SOURCES = [
+    {
+        "title": "Starlink availability map",
+        "url": "https://www.starlink.com/map",
+        "publisher": "Starlink",
+        "as_of": _STARLINK_AS_OF,
+    }
+]
 
 _STARLINK = {
     "japan": {
@@ -2542,6 +2585,8 @@ def _static_portable_wifi(destination: str) -> dict:
     items.extend(dict(it) for it in _GLOBAL_PORTABLE_WIFI)
     for it in items:
         it["locations"] = list(it["locations"])
+        # Deep-copy sources so provenance filtering never mutates the module seed.
+        it["sources"] = [dict(src) for src in it.get("sources", [])]
     return {
         "available": bool(items),
         "items": items,
@@ -2563,6 +2608,7 @@ def _static_starlink(destination: str) -> dict:
         "locations": list(base["locations"]),
         "notes": base["notes"],
         "as_of": _STARLINK_AS_OF,
+        "sources": [dict(src) for src in _STARLINK_SOURCES],
     }
 
 

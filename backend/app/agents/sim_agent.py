@@ -55,7 +55,37 @@ class SimAgent(ToolAgent, _URLSearchMixin):
         self._destination = request.destination
         result = await self.execute(prompt, **locale_kw(request))
         self._backfill_connectivity(result, request.destination)
+        self._verify_sim_provenance(result)
         return result
+
+    @classmethod
+    def _verify_sim_provenance(cls, data: dict) -> None:
+        """Keep only clean ``sources[].url`` on each portable-WiFi item and the
+        Starlink block — same bar as ``booking_url`` (http, not a junk/ad/social/
+        PDF domain). Pure, no network. Absent ``sources`` is tolerated; never
+        fabricated. Mirrors getting-around's ``_verify_transfer_provenance``.
+        """
+        if not isinstance(data, dict) or data.get("error"):
+            return
+        blocks: list[dict] = []
+        pw = data.get("portable_wifi")
+        if isinstance(pw, dict) and isinstance(pw.get("items"), list):
+            blocks.extend(it for it in pw["items"] if isinstance(it, dict))
+        sl = data.get("starlink")
+        if isinstance(sl, dict):
+            blocks.append(sl)
+        for block in blocks:
+            raw_sources = block.get("sources")
+            if not isinstance(raw_sources, list):
+                continue
+            clean = [
+                src
+                for src in raw_sources
+                if isinstance(src, dict)
+                and (src.get("url") or "").strip()
+                and cls._is_clean_url((src.get("url") or "").strip())
+            ]
+            block["sources"] = clean
 
     def _backfill_connectivity(self, result: dict, destination: str) -> None:
         """Guarantee the additive portable_wifi/starlink blocks are present.
@@ -130,6 +160,9 @@ class SimAgent(ToolAgent, _URLSearchMixin):
                 logger.info(f"SIM URL: {provider} -> {url}")
 
         await self._enrich_portable_wifi(data)
+        # Keep provenance honest on the enriched payload too (the single `/sim`
+        # route and the pre-enrichment first paint both pass through here).
+        self._verify_sim_provenance(data)
         return data
 
     async def _enrich_portable_wifi(self, data: dict) -> None:
