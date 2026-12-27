@@ -57,6 +57,8 @@ Return a `portable_wifi` block of real pocket-WiFi / portable-router options a t
 
 For each item give: `name`, `type` (`rental` or `purchase`), `provider_location` (where to collect — airport counter / online / hotel), `price_info` (a **labelled estimate**, e.g. "≈¥900/day"), `coverage`, `device` (specs: devices supported, battery), `tips`, and a `locations` array of **precise place labels** (country/region) where the option applies. Set `booking_url` to `null` unless you are certain of the provider's real site — never invent a link.
 
+Also give a `sources` array for each item: the official provider/source URL(s) that back the option, each `{title, url, publisher, as_of}` (`as_of` = the year your knowledge reflects). Cite the provider's own site or an official reference. Unverified or guessed links are dropped — never fabricate a URL.
+
 ## Starlink Availability (checkable fact — be accurate)
 
 Return a `starlink` block stating whether Starlink is usable at the destination. Starlink publishes country coverage, so **state it accurately**:
@@ -64,6 +66,8 @@ Return a `starlink` block stating whether Starlink is usable at the destination.
 - If not available, `available: false`.
 - If you are genuinely unsure, `available: null` — **never guess a definite yes/no**.
 - **Always** set `as_of` to the year your knowledge reflects (coverage changes).
+
+Also give a `sources` array for the Starlink block: the official source(s) backing the availability claim, each `{title, url, publisher, as_of}` (e.g. Starlink's own availability map). Unverified links are dropped — never fabricate a URL.
 
 Starlink needs a dish + active subscription and suits remote/rural stays — it is **not** a substitute for a local SIM in cities. Say so in `notes`.
 
@@ -102,7 +106,10 @@ Return ONLY a valid JSON object — no prose, no markdown, no explanation:
         "device": "pocket router, up to 10 devices, ~8h battery",
         "booking_url": null,
         "tips": "reserve online, collect at the airport counter",
-        "locations": ["Japan"]
+        "locations": ["Japan"],
+        "sources": [
+          {"title": "NINJA WiFi — pocket WiFi rental", "url": "https://ninjawifi.com/en/", "publisher": "NINJA WiFi", "as_of": "2026"}
+        ]
       }
     ],
     "notes": "Pocket routers share one connection across several devices — handy for groups. Prices are estimates."
@@ -112,7 +119,10 @@ Return ONLY a valid JSON object — no prose, no markdown, no explanation:
     "service": "Roam",
     "locations": ["Japan"],
     "notes": "Starlink Roam is available in Japan; needs a dish + active subscription; best for remote/rural stays where cellular is weak. Not a substitute for a local SIM in cities.",
-    "as_of": "2026"
+    "as_of": "2026",
+    "sources": [
+      {"title": "Starlink availability map", "url": "https://www.starlink.com/map", "publisher": "Starlink", "as_of": "2026"}
+    ]
   }
 }
 ```

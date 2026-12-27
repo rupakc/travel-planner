@@ -382,7 +382,8 @@
     "serviceLabel": "{{service}} পরিষেবা",
     "typeRental": "ভাড়া",
     "typePurchase": "কেনা",
-    "coverageLabel": "কভারেজ:"
+    "coverageLabel": "কভারেজ:",
+    "sources": "সূত্র"
   },
   "tips": {
     "none": "এখনও কোনো ভ্রমণ টিপস নেই",

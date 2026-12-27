@@ -1758,19 +1758,84 @@ function LocationTags({ locations }) {
   )
 }
 
-function PortableWifiBlock({ data }) {
+// SIM v2.1 — reuse the EXISTING `getting_around` selection for the portable-WiFi
+// cards and the Starlink card (never `selections.sim`, which is a single value).
+// Each card maps to a TransportOption-shaped payload. The mapping MUST match
+// Android so a plan saved on one client loads on the other.
+function portableWifiPayload(item) {
+  return {
+    name: item.name,
+    type: 'pocket_wifi',
+    scope: 'portable_wifi',
+    price_info: item.price_info ?? null,
+    tips: item.tips ?? null,
+    booking_url: item.booking_url ?? null,
+  }
+}
+
+function starlinkPayload(data) {
+  const service = (data?.service || '').trim()
+  return {
+    name: `Starlink Satellite Internet${service ? ` (${service})` : ''}`,
+    type: 'satellite_internet',
+    scope: 'starlink',
+    price_info: null,
+    tips: data?.notes ?? null,
+    booking_url: null,
+  }
+}
+
+// Sources row shared by both SIM v2 cards — mirrors the transfer Sources row.
+// Feature-detected and absent-safe: only real http(s) links render.
+function SimSourcesRow({ sources, tid, linkTid }) {
+  const { t } = useTranslation('results')
+  const clean = Array.isArray(sources)
+    ? sources.filter(s => /^https?:\/\//i.test(s?.url || ''))
+    : []
+  if (!clean.length) return null
+  return (
+    <div className="mt-2" data-tid={tid}>
+      <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">{t('sim.sources')}</span>
+      <ul className="mt-0.5 space-y-0.5">
+        {clean.map((s, si) => (
+          <li key={si}>
+            <a data-tid={linkTid} href={s.url} target="_blank" rel="noopener noreferrer"
+              className="inline-flex items-start gap-1 text-xs text-pink-600 hover:text-pink-800 font-medium break-words">
+              <ExternalLink size={10} className="mt-0.5 shrink-0" aria-hidden="true" />
+              <span className="break-words">{s.publisher || s.title || s.url}{s.as_of ? ` · ${s.as_of}` : ''}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function PortableWifiBlock({ data, selections, onSelect }) {
   const { t } = useTranslation('results')
   const items = (data?.items || []).filter(it => it && it.name)
   if (!data || data.available === false || !items.length) return null
+  const selectedTransport = selections?.getting_around || []
   return (
     <div className="pt-1" data-tid="results.sim.portable-wifi">
       <h3 className="text-sm font-bold text-gray-800 flex items-center gap-1.5 mb-3"><Router size={15} className="text-pink-500 shrink-0" /> {t('sim.portableWifiTitle')}</h3>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        {items.map((it, i) => (
-          <div key={i} className="border border-gray-200 rounded-xl p-4 hover:shadow-md transition-all">
-            <div className="flex items-start justify-between gap-2 mb-1.5">
-              <h4 className="font-semibold text-gray-900 text-sm leading-snug">{it.name}</h4>
-              {it.type && <span className="shrink-0 px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 text-[10px] font-semibold uppercase tracking-wide">{it.type === 'purchase' ? t('sim.typePurchase') : t('sim.typeRental')}</span>}
+        {items.map((it, i) => {
+          const payload = portableWifiPayload(it)
+          const isSelected = selectedTransport.some(a => a.name === payload.name)
+          return (
+          <div key={i} className={`border rounded-xl p-4 transition-all min-w-0 ${isSelected ? 'border-pink-400 ring-2 ring-pink-300 bg-pink-50' : 'border-gray-200 hover:shadow-md'}`}>
+            <div className="flex items-start justify-between gap-2 mb-1.5 min-w-0">
+              <h4 className="font-semibold text-gray-900 text-sm leading-snug break-words min-w-0">{it.name}</h4>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {it.type && <span className="px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 text-[10px] font-semibold uppercase tracking-wide">{it.type === 'purchase' ? t('sim.typePurchase') : t('sim.typeRental')}</span>}
+                {onSelect && (
+                  <button type="button" data-tid="results.sim.portable-wifi-add" onClick={() => onSelect('getting_around', payload)}
+                    className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold transition-all ${isSelected ? 'bg-pink-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-pink-100 hover:text-pink-700'}`}>
+                    {isSelected ? <><Check size={11}/> {t('plan.addedToPlan')}</> : <><Plus size={11}/> {t('plan.addToPlan')}</>}
+                  </button>
+                )}
+              </div>
             </div>
             <LocationTags locations={it.locations} />
             <div className="space-y-1 text-xs text-gray-600 mt-2">
@@ -1783,15 +1848,17 @@ function PortableWifiBlock({ data }) {
             {it.booking_url && (
               <a href={it.booking_url} target="_blank" rel="noopener noreferrer" data-tid="results.sim.portable-wifi-book" className="inline-flex items-center gap-1 text-xs text-pink-600 hover:text-pink-800 font-medium mt-2"><ExternalLink size={10} /> {t('sim.getPlan')}</a>
             )}
+            <SimSourcesRow sources={it.sources} tid="results.sim.portable-wifi-sources" linkTid="results.sim.portable-wifi-source" />
           </div>
-        ))}
+          )
+        })}
       </div>
       {data.notes && <p className="text-[11px] text-gray-400 leading-snug mt-2">{data.notes}</p>}
     </div>
   )
 }
 
-function StarlinkBlock({ data }) {
+function StarlinkBlock({ data, selections, onSelect }) {
   const { t } = useTranslation('results')
   if (!data) return null
   const avail = data.available
@@ -1801,17 +1868,30 @@ function StarlinkBlock({ data }) {
     : avail === false
       ? { label: t('sim.starlinkUnavailable'), cls: 'bg-gray-100 text-gray-500 border-gray-200' }
       : { label: t('sim.starlinkUnknown'), cls: 'bg-amber-50 text-amber-700 border-amber-200' }
+  // +Add only when Starlink is actually available — adding an unavailable or
+  // unconfirmed service to the plan would be dishonest.
+  const payload = starlinkPayload(data)
+  const selectedTransport = selections?.getting_around || []
+  const isSelected = selectedTransport.some(a => a.name === payload.name)
+  const canAdd = avail === true && onSelect
   return (
     <div className="pt-1" data-tid="results.sim.starlink">
       <h3 className="text-sm font-bold text-gray-800 flex items-center gap-1.5 mb-3"><Satellite size={15} className="text-indigo-500 shrink-0" /> {t('sim.starlinkTitle')}</h3>
-      <div className="border border-gray-200 rounded-xl p-4">
+      <div className={`border rounded-xl p-4 transition-all ${isSelected ? 'border-indigo-400 ring-2 ring-indigo-300 bg-indigo-50' : 'border-gray-200'}`}>
         <div className="flex flex-wrap items-center gap-2">
           <span className={`inline-flex items-center px-2 py-0.5 rounded-full border text-[11px] font-semibold ${status.cls}`}>{status.label}</span>
           {avail === true && data.service && <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600 border border-indigo-200 text-[10px] font-medium">{t('sim.serviceLabel', { service: data.service })}</span>}
           {data.as_of && <span className="text-[10px] text-gray-400 ml-auto">{t('sim.asOf', { year: data.as_of })}</span>}
+          {canAdd && (
+            <button type="button" data-tid="results.sim.starlink-add" onClick={() => onSelect('getting_around', payload)}
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold transition-all ${data.as_of ? '' : 'ml-auto'} ${isSelected ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-indigo-100 hover:text-indigo-700'}`}>
+              {isSelected ? <><Check size={11}/> {t('plan.addedToPlan')}</> : <><Plus size={11}/> {t('plan.addToPlan')}</>}
+            </button>
+          )}
         </div>
         {avail === true && <LocationTags locations={data.locations} />}
         {data.notes && <p className="text-xs text-gray-600 leading-snug mt-2">{data.notes}</p>}
+        <SimSourcesRow sources={data.sources} tid="results.sim.starlink-sources" linkTid="results.sim.starlink-source" />
       </div>
     </div>
   )
@@ -1862,8 +1942,8 @@ export function SimSection({ data, selections, onSelect }) {
       })}
     </div>
       )}
-      {hasPortable && <PortableWifiBlock data={data.portable_wifi} />}
-      {hasStarlink && <StarlinkBlock data={data.starlink} />}
+      {hasPortable && <PortableWifiBlock data={data.portable_wifi} selections={selections} onSelect={onSelect} />}
+      {hasStarlink && <StarlinkBlock data={data.starlink} selections={selections} onSelect={onSelect} />}
     </div>
   )
 }

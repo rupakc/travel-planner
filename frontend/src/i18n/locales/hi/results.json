@@ -382,7 +382,8 @@
     "serviceLabel": "{{service}} सेवा",
     "typeRental": "किराया",
     "typePurchase": "खरीद",
-    "coverageLabel": "कवरेज:"
+    "coverageLabel": "कवरेज:",
+    "sources": "स्रोत"
   },
   "tips": {
     "none": "अभी कोई यात्रा सुझाव उपलब्ध नहीं",

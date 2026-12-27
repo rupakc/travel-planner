@@ -372,7 +372,8 @@
     "serviceLabel": "{{service}} 服务",
     "typeRental": "租赁",
     "typePurchase": "购买",
-    "coverageLabel": "覆盖范围："
+    "coverageLabel": "覆盖范围：",
+    "sources": "来源"
   },
   "tips": {
     "none": "暂无旅行贴士",

@@ -27,6 +27,9 @@ const base = {
         booking_url: null,
         tips: 'reserve online',
         locations: ['Japan'],
+        sources: [
+          { title: 'NINJA WiFi', url: 'https://ninjawifi.com/en/', publisher: 'NINJA WiFi', as_of: '2026' },
+        ],
       },
       {
         name: 'GlocalMe',
@@ -37,6 +40,9 @@ const base = {
         device: 'pocket router',
         booking_url: 'https://www.glocalme.com',
         locations: ['Worldwide (140+ countries)'],
+        sources: [
+          { title: 'GlocalMe', url: 'https://www.glocalme.com/', publisher: 'GlocalMe', as_of: '2026' },
+        ],
       },
     ],
     notes: 'Pocket routers share one connection across several devices.',
@@ -47,6 +53,9 @@ const base = {
     locations: ['France', 'Germany'],
     notes: 'Starlink Roam is available; needs a dish + subscription.',
     as_of: '2026',
+    sources: [
+      { title: 'Starlink availability map', url: 'https://www.starlink.com/map', publisher: 'Starlink', as_of: '2026' },
+    ],
   },
 }
 
@@ -90,10 +99,87 @@ describe('SimSection — portable WiFi + Starlink (SIM v2)', () => {
   it('only links a booking URL when one is present (never invents one)', () => {
     render(base)
     const block = container.querySelector('[data-tid="results.sim.portable-wifi"]')
-    const links = [...block.querySelectorAll('a[href]')]
-    // GlocalMe has a URL; NINJA WiFi (booking_url null) does not.
-    expect(links.length).toBe(1)
-    expect(links[0].getAttribute('href')).toBe('https://www.glocalme.com')
+    // Booking links are now scoped by their own tid (the block also has source
+    // links). GlocalMe has a booking URL; NINJA WiFi (booking_url null) does not.
+    const bookLinks = [...block.querySelectorAll('[data-tid="results.sim.portable-wifi-book"]')]
+    expect(bookLinks.length).toBe(1)
+    expect(bookLinks[0].getAttribute('href')).toBe('https://www.glocalme.com')
+  })
+
+  it('renders a clean source link on each portable WiFi card', () => {
+    render(base)
+    const rows = [...container.querySelectorAll('[data-tid="results.sim.portable-wifi-sources"]')]
+    expect(rows.length).toBe(2) // both items carry a source
+    const links = [...container.querySelectorAll('[data-tid="results.sim.portable-wifi-source"]')]
+    const hrefs = links.map(a => a.getAttribute('href'))
+    expect(hrefs).toContain('https://ninjawifi.com/en/')
+    // Publisher + as-of is shown as the link text.
+    expect(links.some(a => a.textContent.includes('NINJA WiFi') && a.textContent.includes('2026'))).toBe(true)
+    for (const a of links) {
+      expect(a.getAttribute('rel')).toBe('noopener noreferrer')
+      expect(a.getAttribute('target')).toBe('_blank')
+    }
+  })
+
+  it('does not render a link for an unclean (non-http) source url', () => {
+    render({
+      ...base,
+      portable_wifi: {
+        available: true,
+        items: [{ name: 'Sketchy WiFi', type: 'rental', locations: ['Nowhere'], sources: [{ title: 'x', url: 'not a url' }] }],
+      },
+    })
+    expect(container.querySelector('[data-tid="results.sim.portable-wifi-sources"]')).toBeNull()
+    expect(container.querySelector('[data-tid="results.sim.portable-wifi-source"]')).toBeNull()
+  })
+
+  it('renders Starlink sources', () => {
+    render(base)
+    const row = container.querySelector('[data-tid="results.sim.starlink-sources"]')
+    expect(row).not.toBeNull()
+    const link = row.querySelector('[data-tid="results.sim.starlink-source"]')
+    expect(link.getAttribute('href')).toBe('https://www.starlink.com/map')
+  })
+
+  it('portable WiFi +Add pill routes through the getting_around selection', () => {
+    const calls = []
+    act(() => root.render(<SimSection data={base} selections={{}} onSelect={(kind, payload) => calls.push([kind, payload])} />))
+    const pill = container.querySelector('[data-tid="results.sim.portable-wifi-add"]')
+    expect(pill).not.toBeNull()
+    act(() => pill.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    expect(calls.length).toBe(1)
+    expect(calls[0][0]).toBe('getting_around')
+    expect(calls[0][1]).toMatchObject({ name: 'NINJA WiFi', type: 'pocket_wifi', scope: 'portable_wifi' })
+  })
+
+  it('portable WiFi +Add reflects an existing getting_around selection', () => {
+    act(() => root.render(<SimSection data={base} selections={{ getting_around: [{ name: 'NINJA WiFi' }] }} onSelect={() => {}} />))
+    const pill = container.querySelector('[data-tid="results.sim.portable-wifi-add"]')
+    expect(pill.className).toContain('bg-pink-600') // selected state
+  })
+
+  it('Starlink +Add appears only when available === true', () => {
+    render(base)
+    expect(container.querySelector('[data-tid="results.sim.starlink-add"]')).not.toBeNull()
+    render({ ...base, starlink: { ...base.starlink, available: false, locations: [] } })
+    expect(container.querySelector('[data-tid="results.sim.starlink-add"]')).toBeNull()
+    render({ ...base, starlink: { ...base.starlink, available: null, locations: [] } })
+    expect(container.querySelector('[data-tid="results.sim.starlink-add"]')).toBeNull()
+  })
+
+  it('Starlink +Add builds a satellite_internet / starlink payload', () => {
+    const calls = []
+    act(() => root.render(<SimSection data={base} selections={{}} onSelect={(kind, payload) => calls.push([kind, payload])} />))
+    const pill = container.querySelector('[data-tid="results.sim.starlink-add"]')
+    act(() => pill.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    expect(calls[0][0]).toBe('getting_around')
+    expect(calls[0][1]).toMatchObject({ name: 'Starlink Satellite Internet (Roam)', type: 'satellite_internet', scope: 'starlink', booking_url: null })
+  })
+
+  it('omits +Add pills when onSelect is absent (display-only caller)', () => {
+    act(() => root.render(<SimSection data={base} selections={{}} onSelect={undefined} />))
+    expect(container.querySelector('[data-tid="results.sim.portable-wifi-add"]')).toBeNull()
+    expect(container.querySelector('[data-tid="results.sim.starlink-add"]')).toBeNull()
   })
 
   it('renders the Starlink block with service, location tags and as-of year', () => {

@@ -382,7 +382,8 @@
     "serviceLabel": "{{service}}-Dienst",
     "typeRental": "Miete",
     "typePurchase": "Kauf",
-    "coverageLabel": "Abdeckung:"
+    "coverageLabel": "Abdeckung:",
+    "sources": "Quellen"
   },
   "tips": {
     "none": "Noch keine Reisetipps verfügbar",

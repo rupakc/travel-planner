@@ -112,8 +112,56 @@ class SimPlan(BaseModel):
     network_quality: NetworkQuality | None = None
 
 
+class SimSource(BaseModel):
+    """Grounded provenance for a connectivity item (portable WiFi / Starlink).
+
+    Mirrors ``TransferSource`` ({title, url, publisher, as_of}). Additive and
+    optional: an older payload omits it (default []), an older client ignores it.
+    """
+
+    title: str | None = None
+    url: str | None = None
+    publisher: str | None = None
+    as_of: str | None = None
+
+
+class PortableWifiItem(BaseModel):
+    """A pocket-WiFi / portable-router option. Decode scaffolding only — the sim
+    agent emits plain dicts; this documents the (additive) ``sources`` shape."""
+
+    name: str | None = None
+    type: str | None = None
+    provider_location: str | None = None
+    price_info: str | None = None
+    coverage: str | None = None
+    device: str | None = None
+    booking_url: str | None = None
+    tips: str | None = None
+    locations: list[str] = []
+    sources: list[SimSource] = []
+
+
+class PortableWifi(BaseModel):
+    available: bool | None = None
+    items: list[PortableWifiItem] = []
+    notes: str | None = None
+
+
+class Starlink(BaseModel):
+    available: bool | None = None
+    service: str | None = None
+    locations: list[str] = []
+    notes: str | None = None
+    as_of: str | None = None
+    sources: list[SimSource] = []
+
+
 class SimResponse(BaseModel):
     plans: list[SimPlan] = []
+    # Additive, optional SIM v2 keys. `plans` is unchanged; an old payload that
+    # omits these decodes fine (defaults), and an old client ignores them.
+    portable_wifi: PortableWifi | None = None
+    starlink: Starlink | None = None
 
 
 class Tip(BaseModel):

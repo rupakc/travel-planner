@@ -104,6 +104,12 @@ def test_sim_prompt_asks_for_both_blocks():
     assert "as_of" in prompt
 
 
+def test_sim_prompt_asks_for_sources():
+    prompt = SimAgent(settings.agents_dir).definition.system_prompt.lower()
+    assert "sources" in prompt
+    assert "publisher" in prompt
+
+
 def test_backfill_adds_missing_blocks_from_static():
     agent = SimAgent(settings.agents_dir)
     result = {"plans": [{"provider": "Airalo"}]}  # model omitted the new blocks
@@ -177,6 +183,91 @@ def test_backfill_leaves_errors_untouched():
     result = {"error": "boom"}
     agent._backfill_connectivity(result, "Tokyo, Japan")
     assert result == {"error": "boom"}
+
+
+# ── Sources (SIM v2 — grounded provenance, clean-URL gated) ──────────────────
+
+
+def test_static_portable_wifi_items_carry_clean_sources():
+    """Every static portable-WiFi item carries a real official source link."""
+    pw = s.get_static_sim(_req("Tokyo, Japan"))["portable_wifi"]
+    for it in pw["items"]:
+        assert isinstance(it.get("sources"), list) and it["sources"], it["name"]
+        for src in it["sources"]:
+            assert src["url"] and SimAgent._is_clean_url(src["url"]), it["name"]
+            assert src.get("publisher")
+            assert src.get("as_of")
+
+
+def test_static_starlink_carries_clean_sources():
+    """The Starlink block cites its official availability source (any tri-state)."""
+    for dest in ("Tokyo, Japan", "Mumbai, India", "Reykjavik, Iceland"):
+        sl = s.get_static_sim(_req(dest))["starlink"]
+        assert isinstance(sl.get("sources"), list) and sl["sources"], dest
+        for src in sl["sources"]:
+            assert src["url"] and SimAgent._is_clean_url(src["url"]), dest
+
+
+def test_verify_sim_provenance_drops_unclean_but_keeps_clean():
+    agent = SimAgent(settings.agents_dir)
+    data = {
+        "plans": [],
+        "portable_wifi": {
+            "available": True,
+            "items": [
+                {
+                    "name": "Cited WiFi",
+                    "sources": [
+                        {"title": "ok", "url": "https://provider.example/info"},
+                        {"title": "junk", "url": "not a url"},
+                        {"title": "pdf", "url": "https://provider.example/x.pdf"},
+                        {"title": "ad", "url": "https://facebook.com/provider"},
+                    ],
+                },
+            ],
+        },
+        "starlink": {
+            "available": True,
+            "service": "Roam",
+            "locations": ["X"],
+            "as_of": "2026",
+            "sources": [
+                {"title": "map", "url": "https://www.starlink.com/map"},
+                {"title": "bad", "url": "ftp://nope"},
+            ],
+        },
+    }
+    agent._verify_sim_provenance(data)
+    item_srcs = data["portable_wifi"]["items"][0]["sources"]
+    assert [x["url"] for x in item_srcs] == ["https://provider.example/info"]
+    sl_srcs = data["starlink"]["sources"]
+    assert [x["url"] for x in sl_srcs] == ["https://www.starlink.com/map"]
+
+
+def test_verify_sim_provenance_tolerates_absent_sources():
+    agent = SimAgent(settings.agents_dir)
+    # No `sources` key anywhere → untouched, no crash.
+    data = {
+        "plans": [],
+        "portable_wifi": {"available": True, "items": [{"name": "Plain"}]},
+        "starlink": {"available": False, "as_of": "2026"},
+    }
+    agent._verify_sim_provenance(data)
+    assert "sources" not in data["portable_wifi"]["items"][0]
+    assert "sources" not in data["starlink"]
+    # Errors and non-dicts are left untouched.
+    err = {"error": "boom"}
+    agent._verify_sim_provenance(err)
+    assert err == {"error": "boom"}
+
+
+def test_run_backfill_then_verify_keeps_static_sources_clean():
+    """After backfill the static sources survive provenance verification."""
+    agent = SimAgent(settings.agents_dir)
+    result = s.get_static_sim(_req("Tokyo, Japan"))
+    agent._verify_sim_provenance(result)
+    assert all(it["sources"] for it in result["portable_wifi"]["items"])
+    assert result["starlink"]["sources"]
 
 
 @pytest.mark.asyncio
