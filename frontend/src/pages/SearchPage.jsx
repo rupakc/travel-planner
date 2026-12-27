@@ -320,7 +320,7 @@ export default function SearchPage() {
       // end) and the carbon footprint dial, normalised for the API
       ...tripOptionsPayload(form),
       num_travelers: totalTravelers,
-      budget_usd: form.budget_usd ? parseFloat(form.budget_usd) : null,
+      budget_usd: form.budget_usd ? parseInt(form.budget_usd, 10) : null,
       return_date: apiReturnDate(form.return_date),
       // Journey order: stops along the way first, the To city (final
       // destination) last
@@ -515,7 +515,7 @@ export default function SearchPage() {
         nationality: discoverForm.nationality,
         departure_date: discoverForm.departure_date,
         return_date: discoverForm.return_date || null,
-        budget_usd: discoverForm.budget_usd ? parseFloat(discoverForm.budget_usd) : null,
+        budget_usd: discoverForm.budget_usd ? parseInt(discoverForm.budget_usd, 10) : null,
         interests: discoverForm.interests,
         adults: discoverForm.adults,
         children: discoverForm.children,
@@ -735,7 +735,7 @@ export default function SearchPage() {
               />
               <div>
                 <label className={labelClass}><span className="inline-flex items-center gap-1.5"><DollarSign size={13} /> {t('form.budget')}</span></label>
-                <input data-tid="search.budget" type="number" value={form.budget_usd} min="0" step="100"
+                <input data-tid="search.budget" type="number" value={form.budget_usd} min="0" step="1"
                   onChange={e => setForm(f => ({ ...f, budget_usd: e.target.value }))}
                   aria-describedby="search-budget-help"
                   placeholder={t('form.optional')} className={inputClass} />
@@ -792,6 +792,12 @@ export default function SearchPage() {
               </div>
             </div>
 
+            {/* Carbon footprint dial: shapes flights, stays, getting around and the itinerary */}
+            {carbonDialOn && (
+              <CarbonAppetiteSlider value={form.carbon_appetite} labelClass={labelClass}
+                onChange={v => setForm(f => ({ ...f, carbon_appetite: v }))} />
+            )}
+
             {/* Trip pace: how full each day's itinerary is (optional; parity with the mobile app) */}
             <div>
               <label className={labelClass} id="search-pace-label">{t('pace.label')}</label>
@@ -810,12 +816,6 @@ export default function SearchPage() {
               </div>
               <p className="mt-1 text-[11px] text-gray-400">{t('pace.hint')}</p>
             </div>
-
-            {/* Carbon footprint dial: shapes flights, stays, getting around and the itinerary */}
-            {carbonDialOn && (
-              <CarbonAppetiteSlider value={form.carbon_appetite} labelClass={labelClass}
-                onChange={v => setForm(f => ({ ...f, carbon_appetite: v }))} />
-            )}
 
             <button type="submit" data-tour="plan-button" data-tid="search.plan"
               className="w-full flex items-center justify-center gap-2 py-3.5 px-6 bg-gradient-to-r from-teal-600 to-teal-700 hover:from-teal-700 hover:to-teal-800 text-white font-semibold rounded-xl shadow-lg hover:shadow-xl active:scale-[0.99] transition-all text-base">
@@ -857,7 +857,7 @@ export default function SearchPage() {
                 />
                 <div>
                   <label className={labelClass}><span className="inline-flex items-center gap-1.5"><DollarSign size={13} /> {t('form.budgetOptional')}</span></label>
-                  <input data-tid="search.discover-budget" type="number" value={discoverForm.budget_usd} min="0" step="100"
+                  <input data-tid="search.discover-budget" type="number" value={discoverForm.budget_usd} min="0" step="1"
                     onChange={e => setDiscoverForm(f => ({ ...f, budget_usd: e.target.value }))}
                     aria-describedby="discover-budget-help"
                     placeholder={t('form.totalBudget')} className={inputClass} />
@@ -995,7 +995,7 @@ export default function SearchPage() {
                   />
                   <div>
                     <label className={labelClass}><span className="inline-flex items-center gap-1.5"><DollarSign size={13} /> {t('form.budget')}</span></label>
-                    <input data-tid="search.compare-budget" type="number" value={compareForm.budget_usd} min="0" step="100"
+                    <input data-tid="search.compare-budget" type="number" value={compareForm.budget_usd} min="0" step="1"
                       onChange={e => setCompareForm(c => ({ ...c, budget_usd: e.target.value }))}
                       aria-describedby="compare-budget-help"
                       placeholder={t('form.optional')} className={inputClass} />

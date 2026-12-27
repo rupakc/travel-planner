@@ -133,6 +133,15 @@ describe('Search form — budget and the saved spending style', () => {
     expect(syncedPrefs()).not.toHaveProperty('budget_category')
   })
 
+  it('accepts any integer, not only multiples of 100, and submits it as budget_usd', async () => {
+    await mount()
+    const budget = q('search.budget')
+    expect(budget.getAttribute('step')).toBe('1')
+    setRange(budget, 1234)
+    await submit()
+    expect(lastSearch().budget_usd).toBe(1234)
+  })
+
   it('the hint is translated', async () => {
     auth.preferences = prefs({ budget_category: 'low' })
     await act(async () => { await i18n.changeLanguage('es') })

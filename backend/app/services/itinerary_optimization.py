@@ -660,6 +660,22 @@ async def optimize(
         _pin_classes(verdict, known)
         return verdict
 
+    def preview() -> dict:
+        """A finalized snapshot of the best plan audited so far, shaped exactly
+        like the final verdict (see :func:`finalize`), so the stream can show
+        it as a live preview that the final result then replaces. Pure: it
+        reads the loop's current state and never mutates it."""
+        return finalize(
+            audit,
+            mitigated,
+            iterations,
+            revisions,
+            rounds=rounds,
+            max_rounds=max_rounds,
+            stop_reason="in_progress",
+            fallback=used_fallback,
+        )
+
     while True:
         faults = plan_faults(audit)
         if not faults:
@@ -684,12 +700,17 @@ async def optimize(
             max_rounds,
             len(faults),
         )
+        # The snapshot carries the best plan so far (the first audit on round
+        # 1, each accepted revision's audit on later rounds). The stream turns
+        # it into an additive ``stress_test_partial`` event so Trip
+        # Optimization fills in incrementally instead of appearing all at once.
         _tell(
             on_progress,
             phase="revising",
             round=rounds,
             max_rounds=max_rounds,
             high=len(faults),
+            snapshot=preview(),
         )
         revised = await _bounded(
             lambda c=current, m=faults + avoid: run_revision(c, m),
@@ -755,6 +776,7 @@ async def optimize(
                 round=rounds,
                 max_rounds=max_rounds,
                 high=len(faults),
+                snapshot=preview(),
             )
             recheck = await _bounded(
                 lambda: run_stress(fixed, _prior(audit, faults)),

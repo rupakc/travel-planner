@@ -145,12 +145,12 @@
   "form": {
     "from": "From",
     "to": "To",
-    "flyingFrom": "Flying from",
+    "flyingFrom": "Flying From",
     "departure": "Departure",
     "return": "Return",
     "nationality": "Nationality",
     "budget": "Budget (USD)",
-    "budgetOptional": "Budget (USD, optional)",
+    "budgetOptional": "Budget (USD, Optional)",
     "budgetHelp": "For the whole trip and everyone travelling.",
     "budgetStyleHint": "No budget set. Your saved spending style ({{style}}) is used as a hint, not as a limit.",
     "styleLow": "Budget",
@@ -159,10 +159,10 @@
     "cityOrAirport": "City or airport…",
     "nationalityPlaceholder": "American, Indian…",
     "optional": "Optional",
-    "totalBudget": "Total trip budget",
-    "permits": "🏠 Residence Permits (if any)",
+    "totalBudget": "Total Trip Budget",
+    "permits": "🏠 Residence Permits (If Any)",
     "permitsPlaceholder": "Schengen, UK, UAE…",
-    "visas": "📋 Existing Visas (if any)",
+    "visas": "📋 Existing Visas (If Any)",
     "visasPlaceholder": "US, Japan, Canada…",
     "interests": "✨ Interests",
     "interestsDiscover": "✨ What are you into?",
@@ -195,7 +195,7 @@
     "routeNote": "Stops are visited on the way; the \"To\" city is your final destination. Nights left blank are split automatically."
   },
   "dial": {
-    "label": "🎯 Discovery style",
+    "label": "🎯 Discovery Style",
     "classics": "🏛️ Famous classics",
     "gems": "💎 Hidden gems",
     "balanced": "⚖️ Balanced mix",
@@ -340,7 +340,7 @@
     "plan_other": "Plan this trip ({{count}} places)"
   },
   "pace": {
-    "label": "Trip pace",
+    "label": "Trip Pace",
     "relaxed": "Relaxed",
     "balanced": "Balanced",
     "packed": "Packed",
@@ -359,7 +359,7 @@
       "tripEndsHint": "No return flight is searched. Optional: the last day of your stay, used for hotels and the itinerary."
     },
     "carbon": {
-      "label": "🌱 Carbon footprint",
+      "label": "🌱 Carbon Footprint",
       "band": {
         "low": "🌱 Low-carbon",
         "balanced": "⚖️ Balanced",
