@@ -931,7 +931,14 @@ class TravelOrchestrator:
 
             while review_progress and not stress_done:
                 step = review_progress.pop(0)
+                # A snapshot rides the progress step as an additive, backward-
+                # compatible preview: older SPAs ignore the unknown type, the
+                # final `stress_test` emit below is unchanged. Pull it out so
+                # the `agent_status` event stays byte-for-byte as before.
+                snapshot = step.pop("snapshot", None)
                 yield f"data: {json.dumps({'type': 'agent_status', 'agent': 'stress_test', 'status': 'searching', **step})}\n\n"
+                if snapshot is not None:
+                    yield f"data: {json.dumps({'type': 'stress_test_partial', 'data': snapshot})}\n\n"
 
             if not itinerary_done and elapsed > itinerary_timeout:
                 itinerary_task.cancel()

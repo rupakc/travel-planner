@@ -524,6 +524,53 @@ async def test_stream_revised_plan_restreams_itinerary_before_final_audit(
     assert events[-1]["type"] == "done"
 
 
+async def test_stream_emits_stress_test_partial_before_the_final(monkeypatch):
+    """Trip Optimization fills in incrementally: a `stress_test_partial`
+    preview (same shape as the final data) is streamed before the final
+    `stress_test`, which stays unchanged. Older SPAs drop the unknown type."""
+    monkeypatch.setattr(settings, "place_facts_enabled", False)
+
+    def itinerary(kw):
+        return _itin("v2" if kw.get("must_fix") else "v1")
+
+    def stress(kw):
+        if kw.get("prior_findings"):
+            return _verdict(
+                LOW,
+                score=92,
+                overall="green",
+                resolved=[{"id": HIGH_LATE["id"], "resolution": "Moved."}],
+            )
+        return _verdict(HIGH_LATE, MED, score=60, overall="red")
+
+    orch = _orchestrator(itinerary, stress)
+    events = await _events(orch, _req())
+    types = [e["type"] for e in events]
+
+    # at least one preview, and it arrives before the final verdict
+    assert "stress_test_partial" in types
+    assert types.index("stress_test_partial") < types.index("stress_test")
+
+    partials = [e for e in events if e["type"] == "stress_test_partial"]
+    final = next(e for e in events if e["type"] == "stress_test")["data"]
+    # the preview has the SAME key shape as the final data (one render path)
+    for p in partials:
+        assert set(p["data"]) == set(final)
+    # the preview reflects the first audit: the plan fault still open
+    assert any(
+        any(f.get("severity") == "high" for f in p["data"]["findings"])
+        for p in partials
+    )
+    assert any(p["data"]["resolved"] is False for p in partials)
+
+    # the final `stress_test` is unchanged: the fault is mitigated and gone
+    assert final["mitigated"][0]["id"] == HIGH_LATE["id"]
+    assert all(f["severity"] != "high" for f in final["findings"])
+    assert final["resolved"] is True and final["stop_reason"] == "clean"
+    assert "verification" not in final
+    assert events[-1]["type"] == "done"
+
+
 async def test_sync_run_uses_the_optimisation_loop(monkeypatch):
     monkeypatch.setattr(settings, "place_facts_enabled", False)
 
