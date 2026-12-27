@@ -417,7 +417,12 @@
     "rentalNotPractical": "No se recomienda alquilar coche aquí: el transporte público y los VTC cubren bien el destino.",
     "drivingNotes": "Notas de conducción",
     "airportTransfers": "Aeropuerto ↔ centro",
-    "frequency": "Frecuencia:"
+    "frequency": "Frecuencia:",
+    "sources": "Fuentes:",
+    "contact": "Contacto:",
+    "website": "Sitio web",
+    "phone": "Teléfono",
+    "email": "Correo"
   },
   "forex": {
     "unavailable": "Información de divisas no disponible: consulta xe.com para ver los tipos en directo",

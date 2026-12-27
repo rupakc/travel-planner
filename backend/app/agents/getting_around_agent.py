@@ -35,9 +35,13 @@ class GettingAroundAgent(ToolAgent, _URLSearchMixin):
             f"a labelled typical daily price band (prefix estimates with '\u2248' or 'from \u2248' or 'typical'), licence/IDP/age/deposit requirements, "
             f"and notes on driving side, tolls, parking, fuel and seasonal rules. Set available=false with items=[] when renting is impractical.\n"
             f"- 'airport_transfers': a list with ONE entry per airport serving {request.destination}{self._airport_hint(request)}, each "
-            f"{{airport, airport_name, options:[{{mode, name, duration, price_info, frequency, hours, how_to, booking_url}}], notes}}. "
+            f"{{airport, airport_name, options:[{{mode, name, duration, price_info, frequency, hours, how_to, booking_url, sources, contact}}], notes}}. "
             f"Cover every realistic mode (train/metro/bus/shuttle/taxi/rideshare/ferry) with labelled duration/price estimates, frequency, hours and a concrete how-to. "
             f"The notes MUST say the same options run city\u2192airport in reverse, plus any asymmetry (e.g. flat-rate taxi only from the airport).\n"
+            f"For EVERY airport_transfers option also return:\n"
+            f"  - 'sources': a list of grounded provenance for the availability/schedule claim, each {{title, url, publisher, as_of}} "
+            f"(the operator's or transit authority's own page; as_of is the year you know the info from). Use [] when you have no real source — never invent one.\n"
+            f"  - 'contact': {{website, phone, email}} — website is the operator's OFFICIAL site; phone and email MUST be null UNLESS they appear on a cited source — NEVER fabricate a phone number or email.\n"
             f"booking_url MUST be null for every rental_cars item and every airport_transfers option — never write a URL yourself; real links are added later by enrichment."
         )
         if request.is_multi_city:
@@ -57,7 +61,56 @@ class GettingAroundAgent(ToolAgent, _URLSearchMixin):
         # /getting-around route and the pre-enrichment first paint included).
         # Real links are added later by URL enrichment on the /search path.
         self._strip_new_booking_urls(data)
+        # Provenance (sources[].url + contact.website) is kept only when the URL
+        # passes the same cleanliness bar as booking_url; ungrounded phone/email
+        # is dropped. This is pure (no network), so the single /getting-around
+        # route and the pre-enrichment first paint are honest too — never an
+        # unverified model URL or a fabricated contact number surfaces.
+        self._verify_transfer_provenance(data)
         return data
+
+    @classmethod
+    def _verify_transfer_provenance(cls, data: dict) -> None:
+        """Keep only clean source/contact-website URLs; drop ungrounded contacts.
+
+        - ``sources[].url`` survives only if it passes ``_is_clean_url`` (http,
+          not a junk/ad/social/PDF domain) — same bar as ``booking_url``.
+        - ``contact.website`` survives only if clean, else null.
+        - ``contact.phone``/``email`` survive ONLY when the option still has at
+          least one verified source (i.e. the model grounded them against a
+          cited source); otherwise they are nulled. Never fabricated.
+        """
+        if not isinstance(data, dict):
+            return
+        transfers = data.get("airport_transfers")
+        if not isinstance(transfers, list):
+            return
+        for entry in transfers:
+            if not isinstance(entry, dict):
+                continue
+            for opt in entry.get("options") or []:
+                if not isinstance(opt, dict):
+                    continue
+                raw_sources = opt.get("sources")
+                clean_sources = []
+                if isinstance(raw_sources, list):
+                    for src in raw_sources:
+                        if not isinstance(src, dict):
+                            continue
+                        url = (src.get("url") or "").strip()
+                        if url and _URLSearchMixin._is_clean_url(url):
+                            clean_sources.append(src)
+                if "sources" in opt or clean_sources:
+                    opt["sources"] = clean_sources
+                contact = opt.get("contact")
+                if isinstance(contact, dict):
+                    website = (contact.get("website") or "").strip()
+                    if not (website and _URLSearchMixin._is_clean_url(website)):
+                        contact["website"] = None
+                    # phone/email are grounded only if a source survived
+                    if not clean_sources:
+                        contact["phone"] = None
+                        contact["email"] = None
 
     @staticmethod
     def _strip_new_booking_urls(data: dict) -> None:
@@ -177,3 +230,6 @@ class GettingAroundAgent(ToolAgent, _URLSearchMixin):
                 if url:
                     opt["booking_url"] = url
                     logger.info(f"Airport transfer URL: {name} -> {url}")
+        # Re-verify provenance after enrichment (idempotent): sources[].url and
+        # contact.website must stay clean; ungrounded phone/email stay dropped.
+        self._verify_transfer_provenance(data)

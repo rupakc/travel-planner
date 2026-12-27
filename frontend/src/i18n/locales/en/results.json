@@ -407,7 +407,12 @@
     "rentalNotPractical": "Renting a car is not recommended here — public transport and rideshares cover the destination well.",
     "drivingNotes": "Driving notes",
     "airportTransfers": "Airport ↔ City Center",
-    "frequency": "Frequency:"
+    "frequency": "Frequency:",
+    "sources": "Sources:",
+    "contact": "Contact:",
+    "website": "Website",
+    "phone": "Phone",
+    "email": "Email"
   },
   "forex": {
     "unavailable": "Currency info unavailable — check xe.com for live rates",

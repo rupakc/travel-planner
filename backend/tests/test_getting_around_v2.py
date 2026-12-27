@@ -227,3 +227,317 @@ class TestStaticSeed:
         assert out["rental_cars"]["available"] is False
         assert out["rental_cars"]["items"] == []
         assert out["rental_cars"]["notes"]
+
+    def test_static_transfers_demonstrate_grounded_sources_and_contact(self):
+        """The static path demonstrates the v2.1 sources/contact fields with
+        clean URLs and no fabricated phone/email."""
+        out = get_static_getting_around(_req("Tokyo, Japan"))
+        opts = out["airport_transfers"][0]["options"]
+        with_src = [o for o in opts if o.get("sources")]
+        assert with_src, "at least one static option should demonstrate sources"
+        for opt in with_src:
+            for src in opt["sources"]:
+                assert {"title", "url", "publisher", "as_of"} <= set(src)
+                assert src["url"].startswith("http")
+            contact = opt.get("contact")
+            assert contact and contact.get("website", "").startswith("http")
+            # grounded-only: static never fabricates phone/email
+            assert contact.get("phone") is None
+            assert contact.get("email") is None
+
+
+class TestTypedDecode:
+    """Additive v2.1 fields decode via the typed Pydantic models, and an old
+    payload (no rental_cars / airport_transfers / sources / contact) still
+    decodes — independent SPA/backend deploy safety."""
+
+    def test_full_v21_payload_decodes(self):
+        from app.schemas.travel import GettingAroundResponse
+
+        resp = GettingAroundResponse.model_validate(
+            {
+                "options": [{"name": "Metro", "type": "metro", "scope": "intra_city"}],
+                "rental_cars": {
+                    "available": True,
+                    "items": [
+                        {
+                            "name": "Hertz",
+                            "location": "Airport desk",
+                            "price_info": "from ≈$45/day",
+                            "requirements": "IDP; age 21",
+                            "booking_url": None,
+                            "tips": "Book ahead.",
+                        }
+                    ],
+                    "notes": "Drives on the right.",
+                },
+                "airport_transfers": [
+                    {
+                        "airport": "CDG",
+                        "airport_name": "Paris Charles de Gaulle",
+                        "options": [
+                            {
+                                "mode": "train",
+                                "name": "RER B",
+                                "duration": "≈35 min",
+                                "price_info": "≈€11.80",
+                                "frequency": "every 10–15 min",
+                                "hours": "05:00–23:50",
+                                "how_to": "Follow the signs.",
+                                "booking_url": None,
+                                "sources": [
+                                    {
+                                        "title": "RER B fares",
+                                        "url": "https://www.ratp.fr/en/titres-et-tarifs",
+                                        "publisher": "RATP",
+                                        "as_of": "2026",
+                                    }
+                                ],
+                                "contact": {
+                                    "website": "https://www.ratp.fr/en",
+                                    "phone": None,
+                                    "email": None,
+                                },
+                            }
+                        ],
+                        "notes": "Runs in reverse.",
+                    }
+                ],
+            }
+        )
+        assert resp.rental_cars.items[0].name == "Hertz"
+        opt = resp.airport_transfers[0].options[0]
+        assert opt.sources[0].publisher == "RATP"
+        assert opt.sources[0].as_of == "2026"
+        assert opt.contact.website == "https://www.ratp.fr/en"
+        assert opt.contact.phone is None
+
+    def test_old_payload_without_new_keys_decodes(self):
+        from app.schemas.travel import GettingAroundResponse
+
+        resp = GettingAroundResponse.model_validate(
+            {"options": [{"name": "Metro", "type": "metro", "scope": "intra_city"}]}
+        )
+        assert resp.rental_cars is None
+        assert resp.airport_transfers == []
+
+    def test_transfer_option_tolerates_absent_sources_and_contact(self):
+        from app.schemas.travel import TransferOption
+
+        opt = TransferOption.model_validate(
+            {"mode": "bus", "name": "Shuttle", "booking_url": None}
+        )
+        assert opt.sources == []
+        assert opt.contact is None
+
+
+class TestProvenanceVerification:
+    """sources[].url + contact.website are kept only when clean (same bar as
+    booking_url); phone/email survive only when a source survives. Pure (no
+    network), so it holds on the single /getting-around route and first paint."""
+
+    def _agent(self):
+        from app.agents.getting_around_agent import GettingAroundAgent
+
+        agent = GettingAroundAgent.__new__(GettingAroundAgent)
+        agent._destination = "Paris, France"
+        return agent
+
+    def _data(self, option):
+        return {
+            "options": [],
+            "airport_transfers": [
+                {
+                    "airport": "CDG",
+                    "airport_name": "Paris Charles de Gaulle",
+                    "options": [option],
+                    "notes": "Runs in reverse.",
+                }
+            ],
+        }
+
+    def test_unclean_source_urls_are_dropped(self):
+        data = self._data(
+            {
+                "mode": "train",
+                "name": "RER B",
+                "booking_url": None,
+                "sources": [
+                    {
+                        "title": "Good",
+                        "url": "https://www.ratp.fr/en",
+                        "publisher": "RATP",
+                        "as_of": "2026",
+                    },
+                    {
+                        "title": "Social",
+                        "url": "https://facebook.com/ratp",
+                        "publisher": "FB",
+                        "as_of": "2026",
+                    },
+                    {"title": "No url", "url": "", "publisher": "x", "as_of": "2026"},
+                ],
+                "contact": {
+                    "website": "https://www.ratp.fr/en",
+                    "phone": None,
+                    "email": None,
+                },
+            }
+        )
+        self._agent()._verify_transfer_provenance(data)
+        srcs = data["airport_transfers"][0]["options"][0]["sources"]
+        assert [s["url"] for s in srcs] == ["https://www.ratp.fr/en"]
+
+    def test_unclean_contact_website_is_nulled(self):
+        data = self._data(
+            {
+                "mode": "taxi",
+                "name": "City Taxi",
+                "booking_url": None,
+                "sources": [
+                    {
+                        "title": "T",
+                        "url": "https://taxi.example/fares",
+                        "publisher": "City",
+                        "as_of": "2026",
+                    }
+                ],
+                "contact": {
+                    "website": "https://facebook.com/citytaxi",
+                    "phone": None,
+                    "email": None,
+                },
+            }
+        )
+        self._agent()._verify_transfer_provenance(data)
+        assert data["airport_transfers"][0]["options"][0]["contact"]["website"] is None
+
+    def test_ungrounded_phone_email_dropped_when_no_source_survives(self):
+        data = self._data(
+            {
+                "mode": "shuttle",
+                "name": "Airport Shuttle",
+                "booking_url": None,
+                "sources": [
+                    {
+                        "title": "bad",
+                        "url": "https://pinterest.com/x",
+                        "publisher": "p",
+                        "as_of": "2026",
+                    }
+                ],
+                "contact": {
+                    "website": "https://pinterest.com/x",
+                    "phone": "+33 1 23 45 67 89",
+                    "email": "info@example.com",
+                },
+            }
+        )
+        self._agent()._verify_transfer_provenance(data)
+        opt = data["airport_transfers"][0]["options"][0]
+        assert opt["sources"] == []
+        assert opt["contact"]["website"] is None
+        assert opt["contact"]["phone"] is None
+        assert opt["contact"]["email"] is None
+
+    def test_grounded_phone_email_survive_with_a_clean_source(self):
+        data = self._data(
+            {
+                "mode": "shuttle",
+                "name": "Airport Shuttle",
+                "booking_url": None,
+                "sources": [
+                    {
+                        "title": "ok",
+                        "url": "https://www.shuttle.example/contact",
+                        "publisher": "Shuttle",
+                        "as_of": "2026",
+                    }
+                ],
+                "contact": {
+                    "website": "https://www.shuttle.example",
+                    "phone": "+33 1 23 45 67 89",
+                    "email": "info@shuttle.example",
+                },
+            }
+        )
+        self._agent()._verify_transfer_provenance(data)
+        contact = data["airport_transfers"][0]["options"][0]["contact"]
+        assert contact["phone"] == "+33 1 23 45 67 89"
+        assert contact["email"] == "info@shuttle.example"
+        assert contact["website"] == "https://www.shuttle.example"
+
+    @pytest.mark.anyio
+    async def test_run_verifies_provenance_without_network(self):
+        """The single-route path (run, no enrichment) already drops unverified
+        provenance and ungrounded contacts."""
+        from app.agents.getting_around_agent import GettingAroundAgent
+
+        agent = GettingAroundAgent.__new__(GettingAroundAgent)
+        agent.execute = AsyncMock(
+            return_value={
+                "options": [],
+                "airport_transfers": [
+                    {
+                        "airport": "CDG",
+                        "options": [
+                            {
+                                "mode": "train",
+                                "name": "RER B",
+                                "booking_url": "https://model.example",
+                                "sources": [
+                                    {
+                                        "title": "junk",
+                                        "url": "https://youtube.com/watch",
+                                        "publisher": "y",
+                                        "as_of": "2026",
+                                    }
+                                ],
+                                "contact": {
+                                    "website": "https://youtube.com/watch",
+                                    "phone": "+33 100000000",
+                                    "email": "x@example.com",
+                                },
+                            }
+                        ],
+                        "notes": "reverse",
+                    }
+                ],
+            }
+        )
+        out = await agent.run(TravelSearchRequest(**BASE))
+        opt = out["airport_transfers"][0]["options"][0]
+        assert opt["booking_url"] is None
+        assert opt["sources"] == []
+        assert opt["contact"]["website"] is None
+        assert opt["contact"]["phone"] is None
+        assert opt["contact"]["email"] is None
+
+    @pytest.mark.anyio
+    async def test_enrichment_keeps_clean_provenance(self):
+        agent = self._agent()
+        agent._search_url = AsyncMock(return_value=None)
+        data = self._data(
+            {
+                "mode": "train",
+                "name": "RER B",
+                "booking_url": None,
+                "sources": [
+                    {
+                        "title": "RATP",
+                        "url": "https://www.ratp.fr/en",
+                        "publisher": "RATP",
+                        "as_of": "2026",
+                    }
+                ],
+                "contact": {
+                    "website": "https://www.ratp.fr/en",
+                    "phone": None,
+                    "email": None,
+                },
+            }
+        )
+        out = await agent._enrich_urls(data)
+        opt = out["airport_transfers"][0]["options"][0]
+        assert [s["url"] for s in opt["sources"]] == ["https://www.ratp.fr/en"]
+        assert opt["contact"]["website"] == "https://www.ratp.fr/en"

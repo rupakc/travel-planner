@@ -407,7 +407,12 @@
     "rentalNotPractical": "Ein Mietwagen wird hier nicht empfohlen – ÖPNV und Fahrdienste decken das Ziel gut ab.",
     "drivingNotes": "Fahrhinweise",
     "airportTransfers": "Flughafen ↔ Zentrum",
-    "frequency": "Takt:"
+    "frequency": "Takt:",
+    "sources": "Quellen:",
+    "contact": "Kontakt:",
+    "website": "Website",
+    "phone": "Telefon",
+    "email": "E-Mail"
   },
   "forex": {
     "unavailable": "Währungsinfos nicht verfügbar – aktuelle Kurse findest du auf xe.com",

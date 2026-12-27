@@ -3886,6 +3886,19 @@ _GETTING_AROUND_EXTRAS = {
                         "hours": "≈07:40–21:45",
                         "how_to": "Follow 'JR Lines / Narita Express' signs to the B1 station; reserved seats, covered by the Japan Rail Pass.",
                         "booking_url": None,
+                        "sources": [
+                            {
+                                "title": "Narita Express (N'EX) — timetable & fares",
+                                "url": "https://www.jreast.co.jp/multi/en/nex/",
+                                "publisher": "JR East",
+                                "as_of": "2026",
+                            }
+                        ],
+                        "contact": {
+                            "website": "https://www.jreast.co.jp/multi/en/nex/",
+                            "phone": None,
+                            "email": None,
+                        },
                     },
                     {
                         "mode": "train",
@@ -3896,6 +3909,19 @@ _GETTING_AROUND_EXTRAS = {
                         "hours": "≈07:20–23:00",
                         "how_to": "Follow 'Keisei Line' signs; fastest to northeast/central Tokyo; buy at the Skyliner counter or machine.",
                         "booking_url": None,
+                        "sources": [
+                            {
+                                "title": "Keisei Skyliner — access & tickets",
+                                "url": "https://www.keisei.co.jp/keisei/tetudou/skyliner/us/",
+                                "publisher": "Keisei Electric Railway",
+                                "as_of": "2026",
+                            }
+                        ],
+                        "contact": {
+                            "website": "https://www.keisei.co.jp/keisei/tetudou/skyliner/us/",
+                            "phone": None,
+                            "email": None,
+                        },
                     },
                     {
                         "mode": "bus",
