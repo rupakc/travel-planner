@@ -198,6 +198,29 @@ def _has_point(p) -> bool:
     return bool(p) and p[0] is not None and p[1] is not None
 
 
+def _city_token(v) -> str:
+    """A human label for a flight endpoint that is not an IATA code
+    ("Kingston, Jamaica" → "Kingston"); "?" when there is nothing to show."""
+    return str(v or "").split(",")[0].strip() or "?"
+
+
+def _flight_point(raw) -> tuple[float, float] | None:
+    """(lat, lng) of a flight endpoint. An IATA-shaped token (3 letters) is
+    resolved ONLY against the airports table — never as a city — so a code we
+    do not know ("ZZZ") is reported missing rather than mistaken for a
+    same-spelled place (e.g. the airport ``KIN`` vs. the town Kin, Japan).
+    Anything else (a city name the AI flights agent sometimes emits instead of
+    a code, like "Berlin" or "Kingston, Jamaica") falls back to place
+    resolution so a flight — the biggest contributor — never silently
+    vanishes. None when neither resolves."""
+    code = _code(raw)
+    if code:
+        a = airport(code)
+        return (a[0], a[1]) if a else None
+    p = place(str(raw)) if raw else None
+    return (p[0], p[1]) if _has_point(p) else None
+
+
 def _km(a: tuple, b: tuple) -> float:
     return haversine_km(a[0], a[1], b[0], b[1])
 
@@ -408,7 +431,10 @@ class _Run:
 
     def flight_leg(self, leg: dict, tim: float | None, cabin: str, n: int) -> None:
         o, d = _code(leg.get("origin")), _code(leg.get("destination"))
-        route = f"{o or '?'}–{d or '?'}"
+        route = (
+            f"{o or _city_token(leg.get('origin'))}"
+            f"–{d or _city_token(leg.get('destination'))}"
+        )
         if tim is not None:
             econ = self.tim_kg(leg.get("emissions"), "economy")
             self.flight_meta[len(self.lines)] = {
@@ -437,12 +463,20 @@ class _Run:
                 hops = [hops[0], hops[-1]]
                 pts = [airport(hops[0]), airport(hops[1])]
             else:
-                self.assume(
-                    "flight_unknown_airport",
-                    f"Flight {route} left out: airport not found.",
-                    route=route,
-                )
-                return
+                # Last resort: resolve origin/destination by place name (the AI
+                # flights agent sometimes gives city names, not IATA codes) and
+                # count the direct great-circle, so the leg is never dropped.
+                o_pt = _flight_point(leg.get("origin"))
+                d_pt = _flight_point(leg.get("destination"))
+                if o_pt and d_pt:
+                    pts = [o_pt, d_pt]
+                else:
+                    self.assume(
+                        "flight_unknown_airport",
+                        f"Flight {route} left out: airport not found.",
+                        route=route,
+                    )
+                    return
         km_total = 0.0
         kg_pp = 0.0
         keys = []

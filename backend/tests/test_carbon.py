@@ -271,6 +271,64 @@ def test_unknown_airport_is_left_out_with_a_note():
     assert "flight_unknown_airport" in codes(out)
 
 
+def test_city_name_flight_endpoints_are_counted_not_dropped():
+    """AI flight results sometimes carry city names (e.g. 'Berlin', 'Kingston')
+    instead of IATA codes. Flights are the biggest contributor, so a leg must
+    never silently vanish — resolve the endpoint by place name as a fallback."""
+    out = carbon.compute(
+        {
+            "search": {
+                "origin": "Berlin",
+                "destination": "Kingston, Jamaica",
+                "departure_date": "2026-05-01",
+                "return_date": "2026-05-10",
+                "num_travelers": 2,
+            },
+            "results": {
+                "flights": {
+                    "results": [
+                        {
+                            "outbound": leg("Berlin", "Kingston, Jamaica"),
+                            "return": leg("Kingston, Jamaica", "Berlin"),
+                        }
+                    ]
+                },
+                "hotels": {"results": []},
+            },
+        }
+    )
+    fl = lines(out, category="flights")
+    assert len(fl) == 2, "both legs of the Berlin↔Kingston round trip counted"
+    assert "flight_unknown_airport" not in codes(out)
+    # Berlin↔Kingston great-circle is ~8,400 km; sanity-bound the per-leg figure.
+    for ln in fl:
+        assert ln["kg"] > 1000, ln
+    # The label falls back to the city name (not "?") when no IATA code is given.
+    assert "Berlin" in fl[0]["params"]["route"]
+    assert "Kingston" in fl[0]["params"]["route"]
+
+
+def test_iata_shaped_code_not_in_db_is_still_dropped_not_place_resolved():
+    """A 3-letter IATA-shaped token that isn't a known airport must NOT be
+    resolved as a city (e.g. 'KIN' the airport ≠ Kin, Japan). Only non-IATA
+    strings fall back to place resolution."""
+    out = carbon.compute(
+        {"search": TRIP, "selections": {"flight": {"outbound": leg("ZZZ", "CDG")}}}
+    )
+    assert not lines(out, category="flights")
+    assert "flight_unknown_airport" in codes(out)
+
+
+def test_city_name_origin_with_iata_destination_is_counted():
+    """Mixed endpoints (city-name origin, IATA destination) still resolve."""
+    out = carbon.compute(
+        {"search": TRIP, "selections": {"flight": {"outbound": leg("Berlin", "KIN")}}}
+    )
+    (ln,) = lines(out, category="flights")
+    assert ln["kg"] > 1000
+    assert "flight_unknown_airport" not in codes(out)
+
+
 def test_results_mode_takes_cheapest_flight_and_counts_stays():
     results = {
         "flights": {
