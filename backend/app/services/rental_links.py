@@ -27,8 +27,10 @@ def _sanitize(text: str) -> str:
     (ampersands, commas, dots), collapses whitespace. Mirrors the activities
     agent's ``_sanitize_query`` so both affordances behave identically.
     """
-    text = unicodedata.normalize("NFKD", text or "").encode("ascii", "ignore").decode(
-        "ascii"
+    text = (
+        unicodedata.normalize("NFKD", text or "")
+        .encode("ascii", "ignore")
+        .decode("ascii")
     )
     text = re.sub(r"[^a-zA-Z0-9 ]", " ", text)
     return re.sub(r"\s+", " ", text).strip()
