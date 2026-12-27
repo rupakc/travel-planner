@@ -1975,7 +1975,8 @@
 </tbody>
 </table>
 <p>DESNZ publishes these for flights to or from the UK; we use them as distance-band factors for any route. No extra routing uplift is added to the great-circle distance. Note that TIM figures don't include non-CO₂ effects, so a TIM flight and a DESNZ flight of the same length differ.
-- The cabin defaults to economy (<code>cabin</code> in the request).</p>
+- The cabin defaults to economy (<code>cabin</code> in the request).
+- <strong>Endpoints by code or by name.</strong> A leg's <code>origin</code>/<code>destination</code> are looked up as IATA airport codes first. A 3-letter code that isn't a known airport is reported missing (never mistaken for a same-spelled town). When the value isn't a code at all — the flights agent sometimes writes a city name like <code>Berlin</code> or <code>Kingston, Jamaica</code> instead — the endpoint falls back to that place's coordinates and the direct great-circle is counted, so a flight (the biggest contributor) is never silently dropped.</p>
 <h3 id="stays">Stays</h3>
 <p>Room-nights × the DESNZ 2026 hotel-stay factor for the country (kg CO₂e per room per night). Rooms default to one per two travellers (<code>rooms</code> overrides). Multi-city trips split the nights per city (<code>destination_nights</code>, as the itinerary does) and use each city's country. A place without its own coordinates (Kyoto, Bali, Santorini) uses its resolved country, and its first airport for distances. A country DESNZ doesn't list gets the median of the listed countries, labelled <code>estimate</code>; with the crawler on, it gets the country's electricity grid intensity instead when the crawler has it (see <a href="#crawler-data">Crawler data</a>). In a plan, stays count only once a hotel is picked; on the Results page they always count.</p>
 <h3 id="getting-around">Getting around</h3>
