@@ -63,7 +63,7 @@ function ToggleRow({ icon: Icon, labelId, label, hint, on, onToggle, tid, accent
 /** A small rounded tag; price/distance/rating/review pills on a card. */
 function Pill({ icon: Icon, children, className = '', srLabel }) {
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${className}`}>
+    <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${className}`}>
       {Icon && <Icon size={11} aria-hidden="true" />}
       {srLabel && <span className="sr-only">{srLabel} </span>}
       {children}
@@ -73,10 +73,10 @@ function Pill({ icon: Icon, children, className = '', srLabel }) {
 
 function BucketChip({ bucket, t }) {
   if (bucket === 'personalized') {
-    return <Pill icon={UserRound} className="border border-sky-200 bg-sky-50 text-sky-700">{t('nearby.bucket.personalized')}</Pill>
+    return <Pill icon={UserRound} className="shrink-0 border border-sky-200 bg-sky-50 text-sky-700">{t('nearby.bucket.personalized')}</Pill>
   }
   if (bucket === 'gem') {
-    return <Pill icon={Sparkles} className="border border-fuchsia-200 bg-fuchsia-50 text-fuchsia-600">{t('nearby.bucket.gem')}</Pill>
+    return <Pill icon={Sparkles} className="shrink-0 border border-fuchsia-200 bg-fuchsia-50 text-fuchsia-600">{t('nearby.bucket.gem')}</Pill>
   }
   return null
 }
@@ -93,7 +93,7 @@ function ItemCard({ item, sectionId, onHere, visited, onDetails }) {
   return (
     <li className={`flex h-full flex-col rounded-xl border border-slate-100 bg-white p-4 shadow-sm ${item.bucket === 'gem' ? 'ring-1 ring-fuchsia-100' : ''}`}>
       <div className="flex items-start justify-between gap-2">
-        <h3 className="font-semibold text-slate-900">{item.name}</h3>
+        <h3 className="min-w-0 font-semibold text-slate-900">{item.name}</h3>
         <BucketChip bucket={item.bucket} t={t} />
       </div>
 
