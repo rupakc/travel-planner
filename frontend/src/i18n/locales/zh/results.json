@@ -98,6 +98,10 @@
     "facts": {
       "label": "地点趣闻",
       "badge": "趣闻"
+    },
+    "shopping": {
+      "label": "购物大道",
+      "badge": "购物"
     }
   },
   "interests": {
@@ -193,7 +197,12 @@
       "m2": "正在检查开放日、时间安排和行程节奏…",
       "m3": "正在审查预算、签证期限和天气冲突…"
     },
-    "default": "加载中…"
+    "default": "加载中…",
+    "shopping": {
+      "m1": "正在寻找最佳市场和商店...",
+      "m2": "正在精选当地工艺品和纪念品...",
+      "m3": "正在寻找真正惠及当地的创作者..."
+    }
   },
   "plan": {
     "add": "添加",
@@ -759,5 +768,16 @@
     "source": "来源",
     "toggleSection": "切换{{title}}",
     "aiDisclaimer": "此处部分信息由 AI 生成，可能有误。过境与入境规则来自官方来源。"
+  },
+  "shopping": {
+    "none": "暂无购物推荐。",
+    "hours": "营业时间",
+    "whereToBuy": "在哪里购买",
+    "thingsToBuy": "买什么",
+    "localImpact": "支持本地创作者",
+    "openInMaps": "在 Maps 中打开",
+    "item": "本地好物",
+    "spot": "购物",
+    "toBuy": "可购买"
   }
 }

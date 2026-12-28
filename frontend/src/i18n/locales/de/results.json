@@ -98,6 +98,10 @@
     "facts": {
       "label": "Fakten zum Ort",
       "badge": "Fakten"
+    },
+    "shopping": {
+      "label": "Shopping-Meile",
+      "badge": "Shopping"
     }
   },
   "interests": {
@@ -193,7 +197,12 @@
       "m2": "Wir prüfen Öffnungstage, Zeiten und Tempo ...",
       "m3": "Wir prüfen Budget, Visafristen und Wetterkonflikte ..."
     },
-    "default": "Wird geladen ..."
+    "default": "Wird geladen ...",
+    "shopping": {
+      "m1": "Beste Märkte und Geschäfte werden gesucht...",
+      "m2": "Lokales Kunsthandwerk und Souvenirs werden kuratiert...",
+      "m3": "Macher mit echter lokaler Wirkung werden gefunden..."
+    }
   },
   "plan": {
     "add": "Hinzufügen",
@@ -779,5 +788,16 @@
     "source": "Quelle",
     "toggleSection": "{{title}} ein-/ausklappen",
     "aiDisclaimer": "Einige Angaben hier sind KI-generiert und können Fehler enthalten. Transit- und Einreiseregeln stammen aus offiziellen Quellen."
+  },
+  "shopping": {
+    "none": "Noch keine Shopping-Empfehlungen.",
+    "hours": "Öffnungszeiten",
+    "whereToBuy": "Wo zu kaufen",
+    "thingsToBuy": "Was kaufen",
+    "localImpact": "Unterstützt lokale Macher",
+    "openInMaps": "In Maps öffnen",
+    "item": "Lokaler Fund",
+    "spot": "Shopping",
+    "toBuy": "Zum Kaufen"
   }
 }

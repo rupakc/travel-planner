@@ -56,6 +56,14 @@ EXPECTED = {
         "venue",
         "url",
     ],
+    "shopping.md": [
+        "kind",
+        "things_to_buy",
+        "where_to_buy",
+        "price_note",
+        "local_impact",
+        "info_url",  # server-set, must stay null from the model
+    ],
     "flights.md": [
         "booking_url",  # existing, must stay
     ],
@@ -87,6 +95,7 @@ def test_no_fabrication_rule_present(filename):
         "walking_tours.md",
         "events.md",
         "flights.md",
+        "shopping.md",
     ],
 )
 def test_json_only_contract_intact(filename):

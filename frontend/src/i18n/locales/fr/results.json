@@ -98,6 +98,10 @@
     "facts": {
       "label": "Faits sur le lieu",
       "badge": "Faits"
+    },
+    "shopping": {
+      "label": "Avenue du Shopping",
+      "badge": "Shopping"
     }
   },
   "interests": {
@@ -193,7 +197,12 @@
       "m2": "Vérification des jours d’ouverture, des horaires et du rythme...",
       "m3": "Audit du budget, des délais de visa et des conflits météo..."
     },
-    "default": "Chargement..."
+    "default": "Chargement...",
+    "shopping": {
+      "m1": "Recherche des meilleurs marchés et boutiques...",
+      "m2": "Sélection d'artisanat et de souvenirs locaux...",
+      "m3": "Repérage de créateurs à fort impact local..."
+    }
   },
   "plan": {
     "add": "Ajouter",
@@ -799,5 +808,16 @@
     "source": "Source",
     "toggleSection": "Afficher/masquer {{title}}",
     "aiDisclaimer": "Certaines informations ici sont générées par IA et peuvent contenir des erreurs. Les règles de transit et d'entrée proviennent de sources officielles."
+  },
+  "shopping": {
+    "none": "Pas encore de recommandations shopping.",
+    "hours": "Horaires",
+    "whereToBuy": "Où acheter",
+    "thingsToBuy": "Quoi acheter",
+    "localImpact": "Soutient les artisans locaux",
+    "openInMaps": "Ouvrir dans Maps",
+    "item": "Trouvaille locale",
+    "spot": "Shopping",
+    "toBuy": "À acheter"
   }
 }
