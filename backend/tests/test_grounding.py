@@ -217,7 +217,11 @@ class TestFilterSection:
         data = {
             "results": [
                 {"name": "Eiffel Tower", "location": "Champ de Mars, Paris"},
-                {"name": "Brussels Tour", "location": "Brussels, Belgium", "day_trip": "true"},
+                {
+                    "name": "Brussels Tour",
+                    "location": "Brussels, Belgium",
+                    "day_trip": "true",
+                },
             ]
         }
         out = grounding.filter_section("activities", data, _req("Paris", origin="NYC"))
