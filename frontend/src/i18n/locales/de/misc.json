@@ -189,7 +189,6 @@
     "aroundYou": "In deiner Umgebung",
     "distance": "Etwa {{km}} km von dir entfernt",
     "attribution": "Orte von <src/>",
-    "sources": "Quellen",
     "openMaps": "In Google Maps öffnen",
     "openMapsAria": "{{name}} in Google Maps öffnen (öffnet in neuem Tab)",
     "section": {
@@ -213,6 +212,40 @@
     "api": {
       "network": "Wir konnten Voyager nicht erreichen. Prüfe deine Verbindung und versuche es erneut.",
       "grounding_unavailable": "Live-Kartenergebnisse sind auf diesem Server derzeit nicht verfügbar."
+    },
+    "personalize": "Personalisieren",
+    "personalizeHint": "Auf deinen Geschmack abgestimmt",
+    "serendipity": "Zufallsfunde",
+    "serendipityHint": "Versteckte Juwelen & Überraschungen",
+    "tuneLabel": "Ergebnisse in der Nähe anpassen",
+    "detailAria": "Details ansehen für {{name}}",
+    "bucket": {
+      "personalized": "Für dich",
+      "gem": "Geheimtipp"
+    },
+    "pill": {
+      "free": "Kostenlos",
+      "distM": "{{m}} m",
+      "distKm": "{{km}} km",
+      "openNow": "Jetzt geöffnet",
+      "closed": "Geschlossen",
+      "reviews_one": "{{countText}} Bewertung",
+      "reviews_other": "{{countText}} Bewertungen"
+    },
+    "detail": {
+      "view": "Details ansehen",
+      "rating": "Bewertung",
+      "ratingValue": "{{stars}} ({{reviews}})",
+      "price": "Preis",
+      "distance": "Entfernung",
+      "status": "Status",
+      "address": "Adresse",
+      "about": "Über",
+      "why": "Warum hin",
+      "hours": "Öffnungszeiten",
+      "reviews": "Das sagen Besucher",
+      "links": "Links",
+      "website": "Website"
     }
   },
   "share": {

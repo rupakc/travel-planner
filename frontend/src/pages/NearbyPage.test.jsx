@@ -17,7 +17,8 @@ const DATA = {
   place: { name: 'Lisbon', region: 'LISBON', country: 'Portugal', country_code: 'PT', lat: 38.72, lng: -9.14, distance_km: 0.4 },
   sections: [
     { id: 'see', title: 'Places to see', items: [
-      { name: 'Belém Tower', summary: 'A 16th-century fort on the river.', maps_uri: 'https://maps.google.com/?cid=1', place_id: 'p1', category: 'see' },
+      { name: 'Belém Tower', summary: 'A 16th-century fort on the river.', maps_uri: 'https://maps.google.com/?cid=1', place_id: 'p1', category: 'see', bucket: 'popular',
+        rating: 4.7, review_count: 12000, price_level: 0, distance_m: 350, open_now: true, address: 'Av. Brasília, Lisbon' },
     ] },
     { id: 'eat', title: 'Places to eat', items: [
       { name: 'Time Out Market', summary: 'Food hall with local stalls.', maps_uri: 'https://maps.google.com/?cid=2', place_id: 'p2', category: 'eat' },
@@ -58,13 +59,15 @@ describe('NearbyPage', () => {
     expect(geo.getCurrentPosition).not.toHaveBeenCalled()
   })
 
-  it('renders the place, four sections, Maps links, attribution and sources', async () => {
+  it('renders the place, four sections, Maps links and pills; never a Sources block', async () => {
     success()
     api.fetchNearby.mockResolvedValue(DATA)
     await click(button('Use my location'))
     await flush()
 
-    expect(api.fetchNearby).toHaveBeenCalledWith({ lat: 38.722, lng: -9.14, language: navigator.language || 'en' }, 'tok')
+    // Default (no toggles) sends personalize/serendipity false — the backend reads these as "popular & trending".
+    expect(api.fetchNearby).toHaveBeenCalledWith(
+      { lat: 38.722, lng: -9.14, language: navigator.language || 'en', personalize: false, serendipity: false }, 'tok')
     expect(container.querySelector('h2').textContent).toBe('Lisbon, Portugal') // the region repeats the name
     for (const id of ['see', 'eat', 'shop', 'stay']) {
       expect(container.querySelector(`[data-testid="nearby-section-${id}"]`)).not.toBeNull()
@@ -77,6 +80,13 @@ describe('NearbyPage', () => {
     expect(link.getAttribute('target')).toBe('_blank')
     expect(link.getAttribute('rel')).toBe('noopener noreferrer')
 
+    // Pills: rating, review count, free price, distance, open-now — only real values
+    expect(see.textContent).toMatch(/4\.7/)
+    expect(see.textContent).toMatch(/12,000 reviews/)
+    expect(see.textContent).toMatch(/Free/)
+    expect(see.textContent).toMatch(/350 m/)
+    expect(see.textContent).toMatch(/Open now/)
+
     // An unsafe link is never rendered
     const eat = container.querySelector('[data-testid="nearby-section-eat"]')
     expect(eat.querySelectorAll('a')).toHaveLength(1)
@@ -87,8 +97,45 @@ describe('NearbyPage', () => {
     expect(container.querySelector('[data-testid="nearby-section-stay"]').textContent).toMatch(/No places to stay turned up/)
 
     expect(container.querySelector('[data-testid="nearby-attribution"]').textContent).toMatch(/Google Maps/)
-    expect(container.textContent).toMatch(/Sources/)
+    // The Sources block was removed — each card already links to Maps.
+    expect(container.textContent).not.toMatch(/Sources/)
     expect(container.querySelector('[data-testid="nearby-status"]').textContent).toMatch(/Found 3 places near Lisbon/)
+  })
+
+  it('opens a rich detail modal from "View details"', async () => {
+    success()
+    api.fetchNearby.mockResolvedValue(DATA)
+    await click(button('Use my location'))
+    await flush()
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+
+    const see = container.querySelector('[data-testid="nearby-section-see"]')
+    await click([...see.querySelectorAll('button')].find(b => b.textContent.includes('View details')))
+    const dialog = document.querySelector('[role="dialog"]')
+    expect(dialog).not.toBeNull()
+    expect(dialog.textContent).toMatch(/Belém Tower/)
+    expect(dialog.textContent).toMatch(/Av\. Brasília, Lisbon/) // address row
+    expect(dialog.textContent).toMatch(/16th-century fort/)     // about paragraph
+  })
+
+  it('re-runs the search when Personalize is toggled, without a new location prompt', async () => {
+    success()
+    api.fetchNearby.mockResolvedValue(DATA)
+    await click(button('Use my location'))
+    await flush()
+    expect(api.fetchNearby).toHaveBeenCalledTimes(1)
+    expect(geo.getCurrentPosition).toHaveBeenCalledTimes(1)
+
+    const personalize = container.querySelector('[data-tid="nearby.personalize"]')
+    expect(personalize.getAttribute('aria-checked')).toBe('false')
+    await click(personalize)
+    await flush()
+
+    expect(api.fetchNearby).toHaveBeenCalledTimes(2)
+    expect(api.fetchNearby).toHaveBeenLastCalledWith(
+      { lat: 38.722, lng: -9.14, language: navigator.language || 'en', personalize: true, serendipity: false }, 'tok')
+    expect(geo.getCurrentPosition).toHaveBeenCalledTimes(1) // no second geolocation prompt
+    expect(container.querySelector('[data-tid="nearby.personalize"]').getAttribute('aria-checked')).toBe('true')
   })
 
   it('shows skeletons while loading', async () => {

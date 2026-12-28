@@ -73,6 +73,19 @@ Live, on-demand Tripadvisor ratings (Terra Discover API). On only when `TRIPADVI
 | `TRIPADVISOR_BASE_URL` | `https://terra.tripadvisor.com/api` | Terra base URL. |
 | `TRIPADVISOR_LOGO_URL` | Tripadvisor's hosted horizontal lockup (`static.tacdn.com`) | Logo shown on the card. |
 
+### Near me: Google Places Details enrichment (optional)
+
+Fills each **Near me v2** card's rating, review count, price, address, opening hours, website and open-now (the pills and the "View details" modal), from the **Google Places Details (New)** API. On only when `GOOGLE_PLACES_API_KEY` is set (`features.nearby_places` in `/api/config`, `nearby_places_*` fields in `/health`). Off, Near me shows only what Google Maps grounding carried (name, summary, Maps link, review quotes) — byte-identical to before. Maps grounding stays the source of which places appear; this is a separate, non-grounded lookup. See [Near me](Trip-Planning-Features.md#near-me). Setup steps (enable the API, create the key, store it in Secret Manager): [Deployment — Near me enrichment](Deployment-GCP.md#near-me-enrichment-google-places-details).
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `GOOGLE_PLACES_API_KEY` | `""` | Places API (New) key, sent as `X-Goog-Api-Key`; never logged or returned. In production it comes from a Secret Manager secret (`SECRET_MANAGER_SECRETS=…,GOOGLE_PLACES_API_KEY=voyager-google-places-key`). Empty = feature off. |
+| `GOOGLE_PLACES_BASE_URL` | `https://places.googleapis.com/v1` | Places API (New) base URL. |
+| `NEARBY_PLACES_BUDGET_CAP` | `20000` | Hard monthly cap on billable Place Details calls, counted in SQLite (`api_budget`, reserved/refunded like Tripadvisor). At the cap, enrichment pauses (grounded cards still show). Keep it inside the Places free/credit tier. |
+| `NEARBY_PLACES_CACHE_TTL_S` | `21600` (6 h) | How long Place **Details content** is cached by `place_id` (allowed under the Maps terms; well under the 30-day limit). The grounded answer, the coordinates and the per-request distance are never cached. |
+| `NEARBY_PLACES_MAX_ENRICH` | `24` | Most places enriched per request (across all four sections), to bound cost and latency. |
+| `NEARBY_PLACES_REVIEWS_PER_ITEM` | `3` | Real Google review quotes kept per place for the detail modal. |
+
 ### Flight emissions: Google Travel Impact Model (optional)
 
 Per-flight CO₂e estimates from Google's Travel Impact Model, added to flight results after the flights section has streamed (it never delays it). Only results whose every leg can be matched to scheduled flights are estimated: a non-stop leg with a flight number, or a connecting leg whose every segment has one. See [Flight Emissions](Travel-Impact-Model.md).

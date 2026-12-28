@@ -189,7 +189,6 @@
     "aroundYou": "आपके आस-पास",
     "distance": "आपसे लगभग {{km}} किमी",
     "attribution": "जगहों का स्रोत: <src/>",
-    "sources": "स्रोत",
     "openMaps": "Google Maps में खोलें",
     "openMapsAria": "{{name}} को Google Maps में खोलें (नए टैब में खुलता है)",
     "section": {
@@ -213,6 +212,40 @@
     "api": {
       "network": "हम Voyager तक नहीं पहुँच सके। अपना कनेक्शन जाँचें और फिर कोशिश करें।",
       "grounding_unavailable": "इस सर्वर पर अभी लाइव मैप नतीजे उपलब्ध नहीं हैं।"
+    },
+    "personalize": "वैयक्तिकृत करें",
+    "personalizeHint": "आपकी पसंद के अनुसार",
+    "serendipity": "अप्रत्याशित खोज",
+    "serendipityHint": "छिपे रत्न और सरप्राइज़",
+    "tuneLabel": "आस-पास के परिणाम समायोजित करें",
+    "detailAria": "{{name}} का विवरण देखें",
+    "bucket": {
+      "personalized": "आपके लिए",
+      "gem": "छिपा रत्न"
+    },
+    "pill": {
+      "free": "मुफ़्त",
+      "distM": "{{m}} मीटर",
+      "distKm": "{{km}} किमी",
+      "openNow": "अभी खुला",
+      "closed": "बंद",
+      "reviews_one": "{{countText}} समीक्षा",
+      "reviews_other": "{{countText}} समीक्षाएँ"
+    },
+    "detail": {
+      "view": "विवरण देखें",
+      "rating": "रेटिंग",
+      "ratingValue": "{{stars}} ({{reviews}})",
+      "price": "कीमत",
+      "distance": "दूरी",
+      "status": "स्थिति",
+      "address": "पता",
+      "about": "परिचय",
+      "why": "क्यों जाएँ",
+      "hours": "खुलने का समय",
+      "reviews": "लोग क्या कहते हैं",
+      "links": "लिंक",
+      "website": "वेबसाइट"
     }
   },
   "share": {

@@ -35,6 +35,33 @@ _DASHES = (" - ", " – ", " — ")
 # would otherwise match any "… Bar")
 _MIN_PARTIAL = 6
 _MAX_SUMMARY = 200
+_MAX_DESCRIPTION = 500
+
+
+# The bucket a Near Me item belongs to, which the clients use to label it
+# ("Popular", "Trending", "For you", "Hidden gem"). A hint for presentation
+# only — never a factual claim about the place, so it invents no data.
+BUCKET_POPULAR = "popular"
+BUCKET_PERSONAL = "personalized"
+BUCKET_GEM = "gem"
+BUCKET_MIX = "mix"  # both toggles on: first half personalized, second half gems
+
+
+def mode_of(personalize: bool, serendipity: bool) -> str:
+    """Which recommendation mode the two toggles select."""
+    if personalize and serendipity:
+        return BUCKET_MIX
+    if personalize:
+        return BUCKET_PERSONAL
+    if serendipity:
+        return BUCKET_GEM
+    return BUCKET_POPULAR
+
+
+def _half(limit: int) -> int:
+    """How many of ``limit`` items are the personalized half in mix mode
+    (the first, larger half when ``limit`` is odd)."""
+    return (max(1, limit) + 1) // 2
 
 
 def build_prompt(
@@ -45,18 +72,69 @@ def build_prompt(
     interests: list[str],
     *,
     today: str,
+    personalize: bool = False,
+    serendipity: bool = False,
+    personal_context: str = "",
 ) -> tuple[str, str]:
     """(system, prompt) for one Maps-grounded call covering all four groups.
-    The location itself goes to Maps as ``lat_lng`` (retrieval config)."""
+    The location itself goes to Maps as ``lat_lng`` (retrieval config).
+
+    The two toggles shape what is asked for, as set operations on "places
+    near me":
+
+    - neither (default): the most popular and currently trending, well-known,
+      highly-rated places;
+    - personalize: places that match the traveller's tastes and interests;
+    - serendipity: hidden gems and off-the-beaten-path surprises;
+    - both: a half-and-half split per group — the first half personalized,
+      the second half serendipitous gems aligned with those tastes.
+    """
     system = f"Today is {today}."
     groups = ", ".join(f"'## {head}' ({hint})" for _, _, head, hint in SECTIONS)
-    likes = ", ".join(i for i in interests if i)[:300]
+    likes = personal_context.strip() or ", ".join(i for i in interests if i)[:300]
+    mode = mode_of(personalize, serendipity)
+
+    if mode == BUCKET_MIX:
+        half = _half(limit)
+        guidance = (
+            f"Under each heading list up to {limit} places, one per line, in "
+            f"two halves and in this order: FIRST up to {half} places that "
+            "best match my tastes and interests"
+            + (f" ({likes})" if likes else "")
+            + f"; THEN up to {limit - half} hidden-gem, off-the-beaten-path, "
+            "locally loved surprises that still suit those tastes. Keep that "
+            "order. For each place write the exact Google Maps name, then "
+            "' - ' and one short sentence on why it is worth a visit."
+        )
+    else:
+        if mode == BUCKET_PERSONAL:
+            flavour = (
+                "Choose places that best match my tastes and interests"
+                + (f" ({likes})" if likes else "")
+                + ". Favour spots aligned with what I enjoy."
+            )
+        elif mode == BUCKET_GEM:
+            flavour = (
+                "Favour hidden gems and off-the-beaten-path spots: "
+                "lesser-known, locally loved places that bring delight and "
+                "surprise. Avoid the most obvious, crowded tourist traps and "
+                "chains."
+            )
+        else:  # BUCKET_POPULAR
+            flavour = (
+                "Choose the most popular and currently trending, well-known, "
+                "highly-rated places — the spots most visitors and locals "
+                "rate highly right now."
+            )
+        guidance = (
+            f"{flavour} Under each heading list up to {limit} places, one per "
+            "line: the exact Google Maps name, then ' - ' and one short "
+            "sentence on why it is worth a visit."
+        )
+
     prompt = (
-        f"Recommend good places near me (I'm near {label}) in four groups, "
-        f"each under its own heading line: {groups}. Under each heading list "
-        f"up to {limit} places, one per line: the exact Google Maps name, then "
-        "' - ' and one short sentence on why it is worth a visit."
-        + (f" I enjoy: {likes}." if likes else "")
+        f"Recommend places near me (I'm near {label}) in four groups, each "
+        f"under its own heading line: {groups}. {guidance}"
     )
     return system, prompt
 
@@ -243,11 +321,20 @@ def maps_chunk_count(chunks: list[dict]) -> int:
 
 
 def parse_sections(
-    text: str, chunks: list[dict], limit: int, supports: list[dict] | None = None
+    text: str,
+    chunks: list[dict],
+    limit: int,
+    supports: list[dict] | None = None,
+    *,
+    mode: str = BUCKET_POPULAR,
 ) -> tuple[list[dict], list[dict]]:
     """(sections, sources) from the grounded answer: four sections in a
     fixed order (each possibly empty, at most ``limit`` items), and every
-    Maps chunk with a link as ``{"title", "uri"}``."""
+    Maps chunk with a link as ``{"title", "uri"}``.
+
+    Each item also carries a ``bucket`` (``mode``; in ``mix`` mode the first
+    ``_half(limit)`` of a section are ``personalized`` and the rest ``gem``)
+    and, when Google supplied them, a ``description`` and real ``reviews``."""
     maps = _maps_chunks(chunks)
     supports = supports or []
     items: dict[str, list[dict]] = {sid: [] for sid in _IDS}
@@ -277,15 +364,26 @@ def parse_sections(
             continue
         places.add(place)
         title = chunk["title"] or name
-        items[section].append(
-            {
-                "name": title,
-                "summary": _trim_summary(why, name, title)[:_MAX_SUMMARY],
-                "maps_uri": chunk["uri"],
-                "place_id": _place_id(chunk.get("place_id")),
-                "category": section,
-            }
-        )
+        index = len(items[section])
+        if mode == BUCKET_MIX:
+            bucket = BUCKET_PERSONAL if index < _half(limit) else BUCKET_GEM
+        else:
+            bucket = mode
+        item = {
+            "name": title,
+            "summary": _trim_summary(why, name, title)[:_MAX_SUMMARY],
+            "maps_uri": chunk["uri"],
+            "place_id": _place_id(chunk.get("place_id")),
+            "category": section,
+            "bucket": bucket,
+        }
+        description = chunk.get("text")
+        if isinstance(description, str) and description.strip():
+            item["description"] = description.strip()[:_MAX_DESCRIPTION]
+        reviews = chunk.get("reviews")
+        if isinstance(reviews, list) and reviews:
+            item["review_quotes"] = reviews
+        items[section].append(item)
     sections = [
         {"id": sid, "title": title, "items": items[sid]} for sid, title, *_ in SECTIONS
     ]

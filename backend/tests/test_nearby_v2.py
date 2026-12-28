@@ -96,12 +96,15 @@ def test_v2_shape(client, grounded, no_agent):
 
     assert r.status_code == 200
     body = r.json()
-    assert set(body) == {"place", "sections", "attribution", "sources"}
+    # The "Sources" list is gone (each card already links to Google Maps).
+    assert set(body) == {"place", "sections", "attribution"}
     assert body["place"]["name"] == "Lisbon"
     assert body["place"]["country_code"] == "PT"
     assert body["attribution"] == "Google Maps"
     assert [s["id"] for s in body["sections"]] == ["see", "eat", "shop", "stay"]
     see, eat, shop, stay = (s["items"] for s in body["sections"])
+    # No Places key in tests ⇒ no enrichment; items carry their grounded
+    # fields plus a bucket (default toggles ⇒ "popular").
     assert see == [
         {
             "name": "Castelo de São Jorge",
@@ -109,21 +112,25 @@ def test_v2_shape(client, grounded, no_agent):
             "maps_uri": "https://maps.google.com/?cid=1",
             "place_id": "ChIJ1",
             "category": "see",
+            "bucket": "popular",
         }
     ]
     # the default limit is 6 per section
     assert len(eat) == 6 and eat[0]["name"] == "Time Out Market Lisboa"
     assert [i["name"] for i in shop] == ["A Vida Portuguesa"]
     assert [i["name"] for i in stay] == ["Memmo Alfama Hotel"]
-    assert body["sources"][0] == {
-        "title": "Castelo de São Jorge",
-        "uri": "https://maps.google.com/?cid=1",
-    }
-    assert all(set(s) == {"title", "uri"} for s in body["sources"])
 
 
 def test_v2_call_is_maps_grounded_at_the_users_location(client, grounded):
-    body = {**V2, "language": "pt-PT", "limit": 3, "interests": ["azulejos"]}
+    # personalize on so the interests reach the prompt (default mode doesn't
+    # personalize); a fresh user has no saved taste, so interests are the likes
+    body = {
+        **V2,
+        "language": "pt-PT",
+        "limit": 3,
+        "interests": ["azulejos"],
+        "personalize": True,
+    }
     client.post("/api/nearby", json=body, headers=_headers())
 
     [call] = grounded.await_args_list
@@ -189,7 +196,7 @@ def test_ungrounded_answer_is_retried_once_then_empty(client, monkeypatch, caplo
         r = client.post("/api/nearby", json=V2, headers=_headers())
     assert r.status_code == 200
     assert [s["items"] for s in r.json()["sections"]] == [[], [], [], []]
-    assert r.json()["sources"] == []
+    assert "sources" not in r.json()
     assert stub.await_count == 2
     assert any("retrying once" in m for m in caplog.messages)
 
@@ -294,3 +301,82 @@ def test_empty_answer_is_not_retried(client, monkeypatch):
 def test_v2_has_a_short_timeout(client, grounded):
     client.post("/api/nearby", json=V2, headers=_headers())
     assert grounded.await_args.kwargs["timeout"] == 45
+
+
+def test_v2_default_asks_for_popular_and_trending(client, grounded):
+    client.post("/api/nearby", json=V2, headers=_headers())
+    prompt = grounded.await_args.args[0]
+    assert "popular" in prompt and "trending" in prompt
+
+
+def test_v2_both_toggles_split_half_and_half(client, grounded):
+    body = {**V2, "personalize": True, "serendipity": True, "limit": 6}
+    r = client.post("/api/nearby", json=body, headers=_headers())
+    prompt = grounded.await_args.args[0]
+    assert "match my tastes" in prompt and "hidden-gem" in prompt
+    eat = r.json()["sections"][1]["items"]  # 6 items in the fixture
+    buckets = [i["bucket"] for i in eat]
+    assert buckets[:3] == ["personalized"] * 3
+    assert buckets[3:] == ["gem"] * 3
+
+
+def test_v2_serendipity_only_marks_every_item_a_gem(client, grounded):
+    r = client.post("/api/nearby", json={**V2, "serendipity": True}, headers=_headers())
+    assert "hidden gem" in grounded.await_args.args[0].lower()
+    assert r.json()["sections"][0]["items"][0]["bucket"] == "gem"
+
+
+def test_v2_enriches_items_when_places_configured(client, monkeypatch, grounded):
+    from app.services import nearby_places
+
+    async def fake_enrich(place_ids, *, user_lat, user_lng, language="en"):
+        return {
+            pid: {
+                "rating": 4.5,
+                "review_count": 980,
+                "price_level": 2,
+                "price_label": "$$",
+                "distance_m": 310,
+                "address": "Rua X, Lisbon",
+                "open_now": True,
+            }
+            for pid in place_ids
+        }
+
+    monkeypatch.setattr(nearby_places, "enrich", fake_enrich)
+    r = client.post("/api/nearby", json=V2, headers=_headers())
+    see = r.json()["sections"][0]["items"][0]
+    assert see["rating"] == 4.5 and see["review_count"] == 980
+    assert see["price_label"] == "$$" and see["distance_m"] == 310
+    assert see["open_now"] is True
+    # grounded fields are untouched
+    assert see["name"] == "Castelo de São Jorge" and see["bucket"] == "popular"
+
+
+def test_v2_grounded_description_and_reviews_surface(client, monkeypatch):
+    from app.core import llm
+
+    chunk = {
+        "kind": "maps",
+        "uri": "https://maps.google.com/?cid=1",
+        "title": "Castelo de São Jorge - Google Maps",
+        "place_id": "places/ChIJ1",
+        "text": "An 11th-century Moorish castle on Lisbon's highest hill.",
+        "reviews": [
+            {
+                "text": "Stunning views at sunset.",
+                "author": "Ana",
+                "when": "2 weeks ago",
+            }
+        ],
+    }
+    stub = AsyncMock(
+        return_value=llm.GroundedResponse(
+            text="## See\n* Castelo de São Jorge - Moorish castle", chunks=[chunk]
+        )
+    )
+    monkeypatch.setattr(llm, "generate_grounded", stub)
+    r = client.post("/api/nearby", json=V2, headers=_headers())
+    item = r.json()["sections"][0]["items"][0]
+    assert item["description"].startswith("An 11th-century")
+    assert item["review_quotes"][0]["author"] == "Ana"

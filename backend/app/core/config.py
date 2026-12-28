@@ -183,6 +183,23 @@ class Settings(BaseSettings):
         "https://static.tacdn.com/img2/brand_refresh/"
         "Tripadvisor_lockup_horizontal_secondary.svg"
     )
+    # Near Me v2 enrichment (services/nearby_places.py, docs/Trip-Planning-Features.md):
+    # Google Places Details (New) fills each nearby card's rating, review
+    # count, price level, distance, address, opening hours and website for the
+    # pills and the "View details" modal. On only when GOOGLE_PLACES_API_KEY is
+    # set (features.nearby_places); Maps grounding stays the item source and
+    # Places only enriches already-chosen places by place_id. Place data is
+    # cached by place_id for a bounded TTL (Maps Platform terms permit caching
+    # place content up to 30 days; the grounding answer itself is never cached).
+    # The budget is a hard monthly cap on billable Place Details calls (one row
+    # per calendar month in api_budget); a cache hit or an unbilled call is
+    # refunded, and at the cap enrichment stops while the cards still render.
+    google_places_api_key: str = ""
+    google_places_base_url: str = "https://places.googleapis.com/v1"
+    nearby_places_budget_cap: int = 20000  # billable Place Details calls / month
+    nearby_places_cache_ttl_s: int = 21600  # 6 h (well under the 30-day limit)
+    nearby_places_max_enrich: int = 24  # most places enriched per request
+    nearby_places_reviews_per_item: int = 3  # real review quotes kept per place
     # Voyager crawler read API (services/crawler_client.py, docs/Crawler-Data.md):
     # official facts (FX rates, emergency numbers, embassies, medical lists,
     # advisories, visa rules, public holidays, cached fares) with attribution.

@@ -82,6 +82,7 @@ def test_sections_map_lines_to_chunks_in_order():
             "maps_uri": "https://maps.google.com/?cid=11",
             "place_id": "B",
             "category": "see",
+            "bucket": "popular",
         }
     ]
     # "Time Out Market" names "Time Out Market Lisboa"; "Nicolau" has no
@@ -249,6 +250,8 @@ def test_maps_chunk_count():
 
 
 def test_nearby_prompt_uses_headings_and_limit():
+    # Default (no toggles): most popular & trending, and the user's interests
+    # are NOT injected (default is not personalized).
     system, prompt = nearby_grounded.build_prompt(
         "Lisbon, Portugal", 38.72, -9.14, 4, ["food", "art"], today="2026-11-06"
     )
@@ -257,7 +260,72 @@ def test_nearby_prompt_uses_headings_and_limit():
     for head in ("'## See'", "'## Eat'", "'## Shop'", "'## Stay'"):
         assert head in prompt
     assert "up to 4 places" in prompt and "' - '" in prompt
+    assert "popular" in prompt and "trending" in prompt
+    assert "food, art" not in prompt
+
+
+def test_nearby_prompt_personalize_includes_interests():
+    _, prompt = nearby_grounded.build_prompt(
+        "Lisbon, Portugal",
+        38.72,
+        -9.14,
+        4,
+        ["food", "art"],
+        today="2026-11-06",
+        personalize=True,
+    )
     assert "food, art" in prompt
+    assert "tastes and interests" in prompt
+
+
+def test_nearby_prompt_personal_context_overrides_interests():
+    _, prompt = nearby_grounded.build_prompt(
+        "Lisbon, Portugal",
+        38.72,
+        -9.14,
+        4,
+        ["food", "art"],
+        today="2026-11-06",
+        personalize=True,
+        personal_context="loves fado and tiles",
+    )
+    assert "loves fado and tiles" in prompt
+    assert "food, art" not in prompt
+
+
+def test_nearby_prompt_serendipity_asks_for_hidden_gems():
+    _, prompt = nearby_grounded.build_prompt(
+        "Lisbon, Portugal", 38.72, -9.14, 4, [], today="2026-11-06", serendipity=True
+    )
+    assert "hidden gem" in prompt.lower() and "off-the-beaten-path" in prompt
+    assert "popular" not in prompt
+
+
+def test_nearby_prompt_both_toggles_is_half_and_half():
+    _, prompt = nearby_grounded.build_prompt(
+        "Lisbon, Portugal",
+        38.72,
+        -9.14,
+        5,
+        ["food"],
+        today="2026-11-06",
+        personalize=True,
+        serendipity=True,
+    )
+    # 5 items → first 3 personalized, then 2 gems
+    assert "up to 3 places that" in prompt
+    assert "up to 2 hidden-gem" in prompt
+
+
+def test_nearby_mode_of_and_bucket_split():
+    assert nearby_grounded.mode_of(False, False) == "popular"
+    assert nearby_grounded.mode_of(True, False) == "personalized"
+    assert nearby_grounded.mode_of(False, True) == "gem"
+    assert nearby_grounded.mode_of(True, True) == "mix"
+    # mix mode: first half personalized, rest gems (6 → 3 + 3)
+    sections, _ = nearby_grounded.parse_sections(TEXT, CHUNKS, 6, SUPPORTS, mode="mix")
+    see = sections[0]["items"]
+    assert see and see[0]["bucket"] == "personalized"
 
 
 # ── Live check: quotes ────────────────────────────────────────────────────────

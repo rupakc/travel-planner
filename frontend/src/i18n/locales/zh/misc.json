@@ -180,7 +180,6 @@
     "aroundYou": "你的周边",
     "distance": "距你约 {{km}} 公里",
     "attribution": "地点来自 <src/>",
-    "sources": "来源",
     "openMaps": "在 Google 地图中打开",
     "openMapsAria": "在 Google 地图中打开 {{name}}（在新标签页打开）",
     "section": {
@@ -204,6 +203,39 @@
     "api": {
       "network": "无法连接到 Voyager。请检查网络后重试。",
       "grounding_unavailable": "此服务器目前无法提供实时地图结果。"
+    },
+    "personalize": "个性化",
+    "personalizeHint": "贴合你的喜好",
+    "serendipity": "意外惊喜",
+    "serendipityHint": "隐藏宝藏与惊喜",
+    "tuneLabel": "调整附近结果",
+    "detailAria": "查看 {{name}} 的详情",
+    "bucket": {
+      "personalized": "为你推荐",
+      "gem": "隐藏宝藏"
+    },
+    "pill": {
+      "free": "免费",
+      "distM": "{{m}} 米",
+      "distKm": "{{km}} 公里",
+      "openNow": "正在营业",
+      "closed": "已关闭",
+      "reviews_other": "{{countText}} 条评价"
+    },
+    "detail": {
+      "view": "查看详情",
+      "rating": "评分",
+      "ratingValue": "{{stars}}（{{reviews}}）",
+      "price": "价格",
+      "distance": "距离",
+      "status": "状态",
+      "address": "地址",
+      "about": "简介",
+      "why": "为何推荐",
+      "hours": "营业时间",
+      "reviews": "大家怎么说",
+      "links": "链接",
+      "website": "网站"
     }
   },
   "share": {

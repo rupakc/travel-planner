@@ -198,7 +198,6 @@
     "aroundYou": "A tu alrededor",
     "distance": "A unos {{km}} km de ti",
     "attribution": "Lugares de <src/>",
-    "sources": "Fuentes",
     "openMaps": "Abrir en Google Maps",
     "openMapsAria": "Abrir {{name}} en Google Maps (se abre en una pestaña nueva)",
     "section": {
@@ -222,6 +221,41 @@
     "api": {
       "network": "No pudimos conectar con Voyager. Comprueba tu conexión e inténtalo de nuevo.",
       "grounding_unavailable": "Los resultados de mapa en directo no están disponibles en este servidor ahora mismo."
+    },
+    "personalize": "Personalizar",
+    "personalizeHint": "Ajustado a tus gustos",
+    "serendipity": "Serendipia",
+    "serendipityHint": "Joyas ocultas y sorpresas",
+    "tuneLabel": "Ajustar resultados cercanos",
+    "detailAria": "Ver detalles de {{name}}",
+    "bucket": {
+      "personalized": "Para ti",
+      "gem": "Joya oculta"
+    },
+    "pill": {
+      "free": "Gratis",
+      "distM": "{{m}} m",
+      "distKm": "{{km}} km",
+      "openNow": "Abierto ahora",
+      "closed": "Cerrado",
+      "reviews_one": "{{countText}} reseña",
+      "reviews_many": "{{countText}} reseñas",
+      "reviews_other": "{{countText}} reseñas"
+    },
+    "detail": {
+      "view": "Ver detalles",
+      "rating": "Valoración",
+      "ratingValue": "{{stars}} ({{reviews}})",
+      "price": "Precio",
+      "distance": "Distancia",
+      "status": "Estado",
+      "address": "Dirección",
+      "about": "Acerca de",
+      "why": "Por qué ir",
+      "hours": "Horario",
+      "reviews": "Lo que dice la gente",
+      "links": "Enlaces",
+      "website": "Sitio web"
     }
   },
   "share": {

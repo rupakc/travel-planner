@@ -6,7 +6,7 @@ from ...core.config import settings
 from ...core.passwords import MIN_PASSWORD_LENGTH_V2
 from ...core.urls import public_base_url
 from ...db.telemetry_db import telemetry_active
-from ...services import crawler_client, map_tiles, tripadvisor
+from ...services import crawler_client, map_tiles, nearby_places, tripadvisor
 from ...services.account_email import email_delivery_available
 from ...services.notify_settings import apns_configured
 
@@ -52,6 +52,11 @@ def client_config(response: Response) -> dict:
             "live_prices": bool(settings.serpapi_key),
             # On-demand Tripadvisor ratings (flag + key; docs/Tripadvisor.md)
             "tripadvisor": tripadvisor.enabled(),
+            # Near Me cards enriched with Google Places Details (rating, review
+            # count, price, distance, hours) for the pills + detail modal. On
+            # only when GOOGLE_PLACES_API_KEY is set; clients feature-detect to
+            # decide whether to expect pills (docs/Trip-Planning-Features.md).
+            "nearby_places": 1 if nearby_places.configured() else 0,
             # Official facts from the crawler with attribution (docs/Crawler-Data.md)
             "crawler_data": crawler_client.configured(),
             # Trip carbon footprint, POST /carbon/trip (docs/Carbon-Footprint.md)
