@@ -15,7 +15,7 @@ import {
   Package, Wallet, Leaf, Satellite, Router, Phone, Mail, Utensils
 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
-import { streamSearch, searchFlightsFiltered, searchHotelsFiltered, searchActivitiesFiltered, saveRecentSearch, recheckStressTest, getSerpapiConfigured, generatePlanNameRemote, fetchLayoverDetails } from '../services/api'
+import { streamSearch, searchFlightsFiltered, searchHotelsFiltered, searchActivitiesFiltered, saveRecentSearch, recheckStressTest, getSerpapiConfigured, generatePlanNameRemote, fetchLayoverDetails, fetchLayover } from '../services/api'
 import { useAuth } from '../context/AuthContext'
 import { useSearchData } from '../context/SearchDataContext'
 import { generatePlanName, computePlanCost, planBudgetStatus, budgetTone, countSelections, sameFlight, EMPTY_SELECTIONS, layoverKey, applyPlanAction as applyPlanActionToSelections } from '../utils/planHelpers'
@@ -59,7 +59,7 @@ import { apiReturnDate } from '../utils/compare'
 import TripTypeToggle from '../components/search/TripTypeToggle'
 import CarbonAppetiteSlider from '../components/search/CarbonAppetiteSlider'
 import { tripOptionsPayload, tripTypeForSearch, PACE_VALUES, normalizePace } from '../utils/tripOptions'
-import { responseErrorMessage, axiosErrorDetail } from '../utils/httpError'
+import { axiosErrorDetail } from '../utils/httpError'
 import { saveFailure, isPlanLimit } from '../utils/planSave'
 import { snapshotFromResults, hasSnapshotData, searchMatchesPlan } from '../utils/tripSnapshot'
 import { putSnapshot } from '../services/tripsApi'
@@ -5530,28 +5530,22 @@ export default function ResultsPage() {
     setLayoverInfo(info)
     track('layover_optimizer_opened', 'results', { city: info.city || info.airport, hours: info.duration_hours })
     try {
-      const res = await fetch('/api/layover', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          city: info.city || info.airport,
-          airport: info.airport,
-          duration_hours: info.duration_hours,
-          nationality: searchData.nationality,
-          interests: searchData.interests || [],
-        }),
-      })
-      if (!res.ok) {
-        // A string `detail` (e.g. the rate-limit message) is worth showing.
-        const message = await responseErrorMessage(res, null)
-        setLayoverInfo(prev => prev && { ...prev, status: 'error', message })
-        return
-      }
-      const data = await res.json()
+      // Through the shared AI client so the auth token + locale ride along:
+      // with ALLOW_ANONYMOUS_AI=false (production) a bare, token-less fetch was
+      // answered 401 "Please sign in to use the AI planner" for every user.
+      const data = await fetchLayover({
+        city: info.city || info.airport,
+        airport: info.airport,
+        duration_hours: info.duration_hours,
+        nationality: searchData.nationality,
+        interests: searchData.interests || [],
+      }, token)
       if (data.error) throw new Error(data.error)
       setLayoverInfo(prev => prev && { ...prev, status: 'done', data })
-    } catch {
-      setLayoverInfo(prev => prev && { ...prev, status: 'error' })
+    } catch (e) {
+      // Show the server's message (rate-limit, sign-in, …) when there is one.
+      const message = axiosErrorDetail(e).detail || undefined
+      setLayoverInfo(prev => prev && { ...prev, status: 'error', message })
     }
   }
 
