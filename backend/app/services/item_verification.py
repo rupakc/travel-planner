@@ -1071,6 +1071,20 @@ async def _run(section: str, data: dict, request, deps: Deps, budget_s: float) -
                 ver = _object(list(u.verifiers.values()), bool(u.conflict))
             conflict_reason = u.conflict if u is not None else None
         item["verification"] = ver
+        # Events the model gave no link for: attach a real page the web search
+        # already found, so every event carries a linked source. Drawn only
+        # from a passing web_search (http(s), non-search); `source_url` is
+        # deliberately a key `_item_url` does not read, so it never feeds back
+        # into a later verification (no extra fetch, no level change).
+        if section == "events" and u is not None and not _item_url("events", item):
+            web = u.verifiers.get("web_search") or {}
+            cand = web.get("url") if web.get("status") == "pass" else None
+            if (
+                isinstance(cand, str)
+                and cand.startswith(("http://", "https://"))
+                and not is_search_url(cand)
+            ):
+                item["source_url"] = cand
         if ver["status"] == "conflict":
             # A contradicted item must not still say "found online"
             item.pop("link_verified", None)
