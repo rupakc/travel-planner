@@ -118,6 +118,34 @@ describe('NearbyPage', () => {
     expect(dialog.textContent).toMatch(/16th-century fort/)     // about paragraph
   })
 
+  it('keeps the "For you" chip on one line even beside a long title', async () => {
+    success()
+    api.fetchNearby.mockResolvedValue({
+      ...DATA,
+      sections: [
+        { id: 'see', title: 'Places to see', items: [
+          { name: 'A Very Long Personalised Place Name That Competes For The Header Width',
+            summary: 'x', maps_uri: 'https://maps.google.com/?cid=9', place_id: 'pz', category: 'see', bucket: 'personalized' },
+        ] },
+        { id: 'eat', title: 'Places to eat', items: [] },
+        { id: 'shop', title: 'Places to shop', items: [] },
+        { id: 'stay', title: 'Places to stay', items: [] },
+      ],
+    })
+    await click(button('Use my location'))
+    await flush()
+
+    const see = container.querySelector('[data-testid="nearby-section-see"]')
+    const chip = [...see.querySelectorAll('span')].find(s => s.textContent.trim() === 'For you')
+    expect(chip).toBeTruthy()
+    // whitespace-nowrap stops "For you" breaking across two lines; shrink-0 stops a long
+    // title squeezing it; min-w-0 lets the title yield instead. (jsdom has no layout engine,
+    // so we assert the guarding classes rather than measure wrapping.)
+    expect(chip.className).toMatch(/whitespace-nowrap/)
+    expect(chip.className).toMatch(/shrink-0/)
+    expect(see.querySelector('h3').className).toMatch(/min-w-0/)
+  })
+
   it('re-runs the search when Personalize is toggled, without a new location prompt', async () => {
     success()
     api.fetchNearby.mockResolvedValue(DATA)
