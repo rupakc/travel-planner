@@ -146,6 +146,64 @@ describe('Layover Details icon + label', () => {
   })
 })
 
+// "Make the most of it" (the Layover Optimizer, data-tid="results.flight.layover")
+// is for LONG layovers only: it shows when the layover is >= 5h (LONG_LAYOVER_HOURS)
+// and is hidden below that, so short layovers lean on "View Layover Details" alone.
+// This locks the threshold on web; Android mirrors it in LayoverMakeMostTest.kt.
+describe('"Make the most of it" — long-layover gating (>= 5h)', () => {
+  const makeMost = () => container.querySelector('[data-tid="results.flight.layover"]')
+  const flightWithLayoverHours = (hours) => ({
+    price_usd: 900,
+    trip_type: 'round_trip',
+    outbound: {
+      airline: 'Korean Air', origin: 'JFK', destination: 'HND', stops: 1,
+      layovers: [{ city: 'Seoul', airport: 'ICN', ...(hours == null ? {} : { duration_hours: hours }) }],
+    },
+  })
+
+  it('is hidden for a short (<5h) layover even when the handler is wired', () => {
+    render(<FlightsSection data={{ results: [flightWithLayoverHours(3)] }} {...flightProps} onLayover={() => {}} onLayoverDetails={() => {}} />)
+    expect(makeMost()).toBeNull()
+  })
+
+  it('is hidden just below the 5h threshold (4.9h)', () => {
+    render(<FlightsSection data={{ results: [flightWithLayoverHours(4.9)] }} {...flightProps} onLayover={() => {}} />)
+    expect(makeMost()).toBeNull()
+  })
+
+  it('is hidden when the layover duration is unknown', () => {
+    render(<FlightsSection data={{ results: [flightWithLayoverHours(null)] }} {...flightProps} onLayover={() => {}} />)
+    expect(makeMost()).toBeNull()
+  })
+
+  it('shows at exactly the 5h threshold when the handler is wired', () => {
+    render(<FlightsSection data={{ results: [flightWithLayoverHours(5)] }} {...flightProps} onLayover={() => {}} />)
+    const btn = makeMost()
+    expect(btn).toBeTruthy()
+    expect(btn.textContent).toMatch(/Make the most of it/i)
+  })
+
+  it('shows for a long (>5h) layover and fires the handler with that layover', () => {
+    const spy = vi.fn()
+    render(<FlightsSection data={{ results: [flightWithLayoverHours(6)] }} {...flightProps} onLayover={spy} />)
+    const btn = makeMost()
+    expect(btn).toBeTruthy()
+    act(() => btn.click())
+    expect(spy).toHaveBeenCalledTimes(1)
+    expect(spy.mock.calls[0][0]).toMatchObject({ airport: 'ICN', duration_hours: 6 })
+  })
+
+  it('is hidden when the optimizer handler is not wired, regardless of duration', () => {
+    render(<FlightsSection data={{ results: [flightWithLayoverHours(6)] }} {...flightProps} onLayover={undefined} />)
+    expect(makeMost()).toBeNull()
+  })
+
+  it('does not show on a direct flight (no layover)', () => {
+    render(<FlightsSection data={{ results: [DIRECT_FLIGHT] }} {...flightProps} onLayover={() => {}} />)
+    expect(makeMost()).toBeNull()
+  })
+})
+
 describe('Layover bucket + pre-fetch lookup (SLA < 2s, no network)', () => {
   it('picks the bucket from the layover duration (half-open boundaries)', () => {
     expect(layoverBucket(0)).toBe('short')
