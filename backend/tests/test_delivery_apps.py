@@ -14,12 +14,11 @@ class TestAppLinks:
         links = delivery_apps.app_links("Uber Eats", "Helsinki, Finland")
         assert links["website_url"] == "https://www.ubereats.com"
         # Android link is a real Play Store *search* (no fabricated package id).
-        assert links["android_url"].startswith(
-            "https://play.google.com/store/search?"
+        assert links["android_url"].startswith("https://play.google.com/store/search?")
+        assert (
+            "Uber" in links["android_url"].replace("+", " ")
+            or "Uber+Eats" in links["android_url"]
         )
-        assert "Uber" in links["android_url"].replace("+", " ") or "Uber+Eats" in links[
-            "android_url"
-        ]
         # iOS link is an honest App Store / web search, never an invented app id.
         assert links["ios_url"].startswith("http")
 
