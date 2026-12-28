@@ -3278,6 +3278,12 @@
 </tr>
 <tr>
 <td>POST</td>
+<td><code>/api/gastronomy</code></td>
+<td>optional</td>
+<td>Gastronomy agent (restaurants, street food, markets, must-try dishes, delivery apps) with URL + image enrichment</td>
+</tr>
+<tr>
+<td>POST</td>
 <td><code>/api/visa</code>, <code>/api/sim</code>, <code>/api/tips</code>, <code>/api/getting-around</code>, <code>/api/forex</code></td>
 <td>optional</td>
 <td>Single specialist agents</td>
@@ -4011,6 +4017,10 @@
 <tr>
 <td><code>POST /api/activities/filtered</code></td>
 <td>Activities with <code>filter_interests</code>, <code>max_price_usd</code>, <code>available_from/to</code>, <code>min_rating</code></td>
+</tr>
+<tr>
+<td><code>POST /api/gastronomy</code></td>
+<td>Gastronomy-only result: <code>results</code> (eateries), <code>street_food_markets</code>, <code>must_try_dishes</code>, <code>delivery_apps</code>; ratings/links server-built, delivery links from a curated registry</td>
 </tr>
 <tr>
 <td><code>POST /api/visa</code>, <code>/api/sim</code>, <code>/api/tips</code>, <code>/api/getting-around</code>, <code>/api/forex</code></td>
