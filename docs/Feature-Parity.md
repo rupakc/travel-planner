@@ -51,6 +51,7 @@ Legend: ✅ shipped · ⏳ Phase N planned · — not offered · ? not stated in
 | Verification chip and popover per section | ✅ | ✅ | ⏳ Phase 7 |
 | Estimates labelled as such | ✅ | ✅ | ⏳ Phase 7 |
 | Individual sections (flights, weather, hotels, activities, places, walking tours, events, visa, SIM, tips, emergency card, getting around, forex, packing list, pricing advice) | ✅ | ? | ⏳ Phase 7 |
+| Shopping Avenue (Discover tab): a parallel `shopping` specialist recommending markets/shops (spots) and things to buy (items) aligned to taste; two card kinds with price-note estimates, local-impact pill, Google Maps + learn-more links, Add-to-Plan and a detailed View-details modal; prices/ratings never fabricated (server builds links, nulls AI ratings) | ✅ Results Discover tab | ✅ Discover tab (feature/results) | ⏳ Phase 7 |
 | SIM v2: portable WiFi / pocket routers + Starlink availability, with informational location tags (`as_of` on Starlink) | ✅ | ⏳ | ⏳ Phase 7 |
 | Day-by-day itinerary, drag and drop, stress-test Re-check | ✅ | ? | ⏳ Phase 7 |
 | Best-value package (total for the whole party) | ✅ | ✅ | ⏳ Phase 7 |
