@@ -107,6 +107,9 @@ class ActivitiesAgent(ToolAgent, _URLSearchMixin):
             f"Return 15-20 activities (aim for 18 or more) sorted by similarity_score descending.\n"
             f"Include similarity_score (0.0-1.0), category, rating, review_count, source for each.\n"
             f"Write rich 2-sentence descriptions. Prefer activities with ratings 4.0+.\n"
+            f"ALSO include 4-6 day-trip options reachable within ~1-3 hours (same country or "
+            f"just across a border): set day_trip: true on each, and cross_border: true when "
+            f"the day trip is in a different country. Keep day-trip descriptions concise.\n"
             f"Traveler profile: {request.traveler_context}"
         )
         if request.multi_city_context:

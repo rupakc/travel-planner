@@ -328,6 +328,8 @@
   },
   "tags": {
     "hiddenGem": "Hidden gem",
+    "dayTrip": "Day trip",
+    "dayTripIntl": "International day trip",
     "family": "Family",
     "accessible": "Accessible",
     "checkWeather": "Check weather",

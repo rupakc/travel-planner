@@ -383,7 +383,8 @@ function activityModalContent(a, t, destination) {
     fact(t('detail.duration'), a.duration_hours ? t('activities.hours', { h: a.duration_hours }) : null),
     fact(t('detail.bestTime'), a.best_time || a.best_time_to_visit),
     fact(t('detail.category'), a.category),
-    fact(t('detail.location'), a.location),
+    fact(t('detail.location'), a.day_trip ? null : a.location),
+    fact(a.cross_border ? t('tags.dayTripIntl') : t('tags.dayTrip'), a.day_trip ? a.location : null),
     fact(t('detail.rating'), a.rating != null ? `${a.rating}${a.review_count ? ` (${fmtNumber(a.review_count)})` : ''}` : null),
   ] }]
   if (a.highlights?.length) rows.push({ type: 'bullets', title: t('detail.highlights'), items: a.highlights })
@@ -404,7 +405,8 @@ function placeModalContent(p, t, destination) {
     fact(t('detail.bestTime'), p.best_time_to_visit),
     fact(t('detail.category'), p.category),
     fact(t('detail.price'), fee),
-    fact(t('detail.location'), p.neighbourhood || p.address),
+    fact(t('detail.location'), p.day_trip ? null : (p.neighbourhood || p.address)),
+    fact(p.cross_border ? t('tags.dayTripIntl') : t('tags.dayTrip'), p.day_trip ? (p.neighbourhood || p.address) : null),
     fact(t('detail.rating'), p.rating != null ? `${p.rating.toFixed(1)}${p.review_count ? ` (${fmtNumber(p.review_count)})` : ''}` : null),
   ] }]
   if (p.why_visit) rows.push({ type: 'paragraph', title: t('detail.whyVisit'), text: p.why_visit })
@@ -1263,6 +1265,9 @@ export function ActivitiesSection({ data, selections, onSelect, weatherData, bud
               {a.rating && <span className="flex items-center gap-1"><Star size={10} className="text-yellow-400 fill-yellow-400" />{a.rating}{a.review_count ? ` (${fmtNumber(a.review_count)})` : ''}</span>}
             </div>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-1.5">
+              {a.day_trip && (a.cross_border
+                ? <span data-tid="results.activity.daytrip.intl" className="inline-flex items-center gap-1 text-xs bg-violet-50 text-violet-700 border border-violet-200 rounded-full px-2 py-0.5 whitespace-nowrap">🌍 {t('tags.dayTripIntl')}</span>
+                : <span data-tid="results.activity.daytrip" className="inline-flex items-center gap-1 text-xs bg-sky-50 text-sky-700 border border-sky-200 rounded-full px-2 py-0.5 whitespace-nowrap">🧭 {t('tags.dayTrip')}</span>)}
               {a.city && <CityChip city={a.city} />}
               <DetailsButton tid="results.activity.details" onClick={() => setDetail(a)} />
               {isHttpUrl(a.booking_url) && <a href={a.booking_url} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} data-tid="results.activity.book" className="flex items-center gap-1 text-xs text-green-600 hover:text-green-800 font-medium"><ExternalLink size={10} /> {t('activities.bookNow')}</a>}
@@ -1354,6 +1359,9 @@ export function PlacesToSeeSection({ data, selections, onSelect, weatherData, de
               </div>
             )}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-1.5">
+              {place.day_trip && (place.cross_border
+                ? <span data-tid="results.place.daytrip.intl" className="inline-flex items-center gap-1 text-xs bg-violet-50 text-violet-700 border border-violet-200 rounded-full px-2 py-0.5 whitespace-nowrap">🌍 {t('tags.dayTripIntl')}</span>
+                : <span data-tid="results.place.daytrip" className="inline-flex items-center gap-1 text-xs bg-sky-50 text-sky-700 border border-sky-200 rounded-full px-2 py-0.5 whitespace-nowrap">🧭 {t('tags.dayTrip')}</span>)}
               {place.city && <CityChip city={place.city} />}
               <DetailsButton tid="results.place.details" onClick={() => setDetail(place)} />
               {isHttpUrl(place.info_url) && (
