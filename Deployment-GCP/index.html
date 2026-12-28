@@ -1775,6 +1775,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#near-me-enrichment-google-places-details" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Near me enrichment (Google Places Details)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#crawler-data" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2297,6 +2308,39 @@ cat /tmp/voyager-migration/migration-report.md     # per-table counts must match
 <li>In <code>/opt/voyager/app.env</code>: append <code>,TIM_API_KEY=crawler-src-google-tim-key</code> to <code>SECRET_MANAGER_SECRETS</code>, and set <code>TIM_ENABLED=true</code> (optionally <code>TIM_DAILY_CAP=2000</code>).</li>
 <li>Restart the app. <code>/health</code> then shows <code>travel_impact_model.enabled: true</code>.</li>
 </ol>
+<h2 id="near-me-enrichment-google-places-details">Near me enrichment (Google Places Details)</h2>
+<p>Off by default (<code>GOOGLE_PLACES_API_KEY=""</code>). When set, Near me v2 cards gain rating, review count, price, address, opening hours, website and open-now from the <strong>Places API (New)</strong> (<a href="../Trip-Planning-Features/#near-me">Near me</a>); Maps grounding is still what chooses the places. The host is <code>places.googleapis.com</code>, a public <code>*.googleapis.com</code> endpoint the app already reaches (like Vertex AI), so no firewall or egress-governor change is needed. The secret does not exist yet — create it once:</p>
+<ol>
+<li><strong>Enable the API</strong> in the project:</li>
+</ol>
+<p><code>bash
+   gcloud services enable places.googleapis.com --project=voyager-prod-ohzkl</code></p>
+<ol>
+<li><strong>Create an API key restricted to that one API.</strong> The command prints the new key's <code>name</code> (<code>…/keys/&lt;KEY_ID&gt;</code>) and its <code>keyString</code>:</li>
+</ol>
+<p><code>bash
+   gcloud services api-keys create --project=voyager-prod-ohzkl --display-name="Voyager Near me (Places Details)" --api-target=service=places.googleapis.com</code></p>
+<p>To print the string again later: <code>gcloud services api-keys get-key-string projects/voyager-prod-ohzkl/locations/global/keys/&lt;KEY_ID&gt;</code>. (Console equivalent: APIs &amp; Services → Credentials → Create credentials → API key → Restrict key → Places API (New).)</p>
+<ol>
+<li><strong>Store it in Secret Manager.</strong> Paste the key string at the prompt and press Ctrl-D — passing it this way keeps it out of your shell history:</li>
+</ol>
+<p><code>bash
+   gcloud secrets create voyager-google-places-key --replication-policy=automatic --data-file=- --project=voyager-prod-ohzkl</code></p>
+<p>(To rotate later: <code>gcloud secrets versions add voyager-google-places-key --data-file=- --project=voyager-prod-ohzkl</code>.)</p>
+<ol>
+<li><strong>Grant the VM's runtime service account read access</strong> (a secret the VM can't read (403) stops the app from starting, so do this before step 5):</li>
+</ol>
+<p><code>bash
+   gcloud secrets add-iam-policy-binding voyager-google-places-key --member=serviceAccount:vm-runtime@voyager-prod-ohzkl.iam.gserviceaccount.com --role=roles/secretmanager.secretAccessor --project=voyager-prod-ohzkl</code></p>
+<ol>
+<li>
+<p>In <code>/opt/voyager/app.env</code>: append <code>,GOOGLE_PLACES_API_KEY=voyager-google-places-key</code> to <code>SECRET_MANAGER_SECRETS</code>. Optionally set <code>NEARBY_PLACES_BUDGET_CAP</code> (default 20000 billable Place Details calls per month).</p>
+</li>
+<li>
+<p>Restart the app. <code>/health</code> then shows <code>nearby_places.configured: true</code> and <code>/api/config</code> shows <code>features.nearby_places: true</code>.</p>
+</li>
+</ol>
+<p><strong>Budget.</strong> Places API (New) bills per Place Details request (with a monthly free/credit tier). The app hard-caps billable calls in SQLite (<code>api_budget</code>, <code>NEARBY_PLACES_BUDGET_CAP</code>, reserved/refunded like Tripadvisor) and pauses enrichment at the cap — grounded cards still show. Keep the cap inside your free/credit tier, and consider an application restriction (server IP) on the key in the console. The key is never logged or returned.</p>
 <h2 id="crawler-data">Crawler data</h2>
 <p>Off by default (<code>CRAWLER_ENABLED=false</code>). The app reads official facts from the crawler VM's private read API (<a href="../Crawler-Data/">Crawler Data</a>). Both VMs are in <code>voyager-prod-ohzkl</code>, on the default VPC. The crawler's <code>infrastructure/bootstrap.sh</code> creates everything the app needs:</p>
 <ul>

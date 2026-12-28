@@ -586,6 +586,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#near-me-google-places-details-enrichment-optional" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Near me: Google Places Details enrichment (optional)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#flight-emissions-google-travel-impact-model-optional" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2265,6 +2276,49 @@
 <td><code>TRIPADVISOR_LOGO_URL</code></td>
 <td>Tripadvisor's hosted horizontal lockup (<code>static.tacdn.com</code>)</td>
 <td>Logo shown on the card.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="near-me-google-places-details-enrichment-optional">Near me: Google Places Details enrichment (optional)</h3>
+<p>Fills each <strong>Near me v2</strong> card's rating, review count, price, address, opening hours, website and open-now (the pills and the "View details" modal), from the <strong>Google Places Details (New)</strong> API. On only when <code>GOOGLE_PLACES_API_KEY</code> is set (<code>features.nearby_places</code> in <code>/api/config</code>, <code>nearby_places_*</code> fields in <code>/health</code>). Off, Near me shows only what Google Maps grounding carried (name, summary, Maps link, review quotes) — byte-identical to before. Maps grounding stays the source of which places appear; this is a separate, non-grounded lookup. See <a href="../Trip-Planning-Features/#near-me">Near me</a>. Setup steps (enable the API, create the key, store it in Secret Manager): <a href="../Deployment-GCP/#near-me-enrichment-google-places-details">Deployment — Near me enrichment</a>.</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GOOGLE_PLACES_API_KEY</code></td>
+<td><code>""</code></td>
+<td>Places API (New) key, sent as <code>X-Goog-Api-Key</code>; never logged or returned. In production it comes from a Secret Manager secret (<code>SECRET_MANAGER_SECRETS=…,GOOGLE_PLACES_API_KEY=voyager-google-places-key</code>). Empty = feature off.</td>
+</tr>
+<tr>
+<td><code>GOOGLE_PLACES_BASE_URL</code></td>
+<td><code>https://places.googleapis.com/v1</code></td>
+<td>Places API (New) base URL.</td>
+</tr>
+<tr>
+<td><code>NEARBY_PLACES_BUDGET_CAP</code></td>
+<td><code>20000</code></td>
+<td>Hard monthly cap on billable Place Details calls, counted in SQLite (<code>api_budget</code>, reserved/refunded like Tripadvisor). At the cap, enrichment pauses (grounded cards still show). Keep it inside the Places free/credit tier.</td>
+</tr>
+<tr>
+<td><code>NEARBY_PLACES_CACHE_TTL_S</code></td>
+<td><code>21600</code> (6 h)</td>
+<td>How long Place <strong>Details content</strong> is cached by <code>place_id</code> (allowed under the Maps terms; well under the 30-day limit). The grounded answer, the coordinates and the per-request distance are never cached.</td>
+</tr>
+<tr>
+<td><code>NEARBY_PLACES_MAX_ENRICH</code></td>
+<td><code>24</code></td>
+<td>Most places enriched per request (across all four sections), to bound cost and latency.</td>
+</tr>
+<tr>
+<td><code>NEARBY_PLACES_REVIEWS_PER_ITEM</code></td>
+<td><code>3</code></td>
+<td>Real Google review quotes kept per place for the detail modal.</td>
 </tr>
 </tbody>
 </table>

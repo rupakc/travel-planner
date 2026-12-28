@@ -2604,10 +2604,28 @@
 <td>✅ live-check sheet</td>
 </tr>
 <tr>
-<td>Near me</td>
+<td>Near me (see/eat/shop/stay from Google Maps grounding, <code>sections: true</code>)</td>
 <td>✅</td>
 <td>✅ (a background geofence arrival notification is not built, by ruling)</td>
 <td>✅ v1 nearest place and activities; ⏳ personalized near-you text and the device switch UI unconfirmed; near-you notifier built</td>
+</tr>
+<tr>
+<td>Near me cards: pills (rating, reviews, price, distance, open-now) + "View details" rich modal (facts, about, hours, review quotes, links), image-free; responsive grid</td>
+<td>✅ (<code>utils/nearbyDetail.js</code>, <code>ItemDetailModal</code>; grid 1/2/3-up)</td>
+<td>✅ (<code>NearbyDetail.kt</code>, Material 3 bottom sheet; grid at 600/900 dp)</td>
+<td>⏳ not built (still v1)</td>
+</tr>
+<tr>
+<td>Near me <strong>Personalise</strong> / <strong>Serendipity</strong> switches (both off = most popular &amp; trending; independent; both on = half-and-half mix)</td>
+<td>✅</td>
+<td>✅</td>
+<td>⏳ not built</td>
+</tr>
+<tr>
+<td>Near me pill/modal data from Google Places Details (New) enrichment (<code>GOOGLE_PLACES_API_KEY</code>, <code>features.nearby_places</code>; place_id-cached content, per-request distance, never invented)</td>
+<td>✅ (server-driven; shown only when real)</td>
+<td>✅ (server-driven; shown only when real)</td>
+<td>⏳ not built</td>
 </tr>
 <tr>
 <td>Official crawler data with sources: published FX rates, official emergency numbers, embassies and medical lists, entry rules and travel advice, public holidays, typical cached fares (<code>features.crawler_data</code>, off by default; <a href="../Crawler-Data/">Crawler Data</a>)</td>
