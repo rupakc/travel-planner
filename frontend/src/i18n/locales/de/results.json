@@ -355,7 +355,9 @@
     "error": "Lokale Events konnten diesmal nicht geprüft werden – der Rest deines Plans ist nicht betroffen.",
     "none": "In deinem Zeitraum wurden keine nennenswerten Events gefunden.",
     "typicalSeason": "Übliche Saison – genaue Termine können abweichen",
-    "planAround": "Hierauf solltest du achten"
+    "planAround": "Hierauf solltest du achten",
+    "moreInfo": "Mehr Infos",
+    "findOnline": "Online suchen"
   },
   "visa": {
     "unavailable": "Visa-Infos nicht verfügbar – schau auf dem offiziellen Reiseportal deiner Regierung nach",

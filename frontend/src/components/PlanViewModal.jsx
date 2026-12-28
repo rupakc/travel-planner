@@ -10,8 +10,9 @@ import {
 } from 'lucide-react'
 import WatchFareButton from './alerts/WatchFareButton'
 import WatchTripButton from './alerts/WatchTripButton'
+import WatchHotelButton from './alerts/WatchHotelButton'
+import WatchActivityButton from './alerts/WatchActivityButton'
 import { tripFromPlan } from '../utils/fareWatch'
-import { QuickWatchHotel, QuickWatchActivity, QuickWatchFare, QuickWatchTrip } from './alerts2/QuickWatchFor'
 import { ActivityTripContext } from './alerts/activityTripContext'
 import { computePlanCost, planBudgetStatus, budgetTone, layoverKey } from '../utils/planHelpers'
 import { useAirportCities } from '../hooks/useAirportCities'
@@ -255,10 +256,6 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
                   {sel.flight.booking_url && (
                     <a data-tid="plan.flight-booking-link" href={sel.flight.booking_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-xs text-sky-600 hover:text-sky-800 font-medium mt-1"><ExternalLink size={10} /> {t('modal.flight.bookThis')}</a>
                   )}
-                  <div className="mt-1 flex flex-wrap gap-2">
-                    <QuickWatchFare trip={tripFromPlan(plan)} planId={plan.id ?? null} surface="results" />
-                    <QuickWatchTrip plan={plan} surface="results" />
-                  </div>
                 </div>
                 {canEdit && (
                   <button data-tid="plan.remove-flight" aria-label={t('modal.delete')} onClick={() => removeItem('flight')} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors">
@@ -318,7 +315,7 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
                   {sel.hotel.booking_url && (
                     <a data-tid="plan.hotel-booking-link" href={sel.hotel.booking_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-xs text-purple-600 hover:text-purple-800 font-medium mt-1"><ExternalLink size={10} /> {t('modal.hotel.viewBook')}</a>
                   )}
-                  <div className="mt-1"><QuickWatchHotel hotel={sel.hotel} searchData={sd} planId={plan.id ?? null} surface="results" /></div>
+                  <div className="mt-1"><WatchHotelButton hotel={sel.hotel} searchData={sd} source="plan_view" /></div>
                 </div>
                 {canEdit && (
                   <button data-tid="plan.remove-hotel" aria-label={t('modal.delete')} onClick={() => removeItem('hotel')} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors">
@@ -347,7 +344,7 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
                       )}
                       <div className="mt-1">
                         <ActivityTripContext.Provider value={{ searchData: sd, itinerary: sel.itinerary || null }}>
-                          <QuickWatchActivity activity={a} planId={plan.id ?? null} surface="results" />
+                          <WatchActivityButton activity={a} source="plan_view" />
                         </ActivityTripContext.Provider>
                       </div>
                     </div>

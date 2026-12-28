@@ -179,3 +179,41 @@ describe('Logistics & Wallet trust badges (#13)', () => {
     expect(chips()).toHaveLength(0)
   })
 })
+
+describe('What\'s On: every event links a source (constitution)', () => {
+  const linkIn = (container, tid) => container.querySelector(`[data-tid="${tid}"]`)
+
+  it('an event with its own url links to it, labelled Tickets', async () => {
+    const ev = { name: 'Fado Night', category: 'music', description: 'd', url: 'https://tickets.example/fado' }
+    await render(<EventsSection data={{ results: [ev] }} {...props} destination="Lisbon" />)
+    const a = linkIn(container, 'results.event.book')
+    expect(a.getAttribute('href')).toBe('https://tickets.example/fado')
+    expect(a.textContent).toContain('Tickets')
+  })
+
+  it('an event with only a verifier-found source_url links to it, labelled More info', async () => {
+    const ev = { name: 'Fado Night', category: 'music', description: 'd', source_url: 'https://visitlisboa.example/fado' }
+    await render(<EventsSection data={{ results: [ev] }} {...props} destination="Lisbon" />)
+    const a = linkIn(container, 'results.event.book')
+    expect(a.getAttribute('href')).toBe('https://visitlisboa.example/fado')
+    expect(a.textContent.toLowerCase()).toContain('more info')
+  })
+
+  it('an event with no link gets a labelled web-search fallback (never source-less)', async () => {
+    const ev = { name: 'Fado Night', category: 'music', description: 'd' }
+    await render(<EventsSection data={{ results: [ev] }} {...props} destination="Lisbon" />)
+    const a = linkIn(container, 'results.event.book')
+    expect(a.getAttribute('href')).toContain('google.com/search')
+    expect(a.getAttribute('href')).toContain(encodeURIComponent('Fado Night'))
+    expect(a.textContent.toLowerCase()).toContain('find online')
+  })
+
+  it('a "Plan around these" disruption also gets a linked source', async () => {
+    const ev = { name: 'Transit Strike', category: 'other', description: 'd', impact: 'consider' }
+    await render(<EventsSection data={{ results: [ev] }} {...props} destination="Lisbon" />)
+    const a = linkIn(container, 'results.event.disruption-source')
+    expect(a).not.toBeNull()
+    expect(a.getAttribute('href')).toContain('google.com/search')
+    expect(a.getAttribute('href')).toContain(encodeURIComponent('Transit Strike'))
+  })
+})

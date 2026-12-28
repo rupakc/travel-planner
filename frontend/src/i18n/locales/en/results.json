@@ -355,7 +355,9 @@
     "error": "Couldn't check local events this time — the rest of your plan is unaffected.",
     "none": "No notable events found during your dates.",
     "typicalSeason": "Typical season — exact dates may vary",
-    "planAround": "Plan around these"
+    "planAround": "Plan around these",
+    "moreInfo": "More info",
+    "findOnline": "Find online"
   },
   "visa": {
     "unavailable": "Visa info unavailable — check your government's official travel portal",

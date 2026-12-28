@@ -4,14 +4,14 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 
+// The one-tap QuickWatch pill was removed from the chat plan drawer; the
+// classic bell is the only watch control now. These mocks stand in for the
+// classic buttons and the post-save suggestions.
 const v2 = vi.hoisted(() => ({ on: true, livePrices: true, get canCreate() { return this.on && this.livePrices } }))
 vi.mock('../hooks/useAlertsV2', () => ({ useAlertsV2: () => v2 }))
 vi.mock('../hooks/useAirportCities', () => ({ useAirportCities: () => (c) => c }))
 vi.mock('../components/alerts/WatchHotelButton', () => ({ default: () => <span data-testid="classic-hotel" /> }))
 vi.mock('../components/alerts/WatchActivityButton', () => ({ default: () => <span data-testid="classic-activity" /> }))
-vi.mock('../components/alerts2/QuickWatchButton', () => ({
-  default: (p) => <span data-testid="quick" data-kind={p.kind} data-surface={p.surface} data-plan={String(p.planId)}>{p.title}</span>,
-}))
 vi.mock('../components/alerts2/WatchSuggestions', () => ({ default: (p) => <span data-testid="suggest" data-plan={p.planId} /> }))
 
 import { ChatPlanDrawer } from './ChatPage'
@@ -42,21 +42,14 @@ const render = () => act(() => root.render(
   </MemoryRouter>,
 ))
 const q = (id) => [...container.querySelectorAll(`[data-testid="${id}"]`)]
+const hasQuickPill = () => container.querySelector('[data-testid="quick"],[data-tid="quick-watch"]') != null
 
-describe('Chat one-tap watch', () => {
-  it('chat plan section has one-tap', async () => {
+describe('Chat watch controls (QuickWatch removed)', () => {
+  it('the chat plan shows classic hotel and activity bells and no one-tap pill', async () => {
     await render()
-    expect(q('quick').map((n) => [n.dataset.kind, n.dataset.surface])).toEqual([['hotel', 'chat'], ['activity', 'chat']])
     expect(q('classic-hotel')).toHaveLength(1)
     expect(q('classic-activity')).toHaveLength(1)
-  })
-
-  it('flag off: classic buttons only', async () => {
-    v2.on = false
-    await render()
-    expect(q('quick')).toHaveLength(0)
-    expect(q('classic-hotel')).toHaveLength(1)
-    expect(q('classic-activity')).toHaveLength(1)
+    expect(hasQuickPill()).toBe(false)
   })
 
   it('offers suggestions after a save', async () => {
