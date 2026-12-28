@@ -24,4 +24,19 @@ describe('AttributionFooter', () => {
     })
     act(() => root.unmount())
   })
+
+  it('signs off "Made with <red heart> in Berlin" with a non-text heart mark', () => {
+    const container = document.createElement('div')
+    const root = createRoot(container)
+    act(() => root.render(<AttributionFooter />))
+    expect(container.textContent).toContain('Made with')
+    expect(container.textContent).toContain('in Berlin')
+    const heart = container.querySelector('[data-tid="footer.heart"]')
+    expect(heart).not.toBeNull()
+    expect(heart.tagName.toLowerCase()).toBe('svg') // a graphic mark, not the word "love"
+    expect(heart.getAttribute('class')).toContain('text-red-500') // red
+    expect(heart.getAttribute('role')).toBe('img')
+    expect(heart.getAttribute('aria-label')).toBe('love') // so it reads "Made with love in Berlin"
+    act(() => root.unmount())
+  })
 })
