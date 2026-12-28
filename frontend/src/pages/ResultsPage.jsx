@@ -1643,12 +1643,12 @@ export function GastronomySection({ data, selections, onSelect, destination }) {
           {g.cuisine && <GastroPill tone="orange"><Utensils size={10} />{g.cuisine}</GastroPill>}
           {price && <GastroPill tone="gray"><DollarSign size={10} />{price}</GastroPill>}
           {g.dietary?.length > 0 && <GastroPill tone="green"><Leaf size={10} />{g.dietary.join(' · ')}</GastroPill>}
-          {g.calorie_level && <GastroPill tone={LEVEL_TONE[g.calorie_level] || 'gray'}>🔥 {t('gastronomy.calories')}: {g.calorie_level}</GastroPill>}
-          {g.carbon_level && <GastroPill tone={LEVEL_TONE[g.carbon_level] || 'gray'}>🌱 {t('gastronomy.carbon')}: {g.carbon_level}</GastroPill>}
-          {g.michelin_stars ? <GastroPill tone="red">{'★'.repeat(g.michelin_stars)} {t('gastronomy.michelin')}</GastroPill>
-            : g.world_renowned ? <GastroPill tone="amber">🌟 {t('gastronomy.worldRenowned')}</GastroPill> : null}
-          {g.exotic && <GastroPill tone="violet">🦑 {t('gastronomy.exotic')}</GastroPill>}
-          {g.hidden_gem && <GastroPill tone="fuchsia">💎 {t('tags.hiddenGem')}</GastroPill>}
+          {g.calorie_level && <GastroPill tone={LEVEL_TONE[g.calorie_level] || 'gray'}><span aria-hidden="true">🔥</span> {t('gastronomy.calories')}: {g.calorie_level}</GastroPill>}
+          {g.carbon_level && <GastroPill tone={LEVEL_TONE[g.carbon_level] || 'gray'}><span aria-hidden="true">🌱</span> {t('gastronomy.carbon')}: {g.carbon_level}</GastroPill>}
+          {g.michelin_stars ? <GastroPill tone="red"><span aria-hidden="true">{'★'.repeat(g.michelin_stars)}</span> {t('gastronomy.michelin')}</GastroPill>
+            : g.world_renowned ? <GastroPill tone="amber"><span aria-hidden="true">🌟</span> {t('gastronomy.worldRenowned')}</GastroPill> : null}
+          {g.exotic && <GastroPill tone="violet"><span aria-hidden="true">🦑</span> {t('gastronomy.exotic')}</GastroPill>}
+          {g.hidden_gem && <GastroPill tone="fuchsia"><span aria-hidden="true">💎</span> {t('tags.hiddenGem')}</GastroPill>}
         </div>
         {g.must_try?.length > 0 && (
           <div className="mb-2">

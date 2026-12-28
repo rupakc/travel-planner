@@ -28,6 +28,12 @@ class TestAppLinks:
         b = delivery_apps.app_links("  WOLT ", "Helsinki")
         assert a["website_url"] == b["website_url"] == "https://www.wolt.com"
 
+    def test_subdomain_host_is_not_prefixed_with_www(self):
+        # A registry host that is already a sub-domain must not become
+        # https://www.<subdomain> (which would not resolve).
+        links = delivery_apps.app_links("LINE MAN", "Bangkok")
+        assert links["website_url"] == "https://lineman.line.me"
+
     def test_unknown_app_gets_web_search_fallback_no_fake_website(self):
         links = delivery_apps.app_links("Totally Made Up Eats", "Nowhere City")
         assert links["website_url"] is None
