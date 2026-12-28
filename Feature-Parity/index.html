@@ -2178,6 +2178,12 @@
 <td>⏳ Phase 7</td>
 </tr>
 <tr>
+<td>Every What's On event — and every "Plan around these" disruption — links a source: the model's ticket <code>url</code> (Tickets), else a verifier-found <code>source_url</code> (More info), else a labelled "Find online" web search built from the event name + city (constitution: every line-item links a source; backend attaches <code>source_url</code> only from a passing <code>web_search</code> check, and clients feature-detect it so it also works against the previous backend)</td>
+<td>✅ card, disruption row and detail modal</td>
+<td>✅ card, disruption row and detail sheet</td>
+<td>⏳ Phase 7</td>
+</tr>
+<tr>
 <td>Itinerary <strong>Swap</strong> / <strong>Why here?</strong> pills answer about the existing itinerary (full plan/profile/taste context) via <code>intent: "itinerary_qa"</code>, never a re-plan — batch-5 #4</td>
 <td>✅</td>
 <td>✅</td>
@@ -2569,7 +2575,7 @@
 </tr>
 <tr>
 <td>One-tap watch and suggestions</td>
-<td>✅ (same flag; needs <code>SERPAPI_KEY</code>)</td>
+<td>✅ post-save Suggestions (same flag; needs <code>SERPAPI_KEY</code>); the duplicate one-tap "Watch price" pill was removed from cards and both plan drawers — the Watching bell (WatchFare/Hotel/Activity/TripButton) is the single watch control</td>
 <td>✅ (needs <code>live_prices</code>; Results cards only so far)</td>
 <td>⏳ data layer, quick-watch and Suggestions sheet built; the sheet has no entry point yet, no alerts-tab create path</td>
 </tr>
