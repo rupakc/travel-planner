@@ -190,7 +190,8 @@
     "factAi": "Sugerido por IA, sin verificar",
     "removeFact": "Quitar dato",
     "layovers": "Detalles de escala ({{count}})",
-    "removeLayover": "Quitar escala"
+    "removeLayover": "Quitar escala",
+    "shopping": "Compras ({{count}})"
   },
   "emergency": {
     "disclaimer": "Verifica todos los datos antes de viajar: la información puede estar desactualizada. Confírmala con el conserje del hotel al llegar.",

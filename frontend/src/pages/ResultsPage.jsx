@@ -113,6 +113,7 @@ const AGENT_CONFIG = {
   hotels:         { icon: Hotel,       color: 'purple'  },
   activities:     { icon: MapPin,      color: 'green'   },
   places_to_see:  { icon: MapIcon,     color: 'lime'    },
+  shopping:       { icon: ShoppingBag, color: 'rose'    },
   walking_tours:  { icon: Footprints, color: 'teal'   },
   events:         { icon: PartyPopper, color: 'fuchsia' },
   visa:           { icon: Shield,      color: 'orange'  },
@@ -127,7 +128,7 @@ const AGENT_CONFIG = {
   // Place facts: rendered only when the backend sends the section (not in AGENT_ORDER)
   facts:          { icon: BookOpen,    color: 'orange'  },
 }
-export const AGENT_ORDER = ['flights', 'weather', 'hotels', 'activities', 'places_to_see', 'walking_tours', 'events', 'visa', 'sim', 'tips', 'emergency_card', 'getting_around', 'forex', 'itinerary', 'stress_test', 'packing_list']
+export const AGENT_ORDER = ['flights', 'weather', 'hotels', 'activities', 'places_to_see', 'shopping', 'walking_tours', 'events', 'visa', 'sim', 'tips', 'emergency_card', 'getting_around', 'forex', 'itinerary', 'stress_test', 'packing_list']
 
 // Workspace v2 (3-tab results UI, behind features.workspace_v2): the same
 // section cards grouped into three workflow tabs instead of one long scroll.
@@ -136,7 +137,7 @@ export const AGENT_ORDER = ['flights', 'weather', 'hotels', 'activities', 'place
 // where the group is rendered.)
 export const WORKSPACE_TAB_IDS = ['discover', 'itinerary', 'wallet']
 export const WORKSPACE_GROUPS = {
-  discover: ['flights', 'weather', 'hotels', 'activities', 'places_to_see', 'walking_tours', 'events'],
+  discover: ['flights', 'weather', 'hotels', 'activities', 'places_to_see', 'shopping', 'walking_tours', 'events'],
   itinerary: ['itinerary', 'stress_test'],
   wallet: ['visa', 'sim', 'tips', 'emergency_card', 'getting_around', 'forex', 'packing_list'],
 }
@@ -260,7 +261,7 @@ export function CollapsibleCard({ id, title, Icon, color = 'indigo', tid, isOpen
 const OUTDOOR_CATS = ['adventure', 'nature', 'outdoor', 'sports', 'hiking', 'beach']
 
 // Three rotating messages per section: loading.<agent>.m1..m3 in the catalogue.
-const LOADING_AGENTS = new Set(['flights', 'hotels', 'activities', 'visa', 'sim', 'tips', 'getting_around', 'forex', 'itinerary', 'places_to_see', 'walking_tours', 'events', 'weather', 'emergency_card', 'packing_list', 'stress_test'])
+const LOADING_AGENTS = new Set(['flights', 'hotels', 'activities', 'visa', 'sim', 'tips', 'getting_around', 'forex', 'itinerary', 'places_to_see', 'shopping', 'walking_tours', 'events', 'weather', 'emergency_card', 'packing_list', 'stress_test'])
 
 function Skeleton({ agent }) {
   const { t } = useTranslation('results')
@@ -415,6 +416,29 @@ function placeModalContent(p, t, destination) {
     bookingUrl: p.info_url, bookingLabel: t('detail.visitSite'),
     hero: { item: p, category: 'place', destination: p.city || destination },
     verification: p.verification,
+  }
+}
+
+function shopModalContent(s, t, destination) {
+  const buys = s.kind === 'item' ? s.where_to_buy : s.things_to_buy
+  const rows = [{ type: 'facts', items: [
+    fact(t('detail.category'), s.category),
+    fact(t('detail.price'), s.price_note),
+    fact(t('detail.location'), s.neighbourhood || s.address),
+    fact(t('shopping.hours'), s.opening_hours),
+    fact(t('detail.bestTime'), s.best_time),
+  ] }]
+  if (s.why_visit) rows.push({ type: 'paragraph', title: t('detail.whyVisit'), text: s.why_visit })
+  if (buys?.length) rows.push({ type: 'bullets', title: s.kind === 'item' ? t('shopping.whereToBuy') : t('shopping.thingsToBuy'), items: buys })
+  if (s.local_impact_note) rows.push({ type: 'paragraph', title: t('shopping.localImpact'), text: s.local_impact_note })
+  if (s.description) rows.push({ type: 'paragraph', title: t('detail.about'), text: s.description })
+  const links = isHttpUrl(s.maps_url) ? [{ label: t('shopping.openInMaps'), url: s.maps_url }] : []
+  if (links.length) rows.push({ type: 'links', title: i18n.t('common:detailLinks.title'), newTabLabel: i18n.t('common:detailLinks.newTab'), items: links })
+  return {
+    title: s.name, subtitle: s.category || s.neighbourhood || null, kind: 'shop', accent: 'rose', rows,
+    bookingUrl: s.info_url, bookingLabel: t('detail.visitSite'),
+    hero: { item: s, category: 'place', destination: s.city || destination },
+    verification: s.verification,
   }
 }
 
@@ -1377,6 +1401,91 @@ export function PlacesToSeeSection({ data, selections, onSelect, weatherData, de
                   </>
                 )
               })()}
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+export function ShoppingSection({ data, selections, onSelect, destination }) {
+  const { t } = useTranslation('results')
+  const [detail, setDetail] = useState(null)
+  const keyOf = (x) => `${x.kind || ''}|${x.name}`
+  const isShopSelected = (s) => (selections.shopping || []).some(x => keyOf(x) === keyOf(s))
+  if (!data?.results?.length) return <div className="p-4 text-sm text-gray-500">{t('shopping.none')}</div>
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4">
+      <ItemDetailModal open={!!detail} content={detail ? shopModalContent(detail, t, destination) : null}
+        isSelected={!!detail && isShopSelected(detail)}
+        onAddToPlan={() => { if (detail) onSelect('shopping', detail) }}
+        onClose={() => setDetail(null)} />
+      {data.results.map((item, i) => {
+        const isSelected = isShopSelected(item)
+        const buys = item.kind === 'item' ? item.where_to_buy : item.things_to_buy
+        return (
+          <div key={i}
+            onClick={() => onSelect('shopping', item)}
+            className={`border rounded-xl p-4 cursor-pointer transition-all min-w-0 ${isSelected ? 'border-rose-400 ring-2 ring-rose-300 bg-rose-50' : 'border-gray-200 hover:shadow-md'}`}
+          >
+            <ItemHero item={item} category="place" destination={item.city || destination} className="mb-3" />
+            <div className="flex items-start justify-between gap-2 mb-2">
+              <span className="flex flex-wrap items-center gap-1.5 min-w-0">
+                <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-rose-100 text-rose-700">
+                  {item.category || (item.kind === 'item' ? t('shopping.item') : t('shopping.spot'))}
+                </span>
+                {item.kind === 'item' && <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-700">{t('shopping.toBuy')}</span>}
+              </span>
+              <button type="button" data-tid="results.shop.add" onClick={e => { e.stopPropagation(); onSelect('shopping', item) }}
+                className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold transition-all shrink-0 ${isSelected ? 'bg-rose-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-rose-100 hover:text-rose-700'}`}>
+                {isSelected ? <><Check size={11}/> {t('plan.added')}</> : <><Plus size={11}/> {t('plan.add')}</>}
+              </button>
+            </div>
+            <h3 className="font-semibold text-gray-900 mb-1">{item.name}</h3>
+            {(item.neighbourhood || item.address) && (
+              <p className="text-xs text-gray-500 mb-1.5 flex items-center gap-1">
+                <MapPin size={10} />{item.neighbourhood || item.address}
+              </p>
+            )}
+            {item.description && <p className="text-sm text-gray-600 mb-2 line-clamp-2">{item.description}</p>}
+            <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500 mb-2">
+              {item.price_note && <span className="flex items-center gap-1"><DollarSign size={10} />{item.price_note}</span>}
+              {item.opening_hours && <span className="flex items-center gap-1"><Clock size={10} />{item.opening_hours}</span>}
+              {item.best_time && <span className="flex items-center gap-1"><Info size={10} />{item.best_time}</span>}
+            </div>
+            {buys?.length > 0 && (
+              <div className="mb-2">
+                <p className="text-xs font-medium text-gray-500 mb-1">{item.kind === 'item' ? t('shopping.whereToBuy') : t('shopping.thingsToBuy')}</p>
+                <div className="flex flex-wrap gap-1">
+                  {buys.slice(0, 6).map((b, j) => (
+                    <span key={j} className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">{b}</span>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-1.5">
+              {item.city && <CityChip city={item.city} />}
+              <DetailsButton tid="results.shop.details" onClick={() => setDetail(item)} />
+              {isHttpUrl(item.info_url) && (
+                <a href={item.info_url} target="_blank" rel="noopener noreferrer"
+                  onClick={e => e.stopPropagation()} data-tid="results.shop.visit"
+                  className="flex items-center gap-1 text-xs text-rose-600 hover:text-rose-700 font-medium">
+                  <ExternalLink size={10} /> {t('detail.visitSite')}
+                </a>
+              )}
+              {isHttpUrl(item.maps_url) && (
+                <a href={item.maps_url} target="_blank" rel="noopener noreferrer"
+                  onClick={e => e.stopPropagation()} data-tid="results.shop.maps"
+                  className="flex items-center gap-1 text-xs text-rose-600 hover:text-rose-700 font-medium">
+                  <MapPin size={10} /> {t('shopping.openInMaps')}
+                </a>
+              )}
+              <ItemVerifiedBadge item={item} kind="place" />
+              {item.local_impact && <span className="text-xs bg-green-50 text-green-700 border border-green-200 rounded-full px-2 py-0.5">🌱 {t('shopping.localImpact')}</span>}
+              {item.hidden_gem && <span className="text-xs bg-fuchsia-50 text-fuchsia-600 border border-fuchsia-200 rounded-full px-2 py-0.5">💎 {t('tags.hiddenGem')}</span>}
+              {item.family_friendly && <span className="text-xs bg-blue-50 text-blue-600 border border-blue-200 rounded-full px-2 py-0.5">👨‍👩‍👧 {t('tags.family')}</span>}
+              {item.accessibility_features?.length > 0 && <span className="text-xs bg-purple-50 text-purple-600 border border-purple-200 rounded-full px-2 py-0.5">♿ {t('tags.accessible')}</span>}
             </div>
           </div>
         )
@@ -3609,6 +3718,30 @@ export function MyPlanDrawer({ isOpen, onClose, selections, planName, onPlanName
             </div>
           )}
 
+          {/* Selected shopping */}
+          {(selections.shopping?.length > 0) && (
+            <div className="border border-rose-200 bg-rose-50 rounded-xl p-3">
+              <div className="text-xs font-semibold text-rose-700 uppercase tracking-wide mb-2 flex items-center gap-1.5"><ShoppingBag size={11}/> {t('drawer.shopping', { count: selections.shopping.length })}</div>
+              <div className="space-y-2">
+                {selections.shopping.map((item, i) => (
+                  <div key={i} className="flex items-start justify-between border-b border-rose-100 last:border-0 pb-1.5 last:pb-0">
+                    <div className="flex-1 min-w-0 mr-2">
+                      <p className="text-xs font-medium text-gray-800">{item.name}</p>
+                      <div className="flex items-center gap-2 mt-0.5 text-xs text-gray-500">
+                        {item.category && <span className="truncate">{item.category}</span>}
+                        {item.price_note && <span className="truncate">{item.price_note}</span>}
+                      </div>
+                      {item.info_url && (
+                        <a data-tid="drawer.shop-details" href={item.info_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-xs text-rose-600 hover:text-rose-800 font-medium mt-0.5"><ExternalLink size={9} /> {t('drawer.details')}</a>
+                      )}
+                    </div>
+                    <button data-tid="drawer.remove.shopping" onClick={() => onRemoveSelection('shopping', item)} className="text-gray-400 hover:text-red-500 shrink-0 mt-0.5"><X size={12}/></button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Selected walking tours */}
           {(selections.walking_tours?.length > 0) && (
             <div className="border border-teal-200 bg-teal-50 rounded-xl p-3">
@@ -4635,7 +4768,7 @@ export default function ResultsPage() {
   const toggleSection = (agent) => setCollapsedSections(prev => ({ ...prev, [agent]: prev[agent] === false }))
   const [planName,   setPlanName]   = useState(() => i18n.t('sections:drawer.defaultPlanName'))
   const [selections, setSelections] = useState({
-    flight: null, flights: [], hotel: null, activities: [], places_to_see: [], walking_tours: [], sim: null, tips: [], getting_around: [], events: [], layovers: [],
+    flight: null, flights: [], hotel: null, activities: [], places_to_see: [], shopping: [], walking_tours: [], sim: null, tips: [], getting_around: [], events: [], layovers: [],
     itinerary_notes: {}, itinerary_edits: {}, itinerary_slots: [], itinerary_layout: null,
   })
   // Selections as they were just before "Add all to My Plan" (for Undo)
@@ -4985,7 +5118,7 @@ export default function ResultsPage() {
     if (preloadSelections) {
       setSelections(preloadSelections)
     } else {
-      setSelections({ flight: null, flights: [], hotel: null, activities: [], places_to_see: [], walking_tours: [], sim: null, tips: [], getting_around: [], events: [], layovers: [], itinerary_notes: {}, itinerary_edits: {}, itinerary_slots: [], itinerary_layout: null })
+      setSelections({ flight: null, flights: [], hotel: null, activities: [], places_to_see: [], shopping: [], walking_tours: [], sim: null, tips: [], getting_around: [], events: [], layovers: [], itinerary_notes: {}, itinerary_edits: {}, itinerary_slots: [], itinerary_layout: null })
     }
 
     // Small delay so state resets before the effect re-fires
@@ -5137,7 +5270,7 @@ export default function ResultsPage() {
     if (!searchData || hasStarted.current) return
     hasStarted.current = true
 
-    setStatuses(s => ({ ...s, flights:'loading', weather:'loading', hotels:'loading', activities:'loading', places_to_see:'loading', walking_tours:'loading', events:'loading', visa:'loading', sim:'loading', tips:'loading', emergency_card:'loading', getting_around:'loading', forex:'loading', itinerary:'waiting', stress_test:'waiting', packing_list:'waiting' }))
+    setStatuses(s => ({ ...s, flights:'loading', weather:'loading', hotels:'loading', activities:'loading', places_to_see:'loading', shopping:'loading', walking_tours:'loading', events:'loading', visa:'loading', sim:'loading', tips:'loading', emergency_card:'loading', getting_around:'loading', forex:'loading', itinerary:'waiting', stress_test:'waiting', packing_list:'waiting' }))
 
     if (cleanupWorker.current) cleanupWorker.current()
 
@@ -5283,7 +5416,7 @@ export default function ResultsPage() {
   if (!searchData) return null
 
   const completedCount = Object.values(statuses).filter(s => s === 'done' || s === 'enhancing').length
-  const selectedCount  = (selections.flight ? 1 : 0) + (selections.flights?.length || 0) + (selections.hotel ? 1 : 0) + selections.activities.length + (selections.places_to_see?.length || 0) + (selections.walking_tours?.length || 0) + (selections.sim ? 1 : 0) + (selections.getting_around?.length || 0) + (selections.events?.length || 0) + (selections.itinerary_slots?.length || 0) + (selections.place_facts?.length || 0) + (selections.layovers?.length || 0)
+  const selectedCount  = (selections.flight ? 1 : 0) + (selections.flights?.length || 0) + (selections.hotel ? 1 : 0) + selections.activities.length + (selections.places_to_see?.length || 0) + (selections.shopping?.length || 0) + (selections.walking_tours?.length || 0) + (selections.sim ? 1 : 0) + (selections.getting_around?.length || 0) + (selections.events?.length || 0) + (selections.itinerary_slots?.length || 0) + (selections.place_facts?.length || 0) + (selections.layovers?.length || 0)
 
   const handleSelect = (type, value) => {
     if (type === 'activities') {
@@ -5323,6 +5456,12 @@ export default function ResultsPage() {
       setSelections(s => {
         const already = (s.places_to_see || []).some(p => p.name === value.name)
         return { ...s, places_to_see: already ? (s.places_to_see || []).filter(p => p.name !== value.name) : [...(s.places_to_see || []), value] }
+      })
+    } else if (type === 'shopping') {
+      const key = (x) => `${x.kind || ''}|${x.name}`
+      setSelections(s => {
+        const already = (s.shopping || []).some(p => key(p) === key(value))
+        return { ...s, shopping: already ? (s.shopping || []).filter(p => key(p) !== key(value)) : [...(s.shopping || []), value] }
       })
     } else if (type === 'walking_tours') {
       setSelections(s => {
@@ -5366,6 +5505,8 @@ export default function ResultsPage() {
       setSelections(s => ({ ...s, layovers: (s.layovers || []).filter(l => layoverKey(l) !== layoverKey(value)) }))
     } else if (type === 'places_to_see') {
       setSelections(s => ({ ...s, places_to_see: (s.places_to_see || []).filter(p => p.name !== value.name) }))
+    } else if (type === 'shopping') {
+      setSelections(s => ({ ...s, shopping: (s.shopping || []).filter(p => `${p.kind || ''}|${p.name}` !== `${value.kind || ''}|${value.name}`) }))
     } else if (type === 'walking_tours') {
       setSelections(s => ({ ...s, walking_tours: (s.walking_tours || []).filter(t => t.url !== value.url) }))
     } else if (type === 'events') {
@@ -5487,6 +5628,7 @@ export default function ResultsPage() {
       hotels:         (d = data) => <HotelsSection     data={d} {...sectionProps} budget={hotelBudget} searchData={searchData} />,
       activities:     (d = data) => <ActivitiesSection   data={d} {...sectionProps} weatherData={results.weather} budget={activityBudget} destination={searchData?.destination} />,
       places_to_see:  (d = data) => <PlacesToSeeSection  data={d} {...sectionProps} weatherData={results.weather} destination={searchData?.destination} />,
+      shopping:       (d = data) => <ShoppingSection     data={d} {...sectionProps} destination={searchData?.destination} />,
       walking_tours:  () => <WalkingToursSection data={data} {...sectionProps} />,
       events:         (d = data) => <EventsSection data={d} {...sectionProps} destination={searchData?.destination} />,
       visa:           () => <VisaSection         data={data} />,

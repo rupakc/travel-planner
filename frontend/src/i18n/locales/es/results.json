@@ -98,6 +98,10 @@
     "facts": {
       "label": "Datos del lugar",
       "badge": "Datos"
+    },
+    "shopping": {
+      "label": "Avenida de Compras",
+      "badge": "Compras"
     }
   },
   "interests": {
@@ -193,7 +197,12 @@
       "m2": "Revisando días de apertura, horarios y ritmo...",
       "m3": "Auditando presupuesto, plazos de visado y choques con el clima..."
     },
-    "default": "Cargando..."
+    "default": "Cargando...",
+    "shopping": {
+      "m1": "Buscando los mejores mercados y tiendas...",
+      "m2": "Seleccionando artesanías y recuerdos locales...",
+      "m3": "Encontrando creadores con impacto local real..."
+    }
   },
   "plan": {
     "add": "Añadir",
@@ -797,5 +806,16 @@
     "source": "Fuente",
     "toggleSection": "Mostrar u ocultar {{title}}",
     "aiDisclaimer": "Algunos datos aquí se generan con IA y pueden contener errores. Las normas de tránsito y entrada provienen de fuentes oficiales."
+  },
+  "shopping": {
+    "none": "Aún no hay recomendaciones de compras.",
+    "hours": "Horario",
+    "whereToBuy": "Dónde comprar",
+    "thingsToBuy": "Qué comprar",
+    "localImpact": "Apoya a creadores locales",
+    "openInMaps": "Abrir en Maps",
+    "item": "Hallazgo local",
+    "spot": "Compras",
+    "toBuy": "Para comprar"
   }
 }

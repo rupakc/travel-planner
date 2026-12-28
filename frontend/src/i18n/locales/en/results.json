@@ -98,6 +98,10 @@
     "facts": {
       "label": "Place Facts",
       "badge": "Facts"
+    },
+    "shopping": {
+      "label": "Shopping Avenue",
+      "badge": "Shopping"
     }
   },
   "interests": {
@@ -193,7 +197,12 @@
       "m2": "Checking opening days, timings and pacing...",
       "m3": "Auditing budget, visa deadlines and weather clashes..."
     },
-    "default": "Loading..."
+    "default": "Loading...",
+    "shopping": {
+      "m1": "Finding the best markets and shops...",
+      "m2": "Curating local crafts and souvenirs...",
+      "m3": "Spotting makers with real local impact..."
+    }
   },
   "plan": {
     "add": "Add",
@@ -777,5 +786,16 @@
     "source": "Source",
     "toggleSection": "Toggle {{title}}",
     "aiDisclaimer": "Some details here are AI-generated and may contain mistakes. Transit & entry rules come from official sources."
+  },
+  "shopping": {
+    "none": "No shopping recommendations yet.",
+    "hours": "Opening hours",
+    "whereToBuy": "Where to buy",
+    "thingsToBuy": "What to buy",
+    "localImpact": "Supports local makers",
+    "openInMaps": "Open in Maps",
+    "item": "Local find",
+    "spot": "Shopping",
+    "toBuy": "To buy"
   }
 }

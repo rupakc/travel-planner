@@ -180,7 +180,8 @@
     "factAi": "AI-suggested, not verified",
     "removeFact": "Remove fact",
     "layovers": "Layover details ({{count}})",
-    "removeLayover": "Remove layover"
+    "removeLayover": "Remove layover",
+    "shopping": "Shopping ({{count}})"
   },
   "emergency": {
     "disclaimer": "Verify all details before travel — information may be outdated. Confirm with hotel concierge on arrival.",

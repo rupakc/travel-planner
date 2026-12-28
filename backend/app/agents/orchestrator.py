@@ -31,6 +31,7 @@ from .packing_list_agent import PackingListAgent
 from .place_facts_agent import PlaceFactsAgent, crawler_section
 from .places_agent import PlacesAgent
 from .pricing_advisor_agent import PricingAdvisorAgent, fares_per_person, is_showable
+from .shopping_agent import ShoppingAgent
 from .sim_agent import SimAgent
 from .stress_test_agent import StressTestAgent
 from .tips_agent import TipsAgent
@@ -42,7 +43,7 @@ from .weather_agent import WeatherAgent
 logger = logging.getLogger(__name__)
 
 # Sections whose first AI yield is followed by a URL-enrichment re-yield
-_ENRICH_PENDING = {"hotels", "activities", "places_to_see"}
+_ENRICH_PENDING = {"hotels", "activities", "places_to_see", "shopping"}
 # Queue marker of the place-facts crawler step (Phase 0 of the facts section)
 _FACTS_PHASE0 = "__facts_crawler__"
 
@@ -81,7 +82,9 @@ def _attach_verification(
 # ── Background post-processing (images + independent verification) ──────────
 # Runs after URL enrichment, off the first paint; the section re-streams once.
 _IMAGE_SECTIONS = frozenset(item_images.IMAGE_SECTIONS)
-_ITEM_VERIFY_SECTIONS = frozenset({"flights", "activities", "places_to_see", "events"})
+_ITEM_VERIFY_SECTIONS = frozenset(
+    {"flights", "activities", "places_to_see", "events", "shopping"}
+)
 _LOGISTICS_VERIFY_SECTIONS = frozenset({"visa", "emergency_card"})
 
 
@@ -185,6 +188,7 @@ class TravelOrchestrator:
         self.getting_around = GettingAroundAgent(agents_dir)
         self.forex = ForexAgent(agents_dir)
         self.places = PlacesAgent(agents_dir)
+        self.shopping = ShoppingAgent(agents_dir)
         self.itinerary = ItineraryAgent(agents_dir)
         self.weather = WeatherAgent(agents_dir)
         self.emergency_card = EmergencyCardAgent(agents_dir)
@@ -224,6 +228,7 @@ class TravelOrchestrator:
             self.events.run(request),
             self.walking_tours.run(request),
             self._run_facts(request),
+            self.shopping.run(request),
             return_exceptions=True,
         )
 
@@ -251,6 +256,7 @@ class TravelOrchestrator:
             await self.walking_tours.enrich(walking_tours)
         ) or walking_tours
         facts = phase1_results[11]
+        shopping = safe(phase1_results[12], {"results": []})
 
         # Phase 2: Itinerary uses activities + hotels
         itinerary = await self.itinerary.run(
@@ -281,6 +287,7 @@ class TravelOrchestrator:
             "hotels": hotels,
             "activities": activities,
             "places_to_see": places_to_see,
+            "shopping": shopping,
             "walking_tours": walking_tours,
             "events": events,
             "visa": visa,
@@ -535,6 +542,7 @@ class TravelOrchestrator:
             "hotels",
             "activities",
             "places_to_see",
+            "shopping",
             "walking_tours",
             "events",
             "visa",
@@ -582,6 +590,7 @@ class TravelOrchestrator:
             "hotels": self.hotels,
             "activities": self.activities,
             "places_to_see": self.places,
+            "shopping": self.shopping,
             "walking_tours": self.walking_tours,
             "events": self.events,
             "visa": self.visa,

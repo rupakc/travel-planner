@@ -1122,6 +1122,8 @@ def verify_section(
         return _listings(data, pending, with_prices=True)
     if name == "places_to_see":
         return _listings(data, pending, with_prices=False)
+    if name == "shopping":
+        return _listings(data, pending, with_prices=True)
     if name == "walking_tours":
         return _walking_tours(data)
     if name == "weather":
