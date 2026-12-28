@@ -363,7 +363,9 @@
     "error": "Esta vez no pudimos consultar los eventos locales; el resto de tu plan no se ve afectado.",
     "none": "No encontramos eventos destacados durante tus fechas.",
     "typicalSeason": "Temporada habitual: las fechas exactas pueden variar",
-    "planAround": "Ten esto en cuenta"
+    "planAround": "Ten esto en cuenta",
+    "moreInfo": "Más información",
+    "findOnline": "Buscar en línea"
   },
   "visa": {
     "unavailable": "Información de visado no disponible: consulta el portal oficial de viajes de tu gobierno",

@@ -92,6 +92,7 @@ import WatchTripButton from '../components/alerts/WatchTripButton'
 import WatchSuggestions from '../components/alerts2/WatchSuggestions'
 import { useAlertsV2 } from '../hooks/useAlertsV2'
 import { cheapestFlightPrice, tripFromPlan, tripFromSearch } from '../utils/fareWatch'
+import { googleSearchUrl } from '../utils/liveResults'
 import { daysUntil, priceInsightsChip } from '../utils/fareCalendar'
 import VerificationBadge, { VerificationConflictBanner } from '../components/VerificationBadge'
 import ItemVerifiedBadge from '../components/items/ItemVerifiedBadge'
@@ -443,8 +444,19 @@ function shopModalContent(s, t, destination) {
   }
 }
 
+// Every What's On item carries a linked source (constitution): its own ticket
+// page when the model gave one, else a real page the verifier found
+// (`source_url`), else a labelled web search so the item is never source-less.
+function eventSource(ev, destination) {
+  if (isHttpUrl(ev?.url)) return { url: ev.url, labelKey: 'detail.tickets' }
+  if (isHttpUrl(ev?.source_url)) return { url: ev.source_url, labelKey: 'events.moreInfo' }
+  const q = [ev?.name, ev?.city || destination].filter(Boolean).join(' ')
+  return { url: googleSearchUrl(q), labelKey: 'events.findOnline' }
+}
+
 function eventModalContent(ev, t, destination) {
   const dates = formatEventDates(ev.start_date, ev.end_date)
+  const src = eventSource(ev, destination)
   const rows = [{ type: 'facts', items: [
     fact(t('detail.dates'), dates),
     fact(t('detail.venue'), ev.location || ev.venue),
@@ -457,7 +469,7 @@ function eventModalContent(ev, t, destination) {
   if (about) rows.push({ type: 'paragraph', title: t('detail.about'), text: about })
   return {
     title: ev.name, subtitle: dates, kind: 'event', accent: 'fuchsia', rows,
-    bookingUrl: ev.url, bookingLabel: t('detail.tickets'),
+    bookingUrl: src.url, bookingLabel: t(src.labelKey),
     hero: { item: ev, category: 'event', destination: ev.city || destination },
     verification: ev.verification,
   }
@@ -1698,6 +1710,7 @@ export function EventsSection({ data, selections, onSelect, destination }) {
           const style = EVENT_CATEGORY_STYLE[ev.category] || EVENT_CATEGORY_STYLE.other
           const dates = formatEventDates(ev.start_date, ev.end_date)
           const added = isSelected(ev)
+          const src = eventSource(ev, destination)
           return (
             <div key={i}
               onClick={() => onSelect?.('events', ev)}
@@ -1735,12 +1748,10 @@ export function EventsSection({ data, selections, onSelect, destination }) {
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-2">
                 <DetailsButton tid="results.event.details" onClick={() => setDetail(ev)} />
                 <ItemVerifiedBadge item={ev} kind="event" />
-                {isHttpUrl(ev.url) && (
-                  <a href={ev.url} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} data-tid="results.event.book"
-                    className="flex items-center gap-1 text-xs text-fuchsia-600 hover:text-fuchsia-800 font-medium">
-                    <ExternalLink size={10} /> {t('detail.tickets')}
-                  </a>
-                )}
+                <a href={src.url} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} data-tid="results.event.book"
+                  className="flex items-center gap-1 text-xs text-fuchsia-600 hover:text-fuchsia-800 font-medium">
+                  <ExternalLink size={10} /> {t(src.labelKey)}
+                </a>
               </div>
             </div>
           )
@@ -1749,7 +1760,9 @@ export function EventsSection({ data, selections, onSelect, destination }) {
       {disruptions.length > 0 && (
         <div className="space-y-2">
           <p className="text-xs font-semibold text-amber-700 uppercase tracking-wide">{t('events.planAround')}</p>
-          {disruptions.map((ev, i) => (
+          {disruptions.map((ev, i) => {
+            const src = eventSource(ev, destination)
+            return (
             <div key={i} className="flex items-start gap-2.5 bg-amber-50 border border-amber-200 rounded-xl p-3">
               <AlertTriangle size={14} className="text-amber-500 mt-0.5 shrink-0" />
               <div className="min-w-0">
@@ -1758,9 +1771,14 @@ export function EventsSection({ data, selections, onSelect, destination }) {
                   {formatEventDates(ev.start_date, ev.end_date) && <span className="ml-2 text-xs font-medium text-amber-600">{formatEventDates(ev.start_date, ev.end_date)}</span>}
                 </p>
                 <p className="text-xs text-amber-800">{ev.description}</p>
+                <a href={src.url} target="_blank" rel="noopener noreferrer" data-tid="results.event.disruption-source"
+                  className="inline-flex items-center gap-1 text-xs text-amber-700 hover:text-amber-900 font-medium mt-1">
+                  <ExternalLink size={9} /> {t(src.labelKey)}
+                </a>
               </div>
             </div>
-          ))}
+            )
+          })}
         </div>
       )}
     </div>
