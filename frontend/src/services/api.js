@@ -201,6 +201,19 @@ export async function fetchLayoverDetails(body, token = null) {
   return res.data
 }
 
+/**
+ * Layover Optimizer ("Make the most of it"): a mini city plan for a long
+ * layover. Like every AI route it needs the auth token when the backend runs
+ * ALLOW_ANONYMOUS_AI=false (production) — so it goes through the shared `api`
+ * client (token + locale), never a bare fetch. Returns the plan shape or
+ * `{ error }`; a non-2xx (401 sign-in, 429 rate limit, …) throws an axios error
+ * the caller turns into the modal's message via axiosErrorDetail.
+ */
+export async function fetchLayover(body, token = null) {
+  const res = await api.post('/layover', { ...body, ...localeField() }, token ? authHeaders(token) : undefined)
+  return res.data
+}
+
 const authHeaders = (token) => ({ headers: { Authorization: `Bearer ${token}` } })
 
 export async function getRecentSearches(token) {

@@ -36,6 +36,9 @@ class LayoverRequest(BaseModel):
         None, pattern=r"^\d{2}:\d{2}$", description="Arrival time HH:MM (local)"
     )
     interests: Tags = Field(default_factory=list)
+    # Answer in the caller's UI language, like every other AI route. Optional
+    # and additive: an older client omits it and the plan comes back in English.
+    locale: _Locale | None = None
 
 
 @router.post("/layover")
@@ -49,6 +52,7 @@ async def optimize_layover(request: LayoverRequest):
         airport=request.airport,
         arrival_time=request.arrival_time,
         interests=request.interests,
+        locale=request.locale,
     )
 
 

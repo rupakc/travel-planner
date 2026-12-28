@@ -16,6 +16,7 @@ class LayoverAgent(BaseAgent):
         airport: str | None = None,
         arrival_time: str | None = None,
         interests: list[str] | None = None,
+        locale: str | None = None,
     ) -> dict:
         prompt = (
             f"Layover city: {city}"
@@ -32,4 +33,4 @@ class LayoverAgent(BaseAgent):
             "Decide whether leaving the airport is realistic, cover transit-visa "
             "requirements for this nationality, and return the JSON plan."
         )
-        return await self.execute(prompt)
+        return await self.execute(prompt, locale=locale)
