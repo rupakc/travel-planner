@@ -86,6 +86,9 @@ class PlacesAgent(ToolAgent):
             f"Traveler profile: {request.traveler_context}\n\n"
             f"=== GOOGLE SEARCH DATA ===\n{google_context}\n=========================\n\n"
             "Synthesise the Google data above with your knowledge. Return 8–12 must-see places. "
+            "ALSO include 3-5 day-trip destinations reachable within ~1-3 hours (same country or "
+            "just across a border): set day_trip: true on each, and cross_border: true when the "
+            "day trip is in a different country. Keep day-trip descriptions concise. "
             "JSON only."
         )
         if request.multi_city_context:

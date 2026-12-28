@@ -179,6 +179,37 @@ class TestFilterSection:
         out = grounding.filter_section("hotels", data, _req("Pyongyang"))
         assert [h["name"] for h in out["results"]] == ["Legit"]
 
+    def test_cross_border_day_trip_is_kept(self):
+        # User-approved exemption: a day-trip item flagged day_trip/cross_border
+        # whose location sits in a neighbouring country is KEPT, not dropped.
+        data = {
+            "results": [
+                {"name": "Eiffel Tower", "location": "Champ de Mars, Paris"},
+                {
+                    "name": "Bruges Day Trip",
+                    "location": "Bruges, Belgium",
+                    "day_trip": True,
+                    "cross_border": True,
+                },
+            ]
+        }
+        out = grounding.filter_section("activities", data, _req("Paris", origin="NYC"))
+        names = {a["name"] for a in out["results"]}
+        assert names == {"Eiffel Tower", "Bruges Day Trip"}
+
+    def test_non_day_trip_foreign_item_still_dropped(self):
+        # Control: the guard is intact for ordinary items — a foreign item that
+        # is NOT a day trip is still dropped (kept alongside a legit item so the
+        # all-drop safety net does not fire).
+        data = {
+            "results": [
+                {"name": "Eiffel Tower", "location": "Champ de Mars, Paris"},
+                {"name": "Brussels Tour", "location": "Brussels, Belgium"},
+            ]
+        }
+        out = grounding.filter_section("activities", data, _req("Paris", origin="NYC"))
+        assert [a["name"] for a in out["results"]] == ["Eiffel Tower"]
+
     def test_safety_net_keeps_all_when_every_item_would_drop(self):
         # A resolution misfire / over-broad rule that would wipe the whole
         # section keeps the items instead (better than an empty section).

@@ -15,6 +15,7 @@ import pytest
 from app.agents.base_agent import BaseAgent
 from app.agents.loader import load_agent_definition
 from app.schemas.request import TravelSearchRequest
+from app.services import budget_fit, grounding
 from app.services.verification import attach_verification
 
 AGENTS_DIR = str(Path(__file__).resolve().parents[2] / ".agents")
@@ -68,6 +69,17 @@ class TestAgentDefinitions:
         block = prompt.split("```json", 1)[1].split("```", 1)[0]
         example = json.loads(block)
         assert example["results"][0]["accessibility_notes"] is None
+
+    @pytest.mark.parametrize("agent_name", ["activities", "places"])
+    def test_agent_defines_day_trip_fields(self, agent_name):
+        prompt = load_agent_definition(AGENTS_DIR, agent_name).system_prompt
+        lower = prompt.lower()
+        # A clearly-worded day-trip instruction is present …
+        assert "day trip" in lower or "day-trip" in lower
+        assert "1–3 hours" in prompt or "1-3 hours" in prompt
+        # … and both boolean keys are documented and in the JSON example.
+        assert "day_trip" in prompt
+        assert "cross_border" in prompt
 
 
 class TestRuntimePrompts:
@@ -148,6 +160,26 @@ class TestRuntimePrompts:
         await agent.run(TravelSearchRequest(**BASE))
         assert phrase in agent.execute.call_args[0][0]
 
+    @pytest.mark.anyio
+    @pytest.mark.parametrize(
+        "module,cls_name",
+        [
+            ("activities_agent", "ActivitiesAgent"),
+            ("places_agent", "PlacesAgent"),
+        ],
+    )
+    async def test_day_trip_nudges(self, module, cls_name):
+        import importlib
+
+        cls = getattr(importlib.import_module(f"app.agents.{module}"), cls_name)
+        agent = _agent(cls)
+        await agent.run(TravelSearchRequest(**BASE))
+        prompt = agent.execute.call_args[0][0]
+        lower = prompt.lower()
+        assert "day trip" in lower or "day-trip" in lower
+        assert "day_trip" in prompt
+        assert "cross_border" in prompt
+
 
 class TestNullTolerance:
     def _parse(self, payload: dict) -> dict:
@@ -198,6 +230,33 @@ class TestNullTolerance:
         assert out_g["verification"]["level"]
         assert out_f["results"][0]["accessibility_notes"] is None
         assert out_g["options"][0]["tourist_pass"] is None
+
+    def test_day_trip_flag_survives_parse_grounding_and_budget(self):
+        # A same-country day-trip activity (Salzburg on a Vienna trip) must
+        # survive JSON parsing, the grounding country-guard (kept, not dropped)
+        # and budget marking with its day_trip/cross_border keys intact.
+        req = TravelSearchRequest(**{**BASE, "budget_usd": 3000})
+        parsed = self._parse(
+            {
+                "results": [
+                    {
+                        "name": "Salzburg Old Town Day Trip",
+                        "category": "culture",
+                        "location": "Salzburg, Austria",
+                        "price_usd": 40.0,
+                        "day_trip": True,
+                        "cross_border": False,
+                    }
+                ]
+            }
+        )
+        assert parsed["results"][0]["day_trip"] is True
+        grounded = grounding.filter_section("activities", parsed, req)
+        assert len(grounded["results"]) == 1  # same-country day trip is kept
+        marked = budget_fit.mark_section("activities", grounded, req)
+        item = marked["results"][0]
+        assert item["day_trip"] is True
+        assert item["cross_border"] is False
 
     @pytest.mark.anyio
     async def test_getting_around_enrichment_tolerates_null_pass(self):
