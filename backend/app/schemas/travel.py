@@ -73,6 +73,8 @@ class ActivityResult(BaseModel):
     accessibility_features: list[str] = []
     family_friendly: bool | None = None
     age_suitability: str | None = None
+    day_trip: bool | None = None
+    cross_border: bool | None = None
 
 
 class ActivitiesResponse(BaseModel):
@@ -368,6 +370,8 @@ class PlaceResult(BaseModel):
     accessibility_features: list[str] = []
     wheelchair_accessible: bool | None = None
     family_friendly: bool | None = None
+    day_trip: bool | None = None
+    cross_border: bool | None = None
 
 
 class PlacesResponse(BaseModel):

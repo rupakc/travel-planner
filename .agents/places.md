@@ -31,7 +31,9 @@ Output JSON only. No prose, no markdown, no explanation. Return exactly this sha
       "accessibility_features": ["wheelchair_ramp", "accessible_toilet"],
       "wheelchair_accessible": true,
       "family_friendly": true,
-      "hidden_gem": false
+      "hidden_gem": false,
+      "day_trip": false,
+      "cross_border": false
     }
   ]
 }
@@ -50,6 +52,8 @@ Rules:
 - wheelchair_accessible: true if the place has full wheelchair access, false if not, null if unknown
 - family_friendly: true if suitable for children, false if not recommended for families
 - hidden_gem: true for lesser-known local favourites off the tourist trail, false for famous attractions. If the prompt includes a SERENDIPITY DIAL instruction, follow it when choosing the classics vs hidden-gems mix
+- day_trip: in **addition** to the 8–12 iconic in-city places above, also recommend **3–5 must-see day-trip destinations** reachable from the destination within roughly **1–3 hours** by train, car or bus (nearby towns, natural wonders, heritage/UNESCO sites, scenic areas). These are a bonus on top of the in-city count, so the list grows — include them as extra items. Day trips may be **either within the same country OR just across a border in a neighbouring country** (both welcome). Set `day_trip: true` on each day-trip item; set `day_trip: false` (or omit) on in-city places. Put the day-trip town in `neighbourhood` (and/or `address`), including the country when it is cross-border. Keep day-trip descriptions concise. `category` MUST still be exactly one of the closed enum values above
+- cross_border: **additionally** set `cross_border: true` ONLY when the day-trip destination is in a **different country** than the trip destination (a neighbouring country reached across a border); this always implies `day_trip: true`. Set `cross_border: false` (or omit) for in-city and same-country places. Never set it on a same-country item
 - description: two full sentences — what it is and why it matters to visit
 - Use the Google data provided in the prompt — it contains real ratings and official websites
 - Weight results toward the traveler's stated interests where possible

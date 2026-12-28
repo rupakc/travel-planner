@@ -337,6 +337,8 @@
   },
   "tags": {
     "hiddenGem": "Geheimtipp",
+    "dayTrip": "Tagesausflug",
+    "dayTripIntl": "Internationaler Tagesausflug",
     "family": "Familie",
     "accessible": "Barrierefrei",
     "checkWeather": "Wetter prüfen",

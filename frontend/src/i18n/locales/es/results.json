@@ -345,6 +345,8 @@
   },
   "tags": {
     "hiddenGem": "Joya oculta",
+    "dayTrip": "Excursión de un día",
+    "dayTripIntl": "Excursión internacional",
     "family": "Familia",
     "accessible": "Accesible",
     "checkWeather": "Revisa el clima",
