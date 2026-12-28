@@ -210,6 +210,19 @@ class TestFilterSection:
         out = grounding.filter_section("activities", data, _req("Paris", origin="NYC"))
         assert [a["name"] for a in out["results"]] == ["Eiffel Tower"]
 
+    def test_non_bool_day_trip_value_does_not_exempt_foreign_item(self):
+        # Hardening: the exemption is strict (``day_trip is True``). A stray
+        # non-bool value (e.g. the string "true") must NOT keep a foreign item;
+        # it falls through to the normal foreign-country drop.
+        data = {
+            "results": [
+                {"name": "Eiffel Tower", "location": "Champ de Mars, Paris"},
+                {"name": "Brussels Tour", "location": "Brussels, Belgium", "day_trip": "true"},
+            ]
+        }
+        out = grounding.filter_section("activities", data, _req("Paris", origin="NYC"))
+        assert [a["name"] for a in out["results"]] == ["Eiffel Tower"]
+
     def test_safety_net_keeps_all_when_every_item_would_drop(self):
         # A resolution misfire / over-broad rule that would wipe the whole
         # section keeps the items instead (better than an empty section).

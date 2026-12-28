@@ -258,14 +258,18 @@ def filter_section(section: str, data: dict, request) -> dict:
     kept = []
     dropped = 0
     for item in results:
-        # Deliberate, user-approved exemption: a day-trip item (truthy
-        # ``day_trip``) is KEPT even when its location resolves to a different
-        # country. Cross-border day trips (e.g. a Bruges excursion on a Paris
-        # trip) are explicitly wanted, so the foreign-country guard must not
-        # drop them. Every other item is still subject to the normal drop.
+        # Deliberate, user-approved exemption: a day-trip item (``day_trip``
+        # is exactly True) is KEPT even when its location resolves to a
+        # different country. Cross-border day trips (e.g. a Bruges excursion
+        # on a Paris trip) are explicitly wanted, so the foreign-country guard
+        # must not drop them. The check is strict (``is True``) so only a
+        # genuine boolean flag exempts — a stray non-bool value (e.g. the
+        # string "false") still falls through to the normal foreign-country
+        # drop rather than wrongly keeping a hallucinated foreign item. Every
+        # other item is still subject to the normal drop.
         if (
             isinstance(item, dict)
-            and not item.get("day_trip")
+            and item.get("day_trip") is not True
             and _item_foreign_country(item, geo)
         ):
             dropped += 1
