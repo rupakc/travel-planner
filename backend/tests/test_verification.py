@@ -703,6 +703,7 @@ async def test_stream_run_attaches_verification_everywhere():
     orch.activities = _FakeAgent({"results": [{"name": "X"}]}, enrich_raises=True)
     orch.places = _FakeAgent({"results": [{"name": "P"}]})
     orch.shopping = _FakeAgent({"results": [{"kind": "spot", "name": "S"}]})
+    orch.gastronomy = _FakeAgent({"results": [{"kind": "restaurant", "name": "G"}]})
     orch.visa = _FakeAgent({"requirement": {"visa_type": "e-visa"}})
     orch.emergency_card = _FakeAgent({"error": "boom"})
     for attr in [
@@ -808,6 +809,7 @@ async def test_stream_run_noop_enrich_is_not_pending():
         "activities",
         "places",
         "shopping",
+        "gastronomy",
         "visa",
         "emergency_card",
         "weather",

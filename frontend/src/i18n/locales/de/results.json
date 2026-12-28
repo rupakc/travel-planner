@@ -102,6 +102,10 @@
     "shopping": {
       "label": "Shopping-Meile",
       "badge": "Shopping"
+    },
+    "gastronomy": {
+      "label": "Gastronomie",
+      "badge": "Essen"
     }
   },
   "interests": {
@@ -202,6 +206,11 @@
       "m1": "Beste Märkte und Geschäfte werden gesucht...",
       "m2": "Lokales Kunsthandwerk und Souvenirs werden kuratiert...",
       "m3": "Macher mit echter lokaler Wirkung werden gefunden..."
+    },
+    "gastronomy": {
+      "m1": "Die besten Restaurants und lokale Küche aufspüren...",
+      "m2": "Streetfood und unverzichtbare Gerichte aufstöbern...",
+      "m3": "Ernährungsoptionen und Lieferdienst-Apps prüfen..."
     }
   },
   "plan": {
@@ -801,5 +810,41 @@
     "item": "Lokaler Fund",
     "spot": "Shopping",
     "toBuy": "Zum Kaufen"
+  },
+  "gastronomy": {
+    "none": "Noch keine Gastronomie-Empfehlungen.",
+    "eatery": "Lokal",
+    "eateries": "Essen & Restaurants",
+    "market": "Lebensmittelmarkt",
+    "markets": "Streetfood-Märkte",
+    "dishes": "Unverzichtbare Gerichte",
+    "mustTry": "Unbedingt probieren",
+    "cuisine": "Küche",
+    "dietary": "Ernährung",
+    "calories": "Kalorien",
+    "carbon": "CO₂",
+    "hours": "Öffnungszeiten",
+    "city": "Stadt",
+    "michelin": "Michelin",
+    "michelinTitle": "Michelin & weltberühmt",
+    "worldRenowned": "Weltberühmt",
+    "exotic": "Exotisch",
+    "whereToTry": "Wo probieren",
+    "specialties": "Bekannt für",
+    "whyEat": "Warum hier essen",
+    "openInMaps": "In Maps öffnen",
+    "reserve": "Reservieren",
+    "deliveryApps": "Essenslieferdienst-Apps",
+    "appWebsite": "Website",
+    "appAndroid": "Android-App",
+    "appIos": "iOS-App",
+    "appInfo": "Mehr Infos",
+    "kind": {
+      "restaurant": "Restaurant",
+      "fine_dining": "Gehobene Küche",
+      "local_chain": "Lokale Kette",
+      "international_chain": "Internationale Kette",
+      "street_food": "Streetfood"
+    }
   }
 }

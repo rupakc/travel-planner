@@ -191,7 +191,8 @@
     "removeFact": "Retirer le fait",
     "layovers": "Détails d'escale ({{count}})",
     "removeLayover": "Retirer l'escale",
-    "shopping": "Shopping ({{count}})"
+    "shopping": "Shopping ({{count}})",
+    "gastronomy": "Gastronomie ({{count}})"
   },
   "emergency": {
     "disclaimer": "Vérifiez toutes les informations avant de partir : elles peuvent être périmées. Confirmez-les auprès de la conciergerie de l’hôtel à votre arrivée.",

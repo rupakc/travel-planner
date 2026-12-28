@@ -441,6 +441,7 @@ class TravelSearchResponse(BaseModel):
     activities: dict = {}
     places_to_see: dict = {}
     shopping: dict = {}
+    gastronomy: dict = {}
     walking_tours: dict = {}
     visa: dict = {}
     sim: dict = {}

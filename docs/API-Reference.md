@@ -131,6 +131,7 @@ Fields have limits too (`422`): place names 200 characters, 20 stops, trips up t
 | POST | `/api/flights/fare-calendar` | user | Cheapest live fare for departure ±3 days |
 | POST | `/api/hotels`, `/api/hotels/filtered` | optional | Hotels agent; with filters |
 | POST | `/api/activities`, `/api/activities/filtered` | optional | Activities agent; with filters |
+| POST | `/api/gastronomy` | optional | Gastronomy agent (restaurants, street food, markets, must-try dishes, delivery apps) with URL + image enrichment |
 | POST | `/api/visa`, `/api/sim`, `/api/tips`, `/api/getting-around`, `/api/forex` | optional | Single specialist agents |
 | POST | `/api/itinerary` | optional | Itinerary agent |
 | POST | `/api/events` | optional | Events agent (no frontend caller) |
@@ -622,6 +623,7 @@ Each takes the `TravelSearchRequest` body of `/api/search` unless noted. **Auth:
 | `POST /api/hotels/filtered` | Hotels with `num_beds`, `max_price_per_night_usd`, `wifi_quality`, `max_distance_from_center_km`, `private_washroom` |
 | `POST /api/activities` | Interest-ranked activities |
 | `POST /api/activities/filtered` | Activities with `filter_interests`, `max_price_usd`, `available_from/to`, `min_rating` |
+| `POST /api/gastronomy` | Gastronomy-only result: `results` (eateries), `street_food_markets`, `must_try_dishes`, `delivery_apps`; ratings/links server-built, delivery links from a curated registry |
 | `POST /api/visa`, `/api/sim`, `/api/tips`, `/api/getting-around`, `/api/forex` | The corresponding specialist result |
 | `POST /api/itinerary` | Day-by-day itinerary |
 | `POST /api/events` | What's On during the trip |

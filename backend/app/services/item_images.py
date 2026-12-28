@@ -126,7 +126,14 @@ from .name_match import distinctive_words, match_score, min_matches, words
 
 logger = logging.getLogger(__name__)
 
-IMAGE_SECTIONS = ("hotels", "activities", "places_to_see", "events", "shopping")
+IMAGE_SECTIONS = (
+    "hotels",
+    "activities",
+    "places_to_see",
+    "events",
+    "shopping",
+    "gastronomy",
+)
 SOURCES = ("og", "wikimedia", "provider", "serp", "search")
 
 # Quick pass (the image the user sees first): kept within a tight SLA so a hero
@@ -207,6 +214,7 @@ _URL_FIELDS = {
     "places_to_see": ("info_url", "url", "website"),
     "events": ("url", "booking_url", "website"),
     "shopping": ("info_url", "url", "website"),
+    "gastronomy": ("info_url", "url", "website"),
 }
 _MODEL_IMAGE_KEYS = (
     "image",

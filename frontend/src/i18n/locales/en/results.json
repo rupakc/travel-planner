@@ -102,6 +102,10 @@
     "shopping": {
       "label": "Shopping Avenue",
       "badge": "Shopping"
+    },
+    "gastronomy": {
+      "label": "Gastronomy",
+      "badge": "Food"
     }
   },
   "interests": {
@@ -202,6 +206,11 @@
       "m1": "Finding the best markets and shops...",
       "m2": "Curating local crafts and souvenirs...",
       "m3": "Spotting makers with real local impact..."
+    },
+    "gastronomy": {
+      "m1": "Scouting the best restaurants and local eats...",
+      "m2": "Hunting down street food and must-try dishes...",
+      "m3": "Checking dietary options and food-delivery apps..."
     }
   },
   "plan": {
@@ -801,5 +810,41 @@
     "item": "Local find",
     "spot": "Shopping",
     "toBuy": "To buy"
+  },
+  "gastronomy": {
+    "none": "No dining recommendations yet.",
+    "eatery": "Eatery",
+    "eateries": "Dining & restaurants",
+    "market": "Food market",
+    "markets": "Street food markets",
+    "dishes": "Must-try dishes",
+    "mustTry": "Must try",
+    "cuisine": "Cuisine",
+    "dietary": "Dietary",
+    "calories": "Calories",
+    "carbon": "Carbon",
+    "hours": "Opening hours",
+    "city": "City",
+    "michelin": "Michelin",
+    "michelinTitle": "Michelin & world-renowned",
+    "worldRenowned": "World-renowned",
+    "exotic": "Exotic",
+    "whereToTry": "Where to try",
+    "specialties": "Known for",
+    "whyEat": "Why eat here",
+    "openInMaps": "Open in Maps",
+    "reserve": "Reserve",
+    "deliveryApps": "Food delivery apps",
+    "appWebsite": "Website",
+    "appAndroid": "Android app",
+    "appIos": "iOS app",
+    "appInfo": "More info",
+    "kind": {
+      "restaurant": "Restaurant",
+      "fine_dining": "Fine dining",
+      "local_chain": "Local chain",
+      "international_chain": "International chain",
+      "street_food": "Street food"
+    }
   }
 }

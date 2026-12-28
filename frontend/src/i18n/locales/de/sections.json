@@ -181,7 +181,8 @@
     "removeFact": "Fakt entfernen",
     "layovers": "Zwischenstopp-Details ({{count}})",
     "removeLayover": "Zwischenstopp entfernen",
-    "shopping": "Shopping ({{count}})"
+    "shopping": "Shopping ({{count}})",
+    "gastronomy": "Gastronomie ({{count}})"
   },
   "emergency": {
     "disclaimer": "Prüfe alle Angaben vor der Reise – sie können veraltet sein. Lass sie dir bei der Ankunft an der Hotelrezeption bestätigen.",

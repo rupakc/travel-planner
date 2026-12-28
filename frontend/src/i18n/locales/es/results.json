@@ -102,6 +102,10 @@
     "shopping": {
       "label": "Avenida de Compras",
       "badge": "Compras"
+    },
+    "gastronomy": {
+      "label": "Gastronomía",
+      "badge": "Comida"
     }
   },
   "interests": {
@@ -202,6 +206,11 @@
       "m1": "Buscando los mejores mercados y tiendas...",
       "m2": "Seleccionando artesanías y recuerdos locales...",
       "m3": "Encontrando creadores con impacto local real..."
+    },
+    "gastronomy": {
+      "m1": "Explorando los mejores restaurantes y comida local...",
+      "m2": "Buscando comida callejera y platos imprescindibles...",
+      "m3": "Revisando opciones dietéticas y apps de reparto..."
     }
   },
   "plan": {
@@ -821,5 +830,41 @@
     "item": "Hallazgo local",
     "spot": "Compras",
     "toBuy": "Para comprar"
+  },
+  "gastronomy": {
+    "none": "Aún no hay recomendaciones gastronómicas.",
+    "eatery": "Local",
+    "eateries": "Comer y restaurantes",
+    "market": "Mercado gastronómico",
+    "markets": "Mercados de comida callejera",
+    "dishes": "Platos imprescindibles",
+    "mustTry": "Imprescindible probar",
+    "cuisine": "Cocina",
+    "dietary": "Dieta",
+    "calories": "Calorías",
+    "carbon": "CO₂",
+    "hours": "Horario",
+    "city": "Ciudad",
+    "michelin": "Michelin",
+    "michelinTitle": "Michelin y de fama mundial",
+    "worldRenowned": "De fama mundial",
+    "exotic": "Exótico",
+    "whereToTry": "Dónde probarlo",
+    "specialties": "Conocido por",
+    "whyEat": "Por qué comer aquí",
+    "openInMaps": "Abrir en Maps",
+    "reserve": "Reservar",
+    "deliveryApps": "Apps de reparto de comida",
+    "appWebsite": "Sitio web",
+    "appAndroid": "App de Android",
+    "appIos": "App de iOS",
+    "appInfo": "Más información",
+    "kind": {
+      "restaurant": "Restaurante",
+      "fine_dining": "Alta cocina",
+      "local_chain": "Cadena local",
+      "international_chain": "Cadena internacional",
+      "street_food": "Comida callejera"
+    }
   }
 }

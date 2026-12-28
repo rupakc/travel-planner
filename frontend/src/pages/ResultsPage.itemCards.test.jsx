@@ -9,7 +9,7 @@ import i18n from 'i18next'
 import '../i18n'
 import {
   HotelsSection, ActivitiesSection, PlacesToSeeSection, EventsSection, FlightsSection,
-  EmergencyCardSection, SectionHeader,
+  EmergencyCardSection, SectionHeader, GastronomySection,
 } from './ResultsPage'
 import WalkingToursSection from '../components/WalkingToursSection'
 
@@ -41,13 +41,14 @@ const render = (ui) => act(() => root.render(ui))
 const chips = () => [...container.querySelectorAll('[data-tid="results.item.verified"]')]
 const heroes = () => container.querySelectorAll('[data-testid="item-hero"]')
 const dialog = () => document.body.querySelector('[role="dialog"][aria-modal="true"]')
-const props = { selections: { activities: [], places_to_see: [], events: [], hotel: null, flight: null, walking_tours: [] }, onSelect: () => {} }
+const props = { selections: { activities: [], places_to_see: [], events: [], gastronomy: [], hotel: null, flight: null, walking_tours: [] }, onSelect: () => {} }
 
 describe('result cards: hero + per-item verification', () => {
   it.each([
     ['activity', (items) => <ActivitiesSection data={{ results: items }} {...props} destination="Lisbon" />, { name: 'Tram 28', category: 'culture', description: 'd' }],
     ['place', (items) => <PlacesToSeeSection data={{ results: items }} {...props} destination="Lisbon" />, { name: 'Belem Tower', description: 'd' }],
     ['event', (items) => <EventsSection data={{ results: items }} {...props} destination="Lisbon" />, { name: 'Fado Night', category: 'music', description: 'd' }],
+    ['gastronomy', (items) => <GastronomySection data={{ results: items }} {...props} destination="Lisbon" />, { name: 'Taberna', kind: 'restaurant', cuisine: 'Portuguese', description: 'd' }],
   ])('%s cards show a real-image hero and a positive-only per-item chip (verified item 1 only, not unverified item 2)', (_k, make, base) => {
     render(make([{ ...base, verification: VER, image: IMG }, { ...base, name: `${base.name} 2`, verification: { status: 'unverified', passed: 0, total: 2, verifiers: [] } }]))
     // Only the item with a real image shows a hero; the imageless one shows none.
@@ -62,6 +63,7 @@ describe('result cards: hero + per-item verification', () => {
     ['activity', (items) => <ActivitiesSection data={{ results: items }} {...props} />, { name: 'A', category: 'food', description: 'd' }],
     ['place', (items) => <PlacesToSeeSection data={{ results: items }} {...props} />, { name: 'P', description: 'd' }],
     ['event', (items) => <EventsSection data={{ results: items }} {...props} />, { name: 'E', category: 'music', description: 'd' }],
+    ['gastronomy', (items) => <GastronomySection data={{ results: items }} {...props} />, { name: 'G', kind: 'restaurant', cuisine: 'Thai', description: 'd' }],
   ])('%s cards without a real image render no hero and no chip (item 1: no placeholders/illustrations)', (_k, make, base) => {
     render(make([base]))
     expect(chips()).toHaveLength(0)

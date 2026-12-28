@@ -181,7 +181,8 @@
     "removeFact": "Remove fact",
     "layovers": "Layover details ({{count}})",
     "removeLayover": "Remove layover",
-    "shopping": "Shopping ({{count}})"
+    "shopping": "Shopping ({{count}})",
+    "gastronomy": "Gastronomy ({{count}})"
   },
   "emergency": {
     "disclaimer": "Verify all details before travel — information may be outdated. Confirm with hotel concierge on arrival.",

@@ -448,6 +448,7 @@ def _orchestrator(itinerary_fn, stress_fn):
         "activities",
         "places",
         "shopping",
+        "gastronomy",
         "visa",
         "emergency_card",
         "walking_tours",

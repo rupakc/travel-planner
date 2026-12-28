@@ -230,6 +230,7 @@ EXPECTED_BUCKETS = {
     ("POST", "/api/hotels/filtered"): "light_ai",
     ("POST", "/api/activities"): "light_ai",
     ("POST", "/api/activities/filtered"): "light_ai",
+    ("POST", "/api/gastronomy"): "light_ai",
     ("POST", "/api/visa"): "light_ai",
     ("POST", "/api/sim"): "light_ai",
     ("POST", "/api/tips"): "light_ai",

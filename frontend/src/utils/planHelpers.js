@@ -243,6 +243,7 @@ export function countSelections(selections) {
     (selections?.hotel ? 1 : 0) +
     (selections?.activities?.length || 0) +
     (selections?.places_to_see?.length || 0) +
+    (selections?.gastronomy?.length || 0) +
     (selections?.walking_tours?.length || 0) +
     (selections?.sim ? 1 : 0) +
     (selections?.getting_around?.length || 0) +
@@ -267,6 +268,7 @@ export const EMPTY_SELECTIONS = {
   hotel: null,
   activities: [],
   places_to_see: [],
+  gastronomy: [],
   walking_tours: [],
   sim: null,
   tips: [],
@@ -281,7 +283,7 @@ export const EMPTY_SELECTIONS = {
 }
 
 // Plan fields that hold a LIST of items (the rest hold a single item or null).
-const PLAN_LIST_FIELDS = ['activities', 'tips', 'getting_around', 'itinerary_slots', 'places_to_see', 'events', 'walking_tours', 'place_facts']
+const PLAN_LIST_FIELDS = ['activities', 'tips', 'getting_around', 'itinerary_slots', 'places_to_see', 'gastronomy', 'events', 'walking_tours', 'place_facts']
 // The dedupe key per list field (so the same item is never added twice).
 const PLAN_ID_KEY = { tips: 'title', itinerary_slots: 'key', walking_tours: 'url', place_facts: 'id' }
 const idKeyFor = (field) => PLAN_ID_KEY[field] || 'name'
