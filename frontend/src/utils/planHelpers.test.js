@@ -188,6 +188,26 @@ describe('walking tours selections', () => {
   })
 })
 
+describe('gastronomy selections', () => {
+  it('countSelections counts gastronomy items', () => {
+    const sel = { ...EMPTY_SELECTIONS, gastronomy: [{ name: 'Tonkatsu' }, { name: 'Tsukiji Market' }] }
+    expect(countSelections(sel)).toBe(2)
+  })
+
+  it('EMPTY_SELECTIONS has gastronomy: []', () => {
+    expect(EMPTY_SELECTIONS.gastronomy).toEqual([])
+  })
+
+  it('applyPlanAction adds and removes a gastronomy item (list field, deduped by name)', () => {
+    let s = applyPlanAction(EMPTY_SELECTIONS, { action: 'add', field: 'gastronomy', data: { name: 'Tonkatsu' } })
+    expect(s.gastronomy).toHaveLength(1)
+    s = applyPlanAction(s, { action: 'add', field: 'gastronomy', data: { name: 'Tonkatsu' } })
+    expect(s.gastronomy).toHaveLength(1)
+    s = applyPlanAction(s, { action: 'remove', field: 'gastronomy', data: { name: 'Tonkatsu' } })
+    expect(s.gastronomy).toEqual([])
+  })
+})
+
 describe('from the independent review', () => {
   const trip = { departure_date: '2027-04-01', return_date: '2027-04-07', num_travelers: 2, budget_usd: 3000 }
   const t = (key, opts) => ({ 'cost.cat.flights': 'Flights', 'cost.cat.hotel': 'Hotel', 'cost.cat.activities': 'Activities', 'cost.cat.sim': 'SIM / eSIM' })[key] ?? opts?.defaultValue

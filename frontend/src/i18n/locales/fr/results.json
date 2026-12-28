@@ -102,6 +102,10 @@
     "shopping": {
       "label": "Avenue du Shopping",
       "badge": "Shopping"
+    },
+    "gastronomy": {
+      "label": "Gastronomie",
+      "badge": "Cuisine"
     }
   },
   "interests": {
@@ -202,6 +206,11 @@
       "m1": "Recherche des meilleurs marchés et boutiques...",
       "m2": "Sélection d'artisanat et de souvenirs locaux...",
       "m3": "Repérage de créateurs à fort impact local..."
+    },
+    "gastronomy": {
+      "m1": "Repérage des meilleurs restaurants et spécialités locales...",
+      "m2": "Recherche de street food et de plats incontournables...",
+      "m3": "Vérification des options alimentaires et des applis de livraison..."
     }
   },
   "plan": {
@@ -821,5 +830,41 @@
     "item": "Trouvaille locale",
     "spot": "Shopping",
     "toBuy": "À acheter"
+  },
+  "gastronomy": {
+    "none": "Pas encore de recommandations gastronomiques.",
+    "eatery": "Adresse",
+    "eateries": "Restaurants et tables",
+    "market": "Marché alimentaire",
+    "markets": "Marchés de street food",
+    "dishes": "Plats incontournables",
+    "mustTry": "À goûter absolument",
+    "cuisine": "Cuisine",
+    "dietary": "Régime",
+    "calories": "Calories",
+    "carbon": "CO₂",
+    "hours": "Horaires",
+    "city": "Ville",
+    "michelin": "Michelin",
+    "michelinTitle": "Michelin et renommée mondiale",
+    "worldRenowned": "Renommée mondiale",
+    "exotic": "Exotique",
+    "whereToTry": "Où le goûter",
+    "specialties": "Réputé pour",
+    "whyEat": "Pourquoi y manger",
+    "openInMaps": "Ouvrir dans Maps",
+    "reserve": "Réserver",
+    "deliveryApps": "Applis de livraison de repas",
+    "appWebsite": "Site web",
+    "appAndroid": "Appli Android",
+    "appIos": "Appli iOS",
+    "appInfo": "Plus d'infos",
+    "kind": {
+      "restaurant": "Restaurant",
+      "fine_dining": "Gastronomique",
+      "local_chain": "Chaîne locale",
+      "international_chain": "Chaîne internationale",
+      "street_food": "Street food"
+    }
   }
 }

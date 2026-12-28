@@ -12,7 +12,7 @@ import {
   Bus, Map as MapIcon, SlidersHorizontal, Wifi, Bath, Cloud, Car,
   ShoppingBag, TrendingUp, CalendarDays, HeartPulse,
   Wand2, ArrowDown, ArrowUp, PartyPopper, Share2, Footprints, Link2, BookOpen,
-  Package, Wallet, Leaf, Satellite, Router, Phone, Mail
+  Package, Wallet, Leaf, Satellite, Router, Phone, Mail, Utensils
 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { streamSearch, searchFlightsFiltered, searchHotelsFiltered, searchActivitiesFiltered, saveRecentSearch, recheckStressTest, getSerpapiConfigured, generatePlanNameRemote, fetchLayoverDetails } from '../services/api'
@@ -114,6 +114,7 @@ const AGENT_CONFIG = {
   activities:     { icon: MapPin,      color: 'green'   },
   places_to_see:  { icon: MapIcon,     color: 'lime'    },
   shopping:       { icon: ShoppingBag, color: 'rose'    },
+  gastronomy:     { icon: Utensils,    color: 'orange'  },
   walking_tours:  { icon: Footprints, color: 'teal'   },
   events:         { icon: PartyPopper, color: 'fuchsia' },
   visa:           { icon: Shield,      color: 'orange'  },
@@ -128,7 +129,7 @@ const AGENT_CONFIG = {
   // Place facts: rendered only when the backend sends the section (not in AGENT_ORDER)
   facts:          { icon: BookOpen,    color: 'orange'  },
 }
-export const AGENT_ORDER = ['flights', 'weather', 'hotels', 'activities', 'places_to_see', 'shopping', 'walking_tours', 'events', 'visa', 'sim', 'tips', 'emergency_card', 'getting_around', 'forex', 'itinerary', 'stress_test', 'packing_list']
+export const AGENT_ORDER = ['flights', 'weather', 'hotels', 'activities', 'places_to_see', 'shopping', 'gastronomy', 'walking_tours', 'events', 'visa', 'sim', 'tips', 'emergency_card', 'getting_around', 'forex', 'itinerary', 'stress_test', 'packing_list']
 
 // Workspace v2 (3-tab results UI, behind features.workspace_v2): the same
 // section cards grouped into three workflow tabs instead of one long scroll.
@@ -137,7 +138,7 @@ export const AGENT_ORDER = ['flights', 'weather', 'hotels', 'activities', 'place
 // where the group is rendered.)
 export const WORKSPACE_TAB_IDS = ['discover', 'itinerary', 'wallet']
 export const WORKSPACE_GROUPS = {
-  discover: ['flights', 'weather', 'hotels', 'activities', 'places_to_see', 'shopping', 'walking_tours', 'events'],
+  discover: ['flights', 'weather', 'hotels', 'activities', 'places_to_see', 'shopping', 'gastronomy', 'walking_tours', 'events'],
   itinerary: ['itinerary', 'stress_test'],
   wallet: ['visa', 'sim', 'tips', 'emergency_card', 'getting_around', 'forex', 'packing_list'],
 }
@@ -261,7 +262,7 @@ export function CollapsibleCard({ id, title, Icon, color = 'indigo', tid, isOpen
 const OUTDOOR_CATS = ['adventure', 'nature', 'outdoor', 'sports', 'hiking', 'beach']
 
 // Three rotating messages per section: loading.<agent>.m1..m3 in the catalogue.
-const LOADING_AGENTS = new Set(['flights', 'hotels', 'activities', 'visa', 'sim', 'tips', 'getting_around', 'forex', 'itinerary', 'places_to_see', 'shopping', 'walking_tours', 'events', 'weather', 'emergency_card', 'packing_list', 'stress_test'])
+const LOADING_AGENTS = new Set(['flights', 'hotels', 'activities', 'visa', 'sim', 'tips', 'getting_around', 'forex', 'itinerary', 'places_to_see', 'shopping', 'gastronomy', 'walking_tours', 'events', 'weather', 'emergency_card', 'packing_list', 'stress_test'])
 
 function Skeleton({ agent }) {
   const { t } = useTranslation('results')
@@ -441,6 +442,61 @@ function shopModalContent(s, t, destination) {
     bookingUrl: s.info_url, bookingLabel: t('detail.visitSite'),
     hero: { item: s, category: 'place', destination: s.city || destination },
     verification: s.verification,
+  }
+}
+
+// A street-food market has `specialties` and no `cuisine`/`kind`; an eatery is
+// anything else (restaurant, chain, fine dining, street-food stall).
+const isGastroMarket = (x) => !!x && Array.isArray(x.specialties) && !x.cuisine && x.kind == null
+
+function gastronomyModalContent(g, t, destination) {
+  if (isGastroMarket(g)) {
+    const rows = [{ type: 'facts', items: [
+      fact(t('detail.location'), g.location || g.address),
+      fact(t('gastronomy.hours'), g.hours),
+      fact(t('gastronomy.city'), g.city),
+    ] }]
+    if (g.specialties?.length) rows.push({ type: 'chips', title: t('gastronomy.specialties'), items: g.specialties })
+    if (g.description) rows.push({ type: 'paragraph', title: t('detail.about'), text: g.description })
+    const mlinks = []
+    if (isHttpUrl(g.maps_url)) mlinks.push({ label: t('gastronomy.openInMaps'), url: g.maps_url })
+    if (mlinks.length) rows.push({ type: 'links', title: i18n.t('common:detailLinks.title'), newTabLabel: i18n.t('common:detailLinks.newTab'), items: mlinks })
+    return {
+      title: g.name, subtitle: t('gastronomy.markets'), kind: 'restaurant', accent: 'orange', rows,
+      bookingUrl: g.info_url, bookingLabel: t('detail.visitSite'),
+      hero: { item: g, category: 'place', destination: g.city || destination },
+      verification: g.verification,
+    }
+  }
+  const price = g.price_tier || g.price_note
+  const ratingVal = g.rating != null ? `${Number(g.rating).toFixed(1)}${g.review_count ? ` (${fmtNumber(g.review_count)})` : ''}` : null
+  const michelin = g.michelin_stars ? `${'★'.repeat(g.michelin_stars)} ${t('gastronomy.michelin')}` : (g.world_renowned ? t('gastronomy.worldRenowned') : null)
+  const rows = [{ type: 'facts', items: [
+    fact(t('gastronomy.cuisine'), g.cuisine),
+    fact(t('detail.price'), price),
+    fact(t('gastronomy.dietary'), g.dietary?.length ? g.dietary.join(', ') : null),
+    fact(t('gastronomy.calories'), g.calorie_level),
+    fact(t('gastronomy.carbon'), g.carbon_level),
+    fact(t('detail.location'), g.neighbourhood || g.address),
+    fact(t('gastronomy.hours'), g.opening_hours),
+    fact(t('gastronomy.michelin'), michelin),
+    fact(t('detail.rating'), ratingVal),
+  ] }]
+  if (g.must_try?.length) rows.push({ type: 'bullets', title: t('gastronomy.mustTry'), items: g.must_try })
+  if (g.highlights?.length) rows.push({ type: 'chips', title: t('detail.highlights'), items: g.highlights })
+  if (g.why_eat) rows.push({ type: 'paragraph', title: t('gastronomy.whyEat'), text: g.why_eat })
+  const about = textOf(g.about) || textOf(g.description)
+  if (about) rows.push({ type: 'paragraph', title: t('detail.about'), text: about })
+  const links = []
+  if (isHttpUrl(g.maps_url)) links.push({ label: t('gastronomy.openInMaps'), url: g.maps_url })
+  if (isHttpUrl(g.reservation_url)) links.push({ label: t('gastronomy.reserve'), url: g.reservation_url })
+  if (links.length) rows.push({ type: 'links', title: i18n.t('common:detailLinks.title'), newTabLabel: i18n.t('common:detailLinks.newTab'), items: links })
+  return {
+    title: g.name, subtitle: [g.cuisine, price].filter(Boolean).join(' · ') || null,
+    kind: 'restaurant', accent: 'orange', rows,
+    bookingUrl: g.info_url, bookingLabel: t('detail.visitSite'),
+    hero: { item: g, category: 'place', destination: g.city || destination },
+    verification: g.verification,
   }
 }
 
@@ -1507,6 +1563,284 @@ export function ShoppingSection({ data, selections, onSelect, destination }) {
           </div>
         )
       })}
+    </div>
+  )
+}
+
+// Gastronomy (Discover tab): restaurants, local & international chains, fine
+// dining, street-food stalls, street-food markets, must-try dishes, a
+// conditional Michelin / world-renowned highlight, and food-delivery apps.
+// Models the Places/Shopping card layout and the SimSection sub-block pattern;
+// every eatery and market card carries the full pill set + +Add + View details,
+// and per-item trust chips stay positive-only (verified items only).
+function GastroPill({ children, tone = 'gray', tid }) {
+  const tones = {
+    gray: 'bg-gray-100 text-gray-600',
+    orange: 'bg-orange-50 text-orange-700 border border-orange-200',
+    amber: 'bg-amber-50 text-amber-700 border border-amber-200',
+    green: 'bg-green-50 text-green-700 border border-green-200',
+    red: 'bg-red-50 text-red-700 border border-red-200',
+    violet: 'bg-violet-50 text-violet-700 border border-violet-200',
+    fuchsia: 'bg-fuchsia-50 text-fuchsia-600 border border-fuchsia-200',
+    sky: 'bg-sky-50 text-sky-700 border border-sky-200',
+  }
+  return <span data-tid={tid} className={`inline-flex items-center gap-1 text-xs rounded-full px-2 py-0.5 whitespace-nowrap ${tones[tone] || tones.gray}`}>{children}</span>
+}
+
+// low → green, medium → amber, high → red (honest qualitative band; never grams).
+const LEVEL_TONE = { low: 'green', medium: 'amber', high: 'red' }
+
+export function GastronomySection({ data, selections, onSelect, destination }) {
+  const { t } = useTranslation('results')
+  const [detail, setDetail] = useState(null)
+  const keyOf = (x) => `${x.kind || ''}|${x.name}`
+  const isSelected = (g) => (selections.gastronomy || []).some(x => keyOf(x) === keyOf(g))
+  const results = Array.isArray(data?.results) ? data.results.filter(r => r && r.name) : []
+  const markets = Array.isArray(data?.street_food_markets) ? data.street_food_markets.filter(m => m && m.name) : []
+  const dishes = Array.isArray(data?.must_try_dishes) ? data.must_try_dishes.filter(d => d && d.name) : []
+  const apps = Array.isArray(data?.delivery_apps) ? data.delivery_apps.filter(a => a && a.name) : []
+  const michelin = results.filter(r => r.michelin_stars || r.world_renowned)
+  const regular = results.filter(r => !(r.michelin_stars || r.world_renowned))
+  if (!results.length && !markets.length && !dishes.length && !apps.length) {
+    return <div className="p-4 text-sm text-gray-500">{t('gastronomy.none')}</div>
+  }
+
+  const EateryCard = (g, i) => {
+    const sel = isSelected(g)
+    const price = g.price_tier || g.price_note
+    return (
+      <div key={keyOf(g) + i}
+        onClick={() => onSelect('gastronomy', g)}
+        className={`border rounded-xl p-4 cursor-pointer transition-all min-w-0 ${sel ? 'border-orange-400 ring-2 ring-orange-300 bg-orange-50' : 'border-gray-200 hover:shadow-md'}`}
+      >
+        <ItemHero item={g} category="place" destination={g.city || destination} className="mb-3" />
+        <div className="flex items-start justify-between gap-2 mb-2">
+          <span className="flex flex-wrap items-center gap-1.5 min-w-0">
+            <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-orange-100 text-orange-700">
+              {g.kind ? t(`gastronomy.kind.${g.kind}`, { defaultValue: g.kind.replace(/_/g, ' ') }) : t('gastronomy.eatery')}
+            </span>
+          </span>
+          <div className="flex items-center gap-2">
+            {g.rating != null && (
+              <span className="text-xs text-amber-600 font-semibold flex items-center gap-0.5">
+                <Star size={10} className="fill-amber-400 text-amber-400" />
+                {Number(g.rating).toFixed(1)}
+                {g.review_count ? <span className="text-gray-400 font-normal ml-0.5">({fmtNumber(g.review_count)})</span> : null}
+              </span>
+            )}
+            <button type="button" data-tid="results.gastronomy.add" onClick={e => { e.stopPropagation(); onSelect('gastronomy', g) }}
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold transition-all shrink-0 ${sel ? 'bg-orange-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-orange-100 hover:text-orange-700'}`}>
+              {sel ? <><Check size={11}/> {t('plan.added')}</> : <><Plus size={11}/> {t('plan.add')}</>}
+            </button>
+          </div>
+        </div>
+        <h3 className="font-semibold text-gray-900 mb-1">{g.name}</h3>
+        {(g.neighbourhood || g.address) && (
+          <p className="text-xs text-gray-500 mb-1.5 flex items-center gap-1"><MapPin size={10} />{g.neighbourhood || g.address}</p>
+        )}
+        {g.description && <p className="text-sm text-gray-600 mb-2 line-clamp-2">{g.description}</p>}
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 mb-2">
+          {g.cuisine && <GastroPill tone="orange"><Utensils size={10} />{g.cuisine}</GastroPill>}
+          {price && <GastroPill tone="gray"><DollarSign size={10} />{price}</GastroPill>}
+          {g.dietary?.length > 0 && <GastroPill tone="green"><Leaf size={10} />{g.dietary.join(' · ')}</GastroPill>}
+          {g.calorie_level && <GastroPill tone={LEVEL_TONE[g.calorie_level] || 'gray'}>🔥 {t('gastronomy.calories')}: {g.calorie_level}</GastroPill>}
+          {g.carbon_level && <GastroPill tone={LEVEL_TONE[g.carbon_level] || 'gray'}>🌱 {t('gastronomy.carbon')}: {g.carbon_level}</GastroPill>}
+          {g.michelin_stars ? <GastroPill tone="red">{'★'.repeat(g.michelin_stars)} {t('gastronomy.michelin')}</GastroPill>
+            : g.world_renowned ? <GastroPill tone="amber">🌟 {t('gastronomy.worldRenowned')}</GastroPill> : null}
+          {g.exotic && <GastroPill tone="violet">🦑 {t('gastronomy.exotic')}</GastroPill>}
+          {g.hidden_gem && <GastroPill tone="fuchsia">💎 {t('tags.hiddenGem')}</GastroPill>}
+        </div>
+        {g.must_try?.length > 0 && (
+          <div className="mb-2">
+            <p className="text-xs font-medium text-gray-500 mb-1">{t('gastronomy.mustTry')}</p>
+            <div className="flex flex-wrap gap-1">
+              {g.must_try.slice(0, 6).map((d, j) => (
+                <span key={j} className="text-xs bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded-full">{d}</span>
+              ))}
+            </div>
+          </div>
+        )}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-1.5">
+          {g.city && <CityChip city={g.city} />}
+          <DetailsButton tid="results.gastronomy.details" onClick={() => setDetail(g)} />
+          {isHttpUrl(g.info_url) && (
+            <a href={g.info_url} target="_blank" rel="noopener noreferrer"
+              onClick={e => e.stopPropagation()} data-tid="results.gastronomy.visit"
+              className="flex items-center gap-1 text-xs text-orange-600 hover:text-orange-700 font-medium">
+              <ExternalLink size={10} /> {t('detail.visitSite')}
+            </a>
+          )}
+          {isHttpUrl(g.maps_url) && (
+            <a href={g.maps_url} target="_blank" rel="noopener noreferrer"
+              onClick={e => e.stopPropagation()} data-tid="results.gastronomy.maps"
+              className="flex items-center gap-1 text-xs text-orange-600 hover:text-orange-700 font-medium">
+              <MapPin size={10} /> {t('gastronomy.openInMaps')}
+            </a>
+          )}
+          {isHttpUrl(g.reservation_url) && (
+            <a href={g.reservation_url} target="_blank" rel="noopener noreferrer"
+              onClick={e => e.stopPropagation()} data-tid="results.gastronomy.reserve"
+              className="flex items-center gap-1 text-xs text-orange-600 hover:text-orange-700 font-medium">
+              <ExternalLink size={10} /> {t('gastronomy.reserve')}
+            </a>
+          )}
+          <ItemVerifiedBadge item={g} kind="place" />
+        </div>
+      </div>
+    )
+  }
+
+  const MarketCard = (m, i) => {
+    const sel = isSelected(m)
+    return (
+      <div key={keyOf(m) + i}
+        onClick={() => onSelect('gastronomy', m)}
+        className={`border rounded-xl p-4 cursor-pointer transition-all min-w-0 ${sel ? 'border-orange-400 ring-2 ring-orange-300 bg-orange-50' : 'border-gray-200 hover:shadow-md'}`}
+      >
+        <ItemHero item={m} category="place" destination={m.city || destination} className="mb-3" />
+        <div className="flex items-start justify-between gap-2 mb-2">
+          <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-orange-100 text-orange-700">{t('gastronomy.market')}</span>
+          <button type="button" data-tid="results.gastronomy.add" onClick={e => { e.stopPropagation(); onSelect('gastronomy', m) }}
+            className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold transition-all shrink-0 ${sel ? 'bg-orange-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-orange-100 hover:text-orange-700'}`}>
+            {sel ? <><Check size={11}/> {t('plan.added')}</> : <><Plus size={11}/> {t('plan.add')}</>}
+          </button>
+        </div>
+        <h3 className="font-semibold text-gray-900 mb-1">{m.name}</h3>
+        {(m.location || m.address) && (
+          <p className="text-xs text-gray-500 mb-1.5 flex items-center gap-1"><MapPin size={10} />{m.location || m.address}</p>
+        )}
+        {m.description && <p className="text-sm text-gray-600 mb-2 line-clamp-2">{m.description}</p>}
+        <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500 mb-2">
+          {m.hours && <span className="flex items-center gap-1"><Clock size={10} />{m.hours}</span>}
+        </div>
+        {m.specialties?.length > 0 && (
+          <div className="mb-2">
+            <p className="text-xs font-medium text-gray-500 mb-1">{t('gastronomy.specialties')}</p>
+            <div className="flex flex-wrap gap-1">
+              {m.specialties.slice(0, 8).map((s, j) => (
+                <span key={j} className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">{s}</span>
+              ))}
+            </div>
+          </div>
+        )}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-1.5">
+          {m.city && <CityChip city={m.city} />}
+          <DetailsButton tid="results.gastronomy.details" onClick={() => setDetail(m)} />
+          {isHttpUrl(m.info_url) && (
+            <a href={m.info_url} target="_blank" rel="noopener noreferrer"
+              onClick={e => e.stopPropagation()} data-tid="results.gastronomy.visit"
+              className="flex items-center gap-1 text-xs text-orange-600 hover:text-orange-700 font-medium">
+              <ExternalLink size={10} /> {t('detail.visitSite')}
+            </a>
+          )}
+          {isHttpUrl(m.maps_url) && (
+            <a href={m.maps_url} target="_blank" rel="noopener noreferrer"
+              onClick={e => e.stopPropagation()} data-tid="results.gastronomy.maps"
+              className="flex items-center gap-1 text-xs text-orange-600 hover:text-orange-700 font-medium">
+              <MapPin size={10} /> {t('gastronomy.openInMaps')}
+            </a>
+          )}
+          <ItemVerifiedBadge item={m} kind="place" />
+        </div>
+      </div>
+    )
+  }
+
+  const SubHeading = ({ icon: Icon, children }) => (
+    <h3 className="flex items-center gap-1.5 text-sm font-semibold text-gray-700 mb-3">
+      {Icon && <Icon size={14} className="text-orange-500" />}{children}
+    </h3>
+  )
+
+  return (
+    <div className="p-4 space-y-6">
+      <ItemDetailModal open={!!detail} content={detail ? gastronomyModalContent(detail, t, destination) : null}
+        isSelected={!!detail && isSelected(detail)}
+        onAddToPlan={() => { if (detail) onSelect('gastronomy', detail) }}
+        onClose={() => setDetail(null)} />
+
+      {michelin.length > 0 && (
+        <div data-tid="results.gastronomy.michelin">
+          <SubHeading icon={Star}>{t('gastronomy.michelinTitle')}</SubHeading>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">{michelin.map(EateryCard)}</div>
+        </div>
+      )}
+
+      {regular.length > 0 && (
+        <div data-tid="results.gastronomy.eateries">
+          {michelin.length > 0 && <SubHeading icon={Utensils}>{t('gastronomy.eateries')}</SubHeading>}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">{regular.map(EateryCard)}</div>
+        </div>
+      )}
+
+      {markets.length > 0 && (
+        <div data-tid="results.gastronomy.markets">
+          <SubHeading icon={MapIcon}>{t('gastronomy.markets')}</SubHeading>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">{markets.map(MarketCard)}</div>
+        </div>
+      )}
+
+      {dishes.length > 0 && (
+        <div data-tid="results.gastronomy.dishes">
+          <SubHeading icon={Utensils}>{t('gastronomy.dishes')}</SubHeading>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {dishes.map((d, i) => (
+              <div key={(d.name || '') + i} className="border border-gray-200 rounded-xl p-3 min-w-0">
+                <div className="flex items-start justify-between gap-2 mb-1">
+                  <h4 className="font-semibold text-gray-900 text-sm">{d.name}</h4>
+                  {d.exotic && <GastroPill tone="violet">🦑 {t('gastronomy.exotic')}</GastroPill>}
+                </div>
+                {d.description && <p className="text-sm text-gray-600 mb-2 line-clamp-3">{d.description}</p>}
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                  {d.where_to_try && <GastroPill tone="sky"><MapPin size={10} />{t('gastronomy.whereToTry')}: {d.where_to_try}</GastroPill>}
+                  {d.dietary?.length > 0 && <GastroPill tone="green"><Leaf size={10} />{d.dietary.join(' · ')}</GastroPill>}
+                  {d.calorie_level && <GastroPill tone={LEVEL_TONE[d.calorie_level] || 'gray'}>🔥 {t('gastronomy.calories')}: {d.calorie_level}</GastroPill>}
+                  {d.carbon_level && <GastroPill tone={LEVEL_TONE[d.carbon_level] || 'gray'}>🌱 {t('gastronomy.carbon')}: {d.carbon_level}</GastroPill>}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {apps.length > 0 && (
+        <div data-tid="results.gastronomy.delivery">
+          <SubHeading icon={Smartphone}>{t('gastronomy.deliveryApps')}</SubHeading>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {apps.map((a, i) => {
+              const links = [
+                { url: a.website_url, label: t('gastronomy.appWebsite'), icon: Globe },
+                { url: a.android_url, label: t('gastronomy.appAndroid'), icon: Smartphone },
+                { url: a.ios_url, label: t('gastronomy.appIos'), icon: Smartphone },
+                { url: a.info_url, label: t('gastronomy.appInfo'), icon: Info },
+              ].filter(l => isHttpUrl(l.url))
+              return (
+                <div key={(a.name || '') + i} data-tid="results.gastronomy.delivery-app" className="border border-gray-200 rounded-xl p-3 min-w-0">
+                  <div className="flex items-center gap-1.5 mb-1">
+                    <Smartphone size={13} className="text-orange-500 shrink-0" />
+                    <h4 className="font-semibold text-gray-900 text-sm">{a.name}</h4>
+                  </div>
+                  {a.description && <p className="text-sm text-gray-600 mb-1">{a.description}</p>}
+                  {a.coverage_note && <p className="text-xs text-gray-500 mb-2">{a.coverage_note}</p>}
+                  {links.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {links.map((l, j) => {
+                        const LI = l.icon
+                        return (
+                          <a key={j} href={l.url} target="_blank" rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-xs text-orange-600 hover:text-orange-800 font-medium border border-orange-200 rounded-full px-2 py-0.5">
+                            <LI size={10} /> {l.label}
+                          </a>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -3762,6 +4096,30 @@ export function MyPlanDrawer({ isOpen, onClose, selections, planName, onPlanName
             </div>
           )}
 
+          {/* Selected gastronomy */}
+          {(selections.gastronomy?.length > 0) && (
+            <div className="border border-orange-200 bg-orange-50 rounded-xl p-3">
+              <div className="text-xs font-semibold text-orange-700 uppercase tracking-wide mb-2 flex items-center gap-1.5"><Utensils size={11}/> {t('drawer.gastronomy', { count: selections.gastronomy.length })}</div>
+              <div className="space-y-2">
+                {selections.gastronomy.map((item, i) => (
+                  <div key={i} className="flex items-start justify-between border-b border-orange-100 last:border-0 pb-1.5 last:pb-0">
+                    <div className="flex-1 min-w-0 mr-2">
+                      <p className="text-xs font-medium text-gray-800">{item.name}</p>
+                      <div className="flex items-center gap-2 mt-0.5 text-xs text-gray-500">
+                        {item.cuisine && <span className="truncate">{item.cuisine}</span>}
+                        {(item.price_tier || item.price_note) && <span className="truncate">{item.price_tier || item.price_note}</span>}
+                      </div>
+                      {item.info_url && (
+                        <a data-tid="drawer.gastro-details" href={item.info_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-xs text-orange-600 hover:text-orange-800 font-medium mt-0.5"><ExternalLink size={9} /> {t('drawer.details')}</a>
+                      )}
+                    </div>
+                    <button data-tid="drawer.remove.gastronomy" onClick={() => onRemoveSelection('gastronomy', item)} className="text-gray-400 hover:text-red-500 shrink-0 mt-0.5"><X size={12}/></button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Selected walking tours */}
           {(selections.walking_tours?.length > 0) && (
             <div className="border border-teal-200 bg-teal-50 rounded-xl p-3">
@@ -4788,7 +5146,7 @@ export default function ResultsPage() {
   const toggleSection = (agent) => setCollapsedSections(prev => ({ ...prev, [agent]: prev[agent] === false }))
   const [planName,   setPlanName]   = useState(() => i18n.t('sections:drawer.defaultPlanName'))
   const [selections, setSelections] = useState({
-    flight: null, flights: [], hotel: null, activities: [], places_to_see: [], shopping: [], walking_tours: [], sim: null, tips: [], getting_around: [], events: [], layovers: [],
+    flight: null, flights: [], hotel: null, activities: [], places_to_see: [], shopping: [], gastronomy: [], walking_tours: [], sim: null, tips: [], getting_around: [], events: [], layovers: [],
     itinerary_notes: {}, itinerary_edits: {}, itinerary_slots: [], itinerary_layout: null,
   })
   // Selections as they were just before "Add all to My Plan" (for Undo)
@@ -5138,7 +5496,7 @@ export default function ResultsPage() {
     if (preloadSelections) {
       setSelections(preloadSelections)
     } else {
-      setSelections({ flight: null, flights: [], hotel: null, activities: [], places_to_see: [], shopping: [], walking_tours: [], sim: null, tips: [], getting_around: [], events: [], layovers: [], itinerary_notes: {}, itinerary_edits: {}, itinerary_slots: [], itinerary_layout: null })
+      setSelections({ flight: null, flights: [], hotel: null, activities: [], places_to_see: [], shopping: [], gastronomy: [], walking_tours: [], sim: null, tips: [], getting_around: [], events: [], layovers: [], itinerary_notes: {}, itinerary_edits: {}, itinerary_slots: [], itinerary_layout: null })
     }
 
     // Small delay so state resets before the effect re-fires
@@ -5290,7 +5648,7 @@ export default function ResultsPage() {
     if (!searchData || hasStarted.current) return
     hasStarted.current = true
 
-    setStatuses(s => ({ ...s, flights:'loading', weather:'loading', hotels:'loading', activities:'loading', places_to_see:'loading', shopping:'loading', walking_tours:'loading', events:'loading', visa:'loading', sim:'loading', tips:'loading', emergency_card:'loading', getting_around:'loading', forex:'loading', itinerary:'waiting', stress_test:'waiting', packing_list:'waiting' }))
+    setStatuses(s => ({ ...s, flights:'loading', weather:'loading', hotels:'loading', activities:'loading', places_to_see:'loading', shopping:'loading', gastronomy:'loading', walking_tours:'loading', events:'loading', visa:'loading', sim:'loading', tips:'loading', emergency_card:'loading', getting_around:'loading', forex:'loading', itinerary:'waiting', stress_test:'waiting', packing_list:'waiting' }))
 
     if (cleanupWorker.current) cleanupWorker.current()
 
@@ -5483,6 +5841,12 @@ export default function ResultsPage() {
         const already = (s.shopping || []).some(p => key(p) === key(value))
         return { ...s, shopping: already ? (s.shopping || []).filter(p => key(p) !== key(value)) : [...(s.shopping || []), value] }
       })
+    } else if (type === 'gastronomy') {
+      const key = (x) => `${x.kind || ''}|${x.name}`
+      setSelections(s => {
+        const already = (s.gastronomy || []).some(p => key(p) === key(value))
+        return { ...s, gastronomy: already ? (s.gastronomy || []).filter(p => key(p) !== key(value)) : [...(s.gastronomy || []), value] }
+      })
     } else if (type === 'walking_tours') {
       setSelections(s => {
         const already = (s.walking_tours || []).some(t => t.url === value.url)
@@ -5527,6 +5891,8 @@ export default function ResultsPage() {
       setSelections(s => ({ ...s, places_to_see: (s.places_to_see || []).filter(p => p.name !== value.name) }))
     } else if (type === 'shopping') {
       setSelections(s => ({ ...s, shopping: (s.shopping || []).filter(p => `${p.kind || ''}|${p.name}` !== `${value.kind || ''}|${value.name}`) }))
+    } else if (type === 'gastronomy') {
+      setSelections(s => ({ ...s, gastronomy: (s.gastronomy || []).filter(p => `${p.kind || ''}|${p.name}` !== `${value.kind || ''}|${value.name}`) }))
     } else if (type === 'walking_tours') {
       setSelections(s => ({ ...s, walking_tours: (s.walking_tours || []).filter(t => t.url !== value.url) }))
     } else if (type === 'events') {
@@ -5649,6 +6015,7 @@ export default function ResultsPage() {
       activities:     (d = data) => <ActivitiesSection   data={d} {...sectionProps} weatherData={results.weather} budget={activityBudget} destination={searchData?.destination} />,
       places_to_see:  (d = data) => <PlacesToSeeSection  data={d} {...sectionProps} weatherData={results.weather} destination={searchData?.destination} />,
       shopping:       (d = data) => <ShoppingSection     data={d} {...sectionProps} destination={searchData?.destination} />,
+      gastronomy:     (d = data) => <GastronomySection   data={d} {...sectionProps} destination={searchData?.destination} />,
       walking_tours:  () => <WalkingToursSection data={data} {...sectionProps} />,
       events:         (d = data) => <EventsSection data={d} {...sectionProps} destination={searchData?.destination} />,
       visa:           () => <VisaSection         data={data} />,

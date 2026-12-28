@@ -102,6 +102,10 @@
     "shopping": {
       "label": "购物大道",
       "badge": "购物"
+    },
+    "gastronomy": {
+      "label": "美食",
+      "badge": "餐饮"
     }
   },
   "interests": {
@@ -202,6 +206,11 @@
       "m1": "正在寻找最佳市场和商店...",
       "m2": "正在精选当地工艺品和纪念品...",
       "m3": "正在寻找真正惠及当地的创作者..."
+    },
+    "gastronomy": {
+      "m1": "正在寻找最棒的餐厅和当地美食...",
+      "m2": "正在搜罗街头小吃和必尝菜肴...",
+      "m3": "正在查看饮食选项和外卖应用..."
     }
   },
   "plan": {
@@ -781,5 +790,41 @@
     "item": "本地好物",
     "spot": "购物",
     "toBuy": "可购买"
+  },
+  "gastronomy": {
+    "none": "暂无餐饮推荐。",
+    "eatery": "餐馆",
+    "eateries": "餐饮与餐厅",
+    "market": "美食市场",
+    "markets": "街头美食市场",
+    "dishes": "必尝菜肴",
+    "mustTry": "必尝",
+    "cuisine": "菜系",
+    "dietary": "饮食",
+    "calories": "卡路里",
+    "carbon": "碳排放",
+    "hours": "营业时间",
+    "city": "城市",
+    "michelin": "米其林",
+    "michelinTitle": "米其林与世界知名",
+    "worldRenowned": "世界知名",
+    "exotic": "异域风味",
+    "whereToTry": "哪里能尝到",
+    "specialties": "招牌",
+    "whyEat": "为何在此就餐",
+    "openInMaps": "在 Maps 中打开",
+    "reserve": "预订",
+    "deliveryApps": "外卖应用",
+    "appWebsite": "网站",
+    "appAndroid": "安卓应用",
+    "appIos": "iOS 应用",
+    "appInfo": "更多信息",
+    "kind": {
+      "restaurant": "餐厅",
+      "fine_dining": "高级餐饮",
+      "local_chain": "本地连锁",
+      "international_chain": "国际连锁",
+      "street_food": "街头小吃"
+    }
   }
 }
