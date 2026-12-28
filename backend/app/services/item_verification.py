@@ -76,7 +76,14 @@ from .verification import attach_verification
 
 logger = logging.getLogger(__name__)
 
-SECTIONS = ("flights", "activities", "places_to_see", "events", "shopping")
+SECTIONS = (
+    "flights",
+    "activities",
+    "places_to_see",
+    "events",
+    "shopping",
+    "gastronomy",
+)
 
 DEFAULT_BUDGET_S = 20.0
 # Every listed line item is verified, not a subset (CONTRACTS batch-4 item 2):
@@ -452,6 +459,7 @@ def _item_url(section: str, item: dict) -> str | None:
         "places_to_see": ("info_url", "url", "website"),
         "events": ("url", "info_url"),
         "shopping": ("info_url", "url", "website"),
+        "gastronomy": ("info_url", "url", "website"),
     }.get(section, ())
     for k in keys:
         url = _str(item.get(k))

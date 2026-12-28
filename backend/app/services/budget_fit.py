@@ -254,6 +254,21 @@ def events_rule(request) -> str:
     )
 
 
+def gastronomy_rule(request) -> str:
+    """Steering line for the gastronomy agent ("" without a budget). Eateries
+    carry a price TIER, not a per-person number, so there is no numeric ceiling
+    to state — just keep the mix realistic for the budget."""
+    lim = limits(request)
+    if lim is None:
+        return ""
+    return (
+        f"\nBUDGET RULE (worked out by the app): {_covers(lim, request)} "
+        "Food comes out of this one amount, so keep the mix realistic: lead "
+        "with good-value local eateries, street food and markets, and offer "
+        f"fine dining only as clearly-marked splurges. {_NEVER_INVENT}"
+    )
+
+
 def flights_rule(request, *, per_leg: bool = False) -> str:
     """For AI-written fares only (a live fare is read, never asked for)."""
     lim = limits(request)

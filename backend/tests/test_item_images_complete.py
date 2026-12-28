@@ -726,7 +726,7 @@ def test_the_search_stream_sends_the_section_again_with_every_photo(world):
 
     orch = TravelOrchestrator.__new__(TravelOrchestrator)
     for name in (
-        "flights activities places shopping visa emergency_card weather walking_tours events sim"
+        "flights activities places shopping gastronomy visa emergency_card weather walking_tours events sim"
         " tips getting_around forex pricing_advisor packing_list stress_test travel_ease"
     ).split():
         setattr(orch, name, Agent({"ok": True}))

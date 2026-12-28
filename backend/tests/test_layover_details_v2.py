@@ -167,6 +167,7 @@ def _orchestrator(flights, *, reply=MODEL_REPLY, visa=VISA_RESULT):
         "activities",
         "places",
         "shopping",
+        "gastronomy",
         "emergency_card",
         "weather",
         "walking_tours",

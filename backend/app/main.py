@@ -13,6 +13,7 @@ from .api.routes import (
     activities,
     flights,
     forex,
+    gastronomy,
     getting_around,
     hotels,
     itinerary,
@@ -437,6 +438,12 @@ app.include_router(
     activities.router,
     prefix="/api",
     tags=["activities"],
+    dependencies=_limited("light_ai"),
+)
+app.include_router(
+    gastronomy.router,
+    prefix="/api",
+    tags=["gastronomy"],
     dependencies=_limited("light_ai"),
 )
 app.include_router(

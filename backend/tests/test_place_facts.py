@@ -879,6 +879,7 @@ def _orchestrator(facts_agent):
         "activities",
         "places",
         "shopping",
+        "gastronomy",
         "visa",
         "emergency_card",
         "weather",
