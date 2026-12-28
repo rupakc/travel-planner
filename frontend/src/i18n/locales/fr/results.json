@@ -336,6 +336,8 @@
   },
   "tags": {
     "hiddenGem": "Pépite cachée",
+    "dayTrip": "Excursion d'une journée",
+    "dayTripIntl": "Excursion internationale",
     "family": "Famille",
     "accessible": "Accessible",
     "checkWeather": "Vérifier la météo",
