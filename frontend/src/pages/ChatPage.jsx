@@ -35,7 +35,6 @@ import { ActivityTripContext } from '../components/alerts/activityTripContext'
 import { messageTrip } from '../utils/activityWatch'
 import WatchHotelButton from '../components/alerts/WatchHotelButton'
 import WatchTripButton from '../components/alerts/WatchTripButton'
-import { QuickWatchHotel, QuickWatchActivity, QuickWatchFare } from '../components/alerts2/QuickWatchFor'
 import WatchSuggestions from '../components/alerts2/WatchSuggestions'
 import { useAlertsV2 } from '../hooks/useAlertsV2'
 import { tripFromPlan, tripFromSearch } from '../utils/fareWatch'
@@ -837,7 +836,6 @@ export function ChatPlanDrawer({ isOpen, onClose, selections, searchContext, pla
               {selections.flight.booking_url && <a href={selections.flight.booking_url} target="_blank" rel="noopener noreferrer" data-tid="chat.link-book" className="flex items-center gap-1 text-xs text-sky-600 hover:text-sky-800 font-medium mt-1"><ExternalLink size={10} /> {t('action.book')}</a>}
               <div className="mt-1.5">
                 <WatchFareButton variant="inline" trip={tripFromSearch(searchContext)} source="chat_plan" />
-                <QuickWatchFare trip={tripFromSearch(searchContext)} planId={loadedPlanId ?? null} surface="chat" />
               </div>
             </div>
           )}
@@ -854,7 +852,6 @@ export function ChatPlanDrawer({ isOpen, onClose, selections, searchContext, pla
                 : t('drawer.hotelLine', { price: `$${fmtNumber(selections.hotel.price_per_night_usd)}` })}</p>
               {selections.hotel.booking_url && <a href={selections.hotel.booking_url} target="_blank" rel="noopener noreferrer" data-tid="chat.link-book" className="flex items-center gap-1 text-xs text-violet-600 hover:text-violet-800 font-medium mt-1"><ExternalLink size={10} /> {t('action.book')}</a>}
               <div className="mt-1.5"><WatchHotelButton hotel={selections.hotel} searchData={searchContext} source="chat_plan" /></div>
-              <div className="mt-1.5"><QuickWatchHotel hotel={selections.hotel} searchData={searchContext} planId={loadedPlanId ?? null} surface="chat" /></div>
             </div>
           )}
 
@@ -871,7 +868,6 @@ export function ChatPlanDrawer({ isOpen, onClose, selections, searchContext, pla
                     </div>
                     {a.booking_url && <a href={a.booking_url} target="_blank" rel="noopener noreferrer" data-tid="chat.link-book" className="text-emerald-600 text-[10px]"><ExternalLink size={8} className="inline" /> {t('action.book')}</a>}
                     <div><WatchActivityButton activity={a} variant="compact" source="chat_plan" /></div>
-                    <div><QuickWatchActivity activity={a} planId={loadedPlanId ?? null} surface="chat" /></div>
                   </div>
                   <button onClick={() => onRemoveSelection('activities', a)} data-tid="chat.remove-activity" aria-label={t('action.remove')} className="text-gray-400 hover:text-red-500 shrink-0"><X size={12} /></button>
                 </div>

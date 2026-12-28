@@ -4,22 +4,22 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 
+// The one-tap QuickWatch pill was removed from result cards and the plan
+// drawer; the classic bell (WatchHotelButton / WatchActivityButton /
+// WatchFareButton) is the only watch control now. These mocks stand in for the
+// classic buttons and the post-save suggestions so we can assert the page still
+// wires them and that no one-tap pill is rendered.
 const v2 = vi.hoisted(() => ({ on: true, livePrices: true, get canCreate() { return this.on && this.livePrices } }))
 vi.mock('../hooks/useAlertsV2', () => ({ useAlertsV2: () => v2 }))
 vi.mock('../hooks/useAirportCities', () => ({ useAirportCities: () => (c) => c }))
 vi.mock('../components/alerts/WatchHotelButton', () => ({ default: ({ hotel }) => <span data-testid="classic-hotel">{hotel.name}</span> }))
 vi.mock('../components/alerts/WatchActivityButton', () => ({ default: ({ activity }) => <span data-testid="classic-activity">{activity.name}</span> }))
-vi.mock('../components/alerts2/QuickWatchButton', () => ({
-  default: (p) => <span data-testid="quick" data-kind={p.kind} data-plan={String(p.planId)} data-spec={JSON.stringify(p.spec)}>{p.title}</span>,
-}))
 vi.mock('../components/alerts/WatchFareButton', () => ({ default: () => <span data-testid="classic-fare" /> }))
 vi.mock('../components/alerts2/WatchSuggestions', () => ({
   default: (p) => <span data-testid="suggest" data-plan={p.planId} data-force={String(!!p.force)} />,
 }))
 
 import { HotelsSection, MyPlanDrawer } from './ResultsPage'
-import { hotelWatchSpec } from '../utils/hotelWatch'
-import { tripFromSearch } from '../utils/fareWatch'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
@@ -39,6 +39,9 @@ beforeEach(() => {
 afterEach(() => { act(() => root.unmount()); container.remove(); vi.unstubAllGlobals() })
 const render = (el) => act(() => root.render(<MemoryRouter>{el}</MemoryRouter>))
 const q = (id) => [...container.querySelectorAll(`[data-testid="${id}"]`)]
+// The removed pill rendered either data-testid="quick" (test seam) or
+// data-tid="quick-watch" (production). Neither may survive anywhere.
+const hasQuickPill = () => container.querySelector('[data-testid="quick"],[data-tid="quick-watch"]') != null
 const hotels = () => <HotelsSection data={{ results: [HOTEL] }} selections={sel} onSelect={() => {}} searchData={SEARCH} />
 const drawer = (extra = {}) => (
   <MyPlanDrawer isOpen onClose={() => {}} selections={{ ...sel, hotel: HOTEL }} planName="Lisbon" onPlanNameChange={() => {}}
@@ -46,29 +49,21 @@ const drawer = (extra = {}) => (
     onLoadPlan={() => {}} onClearLoadedPlan={() => {}} onClearSelections={() => {}} {...extra} />
 )
 
-describe('Results one-tap watch', () => {
-  it('flag off renders exactly the classic buttons', async () => {
-    v2.on = false
+describe('Results watch controls (QuickWatch removed)', () => {
+  it('a hotel card shows the classic bell and no one-tap pill', async () => {
     await render(hotels())
-    const off = container.innerHTML
     expect(q('classic-hotel')).toHaveLength(1)
-    expect(q('quick')).toHaveLength(0)
+    expect(hasQuickPill()).toBe(false)
+  })
+
+  it('the plan drawer shows the classic hotel bell and no one-tap pill', async () => {
     await render(drawer())
-    expect(q('quick')).toHaveLength(0)
-    expect(q('suggest')).toHaveLength(0)
-    expect(off).not.toContain('data-testid="quick"')
-  })
-
-  it('quick watch spec equals the dialog spec for a hotel', async () => {
-    await render(hotels())
-    const quick = q('quick')
-    expect(quick).toHaveLength(1)
     expect(q('classic-hotel')).toHaveLength(1)
-    expect(JSON.parse(quick[0].dataset.spec)).toEqual(hotelWatchSpec(HOTEL, SEARCH))
-    expect(quick[0].dataset.kind).toBe('hotel')
+    expect(q('suggest')).toHaveLength(0)
+    expect(hasQuickPill()).toBe(false)
   })
 
-  it('suggestions after save, once', async () => {
+  it('suggestions appear after a save, once', async () => {
     await render(drawer())
     expect(q('suggest')).toHaveLength(0)
     const save = [...container.querySelectorAll('button')].find((b) => /Save Plan/i.test(b.textContent))
@@ -79,16 +74,9 @@ describe('Results one-tap watch', () => {
     expect(q('suggest')[0].dataset.force).toBe('false')
   })
 
-  it('flight quick spec equals the dialog spec (the trip object); flag off has classic only', async () => {
-    const el = () => drawer({ selections: { ...sel, flight: { airline: 'Air', price_usd: 500 } }, searchData: SEARCH2 })
-    await render(el())
-    const quick = q('quick').filter((n) => n.dataset.kind === 'flight')
-    expect(quick).toHaveLength(1)
-    expect(JSON.parse(quick[0].dataset.spec)).toEqual(JSON.parse(JSON.stringify(tripFromSearch(SEARCH2))))
+  it('a selected flight shows the classic fare bell and no one-tap pill', async () => {
+    await render(drawer({ selections: { ...sel, flight: { airline: 'Air', price_usd: 500 } }, searchData: SEARCH2 }))
     expect(q('classic-fare')).toHaveLength(1)
-    v2.on = false
-    await render(el())
-    expect(q('quick')).toHaveLength(0)
-    expect(q('classic-fare')).toHaveLength(1)
+    expect(hasQuickPill()).toBe(false)
   })
 })
