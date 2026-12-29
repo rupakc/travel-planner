@@ -2299,9 +2299,15 @@
 <td>⏳ Phase 7</td>
 </tr>
 <tr>
-<td>Group collaboration: invite users to co-edit a saved plan (<code>/api/plans/{id}/collaborators</code>, editor or viewer role, ≤10, last-write-wins); the invited person accepts or declines (<code>/api/plan-invites</code>)</td>
+<td>Group collaboration: invite users to co-edit a saved plan (<code>/api/plans/{id}/collaborators</code>, editor or viewer role, ≤10); the invited person accepts or declines (<code>/api/plan-invites</code>)</td>
 <td>✅ invite/list/leave in the plan modal; invitations on Trips and in the My Plan drawer</td>
 <td>✅ invite/list/leave on the plan, the owner chooses the role; invitations on Trips</td>
+<td>⏳ Phase 7</td>
+</tr>
+<tr>
+<td>Live collaborative editing: conflict-safe section merge + optimistic <code>version</code>, live sync and presence over SSE (<code>/api/plans/{id}/events</code>, <code>/presence</code>), per-section attribution, group voting (<code>/api/plans/{id}/votes</code>), and invite/change notifications (<code>features.collab_live</code> / <code>collab_voting</code>)</td>
+<td>✅ live presence bar, rebase-on-conflict save, "updated by" banner, vote pills in the plan editor</td>
+<td>⏳ API ready</td>
 <td>⏳ Phase 7</td>
 </tr>
 <tr>

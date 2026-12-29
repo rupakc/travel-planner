@@ -1713,6 +1713,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#2026-12-29-live-collaborative-plan-editing-backend-web-conflict-safe-merge-live-sync-presence-voting-notifications" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2026-12-29: Live collaborative plan editing — backend + web (conflict-safe merge, live sync, presence, voting, notifications)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#2026-12-27-near-me-revamp-pills-rich-detail-modal-personaliseserendipity-switches-web-android-parity" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2185,6 +2196,18 @@
 
 <h1 id="changelog">Changelog</h1>
 <p>Changes since the project started on 2026-05-17. From 2026-08-30 on, every change went through a pull request; dates are merge dates (UTC). A "(#N)" inside a PR title refers to a backlog item, not a PR.</p>
+<hr />
+<h2 id="2026-12-29-live-collaborative-plan-editing-backend-web-conflict-safe-merge-live-sync-presence-voting-notifications">2026-12-29: Live collaborative plan editing — backend + web (conflict-safe merge, live sync, presence, voting, notifications)</h2>
+<p>The shared-plan collaboration feature grows from an async, last-write-wins share into a genuinely collaborative, production-ready one — all additive and feature-detected, so an older SPA and this backend keep working together.</p>
+<p><strong>Web.</strong> The plan editor (<code>PlanViewModal</code>) gains a live-collaboration strip (<code>CollabBar</code>): who is viewing now, a banner when a collaborator saves, and who last edited. Saving a shared plan now sends only the sections you changed with the version you based them on, and silently rebases your edits on a <code>409</code> instead of clobbering anyone (<code>utils/collab.js</code>, <code>hooks/useCollab.js</code>). Group <strong>vote pills</strong> (<code>VotePills</code>) sit on each activity, place, event and walking tour so the group can converge. All gated on <code>features.collab_live</code> / <code>collab_voting</code>, so a new SPA against an older backend falls back to the whole-plan save and shows nothing new.</p>
+<ul>
+<li><strong>No more silent clobbering.</strong> A plan now carries a monotonic <code>version</code>. <code>PUT /api/plans/{id}</code> accepts a <code>sections</code> patch (a shallow top-level merge, so two people editing different sections never collide) and an optional <code>base_version</code>; a stale base writes nothing and answers <code>409</code> with the current plan so the client rebases and retries. The legacy whole-<code>selections</code> write still works.</li>
+<li><strong>Attribution.</strong> Every edit records <code>last_edited_by</code>/<code>last_edited_at</code> and per-section <code>section_meta</code> (<code>{by, at, version}</code>).</li>
+<li><strong>Live sync + presence.</strong> <code>GET /api/plans/{id}/events</code> streams <code>hello</code> → <code>plan_updated</code> / <code>presence</code> / <code>votes_updated</code> over SSE (in-process pub/sub, single worker); <code>POST /api/plans/{id}/presence</code> is the editing heartbeat.</li>
+<li><strong>Group voting.</strong> <code>GET</code>/<code>PUT /api/plans/{id}/votes</code> — anyone with access up/down-votes items to reach consensus; a vote never changes the plan.</li>
+<li><strong>Notifications.</strong> An invite pushes (via <code>notify_center</code>); a change pings absent collaborators in-app, coalesced and never the editor or anyone watching live.</li>
+<li><strong>Flags.</strong> <code>features.collab_live</code> / <code>features.collab_voting</code> (<code>COLLAB_LIVE_ENABLED</code> / <code>COLLAB_VOTING_ENABLED</code>); off ⇒ the new routes 404 and editing stays byte-compatible. Web and Android clients follow.</li>
+</ul>
 <hr />
 <h2 id="2026-12-27-near-me-revamp-pills-rich-detail-modal-personaliseserendipity-switches-web-android-parity">2026-12-27: Near me revamp — pills, rich detail modal, Personalise/Serendipity switches (web + Android parity)</h2>
 <p>A ground-up redesign of <strong>Near me</strong> so it leads with the most popular and trending places around you, shows real structured facts per card, and lets you tune the list — at full web↔Android parity, with the mobile web matching the Android look and feel.</p>

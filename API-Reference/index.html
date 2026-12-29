@@ -3022,7 +3022,25 @@
 <td>GET, PUT, DELETE</td>
 <td><code>/api/plans/{id}</code></td>
 <td>user</td>
-<td>Get, rename/update, delete a plan you own or collaborate on (<code>access</code> in the reply: <code>owner</code>, <code>editor</code> or <code>viewer</code>; a viewer can't update, <code>403</code>; only the owner deletes). <code>share_token</code> is <code>null</code> for everyone but the owner</td>
+<td>Get, rename/update, delete a plan you own or collaborate on (<code>access</code> in the reply: <code>owner</code>, <code>editor</code> or <code>viewer</code>; a viewer can't update, <code>403</code>; only the owner deletes). <code>share_token</code> is <code>null</code> for everyone but the owner. The reply carries <code>version</code> (bumped on every edit), <code>last_edited_by</code>/<code>last_edited_at</code> and <code>section_meta</code> (per-section <code>{by, at, version}</code>). PUT takes either <code>selections</code> (whole blob, legacy) or <code>sections</code> (a shallow top-level merge so two people editing different sections never collide), optional <code>name</code>, and optional <code>base_version</code> for optimistic concurrency: a stale <code>base_version</code> writes nothing and answers <code>409 {detail:{code:"conflict", plan:&lt;current&gt;}}</code> so the client rebases and retries</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/api/plans/{id}/events</code></td>
+<td>user</td>
+<td>SSE live stream for a shared plan (owner/collaborators; <code>features.collab_live</code>): an initial <code>hello</code> (<code>version</code>, <code>viewers</code>), then <code>plan_updated</code> / <code>presence</code> / <code>votes_updated</code>. The open stream also marks the caller present</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/api/plans/{id}/presence</code></td>
+<td>user</td>
+<td>Heartbeat <code>{editing: bool}</code>; keeps the caller present and returns the current <code>viewers</code></td>
+</tr>
+<tr>
+<td>GET, PUT</td>
+<td><code>/api/plans/{id}/votes</code></td>
+<td>user</td>
+<td>Group voting (<code>features.collab_voting</code>): list per-item tallies (<code>up</code>/<code>down</code>/<code>score</code>) + the caller's own votes; <code>PUT {item_kind, item_key, vote(+1/-1/0), label?}</code> casts or clears one vote. Anyone with plan access may vote — a vote never changes the plan</td>
 </tr>
 <tr>
 <td>GET, POST</td>
