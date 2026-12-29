@@ -1,4 +1,5 @@
 {
+  "missingCities": "No results found for {{cities}}",
   "detailAbout": {
     "summary": "Why we picked it",
     "aiNote": "Written by AI from the details above; check the provider's page.",

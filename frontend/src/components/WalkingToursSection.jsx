@@ -5,6 +5,7 @@ import { safeUrl } from '../utils/planPrint'
 import { fmtNumber } from '../i18n/format'
 import { tourAboutRows } from '../utils/tourAbout'
 import ItemDetailModal from './ItemDetailModal'
+import MissingCitiesNote from './MissingCitiesNote'
 
 const LINK_REL = 'noopener noreferrer'
 const cityName = (c) => String(c || '').split(',')[0].trim()
@@ -170,6 +171,7 @@ export default function WalkingToursSection({ data, selections, onSelect }) {
         isSelected={!!detail && isTourSelected(detail)}
         onAddToPlan={() => { if (detail) onSelect('walking_tours', detail) }}
         onClose={() => setDetail(null)} />
+      <MissingCitiesNote cities={data?.missing_cities} className="mb-4" />
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {sorted.map((tour, i) => (
           <TourCard key={tour.id || tour.url || i} tour={tour} showCity={showCity}
