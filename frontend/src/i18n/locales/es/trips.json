@@ -21,7 +21,8 @@
     "idea": "Guardar una idea"
   },
   "card": {
-    "noDates": "Aún sin fechas"
+    "noDates": "Aún sin fechas",
+    "shared": "Compartido"
   },
   "bucket": {
     "title": "Países visitados",

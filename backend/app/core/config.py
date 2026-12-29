@@ -390,7 +390,9 @@ class Settings(BaseSettings):
     # Phase 5: profiles, ideas feed, moderation (SOCIAL_ENABLED) and quizzes,
     # head-to-head, boards, challenges (PLAY_ENABLED, also needs GAME_ENABLED).
     # Off = routes 404 and features.social / features.play are 0.
-    social_enabled: bool = True
+    # Ideas (the social feed + profiles) is hidden by default until it is
+    # production-ready; set SOCIAL_ENABLED=true to bring it back.
+    social_enabled: bool = False
     play_enabled: bool = True
     # Sharing 2.0 (Phase 4): /api/shares, card and OG page
     sharing_v2_enabled: bool = True

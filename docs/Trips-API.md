@@ -34,9 +34,11 @@ All paths are under `/api`, with JSON in and out. Every route needs `Authorizati
  "phase": "planning", "phase_source": "auto", "days_to_start": 140, "day_index": null,
  "num_travelers": 2, "budget_usd": 3000, "countries": ["PT"],
  "prep": {"done": 3, "total": 9, "percent": 33, "complete": false},
- "has_itinerary": true, "recap_completed_at": null, "created_at": "…Z", "updated_at": "…Z"}
+ "has_itinerary": true, "recap_completed_at": null, "created_at": "…Z", "updated_at": "…Z",
+ "access": "owner"}
 ```
 - `title` is `plans.title`, falling back to `plans.name`.
+- `access` (additive) ∈ `owner | editor | viewer` — the caller's role on the plan. `owner` for the caller's own trips; `editor`/`viewer` for a trip shared with the caller through plan collaboration (see **Shared trips** below). An older backend omits the key, which clients read as `owner`.
 - `destinations` is `search_data.destinations`, else `[destination]`, else `[]`.
 - `phase_source` is `auto|manual`. `nights` = `end − start` in days, or `null`.
 - `countries` holds ISO alpha-2 codes, resolved locally (no network).
@@ -53,11 +55,20 @@ All paths are under `/api`, with JSON in and out. Every route needs `Authorizati
 | `GET /trips` | query `today?` | `{"trips": [Trip], "pinned_id": 12 \| null, "today": "2026-11-12"}`. Sorted by phase (on_the_road, ready, planning, dreaming, memories), then `start_date` (memories: newest first), then `updated_at` desc. At most 200 | — |
 | `POST /trips` | `{"title": 1..80, "destination"?: ≤120, "start_date"?, "end_date"?}` | `201 Trip`. Creates a `plans` row: `name = title`, `search_data = {"destination": d}` (or `{}`), `selections = {}` | `422 trip_dates_invalid`, `422 trip_title_invalid` |
 | `GET /trips/{id}` | query `today?` | `Trip` | `404 trip_not_found` |
-| `PATCH /trips/{id}` | any subset of `{"title", "start_date", "end_date", "phase"}`. A `null` date clears it, and `"phase": null` clears the override | `Trip` | `422 trip_dates_invalid` (end < start, span > 365 days, or a year outside 2000–2100), `422 trip_phase_invalid`, `422 trip_title_invalid`, `404` |
+| `PATCH /trips/{id}` | any subset of `{"title", "start_date", "end_date", "phase"}`. A `null` date clears it, and `"phase": null` clears the override | `Trip` | `422 trip_dates_invalid` (end < start, span > 365 days, or a year outside 2000–2100), `422 trip_phase_invalid`, `422 trip_title_invalid`, `403 trip_view_only` (a `viewer` collaborator), `404` |
 | `DELETE /trips/{id}` | — | `204`. Deletes the plan and every child row (the same as `DELETE /plans/{id}`) | `404` |
 | `GET /trips/stats` | — | `{"countries": [{"code": "PT", "name": "Portugal", "first_trip_id": 12, "visited_at": "…Z", "source": "checkin"\|"recap"}], "continents": ["EU"], "bucket_goal": 30 \| null, "trips_by_phase": {"dreaming": 1, …}}` | — |
 
 `pinned_id` is the on-the-road trip with the earliest start, else the trip with the smallest `days_to_start`, else the memories trip with an `end_date` in the last 14 days and no `recap_completed_at`, else `null`. The `POST /plans` handler stores `start_date`/`end_date` from `search_data`, so plans saved by any client become dated trips.
+
+### Shared trips (additive)
+
+A trip is a saved plan, and plans can be shared through collaboration (`/api/plans/{id}/collaborators`, see `docs/Social-API.md`/the collaboration docs). Those shared plans now also appear on the journey surface, so a collaborator who opens the invite (it links to `/trips`) can view and — as an editor — edit the shared trip, not only the My Plan drawer:
+
+- **`GET /trips`** additionally lists the trips the caller collaborates on (accepted invites), each with its `access` (`editor`/`viewer`). The caller's own trips keep `access: "owner"`.
+- **`GET /trips/{id}`** returns the trip for the owner **or** any collaborator (`editor`/`viewer`); a non-collaborator still gets `404 trip_not_found`.
+- **`PATCH /trips/{id}`** is allowed for the owner and `editor` collaborators; a `viewer` gets `403 trip_view_only`; a non-collaborator gets `404`.
+- **`DELETE /trips/{id}`** and every personal child resource (prep, expenses, journal, places, check-ins, recap, snapshot, offline pack, stats) stay **owner-only** — they are per-owner data, never shared. A collaborator editing the shared plan's itinerary/selections does so through `PUT /api/plans/{id}` (owner/editor), exactly as in the drawer.
 
 ### Prep checklist
 

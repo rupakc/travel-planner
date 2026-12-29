@@ -58,9 +58,13 @@ def _has_itinerary(selections: dict) -> bool:
     return isinstance(slots, list) and bool(slots)
 
 
-def trip_view(plan: dict, *, today: date, prep: dict) -> dict:
+def trip_view(plan: dict, *, today: date, prep: dict, access: str = "owner") -> dict:
     """The contract ``Trip`` for one plans row. Dates are normalised by
-    ``trip_dates`` (a stored end before the start comes back as the start)."""
+    ``trip_dates`` (a stored end before the start comes back as the start).
+
+    ``access`` is the caller's role on the plan (owner/editor/viewer); it is an
+    additive field so a shared trip can tell the client to show it as shared and
+    whether the caller may edit it."""
     sd = plan.get("search_data")
     sd = sd if isinstance(sd, dict) else {}
     selections = plan.get("selections")
@@ -90,6 +94,7 @@ def trip_view(plan: dict, *, today: date, prep: dict) -> dict:
         "recap_completed_at": plan.get("recap_completed_at"),
         "created_at": _iso_z(plan.get("created_at")),
         "updated_at": _iso_z(plan.get("updated_at")),
+        "access": access,
     }
 
 

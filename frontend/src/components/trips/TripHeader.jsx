@@ -45,7 +45,7 @@ function dateRange(start, end) {
  * `offline`: the trip came from the saved pack, so it is read-only.
  * `onPatch(changes, action)` resolves with the updated trip or rejects with an ApiError.
  */
-export default function TripHeader({ trip, offline = false, savedAt = null, onPatch, onDelete }) {
+export default function TripHeader({ trip, offline = false, savedAt = null, onPatch, onDelete, canEdit = true, canDelete = true }) {
   const { t } = useTranslation(['trip', 'journey', 'errors'])
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
@@ -105,7 +105,7 @@ export default function TripHeader({ trip, offline = false, savedAt = null, onPa
           className="-ml-2 inline-flex min-h-[44px] items-center gap-1 rounded-lg px-2 text-sm font-medium text-teal-800 hover:bg-teal-50">
           <ArrowLeft size={16} aria-hidden="true" /> {t('allTrips')}
         </Link>
-        {!offline && (
+        {!offline && canDelete && (
           <button type="button" onClick={onDelete} data-tid="trip.delete" aria-label={t('header.delete')} title={t('header.delete')}
             className={`${iconBtn} hover:bg-red-50 hover:text-red-700`}>
             <Trash2 size={18} aria-hidden="true" />
@@ -139,7 +139,7 @@ export default function TripHeader({ trip, offline = false, savedAt = null, onPa
       ) : (
         <div className="mt-1 flex items-start gap-1">
           <h1 className="min-w-0 break-words font-display text-2xl font-semibold leading-tight text-gray-900 sm:text-3xl">{trip.title}</h1>
-          {!offline && (
+          {!offline && canEdit && (
             <button type="button" onClick={startRename} data-tid="trip.rename" aria-label={t('header.rename')} title={t('header.rename')} className={iconBtn}>
               <PenLine size={18} aria-hidden="true" />
             </button>
@@ -149,7 +149,7 @@ export default function TripHeader({ trip, offline = false, savedAt = null, onPa
 
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-gray-600">
         <div className="relative">
-          {offline ? (
+          {offline || !canEdit ? (
             <span data-tid="trip.phase" className={`inline-flex min-h-[32px] items-center rounded-full border px-3 text-xs font-semibold ${PHASE_CHIP[phase] ?? PHASE_CHIP.dreaming}`}>
               {t(`journey:phases.${phase}`)}
             </span>
@@ -180,7 +180,7 @@ export default function TripHeader({ trip, offline = false, savedAt = null, onPa
           {range || t('header.noDates')}
         </span>
         {when && <span data-tid="trip.when" className="font-semibold text-teal-800">{when}</span>}
-        {!offline && (
+        {!offline && canEdit && (
           <button type="button" onClick={() => setDatesOpen(true)} data-tid="trip.editDates"
             className="min-h-[44px] rounded-lg px-2 text-sm font-medium text-teal-800 underline-offset-2 hover:underline sm:min-h-0">
             {range ? t('header.editDates') : t('header.addDates')}
