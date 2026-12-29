@@ -1,5 +1,7 @@
+import asyncio
 import json
 import logging
+from collections.abc import AsyncIterator, Callable
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
@@ -21,6 +23,69 @@ router = APIRouter()
 
 def get_orchestrator() -> TravelOrchestrator:
     return TravelOrchestrator(agents_dir=settings.agents_dir)
+
+
+# Searches running right now, by cache key. A second identical search that
+# arrives while the first is still streaming waits for it and replays the
+# cached events (identical output), instead of running the orchestrator again.
+_inflight: dict[str, asyncio.Event] = {}
+
+
+async def _cached_or_singleflight(
+    cache,
+    cache_key: str,
+    make_stream: Callable[[], AsyncIterator[str]],
+) -> AsyncIterator[str]:
+    """Yield ``cache_key``'s cached events if present; otherwise run
+    ``make_stream()`` once — streaming its chunks and caching them when the
+    run is complete and error-free. A concurrent identical request that
+    arrives while a leader is still streaming waits for the leader and then
+    replays from cache; if the leader produced nothing cacheable (error or
+    early end) the waiter runs ``make_stream`` itself rather than returning
+    nothing. Keepalive comments are streamed but never cached.
+    """
+    cached = cache.get(cache_key)
+    if cached is not None:
+        for chunk in cached:
+            yield chunk
+        return
+
+    # Claim leadership (or find the current leader) with no await in between,
+    # so the check-and-set is atomic under asyncio's single-threaded scheduler.
+    leader = _inflight.get(cache_key)
+    if leader is None:
+        event = asyncio.Event()
+        _inflight[cache_key] = event
+    else:
+        event = None  # we are a follower
+
+    if event is None:
+        await leader.wait()
+        cached = cache.get(cache_key)
+        if cached is not None:
+            for chunk in cached:
+                yield chunk
+            return
+        # Leader produced nothing cacheable — fall through and run ourselves.
+        event = asyncio.Event()
+        _inflight[cache_key] = event
+
+    collected: list[str] = []
+    try:
+        async for chunk in make_stream():
+            if not chunk.startswith(": "):  # don't cache keepalive comments
+                collected.append(chunk)
+            yield chunk
+        if _is_cacheable_run(collected):
+            cache[cache_key] = collected
+        else:
+            logger.warning(
+                "Search run had errored sections or ended early — not cached"
+            )
+    finally:
+        event.set()
+        if _inflight.get(cache_key) is event:
+            del _inflight[cache_key]
 
 
 def _is_cacheable_run(events: list[str]) -> bool:
@@ -72,29 +137,16 @@ async def search(
     cache = get_cache()
 
     async def generate():
-        cached = cache.get(cache_key)
-        if cached:
-            # Replay cached events instantly
-            for chunk in cached:
-                yield chunk
-            return
-
-        orchestrator = get_orchestrator()
-        collected: list[str] = []
-        async for chunk in orchestrator.stream_run(request):
-            if not chunk.startswith(": "):  # don't cache keepalive comments
-                collected.append(chunk)
+        # The orchestrator is constructed lazily (only on the leader path),
+        # so cache hits and followers never pay for it. NEVER cache a run
+        # containing failures — a cached error sequence would be replayed
+        # verbatim for 30 minutes, so one transient failure would keep
+        # "failing" on every retry long after the cause is gone
+        # (_is_cacheable_run, enforced inside the helper).
+        async for chunk in _cached_or_singleflight(
+            cache, cache_key, lambda: get_orchestrator().stream_run(request)
+        ):
             yield chunk
-
-        # NEVER cache a run containing failures — a cached error sequence is
-        # replayed verbatim for 30 minutes, so one transient failure would
-        # keep "failing" on every retry long after the cause is gone.
-        if _is_cacheable_run(collected):
-            cache[cache_key] = collected
-        else:
-            logger.warning(
-                "Search run had errored sections or ended early — not cached"
-            )
 
     # Keepalives while agents think; agents cancelled if the client leaves
     return StreamingResponse(

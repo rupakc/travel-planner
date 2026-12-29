@@ -75,13 +75,13 @@ class EmergencyCardAgent(BaseAgent):
 
     async def run(self, request: TravelSearchRequest) -> dict:
         if not crawler_client.configured():
-            return await self.execute(
+            return await self.execute_cached(
                 build_emergency_prompt(request), **locale_kw(request)
             )
         # Official numbers, embassies and medical lists from the crawler,
         # fetched while the model writes the card (docs/Crawler-Data.md)
         result, facts = await asyncio.gather(
-            self.execute(build_emergency_prompt(request), **locale_kw(request)),
+            self.execute_cached(build_emergency_prompt(request), **locale_kw(request)),
             emergency_facts_for(request),
         )
         return apply_emergency_facts(result, facts, request)

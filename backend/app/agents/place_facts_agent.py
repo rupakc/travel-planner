@@ -81,7 +81,7 @@ class PlaceFactsAgent(BaseAgent):
             return {"error": "No place to describe", "error_code": "no_place"}
         if not pf.gaps(section):
             return pf.public(section)
-        result = await self.execute(
+        result = await self.execute_cached(
             self._prompt(request, section), **locale_kw(request)
         )
         if not isinstance(result, dict) or result.get("error"):
