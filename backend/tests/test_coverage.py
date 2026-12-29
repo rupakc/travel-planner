@@ -31,12 +31,42 @@ class TestMissingCities:
 
     def test_flags_the_stopover_with_no_items(self):
         # Only Fiji items came back; Singapore is missing.
-        data = {"results": [{"name": "Governors", "city": "Nadi, Fiji"}]}
-        # Nadi is in Fiji but not the requested city token; the check matches on
-        # the city token the traveller entered, so an item tagged "Nadi" does
-        # NOT satisfy "Fiji" — but here we tag the item with the requested city.
         data = {"results": [{"name": "Governors", "city": "Fiji"}]}
         assert coverage.missing_cities(_req(MULTI), data) == ["Singapore"]
+
+    def test_subcity_tag_covers_a_country_granularity_stop(self):
+        # The real Berlin→Singapore→Fiji case: the model tags Fiji eateries with
+        # their actual sub-city ("Nadi, Fiji"). Fiji IS covered — flagging it
+        # would contradict items visibly on screen. Singapore is genuinely
+        # missing and must still be flagged.
+        data = {
+            "results": [
+                {"name": "Odette", "city": "Nadi, Fiji"},
+                {"name": "Governors", "city": "Suva, Fiji"},
+            ]
+        }
+        assert coverage.missing_cities(_req(MULTI), data) == ["Singapore"]
+
+    def test_subcity_tags_for_every_stop_flag_nothing(self):
+        data = {
+            "results": [
+                {"name": "Lau Pa Sat", "city": "Singapore"},
+                {"name": "Odette", "city": "Nadi, Fiji"},
+            ]
+        }
+        assert coverage.missing_cities(_req(MULTI), data) == []
+
+    def test_partial_tagging_does_not_cry_wolf(self):
+        # Some items are tagged, some are not: the untagged ones could belong to
+        # the "missing" stop, so we cannot be sure — suppress rather than raise a
+        # false "no results" note that contradicts visible items.
+        data = {
+            "results": [
+                {"name": "Lau Pa Sat", "city": "Singapore"},
+                {"name": "Untagged eatery"},  # no city — could be Fiji's
+            ]
+        }
+        assert coverage.missing_cities(_req(MULTI), data) == []
 
     def test_all_cities_present_flags_nothing(self):
         data = {
@@ -72,8 +102,9 @@ class TestMissingCities:
                 {"name": "B", "city": "Nadi, Fiji"},
             ]
         }
-        # Singapore satisfied by the list form; Fiji NOT satisfied by "Nadi".
-        assert coverage.missing_cities(_req(MULTI), data) == ["Fiji"]
+        # Singapore satisfied by the list form; Fiji satisfied by the country
+        # token in "Nadi, Fiji" → nothing missing.
+        assert coverage.missing_cities(_req(MULTI), data) == []
 
     def test_error_payload_is_ignored(self):
         assert coverage.missing_cities(_req(MULTI), {"error": "boom"}) == []

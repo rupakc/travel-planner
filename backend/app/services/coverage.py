@@ -14,7 +14,12 @@ sections with no city-tagged items yield an empty result (nothing to flag).
 
 from __future__ import annotations
 
+import logging
+import re
+
 from ..core.places import fold_place
+
+logger = logging.getLogger(__name__)
 
 # The list fields a section payload may carry its city-tagged items under —
 # the same set `frontend/src/utils/orderSectionByCity.js` orders by city, so
@@ -29,14 +34,26 @@ _CITY_LIST_FIELDS = (
 )
 
 
-def _first_segment(value: object) -> str:
-    """The city token of an item's ``city`` field (a string, or the first of a
-    list), without any trailing ", Country" — or "" when absent."""
+def _city_tokens(value: object) -> set[str]:
+    """Every folded segment token of an item's ``city`` field, so a stop can be
+    matched by the city name OR by a ", Country"/", Region" suffix.
+
+    ``"Nadi, Fiji"`` → ``{"nadi", "fiji"}`` (so a country-granularity stop like
+    "Fiji" is covered by a sub-city tag). A list ``city`` uses its first entry.
+    Segments split only on separators (``, / |``), never on spaces, so a
+    multi-word city ("Kuala Lumpur", "New York") stays one token and can't be
+    matched by a stray word. Empty when absent/blank.
+    """
     if isinstance(value, list):
         value = value[0] if value else None
     if not isinstance(value, str):
-        return ""
-    return value.split(",")[0].strip()
+        return set()
+    tokens: set[str] = set()
+    for segment in re.split(r"[,/|]", value):
+        folded = fold_place(segment)
+        if folded:
+            tokens.add(folded)
+    return tokens
 
 
 def missing_cities(request, data: object) -> list[str]:
@@ -44,7 +61,16 @@ def missing_cities(request, data: object) -> list[str]:
 
     Returns the display city names (as the traveller entered them, first
     segment only) in trip order. Empty for single-city trips, for an error
-    payload, or when every stop has at least one item. Never raises.
+    payload, when every stop has at least one item, or when the section's items
+    are not fully city-tagged (we can't attribute them, so we never raise a
+    false "no results" note against items that are actually on screen). Never
+    raises.
+
+    A stop is "covered" when its folded name appears as a token of some item's
+    ``city`` — matching the entered city OR a country/region suffix (so "Fiji"
+    is covered by an item tagged "Nadi, Fiji"). The bias is deliberate: a false
+    positive (flagging a city whose items the user can see) is worse than a
+    false negative, because the note is strictly additive.
     """
     if not isinstance(data, dict) or data.get("error"):
         return []
@@ -55,19 +81,24 @@ def missing_cities(request, data: object) -> list[str]:
         return []
 
     present: set[str] = set()
+    item_count = 0
     for field in _CITY_LIST_FIELDS:
         items = data.get(field)
         if not isinstance(items, list):
             continue
         for item in items:
-            if isinstance(item, dict):
-                folded = fold_place(_first_segment(item.get("city")))
-                if folded:
-                    present.add(folded)
+            if not isinstance(item, dict):
+                continue
+            item_count += 1
+            tokens = _city_tokens(item.get("city"))
+            if not tokens:
+                # Some item is not city-tagged: it could belong to the stop we
+                # might flag, so we can't be sure. Don't cry wolf.
+                return []
+            present |= tokens
 
-    # Nothing is city-tagged at all → the section isn't using per-city tags
-    # (e.g. an older model run); don't cry wolf by flagging every city.
-    if not present:
+    # Nothing to go on (no items, or no per-city tags) → flag nothing.
+    if item_count == 0 or not present:
         return []
 
     missing: list[str] = []
@@ -93,9 +124,7 @@ def attach_missing_cities(request, data: object, *, section: str = "") -> object
     missing = missing_cities(request, data)
     if missing and isinstance(data, dict):
         data["missing_cities"] = missing
-        import logging
-
-        logging.getLogger(__name__).info(
+        logger.info(
             "coverage: %s returned no items for %s of %s multi-city stops: %s",
             section or "section",
             len(missing),
