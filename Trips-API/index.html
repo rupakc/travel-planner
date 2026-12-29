@@ -1460,6 +1460,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#shared-trips-additive" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Shared trips (additive)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#prep-checklist" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1954,10 +1965,12 @@
  &quot;phase&quot;: &quot;planning&quot;, &quot;phase_source&quot;: &quot;auto&quot;, &quot;days_to_start&quot;: 140, &quot;day_index&quot;: null,
  &quot;num_travelers&quot;: 2, &quot;budget_usd&quot;: 3000, &quot;countries&quot;: [&quot;PT&quot;],
  &quot;prep&quot;: {&quot;done&quot;: 3, &quot;total&quot;: 9, &quot;percent&quot;: 33, &quot;complete&quot;: false},
- &quot;has_itinerary&quot;: true, &quot;recap_completed_at&quot;: null, &quot;created_at&quot;: &quot;…Z&quot;, &quot;updated_at&quot;: &quot;…Z&quot;}
+ &quot;has_itinerary&quot;: true, &quot;recap_completed_at&quot;: null, &quot;created_at&quot;: &quot;…Z&quot;, &quot;updated_at&quot;: &quot;…Z&quot;,
+ &quot;access&quot;: &quot;owner&quot;}
 </code></pre>
 <ul>
 <li><code>title</code> is <code>plans.title</code>, falling back to <code>plans.name</code>.</li>
+<li><code>access</code> (additive) ∈ <code>owner | editor | viewer</code> — the caller's role on the plan. <code>owner</code> for the caller's own trips; <code>editor</code>/<code>viewer</code> for a trip shared with the caller through plan collaboration (see <strong>Shared trips</strong> below). An older backend omits the key, which clients read as <code>owner</code>.</li>
 <li><code>destinations</code> is <code>search_data.destinations</code>, else <code>[destination]</code>, else <code>[]</code>.</li>
 <li><code>phase_source</code> is <code>auto|manual</code>. <code>nights</code> = <code>end − start</code> in days, or <code>null</code>.</li>
 <li><code>countries</code> holds ISO alpha-2 codes, resolved locally (no network).</li>
@@ -1998,7 +2011,7 @@
 <td><code>PATCH /trips/{id}</code></td>
 <td>any subset of <code>{"title", "start_date", "end_date", "phase"}</code>. A <code>null</code> date clears it, and <code>"phase": null</code> clears the override</td>
 <td><code>Trip</code></td>
-<td><code>422 trip_dates_invalid</code> (end &lt; start, span &gt; 365 days, or a year outside 2000–2100), <code>422 trip_phase_invalid</code>, <code>422 trip_title_invalid</code>, <code>404</code></td>
+<td><code>422 trip_dates_invalid</code> (end &lt; start, span &gt; 365 days, or a year outside 2000–2100), <code>422 trip_phase_invalid</code>, <code>422 trip_title_invalid</code>, <code>403 trip_view_only</code> (a <code>viewer</code> collaborator), <code>404</code></td>
 </tr>
 <tr>
 <td><code>DELETE /trips/{id}</code></td>
@@ -2015,6 +2028,14 @@
 </tbody>
 </table>
 <p><code>pinned_id</code> is the on-the-road trip with the earliest start, else the trip with the smallest <code>days_to_start</code>, else the memories trip with an <code>end_date</code> in the last 14 days and no <code>recap_completed_at</code>, else <code>null</code>. The <code>POST /plans</code> handler stores <code>start_date</code>/<code>end_date</code> from <code>search_data</code>, so plans saved by any client become dated trips.</p>
+<h3 id="shared-trips-additive">Shared trips (additive)</h3>
+<p>A trip is a saved plan, and plans can be shared through collaboration (<code>/api/plans/{id}/collaborators</code>, see <code>docs/Social-API.md</code>/the collaboration docs). Those shared plans now also appear on the journey surface, so a collaborator who opens the invite (it links to <code>/trips</code>) can view and — as an editor — edit the shared trip, not only the My Plan drawer:</p>
+<ul>
+<li><strong><code>GET /trips</code></strong> additionally lists the trips the caller collaborates on (accepted invites), each with its <code>access</code> (<code>editor</code>/<code>viewer</code>). The caller's own trips keep <code>access: "owner"</code>.</li>
+<li><strong><code>GET /trips/{id}</code></strong> returns the trip for the owner <strong>or</strong> any collaborator (<code>editor</code>/<code>viewer</code>); a non-collaborator still gets <code>404 trip_not_found</code>.</li>
+<li><strong><code>PATCH /trips/{id}</code></strong> is allowed for the owner and <code>editor</code> collaborators; a <code>viewer</code> gets <code>403 trip_view_only</code>; a non-collaborator gets <code>404</code>.</li>
+<li><strong><code>DELETE /trips/{id}</code></strong> and every personal child resource (prep, expenses, journal, places, check-ins, recap, snapshot, offline pack, stats) stay <strong>owner-only</strong> — they are per-owner data, never shared. A collaborator editing the shared plan's itinerary/selections does so through <code>PUT /api/plans/{id}</code> (owner/editor), exactly as in the drawer.</li>
+</ul>
 <h3 id="prep-checklist">Prep checklist</h3>
 <table>
 <thead>
