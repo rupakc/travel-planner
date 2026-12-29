@@ -90,6 +90,12 @@ describe('QuizHub', () => {
     expect(api.startQuiz).toHaveBeenCalledWith('t', expect.objectContaining({ mode: 'daily' }))
     expect(emit).toHaveBeenCalledWith('play_quiz_start', { mode: 'daily', pack: 'none' })
     expect(tid('play.quiz.prompt').textContent).toMatch(/flag/i)
+    // The flag glyph must carry the `flag-emoji` class, which applies the bundled
+    // Twemoji flag font. Without it, Windows Chromium shows "JP" letters, not a flag
+    // (the flag IS the question), which is the bug this guards against.
+    const flagEl = tid('play.quiz.flag')
+    expect(flagEl.textContent).toBe('\u{1F1EF}\u{1F1F5}')
+    expect(flagEl.className.split(/\s+/)).toContain('flag-emoji')
     await click('play.quiz.option.a')
     expect(api.answerQuiz).toHaveBeenCalledWith('t', 's1', 0, 'a')
     expect(emit).toHaveBeenCalledWith('play_quiz_answer', { correct: true, elapsed_s: 3 })

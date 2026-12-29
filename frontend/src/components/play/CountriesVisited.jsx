@@ -37,7 +37,7 @@ export default function CountriesVisited({ countries = [], continents = [], goal
           {countries.map((c) => (
             <li key={c.code} data-tid={`play.country.${c.code}`}
               className="flex min-h-[44px] items-center gap-3 rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-800">
-              <span aria-hidden="true" className="text-2xl">{flagEmoji(c.code)}</span>
+              <span aria-hidden="true" className="flag-emoji text-2xl">{flagEmoji(c.code)}</span>
               <span>{countryName(c.code, c.name, lang)}</span>
             </li>
           ))}
