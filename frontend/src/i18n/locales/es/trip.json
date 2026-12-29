@@ -2,6 +2,10 @@
   "loading": "Cargando tu viaje…",
   "planLoading": "Cargando el plan…",
   "allTrips": "Todos los viajes",
+  "shared": {
+    "editor": "Este viaje se compartió contigo. Puedes ver y editar el plan.",
+    "viewer": "Este viaje se compartió contigo para que lo veas."
+  },
   "tabsLabel": "Secciones del viaje",
   "error": {
     "failed": "No se pudo cargar este viaje ahora.",

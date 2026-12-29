@@ -26,7 +26,7 @@ TRIP_KEYS = {
     "id", "title", "destination", "destinations", "origin", "start_date",
     "end_date", "nights", "phase", "phase_source", "days_to_start", "day_index",
     "num_travelers", "budget_usd", "countries", "prep", "has_itinerary",
-    "recap_completed_at", "created_at", "updated_at",
+    "recap_completed_at", "created_at", "updated_at", "access",
 }  # fmt: skip
 
 
@@ -587,3 +587,105 @@ def test_stats_route_not_shadowed_by_trip_id(client):
     _, h = _user()
     assert client.get("/api/trips/stats", headers=h).status_code == 200
     assert client.get("/api/trips/abc", headers=h).status_code == 422
+
+
+# --- Shared-plan collaboration on the /trips journey surface ---------------
+# A plan shared with a collaborator must appear and open on /trips, not only in
+# the My Plan drawer (/api/plans). The invite notification links to /trips, so a
+# collaborator who lands there has to be able to view (and, as editor, edit) it.
+
+from app.db.plan_collaborators_db import (  # noqa: E402
+    create_plan_collaborators_table,
+)
+from app.db.plan_invites_db import create_plan_invites_table  # noqa: E402
+
+
+def _collab_tables():
+    create_plan_collaborators_table()
+    create_plan_invites_table()
+
+
+def _join_plan(client, pid, username, owner_h, member_h, role="editor"):
+    r = client.post(
+        f"/api/plans/{pid}/collaborators",
+        json={"username": username, "role": role},
+        headers=owner_h,
+    )
+    assert r.status_code == 200, r.text
+    r = client.post(f"/api/plan-invites/{pid}/accept", headers=member_h)
+    assert r.status_code == 200, r.text
+
+
+def test_shared_trip_appears_in_collaborator_trips_list(client):
+    _collab_tables()
+    owner, oh = _user()
+    friend, fh = _user()
+    plan = _save_plan(client, oh, {"destination": "Tokyo"}, name="Japan")
+
+    # Before accepting, the friend's trips list is empty of this plan.
+    before = client.get("/api/trips", headers=fh).json()["trips"]
+    assert all(t["id"] != plan["id"] for t in before)
+
+    _join_plan(client, plan["id"], friend["username"], oh, fh, role="editor")
+
+    trips = client.get("/api/trips", headers=fh).json()["trips"]
+    shared = [t for t in trips if t["id"] == plan["id"]]
+    assert len(shared) == 1, "shared trip must show on the collaborator's hub"
+    assert shared[0]["access"] == "editor"
+    # The owner sees it as their own.
+    owned = client.get("/api/trips", headers=oh).json()["trips"]
+    assert next(t for t in owned if t["id"] == plan["id"])["access"] == "owner"
+
+
+def test_collaborator_can_open_shared_trip_detail(client):
+    _collab_tables()
+    owner, oh = _user()
+    friend, fh = _user()
+    plan = _save_plan(client, oh, {"destination": "Tokyo"})
+
+    assert client.get(f"/api/trips/{plan['id']}", headers=fh).status_code == 404
+    _join_plan(client, plan["id"], friend["username"], oh, fh, role="viewer")
+    r = client.get(f"/api/trips/{plan['id']}", headers=fh)
+    assert r.status_code == 200, r.text
+    assert r.json()["access"] == "viewer"
+
+
+def test_editor_can_patch_shared_trip_viewer_cannot(client):
+    _collab_tables()
+    owner, oh = _user()
+    editor, eh = _user()
+    viewer, vh = _user()
+    plan = _save_plan(client, oh, {"destination": "Tokyo"})
+    _join_plan(client, plan["id"], editor["username"], oh, eh, role="editor")
+    _join_plan(client, plan["id"], viewer["username"], oh, vh, role="viewer")
+
+    r = client.patch(
+        f"/api/trips/{plan['id']}", json={"title": "Our Japan trip"}, headers=eh
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["title"] == "Our Japan trip"
+    assert r.json()["access"] == "editor"
+
+    r = client.patch(
+        f"/api/trips/{plan['id']}", json={"title": "No"}, headers=vh
+    )
+    assert r.status_code == 403, r.text
+
+
+def test_non_collaborator_and_delete_stay_owner_only(client):
+    _collab_tables()
+    owner, oh = _user()
+    stranger, sh = _user()
+    viewer, vh = _user()
+    plan = _save_plan(client, oh, {"destination": "Tokyo"})
+    _join_plan(client, plan["id"], viewer["username"], oh, vh, role="viewer")
+
+    # A stranger sees nothing.
+    assert client.get(f"/api/trips/{plan['id']}", headers=sh).status_code == 404
+    assert all(
+        t["id"] != plan["id"]
+        for t in client.get("/api/trips", headers=sh).json()["trips"]
+    )
+    # A viewer (collaborator) still may not delete — delete is owner-only.
+    assert client.delete(f"/api/trips/{plan['id']}", headers=vh).status_code == 404
+    assert client.get(f"/api/plans/{plan['id']}", headers=oh).status_code == 200

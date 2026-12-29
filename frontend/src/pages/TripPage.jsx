@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Loader2, WifiOff } from 'lucide-react'
+import { Loader2, Users, WifiOff } from 'lucide-react'
 import { useJourney } from '../hooks/useJourney'
 import { useAuth } from '../context/AuthContext'
 import { getTrip, patchTrip, deleteTrip, notifyTripsChanged } from '../services/tripsApi'
@@ -122,7 +122,17 @@ function TripScreen({ tripId, tab }) {
     ? { ...base, selections: plan.plan?.selections ?? {}, search_data: plan.plan?.search_data ?? {} }
     : base
   const phase = trip?.phase ?? null
-  const { tabs, enabled, active } = resolveTabs({ phase, tab, offline, offlinePack })
+  // A trip shared with the caller (an accepted collaborator) opens on the same
+  // journey screen, but only the plan itself (Overview) is shared: prep, money,
+  // journal, recap and the offline pack are the owner's own per-user data, so a
+  // collaborator sees just Overview. Owner access keeps the full strip.
+  const access = trip?.access ?? 'owner'
+  const isOwner = access === 'owner'
+  const canEdit = access !== 'viewer'
+  const resolved = resolveTabs({ phase, tab, offline, offlinePack })
+  const { tabs, enabled, active } = isOwner
+    ? resolved
+    : { tabs: ['overview'], enabled: ['overview'], active: 'overview' }
 
   // A save from the inline plan (Overview) updates the copy every tab reads,
   // so a remount or another tab never shows (or re-saves) the stale plan.
@@ -207,7 +217,14 @@ function TripScreen({ tripId, tab }) {
 
   return shell(
     <>
-      <TripHeader trip={trip} offline={offline} savedAt={savedAt} onPatch={onPatch} onDelete={onDelete} />
+      <TripHeader trip={trip} offline={offline} savedAt={savedAt} onPatch={onPatch} onDelete={onDelete}
+        canEdit={canEdit} canDelete={isOwner} />
+      {!isOwner && (
+        <p data-tid="trip.shared" className="flex items-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-sm text-teal-900 dark:border-teal-800 dark:bg-teal-950 dark:text-teal-100">
+          <Users size={15} aria-hidden="true" />
+          {t(canEdit ? 'shared.editor' : 'shared.viewer')}
+        </p>
+      )}
       {deleteError && <p role="alert" data-tid="trip.deleteError" className="text-sm text-red-700">{deleteError}</p>}
       <TripTabs tabs={tabs} enabled={enabled} active={active} onSelect={(next) => navigate(tripPath(tripId, next))} />
       <section role="tabpanel" id={`trip-panel-${active}`} aria-labelledby={`trip-tab-${active}`} data-tid={`trip.panel.${active}`}

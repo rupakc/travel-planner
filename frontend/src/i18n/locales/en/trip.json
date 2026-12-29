@@ -2,6 +2,10 @@
   "loading": "Loading your trip…",
   "planLoading": "Loading the plan…",
   "allTrips": "All trips",
+  "shared": {
+    "editor": "This trip was shared with you. You can view and edit the plan.",
+    "viewer": "This trip was shared with you to view."
+  },
   "tabsLabel": "Trip sections",
   "error": {
     "failed": "Couldn't load this trip right now.",

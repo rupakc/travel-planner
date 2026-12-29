@@ -7,10 +7,11 @@ from pydantic import BaseModel, Field
 
 from ...core.auth import get_current_user
 from ...core.errors import ApiError
-from ...core.trip_access import owned_trip
+from ...core.trip_access import accessible_trip, owned_trip, trip_access
 from ...db import plans_db, trips_db
 from ...db import user_settings_db as sdb
 from ...db.places_db import country_display_name
+from ...db.plan_collaborators_db import get_collaborated_plan_ids
 from ...db.user_countries_db import list_countries
 from ...services import trip_prep
 from ...services import trips as trips_service
@@ -68,15 +69,30 @@ def _check_span(start: date | None, end: date | None) -> None:
         raise _dates_invalid()
 
 
-def _view(plan: dict, today: date) -> dict:
+def _view(plan: dict, today: date, access: str = "owner") -> dict:
     prep = trip_prep.prep_summary(plan, today)
-    return trips_service.trip_view(plan, today=today, prep=prep)
+    return trips_service.trip_view(plan, today=today, prep=prep, access=access)
+
+
+def _shared_plans(user: dict) -> list[dict]:
+    """Plans this user collaborates on (accepted invites), each with its role.
+
+    Mirrors ``/api/plans`` so a trip shared with the user shows up on the
+    journey surface too, not only in the My Plan drawer."""
+    shared = []
+    for pid in get_collaborated_plan_ids(user["username"]):
+        plan = plans_db.get_plan(pid)
+        access = trip_access(plan, user)
+        if plan and access and access != "owner":
+            shared.append((plan, access))
+    return shared
 
 
 @router.get("/trips")
 def list_trips(today: str | None = None, user: dict = Depends(get_current_user)):
     day = resolve_today(today)
     views = [_view(p, day) for p in plans_db.get_user_plans(user["username"])]
+    views += [_view(p, day, access) for p, access in _shared_plans(user)]
     trips = trips_service.sort_trips(views)[: trips_service.MAX_TRIPS]
     return {
         "trips": trips,
@@ -137,7 +153,8 @@ def trip_stats(today: str | None = None, user: dict = Depends(get_current_user))
 def get_trip(
     trip_id: int, today: str | None = None, user: dict = Depends(get_current_user)
 ):
-    return _view(owned_trip(trip_id, user), resolve_today(today))
+    plan, access = accessible_trip(trip_id, user)
+    return _view(plan, resolve_today(today), access)
 
 
 @router.patch("/trips/{trip_id}")
@@ -147,7 +164,9 @@ def patch_trip(
     today: str | None = None,
     user: dict = Depends(get_current_user),
 ):
-    plan = owned_trip(trip_id, user)
+    plan, access = accessible_trip(trip_id, user)
+    if access == "viewer":
+        raise ApiError(403, "trip_view_only", "You can only view this trip.")
     sent = body.model_fields_set
     fields: dict = {}
     if "title" in sent:
@@ -167,7 +186,7 @@ def patch_trip(
         _check_span(start, end)
     if fields:
         trips_db.set_trip_fields(trip_id, **fields)
-    return _view(plans_db.get_plan(trip_id), resolve_today(today))
+    return _view(plans_db.get_plan(trip_id), resolve_today(today), access)
 
 
 @router.delete("/trips/{trip_id}", status_code=204)

@@ -21,7 +21,8 @@
     "idea": "Save an idea"
   },
   "card": {
-    "noDates": "No dates yet"
+    "noDates": "No dates yet",
+    "shared": "Shared"
   },
   "bucket": {
     "title": "Countries visited",

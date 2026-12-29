@@ -2,6 +2,10 @@
   "loading": "Deine Reise wird geladen…",
   "planLoading": "Plan wird geladen…",
   "allTrips": "Alle Reisen",
+  "shared": {
+    "editor": "Diese Reise wurde mit dir geteilt. Du kannst den Plan ansehen und bearbeiten.",
+    "viewer": "Diese Reise wurde mit dir zum Ansehen geteilt."
+  },
   "tabsLabel": "Bereiche der Reise",
   "error": {
     "failed": "Diese Reise konnte gerade nicht geladen werden.",

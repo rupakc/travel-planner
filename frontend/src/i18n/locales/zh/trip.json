@@ -2,6 +2,10 @@
   "loading": "正在加载你的行程…",
   "planLoading": "正在加载计划…",
   "allTrips": "全部行程",
+  "shared": {
+    "editor": "此行程已与你共享。你可以查看并编辑该计划。",
+    "viewer": "此行程已与你共享，仅供查看。"
+  },
   "tabsLabel": "行程分区",
   "error": {
     "failed": "暂时无法加载这个行程。",

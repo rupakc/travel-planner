@@ -21,7 +21,8 @@
     "idea": "保存一个想法"
   },
   "card": {
-    "noDates": "尚未设定日期"
+    "noDates": "尚未设定日期",
+    "shared": "已共享"
   },
   "bucket": {
     "title": "已到访国家",
