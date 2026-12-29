@@ -2213,6 +2213,11 @@ class ChatAgent:
     def _full_plan_refusal(self) -> list[str] | None:
         """Take one search token for a full plan. Returns the events that
         decline it when the caller is over the limit, else None."""
+        # Admins have no rate limits — mirrors the rate-limit dependency and
+        # daily-AI-quota admin exemptions. Never charged, never refused.
+        if self._user and self._user.get("is_admin"):
+            self._search_charged = True
+            return None
         if not self._rate_limit_key:
             return None
         wait = try_consume("search", self._rate_limit_key)

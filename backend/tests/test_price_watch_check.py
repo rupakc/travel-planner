@@ -450,6 +450,31 @@ async def test_spent_budget_postpones_scheduled_and_refuses_manual(
     assert src.checked == []
 
 
+async def test_admins_bypass_the_spent_budget_entirely(src, monkeypatch):
+    """An admin's watch is checked even when the shared budget is fully spent,
+    is never refused when manual, and its calls are not drawn from the pool —
+    so regular users keep their whole budget."""
+    monkeypatch.setattr(settings, "fare_watch_daily_call_budget", 5)
+    fare_watch_db.reserve_calls("2026-11-04", 5, 5)  # pool fully spent
+    admin = create_user(
+        f"pwc-adm-{uuid.uuid4().hex[:8]}", "pw-123456789", is_admin=True
+    )
+    w = _create(admin)
+    src.cost = 3
+    src.queue.append(PriceObservation(price=399.0, source="fake_live", calls=3))
+    res = await check_watch(w["id"], now=START, api_key="k", rand=lambda: 0)
+    assert res.status != "postponed"  # never postponed for budget
+    # The admin's call never touched the shared pool or a per-user row.
+    assert fare_watch_db.calls_used("2026-11-04") == 5
+    assert fare_watch_db.user_calls_used("2026-11-04", admin["id"]) == 0
+
+    w2 = _create(admin)
+    src.queue.append(PriceObservation(price=398.0, source="fake_live", calls=3))
+    res2 = await check_watch(w2["id"], now=START, api_key="k", manual=True)
+    assert res2.status != "budget_exhausted"  # manual likewise never refused
+    assert src.checked == [w["id"], w2["id"]]  # both looks actually happened
+
+
 async def test_owner_share_spent(src, user, monkeypatch):
     monkeypatch.setattr(settings, "fare_watch_daily_call_budget", 10)
     monkeypatch.setattr(settings, "fare_watch_user_daily_share", 0.3)  # 3 calls

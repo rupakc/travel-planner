@@ -389,17 +389,41 @@ def test_city_codes_still_resolve(client):
     assert lookup_iata("LHR")["iata_code"] == "LHR"
 
 
-def test_match_routes_are_rate_limited(client, admin_headers, monkeypatch):
+def _auth_headers(*, is_admin: bool) -> dict:
+    from app.core.auth import create_access_token
+    from app.db.users_db import create_user
+
+    u = create_user(
+        f"mr-{uuid.uuid4().hex[:8]}",
+        "pw-123456789",
+        is_admin=is_admin,
+        email_verified=True,
+    )
+    return {"Authorization": f"Bearer {create_access_token({'sub': u['username']})}"}
+
+
+def test_match_routes_are_rate_limited(client, monkeypatch):
     monkeypatch.setattr(settings, "rate_limit_enabled", True)
     monkeypatch.setattr(settings, "rate_limit_watch_match", 1)
     monkeypatch.setattr(rate_limit, "limiter", rate_limit.SlidingWindowLimiter())
+    headers = _auth_headers(is_admin=False)  # a regular user is limited
     codes = [
-        client.post(
-            "/api/fare-watches/match", json={}, headers=admin_headers
-        ).status_code
+        client.post("/api/fare-watches/match", json={}, headers=headers).status_code
         for _ in range(2)
     ]
     assert codes == [200, 429]
+
+
+def test_match_routes_are_unlimited_for_admins(client, monkeypatch):
+    monkeypatch.setattr(settings, "rate_limit_enabled", True)
+    monkeypatch.setattr(settings, "rate_limit_watch_match", 1)
+    monkeypatch.setattr(rate_limit, "limiter", rate_limit.SlidingWindowLimiter())
+    headers = _auth_headers(is_admin=True)
+    codes = [
+        client.post("/api/fare-watches/match", json={}, headers=headers).status_code
+        for _ in range(3)
+    ]
+    assert codes == [200, 200, 200]
 
 
 # ── Chat ─────────────────────────────────────────────────────────────────────
