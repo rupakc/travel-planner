@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { changedSections, isDirty, rebase, voteKey } from './collab'
+import { changedSections, isDirty, normalizeTallies, rebase, viewerNames, voteKey } from './collab'
 
 describe('changedSections', () => {
   it('is empty when nothing changed', () => {
@@ -60,5 +60,34 @@ describe('rebase', () => {
 describe('voteKey', () => {
   it('joins kind and key', () => {
     expect(voteKey('activity', 'Sushi tour')).toBe('activity:Sushi tour')
+  })
+})
+
+describe('normalizeTallies', () => {
+  it('turns the backend list into a map keyed kind:key', () => {
+    const raw = [
+      { item_kind: 'activity', item_key: 'Sushi', up: 2, down: 1, score: 1, label: 'Sushi' },
+      { item_kind: 'place', item_key: 'Park', up: 0, down: 0, score: 0, label: 'Park' },
+    ]
+    const m = normalizeTallies(raw)
+    expect(m['activity:Sushi']).toEqual({ up: 2, down: 1, score: 1, label: 'Sushi' })
+    expect(m['place:Park'].up).toBe(0)
+  })
+
+  it('tolerates an already-keyed object and junk', () => {
+    expect(normalizeTallies({ 'a:b': { up: 1 } })['a:b']).toEqual({ up: 1, down: 0, score: 0, label: '' })
+    expect(normalizeTallies(null)).toEqual({})
+    expect(normalizeTallies(undefined)).toEqual({})
+  })
+})
+
+describe('viewerNames', () => {
+  it('reads usernames from viewer objects', () => {
+    expect(viewerNames([{ username: 'alice', role: 'editor', editing: true }, { username: 'bob' }])).toEqual(['alice', 'bob'])
+  })
+
+  it('tolerates bare strings and drops blanks', () => {
+    expect(viewerNames(['alice', { username: '' }, null, 'bob'])).toEqual(['alice', 'bob'])
+    expect(viewerNames(null)).toEqual([])
   })
 })

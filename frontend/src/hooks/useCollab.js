@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getPlanVotes, openPlanEvents, sendPlanPresence, setPlanVote } from '../services/api'
-import { voteKey } from '../utils/collab'
+import { normalizeTallies, viewerNames, voteKey } from '../utils/collab'
 
 const PRESENCE_MS = 20000
 
@@ -25,7 +25,9 @@ export function useCollab({ planId, token, enabled, votingEnabled, onRemoteUpdat
 
   const refreshVotes = useCallback(() => {
     if (!votingOn) return
-    getPlanVotes(token, planId).then((v) => v && setVotes(v)).catch(() => {})
+    getPlanVotes(token, planId)
+      .then((v) => { if (v) setVotes({ tallies: normalizeTallies(v.tallies), mine: v.mine || {} }) })
+      .catch(() => {})
   }, [votingOn, token, planId])
 
   // SSE live stream, with reconnect.
@@ -40,10 +42,10 @@ export function useCollab({ planId, token, enabled, votingEnabled, onRemoteUpdat
           backoff = 2000
           if (!ev || typeof ev !== 'object') return
           if (ev.type === 'hello') {
-            if (Array.isArray(ev.viewers)) setViewers(ev.viewers)
+            setViewers(viewerNames(ev.viewers))
             if (ev.version != null) setVersion(ev.version)
           } else if (ev.type === 'presence') {
-            setViewers(Array.isArray(ev.viewers) ? ev.viewers : [])
+            setViewers(viewerNames(ev.viewers))
           } else if (ev.type === 'plan_updated') {
             if (ev.version != null) setVersion(ev.version)
             setLastEditedBy(ev.by || null)
@@ -69,7 +71,7 @@ export function useCollab({ planId, token, enabled, votingEnabled, onRemoteUpdat
     if (!on) return undefined
     let alive = true
     const beat = () => sendPlanPresence(token, planId, editingRef.current)
-      .then((r) => { if (alive && Array.isArray(r?.viewers)) setViewers(r.viewers) })
+      .then((r) => { if (alive && r?.viewers) setViewers(viewerNames(r.viewers)) })
       .catch(() => {})
     beat()
     const id = setInterval(beat, PRESENCE_MS)

@@ -48,3 +48,33 @@ export function rebase(serverSel, base, mine) {
 
 /** Build the vote map key for an item. */
 export const voteKey = (kind, key) => `${kind}:${key}`
+
+/**
+ * Normalise the vote tallies the backend sends — a list of
+ * `{item_kind, item_key, up, down, score, label}` — into a map keyed
+ * `"kind:key"` for O(1) lookup per item. Tolerant of an already-keyed object
+ * too (so tests and a future shape both work).
+ */
+export function normalizeTallies(raw) {
+  const out = {}
+  if (Array.isArray(raw)) {
+    for (const t of raw) {
+      if (!t) continue
+      out[voteKey(t.item_kind, t.item_key)] = { up: t.up || 0, down: t.down || 0, score: t.score || 0, label: t.label || '' }
+    }
+  } else if (raw && typeof raw === 'object') {
+    for (const [k, t] of Object.entries(raw)) {
+      out[k] = { up: t?.up || 0, down: t?.down || 0, score: t?.score || 0, label: t?.label || '' }
+    }
+  }
+  return out
+}
+
+/**
+ * The usernames of the people present. The backend sends viewer objects
+ * (`{username, role, editing}`); tolerate bare strings too.
+ */
+export function viewerNames(list) {
+  if (!Array.isArray(list)) return []
+  return list.map((v) => (typeof v === 'string' ? v : v?.username)).filter(Boolean)
+}
