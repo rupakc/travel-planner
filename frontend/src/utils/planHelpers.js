@@ -247,6 +247,7 @@ export function countSelections(selections) {
     (selections?.walking_tours?.length || 0) +
     (selections?.sim ? 1 : 0) +
     (selections?.getting_around?.length || 0) +
+    (selections?.insurance?.length || 0) +
     (selections?.tips?.length || 0) +
     (selections?.place_facts?.length || 0) +
     (selections?.events?.length || 0) +
@@ -274,6 +275,7 @@ export const EMPTY_SELECTIONS = {
   tips: [],
   getting_around: [],
   events: [],
+  insurance: [],
   layovers: [],
   itinerary_notes: {},
   itinerary_edits: {},
@@ -283,10 +285,16 @@ export const EMPTY_SELECTIONS = {
 }
 
 // Plan fields that hold a LIST of items (the rest hold a single item or null).
-const PLAN_LIST_FIELDS = ['activities', 'tips', 'getting_around', 'itinerary_slots', 'places_to_see', 'gastronomy', 'events', 'walking_tours', 'place_facts']
-// The dedupe key per list field (so the same item is never added twice).
-const PLAN_ID_KEY = { tips: 'title', itinerary_slots: 'key', walking_tours: 'url', place_facts: 'id' }
-const idKeyFor = (field) => PLAN_ID_KEY[field] || 'name'
+const PLAN_LIST_FIELDS = ['activities', 'tips', 'getting_around', 'itinerary_slots', 'places_to_see', 'gastronomy', 'events', 'walking_tours', 'place_facts', 'insurance']
+// The dedupe key per list field (so the same item is never added twice). A
+// value may be a field name or a function for a composite key — insurance
+// dedupes by provider+name, matching the section's `provider|name` key so two
+// generically-named plans ("Basic") from different providers don't collide.
+const PLAN_ID_KEY = { tips: 'title', itinerary_slots: 'key', walking_tours: 'url', place_facts: 'id', insurance: (it) => `${it?.provider || ''}|${it?.name || ''}` }
+const idOf = (field, item) => {
+  const k = PLAN_ID_KEY[field] || 'name'
+  return typeof k === 'function' ? k(item) : (item || {})[k]
+}
 
 // Pure reducer for a backend `plan_action` event (`{action, field, data}`),
 // shared by ChatPage, ResultsPage and the Trip Co-pilot drawer so a co-pilot
@@ -303,14 +311,12 @@ export function applyPlanAction(selections, { action, field, data } = {}) {
   if (action === 'add') {
     if (!PLAN_LIST_FIELDS.includes(field)) return { ...s, [field]: data }
     const arr = s[field] || []
-    const key = idKeyFor(field)
-    if (data && arr.some((item) => item[key] === data[key])) return s
+    if (data && arr.some((item) => idOf(field, item) === idOf(field, data))) return s
     return { ...s, [field]: [...arr, data] }
   }
   if (action === 'remove') {
     if (!PLAN_LIST_FIELDS.includes(field)) return { ...s, [field]: null }
-    const key = idKeyFor(field)
-    return { ...s, [field]: (s[field] || []).filter((item) => item[key] !== (data || {})[key]) }
+    return { ...s, [field]: (s[field] || []).filter((item) => idOf(field, item) !== idOf(field, data || {})) }
   }
   return s
 }

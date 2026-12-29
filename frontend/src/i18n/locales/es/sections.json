@@ -192,7 +192,8 @@
     "layovers": "Detalles de escala ({{count}})",
     "removeLayover": "Quitar escala",
     "shopping": "Compras ({{count}})",
-    "gastronomy": "Gastronomía ({{count}})"
+    "gastronomy": "Gastronomía ({{count}})",
+    "insurance": "Seguro ({{count}})"
   },
   "emergency": {
     "disclaimer": "Verifica todos los datos antes de viajar: la información puede estar desactualizada. Confírmala con el conserje del hotel al llegar.",

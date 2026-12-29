@@ -51,6 +51,9 @@
       "warning": "警告",
       "danger": "危险",
       "critical": "严重"
+    },
+    "kind": {
+      "insurance": "保险"
     }
   },
   "error": {

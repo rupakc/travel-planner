@@ -55,6 +55,9 @@
       "warning": "avertissement",
       "danger": "danger",
       "critical": "critique"
+    },
+    "kind": {
+      "insurance": "Assurance"
     }
   },
   "error": {

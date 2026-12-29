@@ -123,6 +123,7 @@ const AGENT_CONFIG = {
   tips:           { icon: Lightbulb,   color: 'yellow'  },
   getting_around: { icon: Bus,         color: 'cyan'    },
   forex:          { icon: DollarSign,  color: 'emerald' },
+  insurance:      { icon: Shield,      color: 'emerald' },
   itinerary:      { icon: Calendar,    color: 'indigo'  },
   stress_test:    { icon: HeartPulse, color: 'rose'    },
   emergency_card: { icon: Shield,      color: 'red'     },
@@ -130,7 +131,7 @@ const AGENT_CONFIG = {
   // Place facts: rendered only when the backend sends the section (not in AGENT_ORDER)
   facts:          { icon: BookOpen,    color: 'orange'  },
 }
-export const AGENT_ORDER = ['flights', 'weather', 'hotels', 'activities', 'places_to_see', 'shopping', 'gastronomy', 'walking_tours', 'events', 'visa', 'sim', 'tips', 'emergency_card', 'getting_around', 'forex', 'itinerary', 'stress_test', 'packing_list']
+export const AGENT_ORDER = ['flights', 'weather', 'hotels', 'activities', 'places_to_see', 'shopping', 'gastronomy', 'walking_tours', 'events', 'visa', 'sim', 'tips', 'emergency_card', 'getting_around', 'forex', 'insurance', 'itinerary', 'stress_test', 'packing_list']
 
 // Workspace v2 (3-tab results UI, behind features.workspace_v2): the same
 // section cards grouped into three workflow tabs instead of one long scroll.
@@ -141,7 +142,7 @@ export const WORKSPACE_TAB_IDS = ['discover', 'itinerary', 'wallet']
 export const WORKSPACE_GROUPS = {
   discover: ['flights', 'weather', 'hotels', 'activities', 'places_to_see', 'shopping', 'gastronomy', 'walking_tours', 'events'],
   itinerary: ['itinerary', 'stress_test'],
-  wallet: ['visa', 'sim', 'tips', 'emergency_card', 'getting_around', 'forex', 'packing_list'],
+  wallet: ['visa', 'sim', 'tips', 'emergency_card', 'getting_around', 'forex', 'insurance', 'packing_list'],
 }
 
 
@@ -263,7 +264,7 @@ export function CollapsibleCard({ id, title, Icon, color = 'indigo', tid, isOpen
 const OUTDOOR_CATS = ['adventure', 'nature', 'outdoor', 'sports', 'hiking', 'beach']
 
 // Three rotating messages per section: loading.<agent>.m1..m3 in the catalogue.
-const LOADING_AGENTS = new Set(['flights', 'hotels', 'activities', 'visa', 'sim', 'tips', 'getting_around', 'forex', 'itinerary', 'places_to_see', 'shopping', 'gastronomy', 'walking_tours', 'events', 'weather', 'emergency_card', 'packing_list', 'stress_test'])
+const LOADING_AGENTS = new Set(['flights', 'hotels', 'activities', 'visa', 'sim', 'tips', 'getting_around', 'forex', 'insurance', 'itinerary', 'places_to_see', 'shopping', 'gastronomy', 'walking_tours', 'events', 'weather', 'emergency_card', 'packing_list', 'stress_test'])
 
 function Skeleton({ agent }) {
   const { t } = useTranslation('results')
@@ -529,6 +530,83 @@ function eventModalContent(ev, t, destination) {
     bookingUrl: src.url, bookingLabel: t(src.labelKey),
     hero: { item: ev, category: 'event', destination: ev.city || destination },
     verification: ev.verification,
+  }
+}
+
+// Build a labelled rating string ("4.6 (1,284)") only when a rating exists.
+// Never invents a score; review count is shown only when present.
+function insuranceRatingLabel(item) {
+  if (item.rating == null) return null
+  const n = Number(item.rating)
+  if (!Number.isFinite(n)) return null
+  return `${n.toFixed(1)}${item.review_count != null ? ` (${fmtNumber(Number(item.review_count))})` : ''}`
+}
+
+// The best booking/info link for an insurance plan, or a labelled web search so
+// the item is never source-less (constitution: every item carries a real link).
+function insuranceBookingLink(item, destination) {
+  if (isHttpUrl(item.booking_url)) return { url: item.booking_url, labelKey: 'insurance.getQuote' }
+  if (isHttpUrl(item.info_url)) return { url: item.info_url, labelKey: 'insurance.viewPlan' }
+  const q = [item.provider, item.name, 'travel insurance', destination].filter(Boolean).join(' ')
+  return { url: googleSearchUrl(q), labelKey: 'insurance.findOnline' }
+}
+
+// Detail-modal content for a travel-insurance plan. Mirrors activity/gastronomy
+// builders: every row is feature-detected and renders only when data is present.
+function insuranceModalContent(item, t, destination) {
+  const rating = insuranceRatingLabel(item)
+  const planType = textOf(item.plan_type) ? String(item.plan_type).replace(/_/g, ' ') : null
+  const rows = [{ type: 'facts', items: [
+    fact(t('detail.provider'), textOf(item.provider)),
+    fact(t('detail.price'), textOf(item.price_info)),
+    fact(t('insurance.deductible'), textOf(item.deductible)),
+    fact(t('insurance.planType'), planType),
+    fact(t('insurance.reputation'), textOf(item.reputation)),
+    fact(t('insurance.easeOfUse'), textOf(item.ease_of_use)),
+    fact(t('detail.rating'), rating),
+  ] }]
+
+  // Coverage highlights + the family/senior cover badges as one chip row.
+  const chips = [
+    ...(Array.isArray(item.coverage_highlights) ? item.coverage_highlights.filter(Boolean) : []),
+    ...(item.family_coverage ? [t('insurance.family')] : []),
+    ...(item.senior_coverage ? [t('insurance.senior')] : []),
+  ]
+  if (chips.length) rows.push({ type: 'chips', title: t('insurance.highlights'), items: chips })
+
+  // Coverage breakdown: the coverage object (area → text) as readable bullets.
+  const coverageLines = item.coverage && typeof item.coverage === 'object' && !Array.isArray(item.coverage)
+    ? Object.entries(item.coverage)
+        .filter(([, v]) => textOf(v))
+        .map(([k, v]) => `${String(k).replace(/_/g, ' ')}: ${v}`)
+    : []
+  if (coverageLines.length) rows.push({ type: 'bullets', title: t('insurance.coverage'), items: coverageLines })
+
+  if (Array.isArray(item.inclusions) && item.inclusions.filter(Boolean).length) {
+    rows.push({ type: 'bullets', title: t('insurance.inclusions'), items: item.inclusions.filter(Boolean) })
+  }
+  if (Array.isArray(item.exclusions) && item.exclusions.filter(Boolean).length) {
+    rows.push({ type: 'bullets', title: t('insurance.exclusions'), items: item.exclusions.filter(Boolean) })
+  }
+  const about = textOf(item.description)
+  if (about) rows.push({ type: 'paragraph', title: t('detail.about'), text: about })
+
+  // Links: booking/info plus any cited https sources (deduped by the modal).
+  const links = []
+  if (isHttpUrl(item.booking_url)) links.push({ label: t('insurance.getQuote'), url: item.booking_url })
+  if (isHttpUrl(item.info_url)) links.push({ label: t('insurance.viewPlan'), url: item.info_url })
+  for (const s of Array.isArray(item.sources) ? item.sources : []) {
+    if (isHttpUrl(s?.url)) links.push({ label: [s.publisher || s.title, s.as_of].filter(Boolean).join(' · ') || s.url, url: s.url })
+  }
+  if (links.length) rows.push({ type: 'links', title: i18n.t('common:detailLinks.title'), newTabLabel: i18n.t('common:detailLinks.newTab'), items: links })
+
+  return {
+    title: item.name,
+    subtitle: [textOf(item.provider), textOf(item.price_info)].filter(Boolean).join(' · ') || null,
+    kind: 'insurance', accent: 'green', rows,
+    bookingUrl: item.booking_url || item.info_url || insuranceBookingLink(item, destination).url,
+    bookingLabel: t(insuranceBookingLink(item, destination).labelKey),
+    verification: item.verification,
   }
 }
 
@@ -2773,6 +2851,124 @@ export function AirportTransfersSubsection({ transfers, selections, onSelect }) 
   )
 }
 
+// A small InfoPill-style badge (family / senior cover) on an insurance card.
+function InsuranceBadge({ icon: Icon, label }) {
+  return (
+    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-teal-50 text-teal-700">
+      <Icon size={10} aria-hidden="true" /> {label}
+    </span>
+  )
+}
+
+// Travel Insurance section — destination-specific plans, pre-ranked best-match
+// first by the backend. Mirrors GettingAroundSection's card grid (selected ring,
+// +Add pill, Sources/Contact rows, http-only links) and the activity cards'
+// DetailsButton + ItemDetailModal pattern. Every optional field is
+// feature-detected; nothing is invented when the backend omits it.
+export function InsuranceSection({ data, selections, onSelect, destination }) {
+  const { t } = useTranslation('results')
+  const [detail, setDetail] = useState(null)
+  const plans = Array.isArray(data?.results) ? data.results : []
+  const selected = selections?.insurance || []
+  const planKey = (x) => `${x?.provider || ''}|${x?.name || ''}`
+  if (!plans.length) return <div className="p-4 text-sm text-gray-500">{t('insurance.none')}</div>
+
+  const detailSelected = detail ? selected.some(p => planKey(p) === planKey(detail)) : false
+
+  return (
+    <div className="p-4 space-y-4">
+      {data?.notes
+        ? <p className="text-sm text-gray-600 break-words">{data.notes}</p>
+        : <p className="text-sm text-gray-500">{t('insurance.intro')}</p>}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {plans.map((plan, i) => {
+          const isSelected = selected.some(p => planKey(p) === planKey(plan))
+          const rating = insuranceRatingLabel(plan)
+          const planType = textOf(plan.plan_type) ? String(plan.plan_type).replace(/_/g, ' ') : null
+          const highlights = Array.isArray(plan.coverage_highlights) ? plan.coverage_highlights.filter(Boolean).slice(0, 4) : []
+          const planLink = [plan.booking_url, plan.info_url].find(u => isHttpUrl(u))
+          const sources = Array.isArray(plan.sources) ? plan.sources.filter(s => isHttpUrl(s?.url)) : []
+          const contact = plan.contact || null
+          const contactWebsite = isHttpUrl(contact?.website) ? contact.website : null
+          const hasContact = contactWebsite || contact?.phone || contact?.email
+          return (
+          <div key={i} className={`border rounded-xl p-4 transition-all min-w-0 ${isSelected ? 'border-emerald-400 ring-2 ring-emerald-300 bg-emerald-50' : 'border-gray-200 hover:shadow-md'}`}>
+            <div className="flex items-start justify-between gap-2 mb-2 min-w-0">
+              <div className="flex items-start gap-2 min-w-0">
+                <span className="w-9 h-9 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0"><Shield size={16} /></span>
+                <div className="min-w-0">
+                  <h4 className="font-semibold text-gray-900 text-sm break-words min-w-0">{plan.name}</h4>
+                  {plan.provider && <p className="text-xs text-gray-500 break-words">{plan.provider}</p>}
+                  <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                    {i === 0 && <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-100 text-emerald-700">{t('insurance.bestMatch')}</span>}
+                    {planType && <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-medium bg-gray-100 text-gray-600 capitalize">{planType}</span>}
+                    {plan.family_coverage && <InsuranceBadge icon={Users} label={t('insurance.family')} />}
+                    {plan.senior_coverage && <InsuranceBadge icon={Shield} label={t('insurance.senior')} />}
+                  </div>
+                </div>
+              </div>
+              <button type="button" data-tid="results.insurance.add" onClick={() => onSelect('insurance', plan)}
+                className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold transition-all shrink-0 ${isSelected ? 'bg-emerald-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-emerald-100 hover:text-emerald-700'}`}>
+                {isSelected ? <><Check size={11}/> {t('plan.added')}</> : <><Plus size={11}/> {t('plan.add')}</>}
+              </button>
+            </div>
+            {plan.description && <p className="text-sm text-gray-600 mb-2 break-words">{plan.description}</p>}
+            {plan.price_info && <p className="text-sm text-gray-500 mb-1 break-words"><span className="font-medium">{t('transport.price')}</span> {plan.price_info}</p>}
+            {plan.deductible && <p className="text-sm text-gray-500 mb-1 break-words"><span className="font-medium">{t('insurance.deductible')}:</span> {plan.deductible}</p>}
+            {rating && <p className="text-sm text-gray-500 mb-1 flex items-center gap-1"><Star size={12} className="text-amber-500" aria-hidden="true" /> {rating}</p>}
+            {highlights.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 mt-2">
+                {highlights.map((h, hi) => (
+                  <span key={hi} className="inline-block px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 break-words">{h}</span>
+                ))}
+              </div>
+            )}
+            <div className="flex items-center justify-between gap-2 mt-2 flex-wrap">
+              <DetailsButton tid="results.insurance.details" onClick={() => setDetail(plan)} />
+              {planLink && (
+                <a href={planLink} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} data-tid="results.insurance.book" className="flex items-center gap-1 text-xs text-emerald-600 hover:text-emerald-800 font-medium"><ExternalLink size={10} /> {t('insurance.getQuote')}</a>
+              )}
+            </div>
+            {sources.length > 0 && (
+              <div className="mt-2" data-tid="results.insurance.sources">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">{t('transport.sources')}</span>
+                <ul className="mt-0.5 space-y-0.5">
+                  {sources.map((s, si) => (
+                    <li key={si}>
+                      <a data-tid="results.insurance.source" href={s.url} target="_blank" rel="noopener noreferrer"
+                        className="inline-flex items-start gap-1 text-xs text-emerald-600 hover:text-emerald-800 font-medium break-words">
+                        <ExternalLink size={10} className="mt-0.5 shrink-0" aria-hidden="true" />
+                        <span className="break-words">{s.publisher || s.title || s.url}{s.as_of ? ` · ${s.as_of}` : ''}</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {hasContact && (
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs" data-tid="results.insurance.contact">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">{t('transport.contact')}</span>
+                {contactWebsite && (
+                  <a data-tid="results.insurance.contact-website" href={contactWebsite} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-emerald-600 hover:text-emerald-800 font-medium break-words"><ExternalLink size={10} className="shrink-0" aria-hidden="true" /> {t('transport.website')}</a>
+                )}
+                {contact?.phone && (
+                  <a data-tid="results.insurance.contact-phone" href={`tel:${String(contact.phone).replace(/[^\d+*#]/g, '')}`} className="inline-flex items-center gap-1 text-emerald-600 hover:text-emerald-800 font-medium break-words"><Phone size={10} className="shrink-0" aria-hidden="true" /> {contact.phone}</a>
+                )}
+                {contact?.email && (
+                  <a data-tid="results.insurance.contact-email" href={`mailto:${contact.email}`} className="inline-flex items-center gap-1 text-emerald-600 hover:text-emerald-800 font-medium break-words"><Mail size={10} className="shrink-0" aria-hidden="true" /> {contact.email}</a>
+                )}
+              </div>
+            )}
+          </div>
+          )
+        })}
+      </div>
+      <ItemDetailModal open={!!detail} content={detail ? insuranceModalContent(detail, t, destination) : null}
+        isSelected={detailSelected} onAddToPlan={() => onSelect('insurance', detail)} onClose={() => setDetail(null)} />
+    </div>
+  )
+}
+
 export function ForexSection({ data }) {
   const { t } = useTranslation('results')
   if (!data || data.error) return <div className="p-4 text-sm text-gray-500">{t('forex.unavailable')}</div>
@@ -4185,6 +4381,34 @@ export function MyPlanDrawer({ isOpen, onClose, selections, planName, onPlanName
             </div>
           )}
 
+          {/* Selected travel insurance */}
+          {selections.insurance?.length > 0 && (
+            <div className="border border-emerald-200 bg-emerald-50 rounded-xl p-3" data-testid="drawer-insurance">
+              <div className="text-xs font-semibold text-emerald-700 uppercase tracking-wide mb-2 flex items-center gap-1.5"><Shield size={11}/> {t('drawer.insurance', { count: selections.insurance.length })}</div>
+              <div className="space-y-2">
+                {selections.insurance.map((plan, i) => {
+                  const planLink = [plan.booking_url, plan.info_url].find(u => typeof u === 'string' && /^https?:\/\//i.test(u.trim()))
+                  return (
+                  <div key={i} className="flex items-start justify-between border-b border-emerald-100 last:border-0 pb-1.5 last:pb-0">
+                    <div className="flex-1 min-w-0 mr-2">
+                      <p className="text-xs font-medium text-gray-800 break-words">{plan.name}</p>
+                      <div className="flex items-center gap-2 mt-0.5 text-xs text-gray-500">
+                        {plan.provider && <span className="break-words">{plan.provider}</span>}
+                        {plan.plan_type && <span className="capitalize">{String(plan.plan_type).replace(/_/g, ' ')}</span>}
+                      </div>
+                      {plan.price_info && <p className="text-xs text-gray-500 mt-0.5 break-words">{plan.price_info}</p>}
+                      {planLink && (
+                        <a data-tid="drawer.insurance-info" href={planLink} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-xs text-emerald-600 hover:text-emerald-800 font-medium mt-0.5"><ExternalLink size={9} /> {t('drawer.moreInfo')}</a>
+                      )}
+                    </div>
+                    <button data-tid="drawer.remove.insurance" onClick={() => onRemoveSelection('insurance', plan)} className="text-gray-400 hover:text-red-500 shrink-0 mt-0.5"><X size={12}/></button>
+                  </div>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
           {/* Selected place facts */}
           {selections.place_facts?.length > 0 && (
             <div className="border border-orange-200 bg-orange-50 rounded-xl p-3" data-testid="drawer-place-facts">
@@ -5153,7 +5377,7 @@ export default function ResultsPage() {
   const toggleSection = (agent) => setCollapsedSections(prev => ({ ...prev, [agent]: prev[agent] === false }))
   const [planName,   setPlanName]   = useState(() => i18n.t('sections:drawer.defaultPlanName'))
   const [selections, setSelections] = useState({
-    flight: null, flights: [], hotel: null, activities: [], places_to_see: [], shopping: [], gastronomy: [], walking_tours: [], sim: null, tips: [], getting_around: [], events: [], layovers: [],
+    flight: null, flights: [], hotel: null, activities: [], places_to_see: [], shopping: [], gastronomy: [], walking_tours: [], sim: null, tips: [], getting_around: [], events: [], insurance: [], layovers: [],
     itinerary_notes: {}, itinerary_edits: {}, itinerary_slots: [], itinerary_layout: null,
   })
   // Selections as they were just before "Add all to My Plan" (for Undo)
@@ -5503,7 +5727,7 @@ export default function ResultsPage() {
     if (preloadSelections) {
       setSelections(preloadSelections)
     } else {
-      setSelections({ flight: null, flights: [], hotel: null, activities: [], places_to_see: [], shopping: [], gastronomy: [], walking_tours: [], sim: null, tips: [], getting_around: [], events: [], layovers: [], itinerary_notes: {}, itinerary_edits: {}, itinerary_slots: [], itinerary_layout: null })
+      setSelections({ flight: null, flights: [], hotel: null, activities: [], places_to_see: [], shopping: [], gastronomy: [], walking_tours: [], sim: null, tips: [], getting_around: [], events: [], insurance: [], layovers: [], itinerary_notes: {}, itinerary_edits: {}, itinerary_slots: [], itinerary_layout: null })
     }
 
     // Small delay so state resets before the effect re-fires
@@ -5649,7 +5873,7 @@ export default function ResultsPage() {
     if (!searchData || hasStarted.current) return
     hasStarted.current = true
 
-    setStatuses(s => ({ ...s, flights:'loading', weather:'loading', hotels:'loading', activities:'loading', places_to_see:'loading', shopping:'loading', gastronomy:'loading', walking_tours:'loading', events:'loading', visa:'loading', sim:'loading', tips:'loading', emergency_card:'loading', getting_around:'loading', forex:'loading', itinerary:'waiting', stress_test:'waiting', packing_list:'waiting' }))
+    setStatuses(s => ({ ...s, flights:'loading', weather:'loading', hotels:'loading', activities:'loading', places_to_see:'loading', shopping:'loading', gastronomy:'loading', walking_tours:'loading', events:'loading', visa:'loading', sim:'loading', tips:'loading', emergency_card:'loading', getting_around:'loading', forex:'loading', insurance:'loading', itinerary:'waiting', stress_test:'waiting', packing_list:'waiting' }))
 
     if (cleanupWorker.current) cleanupWorker.current()
 
@@ -5795,7 +6019,7 @@ export default function ResultsPage() {
   if (!searchData) return null
 
   const completedCount = Object.values(statuses).filter(s => s === 'done' || s === 'enhancing').length
-  const selectedCount  = (selections.flight ? 1 : 0) + (selections.flights?.length || 0) + (selections.hotel ? 1 : 0) + selections.activities.length + (selections.places_to_see?.length || 0) + (selections.shopping?.length || 0) + (selections.walking_tours?.length || 0) + (selections.sim ? 1 : 0) + (selections.getting_around?.length || 0) + (selections.events?.length || 0) + (selections.itinerary_slots?.length || 0) + (selections.place_facts?.length || 0) + (selections.layovers?.length || 0)
+  const selectedCount  = (selections.flight ? 1 : 0) + (selections.flights?.length || 0) + (selections.hotel ? 1 : 0) + selections.activities.length + (selections.places_to_see?.length || 0) + (selections.shopping?.length || 0) + (selections.walking_tours?.length || 0) + (selections.sim ? 1 : 0) + (selections.getting_around?.length || 0) + (selections.events?.length || 0) + (selections.insurance?.length || 0) + (selections.itinerary_slots?.length || 0) + (selections.place_facts?.length || 0) + (selections.layovers?.length || 0)
 
   const handleSelect = (type, value) => {
     if (type === 'activities') {
@@ -5825,6 +6049,13 @@ export default function ResultsPage() {
       setSelections(s => {
         const already = s.getting_around.some(a => a.name === value.name)
         return { ...s, getting_around: already ? s.getting_around.filter(a => a.name !== value.name) : [...s.getting_around, value] }
+      })
+    } else if (type === 'insurance') {
+      const key = (x) => `${x.provider || ''}|${x.name || ''}`
+      setSelections(s => {
+        const list = s.insurance || []
+        const already = list.some(p => key(p) === key(value))
+        return { ...s, insurance: already ? list.filter(p => key(p) !== key(value)) : [...list, value] }
       })
     } else if (type === 'events') {
       setSelections(s => {
@@ -5882,6 +6113,9 @@ export default function ResultsPage() {
       setSelections(s => ({ ...s, activities: s.activities.filter(a => a.name !== value.name) }))
     } else if (type === 'getting_around') {
       setSelections(s => ({ ...s, getting_around: s.getting_around.filter(a => a.name !== value.name) }))
+    } else if (type === 'insurance') {
+      const key = (x) => `${x.provider || ''}|${x.name || ''}`
+      setSelections(s => ({ ...s, insurance: (s.insurance || []).filter(p => key(p) !== key(value)) }))
     } else if (type === 'tips') {
       setSelections(s => ({ ...s, tips: s.tips.filter(t => t.title !== value.title) }))
     } else if (type === 'place_facts') {
@@ -6007,6 +6241,10 @@ export default function ResultsPage() {
   const renderSectionCard = (agent, extraStyle = {}) => {
     const status = statuses[agent]
     if (status === 'waiting') return null
+    // Insurance is additive: an older backend (independent SPA/backend deploy)
+    // never streams an `insurance` event. Only show the card once its data has
+    // actually arrived, so we never render an empty/invented section.
+    if (agent === 'insurance' && !results.insurance) return null
     const data = results[agent]
     const renderers = {
       flights:        (d = data) => <FlightsSection    data={d} {...sectionProps} pricingData={pricingData} departureDate={searchData.departure_date} onLayover={handleLayover} onLayoverDetails={layoverDetailsEnabled ? handleLayoverDetails : undefined} budget={flightBudget} travellers={travellersOf(searchData)}
@@ -6025,6 +6263,7 @@ export default function ResultsPage() {
       emergency_card: () => <EmergencyCardSection data={data} status={status} />,
       getting_around: () => <GettingAroundSection data={data} {...sectionProps} />,
       forex:          () => <ForexSection data={data} />,
+      insurance:      () => <InsuranceSection data={data} {...sectionProps} destination={searchData?.destination} />,
       itinerary:      () => <><HolidayNotice className="m-4 mb-0" holidays={data?.public_holidays || results.events?.public_holidays} /><ItinerarySection  data={data} selections={selections} onNoteChange={handleNoteChange} onSlotEdit={handleSlotEdit} onSlotPlan={handleSlotPlan} {...itineraryPlanProps}
         {...(loadedPlanId ? {
           editingDisabledReason: t('page.editingOff'),

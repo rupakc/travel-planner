@@ -106,6 +106,10 @@
     "gastronomy": {
       "label": "Gastronomía",
       "badge": "Comida"
+    },
+    "insurance": {
+      "label": "Seguro de viaje",
+      "badge": "Seguro"
     }
   },
   "interests": {
@@ -211,6 +215,11 @@
       "m1": "Explorando los mejores restaurantes y comida local...",
       "m2": "Buscando comida callejera y platos imprescindibles...",
       "m3": "Revisando opciones dietéticas y apps de reparto..."
+    },
+    "insurance": {
+      "m1": "Comparando planes de seguro de viaje…",
+      "m2": "Ajustando la cobertura a tu itinerario…",
+      "m3": "Revisando franquicias y aseguradoras…"
     }
   },
   "plan": {
@@ -866,5 +875,23 @@
       "international_chain": "Cadena internacional",
       "street_food": "Comida callejera"
     }
+  },
+  "insurance": {
+    "none": "Aún no hay opciones de seguro de viaje para este viaje.",
+    "intro": "Planes ordenados según tu itinerario, destino y estilo de viaje — la mejor coincidencia primero.",
+    "bestMatch": "Mejor coincidencia",
+    "deductible": "Franquicia",
+    "planType": "Tipo de plan",
+    "reputation": "Reputación",
+    "easeOfUse": "Facilidad de uso",
+    "family": "Cobertura familiar",
+    "senior": "Cobertura sénior",
+    "highlights": "Aspectos destacados de la cobertura",
+    "coverage": "Cobertura",
+    "inclusions": "Qué cubre",
+    "exclusions": "Qué no cubre",
+    "getQuote": "Obtener presupuesto",
+    "viewPlan": "Ver plan",
+    "findOnline": "Buscar en línea"
   }
 }
