@@ -40,35 +40,33 @@ async def _cached_or_singleflight(
     ``make_stream()`` once — streaming its chunks and caching them when the
     run is complete and error-free. A concurrent identical request that
     arrives while a leader is still streaming waits for the leader and then
-    replays from cache; if the leader produced nothing cacheable (error or
-    early end) the waiter runs ``make_stream`` itself rather than returning
-    nothing. Keepalive comments are streamed but never cached.
+    replays from cache. If the leader produced nothing cacheable (error or
+    early end), a waiter re-checks and competes to lead the next run — so N
+    waiters behind a failed leader re-run one at a time rather than all at
+    once; each one past the first replays the eventual success from cache.
+    (A single waiter behind a failed leader still pays the wait before running
+    itself: that serial cost is inherent to de-duplicating — the common case,
+    a successful leader, lets every waiter replay instantly.) Keepalive
+    comments are streamed but never cached.
     """
-    cached = cache.get(cache_key)
-    if cached is not None:
-        for chunk in cached:
-            yield chunk
-        return
-
-    # Claim leadership (or find the current leader) with no await in between,
-    # so the check-and-set is atomic under asyncio's single-threaded scheduler.
-    leader = _inflight.get(cache_key)
-    if leader is None:
-        event = asyncio.Event()
-        _inflight[cache_key] = event
-    else:
-        event = None  # we are a follower
-
-    if event is None:
-        await leader.wait()
+    # Resolve to either a cache replay or leadership of a fresh run.
+    while True:
         cached = cache.get(cache_key)
         if cached is not None:
             for chunk in cached:
                 yield chunk
             return
-        # Leader produced nothing cacheable — fall through and run ourselves.
-        event = asyncio.Event()
-        _inflight[cache_key] = event
+        # Claim leadership (or find the current leader) with no await between
+        # the check and the set, so it is atomic under asyncio's
+        # single-threaded scheduler.
+        leader = _inflight.get(cache_key)
+        if leader is None:
+            event = asyncio.Event()
+            _inflight[cache_key] = event
+            break  # we lead this run
+        # A leader is in flight: wait for it, then loop to re-check the cache
+        # and, on a miss, compete to lead the next run ourselves.
+        await leader.wait()
 
     collected: list[str] = []
     try:
