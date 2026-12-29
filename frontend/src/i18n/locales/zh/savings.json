@@ -27,8 +27,8 @@
     "error": "无法分享此卡片"
   },
   "card": {
-    "headline": "我用 Voyager 捕捉到了 {{amount}} 的降价",
-    "headlineOther": "我用 Voyager 捕捉到了降价",
+    "headline": "我用 Argonaut 捕捉到了 {{amount}} 的降价",
+    "headlineOther": "我用 Argonaut 捕捉到了降价",
     "footer": "仅统计观察到的降价。是否按该价格预订由你决定。"
   }
 }

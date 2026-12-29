@@ -37,34 +37,47 @@ describe('branding', () => {
     expect(readFileSync(join(root, 'src/utils/planExport.js'), 'utf8')).toContain('PRODID:-//Voyager Travel Planner//')
   })
 
-  it('index.html has the Voyager title and manifest link', () => {
+  it('index.html has the Argonaut title and manifest link', () => {
     const html = readFileSync(join(root, 'index.html'), 'utf8')
-    expect(html).toContain('<title>Voyager — plan, travel, remember</title>')
+    expect(html).toContain('<title>Argonaut — plan, travel, remember</title>')
     expect(html).toContain('<link rel="manifest" href="/manifest.webmanifest">')
   })
 
   it('serves a same-origin web manifest', () => {
     const m = JSON.parse(readFileSync(join(root, 'public/manifest.webmanifest'), 'utf8'))
-    expect(m.name).toBe('Voyager')
-    expect(m.short_name).toBe('Voyager')
+    expect(m.name).toBe('Argonaut')
+    expect(m.short_name).toBe('Argonaut')
     expect(m.start_url).toBe('/')
     expect(m.display).toBe('standalone')
     expect(m.icons).toEqual([{ src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml' }])
   })
 
-  it('chat title says Voyager in every language', () => {
+  it('chat title says Argonaut in every language', () => {
     for (const l of ['en', 'es', 'de', 'fr', 'hi', 'zh', 'bn']) {
       const j = JSON.parse(readFileSync(join(root, `src/i18n/locales/${l}/chat.json`), 'utf8'))
-      expect(j.page.title).toMatch(/^Voyager /)
+      expect(j.page.title).toMatch(/^Argonaut /)
     }
   })
 
-  it.each([['login', LoginPage], ['signup', SignupPage]])('%s heading reads Voyager', async (_n, Page) => {
+  it('has no leftover "Voyager" brand in src (except the game rank, the French verb, and the iCal PRODID)', () => {
+    const allowed = new Set([
+      join(root, 'src/utils/planExport.js'), // iCalendar PRODID stays stable
+      join(root, 'src/i18n/locales/fr/results.json'), // "Voyager en classe économique" = the French verb
+    ])
+    for (const l of ['en', 'es', 'de', 'fr', 'hi', 'zh', 'bn']) {
+      allowed.add(join(root, `src/i18n/locales/${l}/game.json`)) // rank name, not the app
+    }
+    const files = walk(join(root, 'src')).filter((f) => !f.endsWith('branding.test.js'))
+    const hits = files.filter((f) => /\bVoyager\b/.test(readFileSync(f, 'utf8')) && !allowed.has(f))
+    expect(hits).toEqual([])
+  })
+
+  it.each([['login', LoginPage], ['signup', SignupPage]])('%s heading reads Argonaut', async (_n, Page) => {
     const el = document.createElement('div')
     document.body.appendChild(el)
     const r = createRoot(el)
     await act(async () => r.render(createElement(MemoryRouter, null, createElement(Page))))
-    expect(el.querySelector('h1').textContent).toBe('Voyager')
+    expect(el.querySelector('h1').textContent).toBe('Argonaut')
     act(() => r.unmount())
   })
 })

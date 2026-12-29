@@ -29,8 +29,8 @@
     "error": "এই কার্ড শেয়ার করা যায়নি"
   },
   "card": {
-    "headline": "Voyager দিয়ে আমি {{amount}} দামের পতন ধরেছি",
-    "headlineOther": "Voyager দিয়ে আমি দামের পতন ধরেছি",
+    "headline": "Argonaut দিয়ে আমি {{amount}} দামের পতন ধরেছি",
+    "headlineOther": "Argonaut দিয়ে আমি দামের পতন ধরেছি",
     "footer": "শুধু দেখা দামের পতন। ওই দামে বুক করা আপনার সিদ্ধান্ত।"
   }
 }

@@ -4,7 +4,7 @@ import { useClientConfig, featureOn } from '../hooks/useClientConfig'
 import { fmtDate } from '../i18n/format'
 
 /**
- * Official facts from the Voyager crawler (docs/Crawler-Data.md), shown with
+ * Official facts from the Argonaut crawler (docs/Crawler-Data.md), shown with
  * their source, link and "as of" date wherever they appear. Every piece is
  * hidden unless /api/config reports `features.crawler_data` (an older or
  * flag-off backend never sends these fields anyway) and the section carries

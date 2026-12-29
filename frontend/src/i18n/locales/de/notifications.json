@@ -1,6 +1,6 @@
 {
   "title": "Benachrichtigungen",
-  "intro": "Lege fest, was Voyager dir schicken darf. Diese Einstellungen gelten für dein Konto auf allen Geräten.",
+  "intro": "Lege fest, was Argonaut dir schicken darf. Diese Einstellungen gelten für dein Konto auf allen Geräten.",
   "loading": "Benachrichtigungseinstellungen werden geladen",
   "categories": {
     "price_drops": {
@@ -47,7 +47,7 @@
     "more": "Mehr Benachrichtigungen pro Tag",
     "value": "{{count}} pro Tag"
   },
-  "noDevices": "Push-Benachrichtigungen sind auf diesem Gerät noch nicht verfügbar. Installiere die Voyager-App und melde dich an, um sie zu erhalten; Benachrichtigungen in der App funktionieren weiterhin.",
+  "noDevices": "Push-Benachrichtigungen sind auf diesem Gerät noch nicht verfügbar. Installiere die Argonaut-App und melde dich an, um sie zu erhalten; Benachrichtigungen in der App funktionieren weiterhin.",
   "error": {
     "load": "Deine Benachrichtigungseinstellungen konnten nicht geladen werden.",
     "save": "Die Änderung konnte nicht gespeichert werden. Sie wurde rückgängig gemacht."

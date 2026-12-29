@@ -57,11 +57,11 @@
   "revokeNo": "Keep",
   "close": "Close",
   "text": {
-    "plan": "My trip plan on Voyager",
-    "recap": "My trip recap on Voyager",
-    "savings": "Price drops I caught with Voyager",
-    "quiz": "My quiz result on Voyager",
-    "status": "My trip status on Voyager"
+    "plan": "My trip plan on Argonaut",
+    "recap": "My trip recap on Argonaut",
+    "savings": "Price drops I caught with Argonaut",
+    "quiz": "My quiz result on Argonaut",
+    "status": "My trip status on Argonaut"
   },
   "page": {
     "byline": "Shared by {{name}}",

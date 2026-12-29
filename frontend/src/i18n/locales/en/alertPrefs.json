@@ -1,6 +1,6 @@
 {
   "title": "Alert preferences",
-  "intro": "Choose how and when Voyager tells you about price drops. In-app alerts are always kept.",
+  "intro": "Choose how and when Argonaut tells you about price drops. In-app alerts are always kept.",
   "digest.label": "Weekly digest",
   "digest.day": "Send it on",
   "digest.push": "Also push the weekly digest",

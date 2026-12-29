@@ -397,7 +397,7 @@ def _prove_account(
         raise ApiError(
             403,
             "confirm_password_required",
-            "Enter your Voyager password to confirm this email address.",
+            "Enter your Argonaut password to confirm this email address.",
         )
     raise ApiError(
         403,

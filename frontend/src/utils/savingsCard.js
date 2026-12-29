@@ -97,7 +97,7 @@ export function drawSavingsCard(ctx, savings, strings, theme = 'light') {
   foot.forEach((line, i) => ctx.fillText(line, 80, S - 120 + i * 42))
   ctx.fillStyle = c.accent
   ctx.font = '700 44px system-ui, sans-serif'
-  ctx.fillText('Voyager', 80, S - 190)
+  ctx.fillText('Argonaut', 80, S - 190)
 }
 
 /**

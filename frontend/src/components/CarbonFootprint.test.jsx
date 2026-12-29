@@ -220,7 +220,7 @@ describe('CarbonFootprint', () => {
     })
     await render()
     const live = q('[data-testid="carbon-live-sources"]')
-    expect(live.textContent).toContain('Includes newer official data from the Voyager crawler:')
+    expect(live.textContent).toContain('Includes newer official data from the Argonaut crawler:')
     expect(live.textContent).toContain('Source: Ember yearly electricity data')
     expect(live.textContent).toContain('Ember, CC BY 4.0')
     expect(live.querySelector('a').getAttribute('href')).toBe(grid.url)

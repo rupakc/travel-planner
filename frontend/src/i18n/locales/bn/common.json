@@ -14,7 +14,7 @@
     "menu": "মেনু",
     "signOut": "সাইন আউট",
     "adminBadge": "অ্যাডমিন",
-    "home": "Voyager হোম",
+    "home": "Argonaut হোম",
     "unread_one": "{{count}}টি অপঠিত",
     "unread_other": "{{count}}টি অপঠিত",
     "alertsUnread_one": "অ্যালার্ট, {{count}}টি অপঠিত",
@@ -69,7 +69,7 @@
     "close": "বন্ধ করুন"
   },
   "passwordPrompt": {
-    "label": "আপনার Voyager পাসওয়ার্ড",
+    "label": "আপনার Argonaut পাসওয়ার্ড",
     "confirm": "নিশ্চিত করুন",
     "cancel": "বাতিল করুন"
   }

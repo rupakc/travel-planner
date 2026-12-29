@@ -28,8 +28,8 @@
    "attribution": "Emissions estimates: Google Travel Impact Model, CC BY-SA 4.0"
   },
   "voyager": {
-   "name": "Voyager assumptions",
-   "publisher": "Voyager",
+   "name": "Argonaut assumptions",
+   "publisher": "Argonaut",
    "url": "https://github.com/rupakc/travel-planner/blob/main/docs/Carbon-Footprint.md",
    "licence": "MIT"
   }

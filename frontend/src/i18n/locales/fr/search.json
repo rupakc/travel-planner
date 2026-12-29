@@ -131,7 +131,7 @@
       }
     },
     "err": {
-      "network": "Impossible de joindre Voyager. Vérifiez votre connexion et réessayez.",
+      "network": "Impossible de joindre Argonaut. Vérifiez votre connexion et réessayez.",
       "unknown": "Un problème est survenu pendant la lecture. Réessayez dans un instant.",
       "tooLarge": "Cet envoi est trop volumineux : utilisez jusqu’à 4 captures de 5 Mo maximum."
     },

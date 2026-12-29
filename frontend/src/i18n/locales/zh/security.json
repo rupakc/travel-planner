@@ -29,7 +29,7 @@
   },
   "sessions": {
     "title": "会话",
-    "body": "在所有设备（包括当前设备）上退出 Voyager。",
+    "body": "在所有设备（包括当前设备）上退出 Argonaut。",
     "signOutAll": "在所有设备退出登录",
     "confirm": "退出所有设备的登录？",
     "confirmYes": "是，在所有设备退出",

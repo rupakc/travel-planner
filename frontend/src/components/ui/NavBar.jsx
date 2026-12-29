@@ -109,7 +109,7 @@ export default function NavBar() {
             <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-teal-500 to-teal-700 flex items-center justify-center shadow-sm group-hover:shadow-md transition-shadow">
               <Plane size={14} className="text-white" strokeWidth={2.5} />
             </div>
-            <span className="font-display font-bold text-slate-800 text-sm tracking-tight">Voyager</span>
+            <span className="font-display font-bold text-slate-800 text-sm tracking-tight">Argonaut</span>
           </Link>
           <div className="flex items-center gap-1 bg-slate-100/80 rounded-xl p-0.5">
             <NavLinks compact />

@@ -1,6 +1,6 @@
 {
   "title": "Préférences d’alertes",
-  "intro": "Choisissez comment et quand Voyager vous prévient des baisses de prix. Les alertes dans l’app sont toujours conservées.",
+  "intro": "Choisissez comment et quand Argonaut vous prévient des baisses de prix. Les alertes dans l’app sont toujours conservées.",
   "digest.label": "Résumé hebdomadaire",
   "digest.day": "L’envoyer le",
   "digest.push": "Envoyer aussi le résumé hebdomadaire en notification push",

@@ -6,7 +6,7 @@
     "you": "Du"
   },
   "infoPlist": {
-    "location": "Voyager nutzt deinen Standort nur, solange du „In der Nähe“ verwendest, um Orte in deiner Umgebung anzuzeigen. Er wird nie gespeichert."
+    "location": "Argonaut nutzt deinen Standort nur, solange du „In der Nähe“ verwendest, um Orte in deiner Umgebung anzuzeigen. Er wird nie gespeichert."
   },
   "permissions": {
     "notificationsTitle": "Behalte deine Reisen im Blick",
@@ -14,7 +14,7 @@
     "allow": "Mitteilungen erlauben",
     "notNow": "Nicht jetzt",
     "locationTitle": "Orte in deiner Nähe anzeigen",
-    "locationBody": "Voyager nutzt deinen Standort nur, solange du „In der Nähe“ verwendest, um Orte in deiner Umgebung anzuzeigen. Er wird nie gespeichert.",
+    "locationBody": "Argonaut nutzt deinen Standort nur, solange du „In der Nähe“ verwendest, um Orte in deiner Umgebung anzuzeigen. Er wird nie gespeichert.",
     "openSettings": "Einstellungen öffnen"
   },
   "session": {
@@ -22,7 +22,7 @@
   },
   "server": {
     "title": "Server",
-    "hint": "Adresse des Voyager-Servers, zum Beispiel http://127.0.0.1:8001",
+    "hint": "Adresse des Argonaut-Servers, zum Beispiel http://127.0.0.1:8001",
     "invalid": "Gib eine gültige http- oder https-Adresse ein.",
     "save": "Speichern",
     "reset": "Auf Standard zurücksetzen"
@@ -33,7 +33,7 @@
     "t1Title": "{{destination}} ist morgen",
     "t1Body": "Prüfe ein letztes Mal deine Flüge, dein Hotel und deine Packliste.",
     "dayTitle": "Tag {{day}} in {{destination}}",
-    "dayBody": "Sieh dir den heutigen Plan in Voyager an.",
+    "dayBody": "Sieh dir den heutigen Plan in Argonaut an.",
     "lastDayTitle": "Letzter Tag in {{destination}}",
     "lastDayBody": "Prüfe Check-out-Zeiten, Flüge und alles, was du noch sehen möchtest.",
     "t30Title": "{{destination}} ist noch 30 Tage entfernt",
@@ -58,8 +58,8 @@
     "image": "Bild teilen",
     "openInBrowser": "Im Browser öffnen",
     "openLinkLabel": "Geteilten Link öffnen",
-    "openLinkPlaceholder": "Füge einen Voyager-Link ein",
-    "openLinkInvalid": "Das sieht nicht nach einem Voyager-Link zum Teilen aus.",
+    "openLinkPlaceholder": "Füge einen Argonaut-Link ein",
+    "openLinkInvalid": "Das sieht nicht nach einem Argonaut-Link zum Teilen aus.",
     "byline": "Geteilt von {{name}}",
     "recapTag": "Reiserückblick",
     "remix": "In meine Reisen übernehmen",
@@ -71,12 +71,12 @@
     "update": "Aktualisiere die App, um diese Frage zu sehen."
   },
   "notifSettings": {
-    "permissionDenied": "Mitteilungen sind für Voyager ausgeschaltet. Schalte sie in den Einstellungen ein, um Erinnerungen und Preisalarme zu erhalten.",
+    "permissionDenied": "Mitteilungen sind für Argonaut ausgeschaltet. Schalte sie in den Einstellungen ein, um Erinnerungen und Preisalarme zu erhalten.",
     "pushUnavailable": "Push-Mitteilungen sind vom Server noch nicht verfügbar. Mitteilungen in der App funktionieren weiterhin."
   },
   "nearYou": {
     "fallbackTitle": "Etwas Sehenswertes in der Nähe",
-    "fallbackBody": "Öffne Voyager in der Nähe eines Ortes deiner Reise, um Vorschläge zu sehen."
+    "fallbackBody": "Öffne Argonaut in der Nähe eines Ortes deiner Reise, um Vorschläge zu sehen."
   },
   "rules": {
     "title": "Community-Regeln",

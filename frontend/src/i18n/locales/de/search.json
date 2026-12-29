@@ -129,7 +129,7 @@
       }
     },
     "err": {
-      "network": "Wir konnten Voyager nicht erreichen. Prüfe deine Verbindung und versuche es erneut.",
+      "network": "Wir konnten Argonaut nicht erreichen. Prüfe deine Verbindung und versuche es erneut.",
       "unknown": "Beim Lesen ist etwas schiefgelaufen. Versuche es gleich noch einmal.",
       "tooLarge": "Dieser Upload ist zu groß – nutze bis zu 4 Screenshots mit höchstens 5 MB."
     },

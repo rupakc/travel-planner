@@ -6,7 +6,7 @@
     "you": "Vous"
   },
   "infoPlist": {
-    "location": "Voyager utilise votre position uniquement pendant que vous utilisez Près de moi, pour afficher les lieux autour de vous. Elle n'est jamais enregistrée."
+    "location": "Argonaut utilise votre position uniquement pendant que vous utilisez Près de moi, pour afficher les lieux autour de vous. Elle n'est jamais enregistrée."
   },
   "permissions": {
     "notificationsTitle": "Gardez le fil de vos voyages",
@@ -14,7 +14,7 @@
     "allow": "Autoriser les notifications",
     "notNow": "Pas maintenant",
     "locationTitle": "Afficher les lieux près de vous",
-    "locationBody": "Voyager utilise votre position uniquement pendant que vous utilisez Près de moi, pour afficher les lieux autour de vous. Elle n'est jamais enregistrée.",
+    "locationBody": "Argonaut utilise votre position uniquement pendant que vous utilisez Près de moi, pour afficher les lieux autour de vous. Elle n'est jamais enregistrée.",
     "openSettings": "Ouvrir les Réglages"
   },
   "session": {
@@ -22,7 +22,7 @@
   },
   "server": {
     "title": "Serveur",
-    "hint": "Adresse du serveur Voyager, par exemple http://127.0.0.1:8001",
+    "hint": "Adresse du serveur Argonaut, par exemple http://127.0.0.1:8001",
     "invalid": "Saisissez une adresse http ou https valide.",
     "save": "Enregistrer",
     "reset": "Valeur par défaut"
@@ -33,7 +33,7 @@
     "t1Title": "{{destination}} demain",
     "t1Body": "Vérifiez une dernière fois vos vols, votre hôtel et votre liste de bagages.",
     "dayTitle": "Jour {{day}} à {{destination}}",
-    "dayBody": "Consultez le programme du jour dans Voyager.",
+    "dayBody": "Consultez le programme du jour dans Argonaut.",
     "lastDayTitle": "Dernier jour à {{destination}}",
     "lastDayBody": "Vérifiez les heures de départ, les vols et tout ce que vous voulez encore voir.",
     "t30Title": "{{destination}} est dans 30 jours",
@@ -58,8 +58,8 @@
     "image": "Partager l'image",
     "openInBrowser": "Ouvrir dans le navigateur",
     "openLinkLabel": "Ouvrir un lien partagé",
-    "openLinkPlaceholder": "Collez un lien Voyager",
-    "openLinkInvalid": "Ce lien ne ressemble pas à un lien de partage Voyager.",
+    "openLinkPlaceholder": "Collez un lien Argonaut",
+    "openLinkInvalid": "Ce lien ne ressemble pas à un lien de partage Argonaut.",
     "byline": "Partagé par {{name}}",
     "recapTag": "Récap du voyage",
     "remix": "Remixer dans mes voyages",
@@ -71,12 +71,12 @@
     "update": "Mettez l'app à jour pour voir cette question."
   },
   "notifSettings": {
-    "permissionDenied": "Les notifications sont désactivées pour Voyager. Activez-les dans les Réglages pour recevoir des rappels et des alertes de prix.",
+    "permissionDenied": "Les notifications sont désactivées pour Argonaut. Activez-les dans les Réglages pour recevoir des rappels et des alertes de prix.",
     "pushUnavailable": "Les notifications push ne sont pas encore disponibles côté serveur. Les notifications dans l'app fonctionnent toujours."
   },
   "nearYou": {
     "fallbackTitle": "Quelque chose à voir près de vous",
-    "fallbackBody": "Ouvrez Voyager près d'un lieu de votre voyage pour voir des suggestions."
+    "fallbackBody": "Ouvrez Argonaut près d'un lieu de votre voyage pour voir des suggestions."
   },
   "rules": {
     "title": "Règles de la communauté",

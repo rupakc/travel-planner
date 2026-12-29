@@ -57,11 +57,11 @@
   "revokeNo": "রেখে দিন",
   "close": "বন্ধ করুন",
   "text": {
-    "plan": "Voyager-এ আমার ভ্রমণ প্ল্যান",
-    "recap": "Voyager-এ আমার ভ্রমণের রিক্যাপ",
-    "savings": "Voyager দিয়ে ধরা দামের পতন",
-    "quiz": "Voyager-এ আমার কুইজের ফলাফল",
-    "status": "Voyager-এ আমার ভ্রমণের অবস্থা"
+    "plan": "Argonaut-এ আমার ভ্রমণ প্ল্যান",
+    "recap": "Argonaut-এ আমার ভ্রমণের রিক্যাপ",
+    "savings": "Argonaut দিয়ে ধরা দামের পতন",
+    "quiz": "Argonaut-এ আমার কুইজের ফলাফল",
+    "status": "Argonaut-এ আমার ভ্রমণের অবস্থা"
   },
   "page": {
     "byline": "{{name}} শেয়ার করেছেন",
