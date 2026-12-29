@@ -15,7 +15,8 @@
       "saved": "Gespeichert ✓",
       "saveFailed": "Speichern fehlgeschlagen",
       "shared": "Link kopiert ✓",
-      "shareFailed": "Teilen fehlgeschlagen"
+      "shareFailed": "Teilen fehlgeschlagen",
+      "merged": "Änderungen anderer zusammengeführt ✓"
     },
     "section": {
       "flight": "Flug",
@@ -284,7 +285,16 @@
       "viewer": "Kann ansehen"
     },
     "roleFailed": "Das konnte nicht geändert werden. Bitte versuche es erneut.",
-    "linkReplaced": "Der öffentliche Link dieses Plans wurde ersetzt. Der alte Link funktioniert nicht mehr."
+    "linkReplaced": "Der öffentliche Link dieses Plans wurde ersetzt. Der alte Link funktioniert nicht mehr.",
+    "live": "Live",
+    "someone": "Jemand",
+    "refresh": "Aktualisieren",
+    "hereNow_one": "{{count}} weitere Person hier",
+    "hereNow_other": "{{count}} weitere Personen hier",
+    "updatedBy": "{{name}} hat dies gerade aktualisiert",
+    "lastEditedBy": "Zuletzt bearbeitet von {{name}}",
+    "voteUp": "Dafür stimmen",
+    "voteDown": "Dagegen stimmen"
   },
   "trust": {
     "heading": "Vertrauen & Verifizierung",

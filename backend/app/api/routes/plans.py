@@ -1,14 +1,18 @@
+import json
 import logging
 import secrets
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, field_validator
 
 from ...core.auth import get_current_user
+from ...core.config import settings
 from ...core.json_guard import CleanText, JsonObject
 from ...core.rate_limit import caller_key, rate_limit, too_many, try_consume
-from ...db import plan_invites_db, social_db
+from ...core.sse import guarded_stream
+from ...db import plan_invites_db, plan_votes_db, social_db
 from ...db.plan_collaborators_db import (
     MAX_COLLABORATORS,
     count_collaborators,
@@ -25,19 +29,19 @@ from ...db.plans_db import (
     get_user_plans,
     save_plan,
     set_share_token,
-    update_plan,
-    update_plan_by_id,
+    write_plan,
 )
 from ...db.taste_db import record_plan_signals
 from ...db.users_db import get_user_by_username
 from ...game import trip_hooks
-from ...services import share_public
+from ...services import collab_notify, plan_live, share_public
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
 NAME_MAX = 200
+SSE_HEADERS = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
 
 
 def _clip_name(value):
@@ -55,12 +59,40 @@ class SavePlanRequest(BaseModel):
 
 class UpdatePlanRequest(BaseModel):
     name: CleanText | None = None
+    # Legacy whole-blob write. `sections` is the conflict-safe alternative:
+    # a shallow top-level merge so two people editing different sections never
+    # collide. Send one or the other (sections wins if both are present).
     selections: JsonObject | None = None
+    sections: JsonObject | None = None
+    # Optimistic concurrency: the version the edit was made against. When it no
+    # longer matches, the server writes nothing and answers 409 with the
+    # current plan so the client can rebase and retry. Omitted ⇒ legacy
+    # last-write-wins (an older client is unaffected).
+    base_version: int | None = None
 
     _clip = field_validator("name")(_clip_name)
 
 
 Role = Literal["editor", "viewer"]
+VoteKind = Literal[
+    "activity", "hotel", "place", "event", "walking_tour", "shopping", "restaurant"
+]
+
+
+class VoteRequest(BaseModel):
+    item_kind: VoteKind
+    item_key: str
+    vote: int
+    label: str = ""
+
+    @field_validator("item_key", "label")
+    @classmethod
+    def _clip_str(cls, v):
+        return (v or "").strip()[:300]
+
+
+class PresenceRequest(BaseModel):
+    editing: bool = False
 
 
 class AddCollaboratorRequest(BaseModel):
@@ -136,6 +168,23 @@ def get_one_plan(plan_id: int, current_user: dict = Depends(get_current_user)):
     return _plan_out(plan, access)
 
 
+def _notify_changed(plan: dict, updated: dict, editor: str, changed: list[str]) -> None:
+    """Fan a real plan edit out to live streams and to absent collaborators.
+    The caller only calls this when something actually changed."""
+    plan_live.publish_plan_updated(
+        plan["id"], version=updated["version"], by=editor, changed=changed
+    )
+    recipients = {plan["username"]} | {
+        c["username"] for c in list_collaborators(plan["id"])
+    }
+    try:
+        collab_notify.notify_change(
+            plan["id"], updated["name"], editor, recipients, changed
+        )
+    except Exception:  # noqa: BLE001 — notifications never block a save
+        logger.warning("collab change notify failed", exc_info=True)
+
+
 @router.put("/plans/{plan_id}")
 def update_one_plan(
     plan_id: int, req: UpdatePlanRequest, current_user: dict = Depends(get_current_user)
@@ -146,16 +195,33 @@ def update_one_plan(
         raise HTTPException(status_code=404, detail="Plan not found")
     if access == "viewer":
         raise HTTPException(status_code=403, detail="You can only view this plan")
-    if access == "owner":
-        updated = update_plan(
-            plan_id, current_user["username"], req.name, req.selections
+    me = current_user["username"]
+    # `sections` (conflict-safe merge) takes precedence over `selections`.
+    use_merge = req.sections is not None
+    res = write_plan(
+        plan_id,
+        me,
+        name=req.name,
+        selections=None if use_merge else req.selections,
+        sections=req.sections,
+        base_version=req.base_version,
+        owner_username=me if access == "owner" else None,
+    )
+    if res["status"] == "conflict":
+        # Hand back the current plan so the client can rebase onto it and retry.
+        raise HTTPException(
+            status_code=409,
+            detail={"code": "conflict", "plan": _plan_out(res["plan"], access)},
         )
-    else:  # an invited editor, not the owner
-        updated = update_plan_by_id(plan_id, req.name, req.selections)
-    if req.selections is not None:
-        record_plan_signals(
-            current_user["username"], plan["search_data"], req.selections
-        )
+    updated = res["plan"]
+    # Record taste signals whenever a selections write was attempted (even a
+    # re-save of the same choices re-affirms taste), matching the pre-merge
+    # behaviour.
+    if req.selections is not None or use_merge:
+        record_plan_signals(me, plan["search_data"], updated["selections"])
+    name_changed = req.name is not None and plan.get("name") != updated.get("name")
+    if res["changed"] or name_changed:
+        _notify_changed(plan, updated, me, res["changed"])
     return _plan_out(updated, access)
 
 
@@ -270,13 +336,22 @@ def add_plan_collaborator(
             status_code=409,
             detail=f"A plan can have at most {MAX_COLLABORATORS} collaborators",
         )
-    return plan_invites_db.add_invite(
+    invitee = _invitee(req.username, current_user)
+    entry = plan_invites_db.add_invite(
         plan_id,
         req.username,
-        _invitee(req.username, current_user),
+        invitee,
         invited_by=current_user["username"],
         role=req.role,
     )
+    if invitee:
+        try:
+            collab_notify.notify_invite(
+                invitee, current_user["username"], plan_id, plan["name"], req.role
+            )
+        except Exception:  # noqa: BLE001 — never block the invite on a notification
+            logger.warning("collab invite notify failed", exc_info=True)
+    return entry
 
 
 @router.put("/plans/{plan_id}/collaborators/{username}")
@@ -348,3 +423,105 @@ def remove_plan_collaborator(
     if is_owner:
         out["share_link_replaced"] = replaced
     return out
+
+
+# ── Live collaboration: events (SSE), presence, voting ──────────────────────
+
+
+def _sse(obj: dict) -> str:
+    return f"data: {json.dumps(obj)}\n\n"
+
+
+@router.get("/plans/{plan_id}/events")
+async def plan_events(plan_id: int, current_user: dict = Depends(get_current_user)):
+    """Server-Sent Events for a shared plan: an initial ``hello`` (current
+    version + who's here), then ``plan_updated`` / ``presence`` /
+    ``votes_updated`` as they happen. Owner and collaborators only. The open
+    stream also marks the caller as viewing (presence)."""
+    plan = _accessible_plan(plan_id, current_user)
+    if not plan:
+        raise HTTPException(status_code=404, detail="Plan not found")
+    if not settings.collab_live_enabled:
+        raise HTTPException(status_code=404, detail="Live collaboration is off")
+    me = current_user["username"]
+    access = _access(plan, current_user)
+
+    async def gen():
+        queue = plan_live.subscribe(plan_id)
+        yield _sse(
+            {
+                "type": "hello",
+                "version": plan["version"],
+                "viewers": plan_live.presence_snapshot(plan_id),
+            }
+        )
+        plan_live.touch_presence(plan_id, me, access, False)
+        try:
+            while True:
+                yield _sse(await queue.get())
+        finally:
+            plan_live.unsubscribe(plan_id, queue)
+            plan_live.drop_presence(plan_id, me)
+
+    return StreamingResponse(
+        guarded_stream(gen()), media_type="text/event-stream", headers=SSE_HEADERS
+    )
+
+
+@router.post("/plans/{plan_id}/presence")
+def plan_presence(
+    plan_id: int,
+    req: PresenceRequest,
+    current_user: dict = Depends(get_current_user),
+):
+    """Heartbeat: keep the caller present and set whether they're editing.
+    Returns the current viewer list."""
+    plan = _accessible_plan(plan_id, current_user)
+    if not plan:
+        raise HTTPException(status_code=404, detail="Plan not found")
+    access = _access(plan, current_user)
+    viewers = plan_live.touch_presence(
+        plan_id, current_user["username"], access, req.editing
+    )
+    return {"viewers": viewers}
+
+
+@router.get("/plans/{plan_id}/votes")
+def get_plan_votes(plan_id: int, current_user: dict = Depends(get_current_user)):
+    """Per-item vote tallies for the plan plus the caller's own votes. Visible
+    to anyone with access to the plan."""
+    plan = _accessible_plan(plan_id, current_user)
+    if not plan:
+        raise HTTPException(status_code=404, detail="Plan not found")
+    return {
+        "tally": plan_votes_db.tally(plan_id),
+        "mine": plan_votes_db.my_votes(plan_id, current_user["username"]),
+    }
+
+
+@router.put("/plans/{plan_id}/votes")
+def set_plan_vote(
+    plan_id: int, req: VoteRequest, current_user: dict = Depends(get_current_user)
+):
+    """Cast or clear one vote (+1 / -1 / 0) on one item. Anyone with access
+    may vote — a vote is a consensus signal, never a change to the plan."""
+    plan = _accessible_plan(plan_id, current_user)
+    if not plan:
+        raise HTTPException(status_code=404, detail="Plan not found")
+    if not settings.collab_voting_enabled:
+        raise HTTPException(status_code=404, detail="Voting is off")
+    if not req.item_key:
+        raise HTTPException(status_code=400, detail="An item is required")
+    plan_votes_db.set_vote(
+        plan_id,
+        current_user["username"],
+        req.item_kind,
+        req.item_key,
+        req.vote,
+        req.label,
+    )
+    plan_live.publish_votes_updated(plan_id, by=current_user["username"])
+    return {
+        "tally": plan_votes_db.tally(plan_id),
+        "mine": plan_votes_db.my_votes(plan_id, current_user["username"]),
+    }

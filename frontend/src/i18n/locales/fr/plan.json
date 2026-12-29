@@ -16,7 +16,8 @@
       "saved": "Enregistré ✓",
       "saveFailed": "Échec de l’enregistrement",
       "shared": "Lien copié ✓",
-      "shareFailed": "Échec du partage"
+      "shareFailed": "Échec du partage",
+      "merged": "Modifications des autres fusionnées ✓"
     },
     "section": {
       "flight": "Vol",
@@ -300,7 +301,17 @@
       "viewer": "Peut consulter"
     },
     "roleFailed": "Modification impossible. Veuillez réessayer.",
-    "linkReplaced": "Le lien public de ce plan a été remplacé. L’ancien lien ne fonctionne plus."
+    "linkReplaced": "Le lien public de ce plan a été remplacé. L’ancien lien ne fonctionne plus.",
+    "live": "En direct",
+    "someone": "Quelqu’un",
+    "refresh": "Actualiser",
+    "hereNow_one": "{{count}} autre personne ici",
+    "hereNow_other": "{{count}} autres personnes ici",
+    "updatedBy": "{{name}} vient de mettre à jour ceci",
+    "lastEditedBy": "Dernière modification par {{name}}",
+    "voteUp": "Voter pour",
+    "voteDown": "Voter contre",
+    "hereNow_many": "{{count}} autres personnes ici"
   },
   "trust": {
     "heading": "Confiance et vérification",

@@ -46,6 +46,8 @@ def test_config_shape(client, monkeypatch):
         "plan_namer": True,
         "spending_style": True,
         "copilot_v2": True,
+        "collab_live": 1,
+        "collab_voting": 1,
     }
     assert body["alerts"] == {
         "api": 2,

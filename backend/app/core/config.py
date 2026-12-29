@@ -394,6 +394,13 @@ class Settings(BaseSettings):
     play_enabled: bool = True
     # Sharing 2.0 (Phase 4): /api/shares, card and OG page
     sharing_v2_enabled: bool = True
+    # Collaborative plan editing: live sync + presence over SSE
+    # (GET /plans/{id}/events, POST /plans/{id}/presence) and group voting
+    # (GET/PUT /plans/{id}/votes). Both additive and feature-detected via
+    # features.collab_live / features.collab_voting; off ⇒ those routes 404 and
+    # editing stays last-write-wins with the optimistic version check intact.
+    collab_live_enabled: bool = True
+    collab_voting_enabled: bool = True
     # Trip Co-pilot v2 (docs/superpowers/plans/2026-12-25-copilot-overhaul.md):
     # the context digest, scope classifier, tool registry + confirm flow and
     # the typed `chips` / `tool_*` SSE events. On by default; the real gate is

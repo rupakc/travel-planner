@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { fmtNumber } from '../i18n/format'
@@ -24,6 +24,19 @@ import { arrangeItinerary, slotKey } from '../utils/itineraryLayout'
 import { scheduleDays, timeRange } from '../utils/schedule'
 import PlanCollaborators from './PlanCollaborators'
 import { saveFailure, isPlanLimit } from '../utils/planSave'
+import { useOptionalAuth } from '../context/AuthContext'
+import { useClientConfig, featureOn } from '../hooks/useClientConfig'
+import { useCollab } from '../hooks/useCollab'
+import { changedSections, isDirty, rebase } from '../utils/collab'
+import CollabBar from './CollabBar'
+import VotePills from './VotePills'
+
+// Empty selection shape, reused by the initial state and by live refresh/merge.
+const SEL_DEFAULTS = {
+  flight: null, flights: [], hotel: null, activities: [], places_to_see: [],
+  sim: null, tips: [], getting_around: [], events: [], walking_tours: [],
+  layovers: [], itinerary_notes: {}, itinerary_edits: {}, itinerary_slots: [],
+}
 
 const SECTION_COLORS = {
   sky:    'bg-sky-50 border-b border-sky-100 text-sky-800',
@@ -74,15 +87,74 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
   const [name, setName]           = useState(plan.name)
   // Stops are kept as airport codes: look their cities up, so the money ledger can place a hotel by its city
   useAirportCities(plan.search_data?.destinations || [])
-  const [sel,  setSel]            = useState(() => ({
-    flight: null, flights: [], hotel: null, activities: [], places_to_see: [], sim: null, tips: [], getting_around: [], events: [], walking_tours: [], layovers: [],
-    itinerary_notes: {}, itinerary_edits: {}, itinerary_slots: [],
-    ...(plan.selections || {}),
-  }))
+  const [sel,  setSel]            = useState(() => ({ ...SEL_DEFAULTS, ...(plan.selections || {}) }))
   const [saving,   setSaving]   = useState(false)
   const [sharing,  setSharing]  = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [msg,      setMsg]      = useState('')
+
+  // ── Live collaborative editing (features.collab_live / collab_voting) ──────
+  // Attached only for a real saved plan; feature-detected so an older backend
+  // is never called (the hook is a no-op and the save path falls back to the
+  // whole-`selections` PUT). `baseRef` is the last-known server selections —
+  // we diff against it to send only the sections this editor changed, and to
+  // rebase on a 409. All backward-compatible across the independent deploy.
+  const { user } = useOptionalAuth()
+  const me = user?.username || null
+  const { config } = useClientConfig()
+  const collabEnabled = featureOn(config, 'collab_live') && !!plan.id && !!token
+  const votingEnabled = featureOn(config, 'collab_voting')
+  const baseRef = useRef(plan.selections || {})
+  const [serverVersion, setServerVersion] = useState(plan.version ?? null)
+  const [remoteUpdate, setRemoteUpdate]   = useState(null)
+
+  const pullLatest = useCallback(async ({ keepLocal } = {}) => {
+    try {
+      const res = await fetch(`/api/plans/${plan.id}`, { headers: { Authorization: `Bearer ${token}` } })
+      if (!res.ok) return
+      const fresh = await res.json()
+      const serverSel = fresh.selections || {}
+      if (keepLocal) {
+        // Someone else saved while we had unsaved edits: rebase ours on top.
+        setSel((cur) => {
+          const { selections } = rebase(serverSel, baseRef.current, cur)
+          return { ...SEL_DEFAULTS, ...selections }
+        })
+        setMsg('merged'); setTimeout(() => setMsg(''), 2500)
+      } else {
+        setSel({ ...SEL_DEFAULTS, ...serverSel })
+        setName((n) => fresh.name ?? n)
+      }
+      baseRef.current = serverSel
+      setServerVersion(fresh.version ?? null)
+      setRemoteUpdate(null)
+    } catch { /* transient; the next event or save reconciles */ }
+  }, [plan.id, token])
+
+  const collab = useCollab({
+    planId: plan.id,
+    token,
+    enabled: collabEnabled,
+    votingEnabled,
+    onRemoteUpdate: (ev) => {
+      if (ev.by && ev.by === me) return // our own save echoed back
+      if (isDirty(baseRef.current, sel)) setRemoteUpdate({ by: ev.by })
+      else pullLatest()
+    },
+  })
+
+  // Tell presence whether this editor currently has unsaved changes.
+  const { setEditing: collabSetEditing } = collab
+  useEffect(() => { collabSetEditing(isDirty(baseRef.current, sel)) }, [sel, collabSetEditing])
+
+  const itemVotes = (kind, key, label) => (votingEnabled && collabEnabled) ? (
+    <VotePills
+      tally={collab.votes.tallies?.[`${kind}:${key}`]}
+      mine={collab.votes.mine?.[`${kind}:${key}`] || 0}
+      onVote={(v, l) => collab.castVote(kind, String(key).slice(0, 300), v, l)}
+      label={label}
+    />
+  ) : null
 
   const sd = plan.search_data || {}
   const totalCost = computePlanCost(sel, sd)
@@ -136,16 +208,40 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
     }
   }
 
+  const putPlan = (body) => fetch(`/api/plans/${plan.id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify(body),
+  })
+
   const save = async () => {
     setSaving(true); setMsg('')
     try {
-      const res = await fetch(`/api/plans/${plan.id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ name, selections: sel }),
-      })
+      // Live backend: send only the sections we changed + the version we based
+      // them on, so a concurrent editor's other sections are never clobbered.
+      // Older backend (no collab_live): the whole-selections PUT, as before.
+      const body = collabEnabled
+        ? { name, sections: changedSections(baseRef.current, sel), base_version: serverVersion ?? undefined }
+        : { name, selections: sel }
+      let res = await putPlan(body)
+
+      if (res.status === 409 && collabEnabled) {
+        // Someone saved first: adopt their version, rebase our edits, retry once.
+        const detail = (await res.json().catch(() => ({})))?.detail || {}
+        const serverSel = detail.plan?.selections || {}
+        const { patch } = rebase(serverSel, baseRef.current, sel)
+        baseRef.current = serverSel
+        setSel({ ...SEL_DEFAULTS, ...serverSel, ...patch })
+        const bv = detail.plan?.version ?? null
+        setServerVersion(bv)
+        res = await putPlan({ name, sections: patch, base_version: bv ?? undefined })
+      }
+
       if (res.ok) {
         const updated = await res.json()
+        baseRef.current = updated.selections || {}
+        setServerVersion(updated.version ?? null)
+        setRemoteUpdate(null)
         setMsg('saved')
         onSaved?.(updated)
         setTimeout(() => setMsg(''), 2000)
@@ -223,6 +319,16 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
           </div>
           {!inline && <button onClick={onClose} data-tid="plan.modal-close-x" aria-label={t('modal.close')} className="text-white/80 hover:text-white shrink-0"><X size={20} /></button>}
         </div>
+
+        {collabEnabled && (
+          <CollabBar
+            viewers={collab.viewers}
+            me={me}
+            lastEditedBy={collab.lastEditedBy || plan.last_edited_by}
+            remoteUpdate={remoteUpdate}
+            onRefresh={() => pullLatest({ keepLocal: true })}
+          />
+        )}
 
         {/* Scrollable body */}
         <div className={inline ? 'p-4 sm:p-5' : 'flex-1 overflow-y-auto p-5'}>
@@ -348,11 +454,14 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
                         </ActivityTripContext.Provider>
                       </div>
                     </div>
-                    {canEdit && (
-                      <button data-tid="plan.remove-activities" aria-label={t('modal.delete')} onClick={() => removeItem('activities', a)} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors shrink-0">
-                        <Trash2 size={13} />
-                      </button>
-                    )}
+                    <div className="flex flex-col items-end gap-1 shrink-0">
+                      {itemVotes('activity', a.name, a.name)}
+                      {canEdit && (
+                        <button data-tid="plan.remove-activities" aria-label={t('modal.delete')} onClick={() => removeItem('activities', a)} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors">
+                          <Trash2 size={13} />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -376,11 +485,14 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
                         <a data-tid="plan.place-info-link" href={safeUrl(place.info_url)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-xs text-lime-600 hover:text-lime-800 font-medium mt-0.5"><ExternalLink size={10} /> {t('modal.place.info')}</a>
                       )}
                     </div>
-                    {canEdit && (
-                      <button data-tid="plan.remove-places-to-see" aria-label={t('modal.delete')} onClick={() => removeItem('places_to_see', place)} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors shrink-0">
-                        <Trash2 size={13} />
-                      </button>
-                    )}
+                    <div className="flex flex-col items-end gap-1 shrink-0">
+                      {itemVotes('place', place.name, place.name)}
+                      {canEdit && (
+                        <button data-tid="plan.remove-places-to-see" aria-label={t('modal.delete')} onClick={() => removeItem('places_to_see', place)} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors">
+                          <Trash2 size={13} />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -528,11 +640,14 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
                       </div>
                       {ev.location && <p className="text-xs text-gray-500 mt-0.5">{ev.location}</p>}
                     </div>
-                    {canEdit && (
-                      <button data-tid="plan.remove-events" aria-label={t('modal.delete')} onClick={() => removeItem('events', ev)} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors shrink-0">
-                        <Trash2 size={13} />
-                      </button>
-                    )}
+                    <div className="flex flex-col items-end gap-1 shrink-0">
+                      {itemVotes('event', ev.name, ev.name)}
+                      {canEdit && (
+                        <button data-tid="plan.remove-events" aria-label={t('modal.delete')} onClick={() => removeItem('events', ev)} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors">
+                          <Trash2 size={13} />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -560,11 +675,14 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
                           {tour.city && <span>{tour.city}</span>}
                         </div>
                       </div>
-                      {canEdit && (
-                        <button data-tid="plan.remove-walking-tours" aria-label={t('modal.delete')} onClick={() => removeItem('walking_tours', tour)} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors shrink-0">
-                          <Trash2 size={13} />
-                        </button>
-                      )}
+                      <div className="flex flex-col items-end gap-1 shrink-0">
+                        {itemVotes('walking_tour', tour.url || tour.name, tour.name)}
+                        {canEdit && (
+                          <button data-tid="plan.remove-walking-tours" aria-label={t('modal.delete')} onClick={() => removeItem('walking_tours', tour)} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors">
+                            <Trash2 size={13} />
+                          </button>
+                        )}
+                      </div>
                     </div>
                   )
                 })}

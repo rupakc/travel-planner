@@ -1,7 +1,7 @@
 """SQLite persistence for saved travel plans."""
 
 import json
-from datetime import date
+from datetime import UTC, date, datetime
 
 from ..core.json_guard import load_json_object
 from ..core.places import MAX_PLACE_LENGTH
@@ -33,6 +33,19 @@ def create_plans_table() -> None:
             "CREATE UNIQUE INDEX IF NOT EXISTS idx_plans_share_token "
             "ON plans (share_token) WHERE share_token IS NOT NULL"
         )
+        # Collaborative-editing migration (additive): a monotonic version for
+        # optimistic concurrency, who/when last edited, and per-section
+        # attribution (JSON {section: {by, at, version}}). Existing rows get
+        # version 1 and no attribution — an older client that never sends
+        # base_version keeps working (last-write-wins as before).
+        for col, decl in (
+            ("version", "INTEGER NOT NULL DEFAULT 1"),
+            ("last_edited_by", "TEXT"),
+            ("last_edited_at", "TEXT"),
+            ("section_meta", "TEXT NOT NULL DEFAULT '{}'"),
+        ):
+            if col not in cols:
+                conn.execute(f"ALTER TABLE plans ADD COLUMN {col} {decl}")
 
 
 # What one person's saved plans may take on disk
@@ -108,7 +121,35 @@ def _row_to_dict(row) -> dict:
     what = f"plan {d['id']}"
     d["search_data"] = _bounded_places(load_json_object(d["search_data"], what=what))
     d["selections"] = load_json_object(d["selections"], what=what)
+    # Collaborative-editing fields (additive; older DB rows default sanely).
+    d["version"] = int(d.get("version") or 1)
+    d["section_meta"] = load_json_object(d.get("section_meta") or "{}", what=what)
     return d
+
+
+def _now_iso() -> str:
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _diff_sections(old: dict, new: dict) -> list[str]:
+    """Top-level selection keys whose value changed between two blobs."""
+    return sorted(k for k in set(old) | set(new) if old.get(k) != new.get(k))
+
+
+def _merge_sections(current: dict, patch: dict) -> tuple[dict, list[str]]:
+    """Shallow top-level merge: each key in ``patch`` replaces that whole
+    section; a ``None`` value clears it. Returns (merged, changed keys)."""
+    out = dict(current)
+    changed: list[str] = []
+    for key, val in patch.items():
+        if val is None:
+            if key in out:
+                del out[key]
+                changed.append(key)
+        elif out.get(key) != val:
+            out[key] = val
+            changed.append(key)
+    return out, changed
 
 
 def _iso_day(value) -> str | None:
@@ -162,49 +203,119 @@ def get_user_plans(username: str) -> list[dict]:
     return [_row_to_dict(r) for r in rows]
 
 
-def update_plan(
-    plan_id: int, username: str, name: str | None, selections: dict | None
-) -> dict | None:
-    sets, vals = ["updated_at = datetime('now')"], []
-    if name is not None:
-        sets.append("name = ?")
-        vals.append(name)
-        # a renamed plan is a renamed trip
-        sets.append("title = NULL")
-    if selections is not None:
-        sets.append("selections = ?")
-        vals.append(json.dumps(selections))
-    vals += [plan_id, username]
+def write_plan(
+    plan_id: int,
+    editor: str,
+    *,
+    name: str | None = None,
+    selections: dict | None = None,
+    sections: dict | None = None,
+    base_version: int | None = None,
+    owner_username: str | None = None,
+    now: str | None = None,
+) -> dict:
+    """The single write engine for a saved plan, in one ``BEGIN IMMEDIATE``
+    transaction. The caller must already have checked edit permission.
+
+    Give at most one of ``selections`` (whole-blob replace, the legacy shape)
+    or ``sections`` (a shallow top-level merge, so two people editing different
+    sections never collide); ``name`` may accompany either or stand alone.
+
+    ``base_version`` turns on optimistic concurrency: when it is given and no
+    longer equals the plan's current ``version``, nothing is written and the
+    result is ``{"status": "conflict", "plan": <current>}`` so the client can
+    rebase its change onto the latest and retry. ``owner_username`` keeps the
+    legacy owner-only guard for :func:`update_plan`.
+
+    Every write bumps ``version`` and records ``last_edited_by/at`` plus
+    per-section attribution. Returns ``{"status", "plan", "changed"}`` with
+    status one of ``ok`` | ``conflict`` | ``missing`` | ``forbidden``.
+    Raises :class:`PlanLimitError` when the plan would grow past its cap.
+    """
+    now = now or _now_iso()
     with get_connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute("SELECT * FROM plans WHERE id = ?", (plan_id,)).fetchone()
+        if row is None:
+            return {"status": "missing", "plan": None, "changed": []}
+        if owner_username is not None and row["username"] != owner_username:
+            return {"status": "forbidden", "plan": _row_to_dict(row), "changed": []}
+        keys = row.keys()
+        cur_version = int(row["version"]) if "version" in keys and row["version"] else 1
+        if base_version is not None and int(base_version) != cur_version:
+            return {"status": "conflict", "plan": _row_to_dict(row), "changed": []}
+        cur_sel = load_json_object(row["selections"], what=f"plan {plan_id}")
+        meta = load_json_object(
+            (row["section_meta"] if "section_meta" in keys else None) or "{}",
+            what=f"plan {plan_id}",
+        )
         if selections is not None:
-            conn.execute("BEGIN IMMEDIATE")
-            _check_update(conn, plan_id, json.dumps(selections))
-        sql = f"UPDATE plans SET {', '.join(sets)} WHERE id = ? AND username = ?"  # nosec B608
+            new_sel: dict | None = selections
+            changed = _diff_sections(cur_sel, selections)
+        elif sections is not None:
+            new_sel, changed = _merge_sections(cur_sel, sections)
+        else:
+            new_sel, changed = None, []
+        if new_sel is not None:
+            _check_update(conn, plan_id, json.dumps(new_sel))
+        bump = bool(changed) or name is not None
+        new_version = cur_version + 1 if bump else cur_version
+        sets = [
+            "updated_at = datetime('now')",
+            "version = ?",
+            "last_edited_by = ?",
+            "last_edited_at = ?",
+        ]
+        vals: list = [new_version, editor, now]
+        if new_sel is not None:
+            for k in changed:
+                meta[k] = {"by": editor, "at": now, "version": new_version}
+            sets += ["selections = ?", "section_meta = ?"]
+            vals += [json.dumps(new_sel), json.dumps(meta)]
+        if name is not None:
+            # a renamed plan is a renamed trip
+            sets += ["name = ?", "title = NULL"]
+            vals.append(name)
+        vals.append(plan_id)
+        sql = f"UPDATE plans SET {', '.join(sets)} WHERE id = ?"  # nosec B608
         conn.execute(sql, vals)
-    return get_plan(plan_id)
+        updated = conn.execute(
+            "SELECT * FROM plans WHERE id = ?", (plan_id,)
+        ).fetchone()
+    return {"status": "ok", "plan": _row_to_dict(updated), "changed": changed}
+
+
+def update_plan(
+    plan_id: int,
+    username: str,
+    name: str | None,
+    selections: dict | None,
+    *,
+    editor: str | None = None,
+) -> dict | None:
+    """Owner write (legacy full-blob). Kept for existing callers; now also
+    bumps version and records attribution via :func:`write_plan`."""
+    res = write_plan(
+        plan_id,
+        editor or username,
+        name=name,
+        selections=selections,
+        owner_username=username,
+    )
+    return res["plan"]
 
 
 def update_plan_by_id(
-    plan_id: int, name: str | None, selections: dict | None
+    plan_id: int,
+    name: str | None,
+    selections: dict | None,
+    *,
+    editor: str | None = None,
 ) -> dict | None:
     """Update a plan by id only (no owner filter). The caller must already have
     checked edit permission — used when a collaborator, not the owner, edits."""
-    sets, vals = ["updated_at = datetime('now')"], []
-    if name is not None:
-        sets.append("name = ?")
-        vals.append(name)
-        sets.append("title = NULL")
-    if selections is not None:
-        sets.append("selections = ?")
-        vals.append(json.dumps(selections))
-    vals.append(plan_id)
-    with get_connection() as conn:
-        if selections is not None:
-            conn.execute("BEGIN IMMEDIATE")
-            _check_update(conn, plan_id, json.dumps(selections))
-        sql = f"UPDATE plans SET {', '.join(sets)} WHERE id = ?"  # nosec B608
-        conn.execute(sql, vals)
-    return get_plan(plan_id)
+    res = write_plan(plan_id, editor or "", name=name, selections=selections)
+    return res["plan"]
 
 
 def set_share_token(plan_id: int, username: str, token: str | None) -> dict | None:
@@ -238,3 +349,4 @@ def delete_plan(plan_id: int, username: str) -> None:
             conn.execute("DELETE FROM shares WHERE plan_id = ?", (plan_id,))
             conn.execute("DELETE FROM plan_collaborators WHERE plan_id = ?", (plan_id,))
             conn.execute("DELETE FROM plan_invites WHERE plan_id = ?", (plan_id,))
+            conn.execute("DELETE FROM plan_votes WHERE plan_id = ?", (plan_id,))

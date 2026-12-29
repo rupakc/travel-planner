@@ -96,6 +96,7 @@ _FIXED = {
     # composite (plan_id, username) PK — pin a plan id nobody else uses
     "plan_collaborators": {"plan_id": 10**9},
     "plan_invites": {"plan_id": 10**9},
+    "plan_votes": {"plan_id": 10**9},
     "comments": {"idea_id": 10**9},
 }
 
@@ -281,6 +282,7 @@ def test_export_round_trip(client):
         "onboarding", "preferences", "plans", "recent_searches", "taste",
         "feedback", "fare_watches", "price_watches", "notifications", "devices",
         "game", "trips", "countries", "notification_settings", "notify_log",
+        "plan_votes",
     }  # fmt: skip
     assert body["format"] == "voyager-export" and body["version"] == 1
     assert body["exported_at"].endswith("Z")

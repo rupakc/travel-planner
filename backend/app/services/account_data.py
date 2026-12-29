@@ -36,6 +36,7 @@ USER_TABLES: dict[str, tuple[str, Literal["id", "username"]]] = {
     "plans": ("username", "username"),
     "plan_collaborators": ("username", "username"),
     "plan_invites": ("invitee", "username"),
+    "plan_votes": ("username", "username"),
     "preferences": ("username", "username"),
     "recent_searches": ("username", "username"),
     "taste_signals": ("username", "username"),
@@ -253,6 +254,11 @@ def export_user(user: dict) -> dict:
         ),
     }
     plans = plans_db.get_user_plans(name)
+    plan_votes = _rows(
+        """SELECT plan_id, item_kind, item_key, vote, label, created_at
+           FROM plan_votes WHERE username = ? ORDER BY plan_id, item_kind, item_key""",
+        (name,),
+    )
     return _scrub(
         {
             "format": "voyager-export",
@@ -270,6 +276,7 @@ def export_user(user: dict) -> dict:
                 for c in list_countries(uid)
             ],
             "recent_searches": recent_searches_db.list_recent_searches(name),
+            "plan_votes": plan_votes,
             "taste": taste,
             "feedback": feedback,
             "fare_watches": fare_watches,

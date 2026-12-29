@@ -15,7 +15,8 @@
       "saved": "Saved ✓",
       "saveFailed": "Save failed",
       "shared": "Share link copied ✓",
-      "shareFailed": "Share failed"
+      "shareFailed": "Share failed",
+      "merged": "Merged others’ changes ✓"
     },
     "section": {
       "flight": "Flight",
@@ -284,7 +285,16 @@
       "viewer": "Can view"
     },
     "roleFailed": "Couldn't change that. Please try again.",
-    "linkReplaced": "This plan’s public link was replaced. The old link no longer works."
+    "linkReplaced": "This plan’s public link was replaced. The old link no longer works.",
+    "live": "Live",
+    "someone": "Someone",
+    "refresh": "Refresh",
+    "hereNow_one": "{{count}} other here now",
+    "hereNow_other": "{{count}} others here now",
+    "updatedBy": "{{name}} just updated this",
+    "lastEditedBy": "Last edited by {{name}}",
+    "voteUp": "Vote up",
+    "voteDown": "Vote down"
   },
   "trust": {
     "heading": "Trust & verification",
