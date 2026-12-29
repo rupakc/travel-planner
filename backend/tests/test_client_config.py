@@ -29,7 +29,7 @@ def test_config_shape(client, monkeypatch):
         "apns": False,
         "price_alerts_v2": True,
         "sharing": 1,
-        "social": 1,
+        "social": 0,
         "live_prices": False,
         "tripadvisor": False,
         "nearby_places": 0,
