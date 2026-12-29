@@ -157,3 +157,40 @@ describe('Gastronomy section', () => {
     }
   })
 })
+
+// Regression: the model can emit a list-typed field (dietary, must_try,
+// specialties, highlights) as a bare string instead of an array. The old
+// guard `x?.length > 0` passed for a non-empty string, so `.join` / `.map`
+// threw and crashed the whole Results page when the section was opened.
+// (installHook.js: "k.dietary.join is not a function"). The UI must coerce
+// these to arrays and never crash on malformed model output.
+describe('Gastronomy section — malformed (non-array) list fields', () => {
+  it('renders an eatery whose dietary / must_try / highlights are bare strings without crashing', () => {
+    const bad = { name: 'Street Ramen', kind: 'restaurant', cuisine: 'Japanese',
+      dietary: 'Vegan', must_try: 'Shoyu ramen', highlights: 'Open late', city: 'Tokyo' }
+    render(<GastronomySection data={{ results: [bad] }} {...base()} />)
+    const text = container.textContent
+    expect(text).toContain('Street Ramen')
+    expect(text).toContain('Vegan')        // string coerced into the dietary pill
+    expect(text).toContain('Shoyu ramen')  // string coerced into a must-try chip
+  })
+
+  it('opens the detail modal for a string-dietary eatery without crashing', () => {
+    const bad = { name: 'Street Ramen', kind: 'restaurant', cuisine: 'Japanese',
+      dietary: 'Vegan', must_try: 'Shoyu ramen', city: 'Tokyo' }
+    render(<GastronomySection data={{ results: [bad] }} {...base()} />)
+    act(() => container.querySelector('[data-tid="results.gastronomy.details"]').click())
+    expect(dialog().textContent).toContain('Vegan')
+    act(() => dialog().querySelector('[data-tid="modal.close"]').click())
+  })
+
+  it('renders a market with string specialties and a dish with string dietary without crashing', () => {
+    const badMarket = { name: 'Night Market', description: 'Stalls', city: 'Tokyo', specialties: 'Takoyaki' }
+    const badDish = { name: 'Takoyaki', description: 'Octopus balls', dietary: 'Pescatarian' }
+    render(<GastronomySection data={{ street_food_markets: [badMarket], must_try_dishes: [badDish] }} {...base()} />)
+    const text = container.textContent
+    expect(text).toContain('Night Market')
+    expect(text).toContain('Takoyaki')
+    expect(text).toContain('Pescatarian')
+  })
+})

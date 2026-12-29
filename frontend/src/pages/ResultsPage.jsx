@@ -50,6 +50,7 @@ import NationalitySearch from '../components/ui/NationalitySearch'
 import TagInput from '../components/ui/TagInput'
 import CostBreakdown from '../components/CostBreakdown'
 import { fareUnitLabel, faresForParty, partyUnitLabel, travellersOf } from '../utils/fareLabel'
+import { asStringList } from '../utils/toList'
 import { isPartyFare } from '../utils/tripCost'
 import CarbonFootprint from '../components/CarbonFootprint'
 import { selectionsHaveTravel } from '../utils/carbon'
@@ -1595,9 +1596,15 @@ export function GastronomySection({ data, selections, onSelect, destination }) {
   const [detail, setDetail] = useState(null)
   const keyOf = (x) => `${x.kind || ''}|${x.name}`
   const isSelected = (g) => (selections.gastronomy || []).some(x => keyOf(x) === keyOf(g))
-  const results = Array.isArray(data?.results) ? data.results.filter(r => r && r.name) : []
-  const markets = Array.isArray(data?.street_food_markets) ? data.street_food_markets.filter(m => m && m.name) : []
-  const dishes = Array.isArray(data?.must_try_dishes) ? data.must_try_dishes.filter(d => d && d.name) : []
+  // Normalise untrusted model list fields to arrays of strings at the data
+  // boundary, so every card and the detail modal are safe (a bare-string
+  // `dietary` used to crash the whole page via `.join`). See utils/toList.
+  const normEatery = (g) => ({ ...g, dietary: asStringList(g.dietary), must_try: asStringList(g.must_try), highlights: asStringList(g.highlights) })
+  const normMarket = (m) => ({ ...m, specialties: asStringList(m.specialties), highlights: asStringList(m.highlights) })
+  const normDish = (d) => ({ ...d, dietary: asStringList(d.dietary) })
+  const results = (Array.isArray(data?.results) ? data.results.filter(r => r && r.name) : []).map(normEatery)
+  const markets = (Array.isArray(data?.street_food_markets) ? data.street_food_markets.filter(m => m && m.name) : []).map(normMarket)
+  const dishes = (Array.isArray(data?.must_try_dishes) ? data.must_try_dishes.filter(d => d && d.name) : []).map(normDish)
   const apps = Array.isArray(data?.delivery_apps) ? data.delivery_apps.filter(a => a && a.name) : []
   const michelin = results.filter(r => r.michelin_stars || r.world_renowned)
   const regular = results.filter(r => !(r.michelin_stars || r.world_renowned))
