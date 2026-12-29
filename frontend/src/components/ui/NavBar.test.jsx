@@ -184,12 +184,14 @@ describe('NavBar with the journey on', () => {
     expect(document.body.hasAttribute('data-bottom-tabs')).toBe(false)
   })
 
-  it('at / marks Trips for a user with trips, else Explore', async () => {
+  it('at / marks Explore for everyone (the default landing), never Trips', async () => {
     trips.value = { hasTrips: true, loading: false }
     await renderAt('/')
-    expect(desktop()[0].getAttribute('aria-current')).toBe('page')
+    expect(desktop()[1].getAttribute('aria-current')).toBe('page')
+    expect(desktop()[0].getAttribute('aria-current')).toBeNull()
     trips.value = { hasTrips: false, loading: false }
     await renderAt('/')
     expect(desktop()[1].getAttribute('aria-current')).toBe('page')
+    expect(desktop()[0].getAttribute('aria-current')).toBeNull()
   })
 })

@@ -51,7 +51,6 @@ import I18nRouteGate       from './components/I18nRouteGate'
 import { useJourney }      from './hooks/useJourney'
 import { useAlertsV2 }     from './hooks/useAlertsV2'
 import DropMoment          from './components/alerts2/DropMoment'
-import { useHasTrips }     from './hooks/useHasTrips'
 import { matchTripPath, matchH2hPath } from './journey/paths'
 
 // SearchDataProvider is intentionally placed inside Layout (not at App root)
@@ -154,7 +153,6 @@ function Layout() {
   const navigate = useNavigate()
   const { enabled: journeyOn, loaded: journeyLoaded } = useJourney()
   const { on: alertsV2 } = useAlertsV2()
-  const { hasTrips } = useHasTrips()
   const social = useSocialEnabled()
   // A click on a native browser notification opens its watch
   const openAlert = useCallback((n) => navigate(notificationLink(n)), [navigate])
@@ -172,10 +170,10 @@ function Layout() {
     return <Navigate to="/" replace />
   }
 
-  // With the journey on, `/` is the Trips hub for a user with a trip and
-  // Explore (the search) for everyone else; a skeleton while that is checked.
-  const home = !journeyOn ? 'search' : hasTrips === true ? 'trips' : hasTrips === false ? 'search' : 'pending'
-  const showSearch = (path === '/' && home === 'search') || (journeyOn && path === '/explore')
+  // Everyone lands on Explore (the search) by default — `/` always shows the
+  // always-mounted search tab. The Trips hub stays at /trips, reachable from
+  // the tab bar.
+  const showSearch = path === '/' || (journeyOn && path === '/explore')
   const trip = journeyOn ? matchTripPath(path) : null
   const waiting = (journey === null && isJourneyPath(path)) || (!!socialRoute && !social.loaded)
 
@@ -201,8 +199,6 @@ function Layout() {
           {path === '/nearby'      && <NearbyPage />}
           {path === '/account'     && <AccountPage />}
           {path === '/admin'       && <RequireAdmin><AdminPage /></RequireAdmin>}
-          {journeyOn && path === '/' && home === 'trips'   && <TripsPage />}
-          {journeyOn && path === '/' && home === 'pending' && <Pending />}
           {journeyOn && path === '/trips' && <TripsPage />}
           {trip && <TripPage tripId={trip.id} tab={trip.tab} />}
           {journeyOn && path === '/play' && <PlayPage />}

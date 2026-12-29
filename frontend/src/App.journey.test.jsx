@@ -122,11 +122,11 @@ describe('App with the journey off (classic shell)', () => {
 describe('App with the journey on', () => {
   beforeEach(() => { journey.value = ON })
 
-  it('signed in with trips: / renders TripsPage', async () => {
+  it('signed in with trips: / still lands on Explore (search), never Trips', async () => {
     trips.value = { hasTrips: true, loading: false }
     await visit('/')
-    expect(shown('trips')).toBe(true)
-    expect(shown('search')).toBe(false)
+    expect(shown('search')).toBe(true)
+    expect(container.querySelector('[data-page="trips"]')).toBeNull()
   })
 
   it('zero trips: / renders SearchPage', async () => {
@@ -135,12 +135,12 @@ describe('App with the journey on', () => {
     expect(container.querySelector('[data-page="trips"]')).toBeNull()
   })
 
-  it('signed in while the trips check loads: a neutral skeleton at /', async () => {
+  it('/ shows Explore immediately — never waits on the trips check, no skeleton', async () => {
     trips.value = { hasTrips: null, loading: true }
     await visit('/')
-    expect(shown('search')).toBe(false)
+    expect(shown('search')).toBe(true)
     expect(container.querySelector('[data-page="trips"]')).toBeNull()
-    expect(container.querySelector('[data-tid="journey.homeLoading"]')).not.toBeNull()
+    expect(container.querySelector('[data-tid="journey.homeLoading"]')).toBeNull()
   })
 
   it('signed out: / goes to sign-in, never the trips hub', async () => {
@@ -171,7 +171,7 @@ describe('App with the journey on', () => {
 
   // The co-pilot button makes room for My Plan only while the search tab is shown.
   it.each([
-    ['/explore', true, true], ['/', false, true], ['/', true, false], ['/trips', true, false],
+    ['/explore', true, true], ['/', false, true], ['/', true, true], ['/trips', true, false],
   ])('%s (has trips: %s) tells the co-pilot the search is shown: %s', async (path, hasTrips, expected) => {
     trips.value = { hasTrips, loading: false }
     await visit(path)

@@ -39,7 +39,8 @@ function pageLabelFor(pathname) {
 // then kept alive (hidden when collapsed) so an in-flight stream is never lost.
 //
 // `searchShown`: the search tab (form or results) is the page on screen. The app
-// shell passes it because only the shell knows: `/` can also be the Trips hub.
+// shell passes it because only the shell knows which route is showing (`/` and
+// `/explore` both show the search; other journey routes do not).
 export default function CoPilotProvider({ children, searchShown = false }) {
   const { t } = useTranslation('sections')
   const { token, preferences } = useAuth()
