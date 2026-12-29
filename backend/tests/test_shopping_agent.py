@@ -89,7 +89,15 @@ class TestShoppingPrompt:
         """An intermediate-stopover spot must link to its own city, not the
         final destination."""
         agent = _agent(
-            {"results": [{"name": "Marche aux Puces", "kind": "spot", "city": "Paris, France"}]}
+            {
+                "results": [
+                    {
+                        "name": "Marche aux Puces",
+                        "kind": "spot",
+                        "city": "Paris, France",
+                    }
+                ]
+            }
         )
         out = await agent.run(TravelSearchRequest(**MULTI))
         item = out["results"][0]

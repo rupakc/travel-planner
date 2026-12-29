@@ -96,9 +96,7 @@ class TestGastronomyPrompt:
         searches 'Rome')."""
         agent = _agent(
             {
-                "results": [
-                    {"name": "Le Comptoir du Relais", "city": "Paris, France"}
-                ],
+                "results": [{"name": "Le Comptoir du Relais", "city": "Paris, France"}],
                 "street_food_markets": [
                     {"name": "Marche des Enfants Rouges", "city": "Paris, France"}
                 ],
