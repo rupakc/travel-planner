@@ -666,9 +666,7 @@ def test_editor_can_patch_shared_trip_viewer_cannot(client):
     assert r.json()["title"] == "Our Japan trip"
     assert r.json()["access"] == "editor"
 
-    r = client.patch(
-        f"/api/trips/{plan['id']}", json={"title": "No"}, headers=vh
-    )
+    r = client.patch(f"/api/trips/{plan['id']}", json={"title": "No"}, headers=vh)
     assert r.status_code == 403, r.text
 
 
