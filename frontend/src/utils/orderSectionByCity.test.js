@@ -41,6 +41,17 @@ describe('orderSectionByCity', () => {
     expect(orderSectionByCity([1, 2], destinations)).toEqual([1, 2])
   })
 
+  it('orders the gastronomy street_food_markets sub-list city by city too', () => {
+    const data = {
+      street_food_markets: [
+        { name: 'm2', city: 'New York' },
+        { name: 'm1', city: 'Amsterdam' },
+      ],
+    }
+    const out = orderSectionByCity(data, destinations)
+    expect(out.street_food_markets.map(m => m.name)).toEqual(['m1', 'm2'])
+  })
+
   it('handles array-valued city fields and missing cities without crashing', () => {
     const data = {
       places: [

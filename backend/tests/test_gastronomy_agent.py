@@ -65,6 +65,53 @@ class TestGastronomyPrompt:
         assert "MANDATORY COVERAGE" in prompt
         assert "Paris, France" in prompt and "Rome, Italy" in prompt
 
+    @pytest.mark.anyio
+    async def test_multi_city_mandate_is_strong_per_city(self):
+        """Regression: a lightweight model skipped intermediate stopovers when
+        the coverage mandate was vague. The mandate must name a per-city
+        minimum, explicitly demand the intermediate stopover(s) (not only the
+        final destination), and ask for trip-order grouping — mirroring the
+        activities / hotels / places agents."""
+        agent = _agent({"results": []})
+        await agent.run(TravelSearchRequest(**MULTI))
+        prompt = agent.execute.call_args[0][0].lower()
+        assert "at least 4" in prompt  # explicit per-city minimum count (≤3 cities)
+        assert "stopover" in prompt  # intermediate cities, not only the last
+        assert "trip order" in prompt  # journey-ordered, grouped by city
+
+    @pytest.mark.anyio
+    async def test_single_city_prompt_has_no_multi_city_mandate(self):
+        """The multi-city coverage block must NOT leak into a single-city
+        prompt (it is gated on multi_city_context)."""
+        agent = _agent({"results": []})
+        await agent.run(TravelSearchRequest(**BASE))
+        prompt = agent.execute.call_args[0][0].lower()
+        assert "mandatory coverage" not in prompt
+        assert "stopover" not in prompt
+
+    @pytest.mark.anyio
+    async def test_multi_city_links_use_each_items_own_city(self):
+        """Links for an intermediate-stopover item must point at that item's
+        city, not the final destination (else a Paris eatery's learn-more link
+        searches 'Rome')."""
+        agent = _agent(
+            {
+                "results": [
+                    {"name": "Le Comptoir du Relais", "city": "Paris, France"}
+                ],
+                "street_food_markets": [
+                    {"name": "Marche des Enfants Rouges", "city": "Paris, France"}
+                ],
+            }
+        )
+        out = await agent.run(TravelSearchRequest(**MULTI))
+        item = out["results"][0]
+        market = out["street_food_markets"][0]
+        # MULTI's final destination is Rome; the Paris items must not link to Rome.
+        assert "Paris" in item["info_url"] and "Rome" not in item["info_url"]
+        assert "Paris" in item["maps_url"]
+        assert "Paris" in market["info_url"] and "Rome" not in market["info_url"]
+
 
 class TestNeverInvent:
     @pytest.mark.anyio
