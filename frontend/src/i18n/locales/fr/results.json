@@ -106,6 +106,10 @@
     "gastronomy": {
       "label": "Gastronomie",
       "badge": "Cuisine"
+    },
+    "insurance": {
+      "label": "Assurance voyage",
+      "badge": "Assurance"
     }
   },
   "interests": {
@@ -211,6 +215,11 @@
       "m1": "Repérage des meilleurs restaurants et spécialités locales...",
       "m2": "Recherche de street food et de plats incontournables...",
       "m3": "Vérification des options alimentaires et des applis de livraison..."
+    },
+    "insurance": {
+      "m1": "Comparaison des assurances voyage…",
+      "m2": "Adaptation des garanties à votre itinéraire…",
+      "m3": "Vérification des franchises et des assureurs…"
     }
   },
   "plan": {
@@ -866,5 +875,23 @@
       "international_chain": "Chaîne internationale",
       "street_food": "Street food"
     }
+  },
+  "insurance": {
+    "none": "Aucune assurance voyage disponible pour ce voyage pour l'instant.",
+    "intro": "Formules classées selon votre itinéraire, votre destination et votre style de voyage — la meilleure correspondance d'abord.",
+    "bestMatch": "Meilleure correspondance",
+    "deductible": "Franchise",
+    "planType": "Type de formule",
+    "reputation": "Réputation",
+    "easeOfUse": "Facilité d'utilisation",
+    "family": "Couverture famille",
+    "senior": "Couverture senior",
+    "highlights": "Points forts de la couverture",
+    "coverage": "Couverture",
+    "inclusions": "Ce qui est couvert",
+    "exclusions": "Non couvert",
+    "getQuote": "Obtenir un devis",
+    "viewPlan": "Voir la formule",
+    "findOnline": "Rechercher en ligne"
   }
 }

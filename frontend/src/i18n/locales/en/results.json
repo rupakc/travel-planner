@@ -106,6 +106,10 @@
     "gastronomy": {
       "label": "Gastronomy",
       "badge": "Food"
+    },
+    "insurance": {
+      "label": "Travel Insurance",
+      "badge": "Insurance"
     }
   },
   "interests": {
@@ -211,6 +215,11 @@
       "m1": "Scouting the best restaurants and local eats...",
       "m2": "Hunting down street food and must-try dishes...",
       "m3": "Checking dietary options and food-delivery apps..."
+    },
+    "insurance": {
+      "m1": "Comparing travel insurance plans…",
+      "m2": "Matching coverage to your itinerary…",
+      "m3": "Checking deductibles and providers…"
     }
   },
   "plan": {
@@ -846,5 +855,23 @@
       "international_chain": "International chain",
       "street_food": "Street food"
     }
+  },
+  "insurance": {
+    "none": "No travel insurance options available for this trip yet.",
+    "intro": "Plans ranked for your itinerary, destination and travel style — best match first.",
+    "bestMatch": "Best match",
+    "deductible": "Deductible",
+    "planType": "Plan type",
+    "reputation": "Reputation",
+    "easeOfUse": "Ease of use",
+    "family": "Family cover",
+    "senior": "Senior cover",
+    "highlights": "Coverage highlights",
+    "coverage": "Coverage",
+    "inclusions": "What's covered",
+    "exclusions": "Not covered",
+    "getQuote": "Get a quote",
+    "viewPlan": "View plan",
+    "findOnline": "Find online"
   }
 }

@@ -53,6 +53,9 @@
       "warning": "चेतावनी",
       "danger": "ख़तरा",
       "critical": "गंभीर"
+    },
+    "kind": {
+      "insurance": "बीमा"
     }
   },
   "error": {

@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import {
   X, Plane, Hotel, MapPin, Footprints, PartyPopper, Package,
-  ExternalLink, Check, Plus, Dot, Utensils,
+  ExternalLink, Check, Plus, Dot, Utensils, Shield,
 } from 'lucide-react'
 
 // Accent → literal Tailwind classes. Built as a static map (never a dynamic
@@ -31,6 +31,7 @@ const KIND_ICON = {
   event: PartyPopper,
   package: Package,
   restaurant: Utensils,
+  insurance: Shield,
 }
 
 const isHttpUrl = (u) =>

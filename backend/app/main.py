@@ -16,6 +16,7 @@ from .api.routes import (
     gastronomy,
     getting_around,
     hotels,
+    insurance,
     itinerary,
     search,
     sim,
@@ -451,6 +452,12 @@ app.include_router(
     gastronomy.router,
     prefix="/api",
     tags=["gastronomy"],
+    dependencies=_limited("light_ai"),
+)
+app.include_router(
+    insurance.router,
+    prefix="/api",
+    tags=["insurance"],
     dependencies=_limited("light_ai"),
 )
 app.include_router(

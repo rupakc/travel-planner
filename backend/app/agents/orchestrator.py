@@ -26,6 +26,7 @@ from .forex_agent import ForexAgent
 from .gastronomy_agent import GastronomyAgent
 from .getting_around_agent import GettingAroundAgent
 from .hotels_agent import HotelsAgent
+from .insurance_agent import InsuranceAgent
 from .itinerary_agent import ItineraryAgent
 from .layover_details_agent import LayoverDetailsAgent
 from .packing_list_agent import PackingListAgent
@@ -191,6 +192,7 @@ class TravelOrchestrator:
         self.places = PlacesAgent(agents_dir)
         self.shopping = ShoppingAgent(agents_dir)
         self.gastronomy = GastronomyAgent(agents_dir)
+        self.insurance = InsuranceAgent(agents_dir)
         self.itinerary = ItineraryAgent(agents_dir)
         self.weather = WeatherAgent(agents_dir)
         self.emergency_card = EmergencyCardAgent(agents_dir)
@@ -232,6 +234,7 @@ class TravelOrchestrator:
             self._run_facts(request),
             self.shopping.run(request),
             self.gastronomy.run(request),
+            self.insurance.run(request),
             return_exceptions=True,
         )
 
@@ -261,6 +264,7 @@ class TravelOrchestrator:
         facts = phase1_results[11]
         shopping = safe(phase1_results[12], {"results": []})
         gastronomy = safe(phase1_results[13], {"results": []})
+        insurance = safe(phase1_results[14], {"results": []})
 
         # Phase 2: Itinerary uses activities + hotels
         itinerary = await self.itinerary.run(
@@ -293,6 +297,7 @@ class TravelOrchestrator:
             "places_to_see": places_to_see,
             "shopping": shopping,
             "gastronomy": gastronomy,
+            "insurance": insurance,
             "walking_tours": walking_tours,
             "events": events,
             "visa": visa,
@@ -549,6 +554,7 @@ class TravelOrchestrator:
             "places_to_see",
             "shopping",
             "gastronomy",
+            "insurance",
             "walking_tours",
             "events",
             "visa",
@@ -598,6 +604,7 @@ class TravelOrchestrator:
             "places_to_see": self.places,
             "shopping": self.shopping,
             "gastronomy": self.gastronomy,
+            "insurance": self.insurance,
             "walking_tours": self.walking_tours,
             "events": self.events,
             "visa": self.visa,

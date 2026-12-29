@@ -53,6 +53,9 @@
       "warning": "সতর্কতা",
       "danger": "বিপদ",
       "critical": "গুরুতর"
+    },
+    "kind": {
+      "insurance": "বিমা"
     }
   },
   "error": {

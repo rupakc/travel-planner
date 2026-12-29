@@ -106,6 +106,10 @@
     "gastronomy": {
       "label": "美食",
       "badge": "餐饮"
+    },
+    "insurance": {
+      "label": "旅行保险",
+      "badge": "保险"
     }
   },
   "interests": {
@@ -211,6 +215,11 @@
       "m1": "正在寻找最棒的餐厅和当地美食...",
       "m2": "正在搜罗街头小吃和必尝菜肴...",
       "m3": "正在查看饮食选项和外卖应用..."
+    },
+    "insurance": {
+      "m1": "正在比较旅行保险方案…",
+      "m2": "正在根据您的行程匹配保障…",
+      "m3": "正在核对免赔额和保险公司…"
     }
   },
   "plan": {
@@ -826,5 +835,23 @@
       "international_chain": "国际连锁",
       "street_food": "街头小吃"
     }
+  },
+  "insurance": {
+    "none": "目前没有适合此行程的旅行保险选项。",
+    "intro": "已根据您的行程、目的地和出行偏好排序——最匹配的排在最前。",
+    "bestMatch": "最匹配",
+    "deductible": "免赔额",
+    "planType": "方案类型",
+    "reputation": "口碑",
+    "easeOfUse": "易用性",
+    "family": "家庭保障",
+    "senior": "老年人保障",
+    "highlights": "保障亮点",
+    "coverage": "保障范围",
+    "inclusions": "承保内容",
+    "exclusions": "不承保内容",
+    "getQuote": "获取报价",
+    "viewPlan": "查看方案",
+    "findOnline": "在线查找"
   }
 }

@@ -106,6 +106,10 @@
     "gastronomy": {
       "label": "Gastronomie",
       "badge": "Essen"
+    },
+    "insurance": {
+      "label": "Reiseversicherung",
+      "badge": "Versicherung"
     }
   },
   "interests": {
@@ -211,6 +215,11 @@
       "m1": "Die besten Restaurants und lokale Küche aufspüren...",
       "m2": "Streetfood und unverzichtbare Gerichte aufstöbern...",
       "m3": "Ernährungsoptionen und Lieferdienst-Apps prüfen..."
+    },
+    "insurance": {
+      "m1": "Reiseversicherungen werden verglichen…",
+      "m2": "Schutz wird auf deine Reiseroute abgestimmt…",
+      "m3": "Selbstbeteiligungen und Anbieter werden geprüft…"
     }
   },
   "plan": {
@@ -846,5 +855,23 @@
       "international_chain": "Internationale Kette",
       "street_food": "Streetfood"
     }
+  },
+  "insurance": {
+    "none": "Für diese Reise sind noch keine Reiseversicherungen verfügbar.",
+    "intro": "Nach deiner Reiseroute, deinem Ziel und Reisestil sortiert – beste Übereinstimmung zuerst.",
+    "bestMatch": "Beste Übereinstimmung",
+    "deductible": "Selbstbeteiligung",
+    "planType": "Tarifart",
+    "reputation": "Reputation",
+    "easeOfUse": "Benutzerfreundlichkeit",
+    "family": "Familienschutz",
+    "senior": "Seniorenschutz",
+    "highlights": "Wichtigste Leistungen",
+    "coverage": "Leistungen",
+    "inclusions": "Inbegriffen",
+    "exclusions": "Nicht abgedeckt",
+    "getQuote": "Angebot einholen",
+    "viewPlan": "Tarif ansehen",
+    "findOnline": "Online suchen"
   }
 }
