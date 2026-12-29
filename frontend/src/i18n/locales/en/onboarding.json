@@ -1,12 +1,12 @@
 {
   "steps": {
     "welcome": {
-      "title": "Welcome to Voyager",
+      "title": "Welcome to Argonaut",
       "body": "Plan trips with AI: flights, hotels, activities and a day-by-day itinerary, all in one place."
     },
     "howYouTravel": {
       "title": "How do you travel?",
-      "body": "Six quick questions tailor Voyager to you. You can skip any of them."
+      "body": "Six quick questions tailor Argonaut to you. You can skip any of them."
     },
     "homeAndPassport": {
       "title": "Home and passport",
@@ -18,7 +18,7 @@
     },
     "firstTrip": {
       "title": "Plan your first trip",
-      "body": "Search for a destination, or ask Voyager to surprise you."
+      "body": "Search for a destination, or ask Argonaut to surprise you."
     }
   },
   "quiz": {

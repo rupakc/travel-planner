@@ -131,7 +131,7 @@
       }
     },
     "err": {
-      "network": "No pudimos conectar con Voyager. Revisa tu conexión e inténtalo de nuevo.",
+      "network": "No pudimos conectar con Argonaut. Revisa tu conexión e inténtalo de nuevo.",
       "unknown": "Algo salió mal al leer eso. Inténtalo de nuevo en un momento.",
       "tooLarge": "Esa subida es demasiado grande: usa hasta 4 capturas de 5 MB o menos."
     },

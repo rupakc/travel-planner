@@ -31,8 +31,8 @@
     "error": "Impossible de partager cette carte"
   },
   "card": {
-    "headline": "J’ai repéré {{amount}} de baisses de prix avec Voyager",
-    "headlineOther": "J’ai repéré des baisses de prix avec Voyager",
+    "headline": "J’ai repéré {{amount}} de baisses de prix avec Argonaut",
+    "headlineOther": "J’ai repéré des baisses de prix avec Argonaut",
     "footer": "Uniquement des baisses de prix observées. Réserver à ce prix, c’est à vous de voir."
   }
 }

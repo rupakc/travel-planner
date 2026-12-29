@@ -29,7 +29,7 @@
   },
   "sessions": {
     "title": "Sesiones",
-    "body": "Cierra la sesión de Voyager en todos los dispositivos, incluido este.",
+    "body": "Cierra la sesión de Argonaut en todos los dispositivos, incluido este.",
     "signOutAll": "Cerrar sesión en todas partes",
     "confirm": "¿Cerrar sesión en todos los dispositivos?",
     "confirmYes": "Sí, cerrar sesión en todas partes",

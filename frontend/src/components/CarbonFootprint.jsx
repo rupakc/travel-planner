@@ -45,7 +45,7 @@ const kg1 = (n) => fmtNumber(n, { maximumFractionDigits: n < 10 ? 1 : 0 })
  * sends the search result summary, `mode="plan"` the My Plan selections.
  * Hidden unless /api/config reports `features.carbon` (an older backend
  * never shows it), and hidden again if the endpoint answers 404.
- * Numbers taken from the Voyager crawler (newer DESNZ factors, grid
+ * Numbers taken from the Argonaut crawler (newer DESNZ factors, grid
  * intensity) arrive with `crawler_sources` and a per-line `crawler_source`;
  * an older or crawler-off backend sends neither, and nothing extra shows.
  * With `onReplan` (results mode) and `features.carbon_replan`, the Carbon

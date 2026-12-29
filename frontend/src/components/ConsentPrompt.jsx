@@ -123,7 +123,7 @@ export default function ConsentPrompt() {
   )
 }
 
-// The "Help improve Voyager" switch for Preferences → Privacy.
+// The "Help improve Argonaut" switch for Preferences → Privacy.
 export function PrivacySwitch() {
   const { t } = useTranslation('privacy')
   useConsentTick()

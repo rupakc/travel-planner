@@ -202,7 +202,7 @@ export default function OnboardingPage() {
     >
       <div className="mx-auto w-full max-w-xl">
         <header className="flex items-center justify-between gap-3 mb-4">
-          <span className="font-display text-lg font-semibold text-teal-800">Voyager</span>
+          <span className="font-display text-lg font-semibold text-teal-800">Argonaut</span>
           {step !== null && (
             <button type="button" data-tid="onboarding.skip-all" onClick={skipAll} disabled={saving} className={secondaryBtn}>
               {t('web.skipAll')}

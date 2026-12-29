@@ -14,7 +14,7 @@
     "menu": "Menu",
     "signOut": "Se déconnecter",
     "adminBadge": "Admin",
-    "home": "Accueil Voyager",
+    "home": "Accueil Argonaut",
     "unread_one": "{{count}} non lue",
     "unread_many": "{{count}} non lues",
     "unread_other": "{{count}} non lues",
@@ -71,7 +71,7 @@
     "close": "Fermer"
   },
   "passwordPrompt": {
-    "label": "Votre mot de passe Voyager",
+    "label": "Votre mot de passe Argonaut",
     "confirm": "Confirmer",
     "cancel": "Annuler"
   }

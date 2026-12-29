@@ -98,7 +98,7 @@ def build_account_message(
 <html lang="{_lang(locale)}"><body style="margin:0;padding:24px;background:#f0f9ff;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#0f172a;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:16px;border:1px solid #e2e8f0;">
 <tr><td style="padding:24px 28px;">
-<p style="margin:0 0 4px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#0d9488;font-weight:700;">Voyager</p>
+<p style="margin:0 0 4px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#0d9488;font-weight:700;">Argonaut</p>
 <h1 style="margin:0 0 8px;font-size:20px;line-height:1.3;">{e["heading"]}</h1>
 <p style="margin:0 0 16px;font-size:14px;color:#475569;">{e["body"]}</p>
 <p style="margin:20px 0 0;"><a href="{html.escape(url)}" style="{btn}">{e["button"]}</a></p>

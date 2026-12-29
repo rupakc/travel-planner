@@ -83,6 +83,6 @@ def set_transport(transport: httpx.AsyncBaseTransport | None) -> None:
 def http_client() -> httpx.AsyncClient:
     return httpx.AsyncClient(
         timeout=10.0,
-        headers={"User-Agent": "Voyager/1"},
+        headers={"User-Agent": "Argonaut/1"},
         transport=_transport,
     )

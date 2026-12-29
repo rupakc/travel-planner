@@ -29,8 +29,8 @@
     "error": "Diese Karte konnte nicht geteilt werden"
   },
   "card": {
-    "headline": "Ich habe mit Voyager Preissenkungen von {{amount}} erkannt",
-    "headlineOther": "Ich habe mit Voyager Preissenkungen erkannt",
+    "headline": "Ich habe mit Argonaut Preissenkungen von {{amount}} erkannt",
+    "headlineOther": "Ich habe mit Argonaut Preissenkungen erkannt",
     "footer": "Nur beobachtete Preissenkungen. Ob du zu diesem Preis buchst, liegt bei dir."
   }
 }

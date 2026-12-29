@@ -1,6 +1,6 @@
 {
   "title": "Tus datos",
-  "intro": "Descarga una copia de todo lo que Voyager guarda sobre ti o elimina tu cuenta definitivamente.",
+  "intro": "Descarga una copia de todo lo que Argonaut guarda sobre ti o elimina tu cuenta definitivamente.",
   "export": {
     "button": "Descargar mis datos",
     "working": "Preparando…",

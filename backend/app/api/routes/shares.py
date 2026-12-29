@@ -263,7 +263,7 @@ def _description(snap: dict) -> str:
         parts.insert(0, month)
     if snap["owner_name"]:
         parts.append(f"by {snap['owner_name']}")
-    return " · ".join(parts) or "Planned with Voyager"
+    return " · ".join(parts) or "Planned with Argonaut"
 
 
 def _page_html(token: str, snap: dict, request: Request, lang: str) -> str:
@@ -280,7 +280,7 @@ def _page_html(token: str, snap: dict, request: Request, lang: str) -> str:
 <meta name="robots" content="noindex, nofollow">
 <meta name="description" content="{e(desc)}">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="Voyager">
+<meta property="og:site_name" content="Argonaut">
 <meta property="og:title" content="{e(title)}">
 <meta property="og:description" content="{e(desc)}">
 <meta property="og:image" content="{e(image)}">
@@ -295,7 +295,7 @@ def _page_html(token: str, snap: dict, request: Request, lang: str) -> str:
 <body>
 <h1>{e(title)}</h1>
 <p>{e(desc)}</p>
-<p><a href="{e(url)}">Open on Voyager</a></p>
+<p><a href="{e(url)}">Open on Argonaut</a></p>
 </body>
 </html>
 """

@@ -132,7 +132,7 @@ def _send(uid, plan, kind, category, key, body, link, now, extra=None) -> bool:
         kind,
         category,
         key,
-        "Voyager",
+        "Argonaut",
         body,
         {"link": link, **(extra or {})},
         now,

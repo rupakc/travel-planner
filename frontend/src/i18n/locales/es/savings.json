@@ -31,8 +31,8 @@
     "error": "No se pudo compartir esta tarjeta"
   },
   "card": {
-    "headline": "He detectado {{amount}} en bajadas de precio con Voyager",
-    "headlineOther": "He detectado bajadas de precio con Voyager",
+    "headline": "He detectado {{amount}} en bajadas de precio con Argonaut",
+    "headlineOther": "He detectado bajadas de precio con Argonaut",
     "footer": "Solo bajadas de precio observadas. Reservar a ese precio depende de ti."
   }
 }

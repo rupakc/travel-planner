@@ -45,7 +45,7 @@ def _enqueue(
             kind,
             category,
             key,
-            "Voyager",
+            "Argonaut",
             body,
             {"link": link},
             now or datetime.now(UTC),

@@ -33,7 +33,7 @@ from .share_public import clip_headline
 FONT_DIR = Path(__file__).resolve().parents[1] / "assets" / "fonts"
 
 SIZES = {"link": (1200, 630), "story": (1080, 1920)}
-BRAND = "Voyager"
+BRAND = "Argonaut"
 
 # Copied from frontend/design/tokens.json (palette.teal / gray).
 PALETTE = {
@@ -175,7 +175,7 @@ def safe_headline(snapshot: dict) -> str:
     if kind == "recap":
         return "My trip: recap"
     if kind == "quiz":
-        return "My Voyager quiz score"
+        return "My Argonaut quiz score"
     if kind == "status":
         return "On a trip"
     if isinstance(days, int) and days > 0:

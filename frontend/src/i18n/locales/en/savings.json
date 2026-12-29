@@ -29,8 +29,8 @@
     "error": "Could not share this card"
   },
   "card": {
-    "headline": "I caught {{amount}} in price drops with Voyager",
-    "headlineOther": "I caught price drops with Voyager",
+    "headline": "I caught {{amount}} in price drops with Argonaut",
+    "headlineOther": "I caught price drops with Argonaut",
     "footer": "Observed price drops only. Booking at that price is up to you."
   }
 }

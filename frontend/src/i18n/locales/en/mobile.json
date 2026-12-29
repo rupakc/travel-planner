@@ -6,7 +6,7 @@
     "you": "You"
   },
   "infoPlist": {
-    "location": "Voyager uses your location only while you use Near me, to show places around you. It is never stored."
+    "location": "Argonaut uses your location only while you use Near me, to show places around you. It is never stored."
   },
   "permissions": {
     "notificationsTitle": "Stay on top of your trips",
@@ -14,7 +14,7 @@
     "allow": "Allow notifications",
     "notNow": "Not now",
     "locationTitle": "Show places near you",
-    "locationBody": "Voyager uses your location only while you use Near me, to show places around you. It is never stored.",
+    "locationBody": "Argonaut uses your location only while you use Near me, to show places around you. It is never stored.",
     "openSettings": "Open Settings"
   },
   "session": {
@@ -22,7 +22,7 @@
   },
   "server": {
     "title": "Server",
-    "hint": "Address of the Voyager server, for example http://127.0.0.1:8001",
+    "hint": "Address of the Argonaut server, for example http://127.0.0.1:8001",
     "invalid": "Enter a valid http or https address.",
     "save": "Save",
     "reset": "Reset to default"
@@ -33,7 +33,7 @@
     "t1Title": "{{destination}} is tomorrow",
     "t1Body": "Check your flights, hotel and packing list one last time.",
     "dayTitle": "Day {{day}} in {{destination}}",
-    "dayBody": "See today's plan in Voyager.",
+    "dayBody": "See today's plan in Argonaut.",
     "lastDayTitle": "Last day in {{destination}}",
     "lastDayBody": "Check out times, flights and anything you still want to see.",
     "t30Title": "{{destination}} is 30 days away",
@@ -58,8 +58,8 @@
     "image": "Share image",
     "openInBrowser": "Open in browser",
     "openLinkLabel": "Open a shared link",
-    "openLinkPlaceholder": "Paste a Voyager link",
-    "openLinkInvalid": "That doesn't look like a Voyager share link.",
+    "openLinkPlaceholder": "Paste a Argonaut link",
+    "openLinkInvalid": "That doesn't look like a Argonaut share link.",
     "byline": "Shared by {{name}}",
     "recapTag": "Trip recap",
     "remix": "Remix into my trips",
@@ -71,12 +71,12 @@
     "update": "Update the app to see this question."
   },
   "notifSettings": {
-    "permissionDenied": "Notifications are turned off for Voyager. Turn them on in Settings to get reminders and price alerts.",
+    "permissionDenied": "Notifications are turned off for Argonaut. Turn them on in Settings to get reminders and price alerts.",
     "pushUnavailable": "Push notifications are not available from the server yet. In-app notifications still work."
   },
   "nearYou": {
     "fallbackTitle": "Something worth seeing nearby",
-    "fallbackBody": "Open Voyager near a place on your trip to see suggestions."
+    "fallbackBody": "Open Argonaut near a place on your trip to see suggestions."
   },
   "rules": {
     "title": "Community rules",

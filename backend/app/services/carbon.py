@@ -1307,7 +1307,7 @@ def compute(
         year = f["sources"][newer[0]]["year"]
         run.assume(
             "factors_newer",
-            f"Factors with a newer DESNZ {year} value use it (from the Voyager "
+            f"Factors with a newer DESNZ {year} value use it (from the Argonaut "
             "crawler); the others are the built-in table's.",
             year=year,
         )

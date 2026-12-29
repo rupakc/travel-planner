@@ -1,6 +1,6 @@
 {
   "title": "Notifications",
-  "intro": "Choisissez ce que Voyager peut vous envoyer. Ces réglages suivent votre compte sur tous vos appareils.",
+  "intro": "Choisissez ce que Argonaut peut vous envoyer. Ces réglages suivent votre compte sur tous vos appareils.",
   "loading": "Chargement des réglages de notifications",
   "categories": {
     "price_drops": {
@@ -47,7 +47,7 @@
     "more": "Plus de notifications par jour",
     "value": "{{count}} par jour"
   },
-  "noDevices": "Les notifications push ne sont pas encore disponibles sur cet appareil. Installez l'application Voyager et connectez-vous pour les recevoir ; les notifications dans l'application fonctionnent toujours.",
+  "noDevices": "Les notifications push ne sont pas encore disponibles sur cet appareil. Installez l'application Argonaut et connectez-vous pour les recevoir ; les notifications dans l'application fonctionnent toujours.",
   "error": {
     "load": "Impossible de charger vos réglages de notifications.",
     "save": "Impossible d'enregistrer ce changement. Il a été annulé."

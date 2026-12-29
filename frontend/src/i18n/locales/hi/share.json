@@ -57,11 +57,11 @@
   "revokeNo": "रहने दें",
   "close": "बंद करें",
   "text": {
-    "plan": "Voyager पर मेरा यात्रा प्लान",
-    "recap": "Voyager पर मेरी यात्रा का रीकैप",
-    "savings": "Voyager से पकड़ी गई कीमतों की गिरावट",
-    "quiz": "Voyager पर मेरा क्विज़ रिज़ल्ट",
-    "status": "Voyager पर मेरी यात्रा की स्थिति"
+    "plan": "Argonaut पर मेरा यात्रा प्लान",
+    "recap": "Argonaut पर मेरी यात्रा का रीकैप",
+    "savings": "Argonaut से पकड़ी गई कीमतों की गिरावट",
+    "quiz": "Argonaut पर मेरा क्विज़ रिज़ल्ट",
+    "status": "Argonaut पर मेरी यात्रा की स्थिति"
   },
   "page": {
     "byline": "{{name}} द्वारा साझा किया गया",

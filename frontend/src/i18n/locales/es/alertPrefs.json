@@ -1,6 +1,6 @@
 {
   "title": "Preferencias de alertas",
-  "intro": "Elige cómo y cuándo te avisa Voyager de las bajadas de precio. Las alertas dentro de la app siempre se guardan.",
+  "intro": "Elige cómo y cuándo te avisa Argonaut de las bajadas de precio. Las alertas dentro de la app siempre se guardan.",
   "digest.label": "Resumen semanal",
   "digest.day": "Enviarlo el",
   "digest.push": "Enviar también el resumen semanal como notificación push",
