@@ -1,5 +1,6 @@
 import logging
 import secrets
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, field_validator
@@ -15,6 +16,7 @@ from ...db.plan_collaborators_db import (
     get_collaborator,
     list_collaborators,
     remove_collaborator,
+    set_role,
 )
 from ...db.plans_db import (
     delete_plan,
@@ -34,42 +36,6 @@ from ...services import share_public
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
-
-# search_data fields safe to expose on a public share link.
-# Personal fields (nationality, visas, permits, accessibility) are dropped.
-_PUBLIC_SEARCH_FIELDS = (
-    "origin",
-    "destination",
-    "destinations",
-    "departure_date",
-    "return_date",
-    "interests",
-    "num_travelers",
-    "adults",
-    "children",
-    "seniors",
-    "infants",
-    "pace",
-)
-
-
-_public_import_source = share_public.public_import_source
-
-
-def _sanitize_shared_plan(plan: dict) -> dict:
-    search_data = plan.get("search_data") or {}
-    public = {k: v for k, v in search_data.items() if k in _PUBLIC_SEARCH_FIELDS}
-    import_source = _public_import_source(search_data.get("import_source"))
-    if import_source:
-        public["import_source"] = import_source
-    return {
-        "name": plan.get("name"),
-        "created_at": plan.get("created_at"),
-        "updated_at": plan.get("updated_at"),
-        "search_data": public,
-        "selections": plan.get("selections") or {},
-    }
-
 
 NAME_MAX = 200
 
@@ -94,8 +60,12 @@ class UpdatePlanRequest(BaseModel):
     _clip = field_validator("name")(_clip_name)
 
 
+Role = Literal["editor", "viewer"]
+
+
 class AddCollaboratorRequest(BaseModel):
     username: str
+    role: Role = "editor"
 
     @field_validator("username")
     @classmethod
@@ -103,34 +73,44 @@ class AddCollaboratorRequest(BaseModel):
         return (v or "").strip()[:150]
 
 
+class CollaboratorRoleRequest(BaseModel):
+    role: Role
+
+
 def _accessible_plan(plan_id: int, user: dict) -> dict | None:
     """The plan if the user owns it or collaborates on it, else None (→ 404)."""
     plan = get_plan(plan_id)
-    if not plan:
-        return None
-    if plan["username"] == user["username"] or get_collaborator(
-        plan_id, user["username"]
-    ):
-        return plan
-    return None
+    return plan if plan and _access(plan, user) else None
 
 
-def _can_edit(plan: dict, user: dict) -> bool:
+def _access(plan: dict, user: dict) -> str | None:
+    """What the user may do with the plan: owner, editor, viewer or None."""
     if plan["username"] == user["username"]:
-        return True
+        return "owner"
     collab = get_collaborator(plan["id"], user["username"])
-    return bool(collab and collab["role"] == "editor")
+    if not collab:
+        return None
+    return "editor" if collab["role"] == "editor" else "viewer"
+
+
+def _plan_out(plan: dict, access: str) -> dict:
+    """The plan as this person sees it. The public link belongs to the owner."""
+    out = {**plan, "access": access}
+    if access != "owner":
+        out["share_token"] = None
+    return out
 
 
 @router.get("/plans")
 def list_plans(current_user: dict = Depends(get_current_user)):
-    plans = get_user_plans(current_user["username"])
+    plans = [_plan_out(p, "owner") for p in get_user_plans(current_user["username"])]
     seen = {p["id"] for p in plans}
     for pid in get_collaborated_plan_ids(current_user["username"]):
         if pid not in seen:
             shared = get_plan(pid)
-            if shared:
-                plans.append(shared)
+            access = _access(shared, current_user) if shared else None
+            if access:
+                plans.append(_plan_out(shared, access))
     return plans
 
 
@@ -144,27 +124,29 @@ def create_plan(req: SavePlanRequest, current_user: dict = Depends(get_current_u
         trip_hooks.on_plan_saved(current_user["id"], plan["id"])
     except Exception as exc:
         logger.warning("plan_saved hook failed (%s)", type(exc).__name__)
-    return plan
+    return _plan_out(plan, "owner")
 
 
 @router.get("/plans/{plan_id}")
 def get_one_plan(plan_id: int, current_user: dict = Depends(get_current_user)):
-    plan = _accessible_plan(plan_id, current_user)
-    if not plan:
+    plan = get_plan(plan_id)
+    access = _access(plan, current_user) if plan else None
+    if not access:
         raise HTTPException(status_code=404, detail="Plan not found")
-    return plan
+    return _plan_out(plan, access)
 
 
 @router.put("/plans/{plan_id}")
 def update_one_plan(
     plan_id: int, req: UpdatePlanRequest, current_user: dict = Depends(get_current_user)
 ):
-    plan = _accessible_plan(plan_id, current_user)
-    if not plan:
+    plan = get_plan(plan_id)
+    access = _access(plan, current_user) if plan else None
+    if not access:
         raise HTTPException(status_code=404, detail="Plan not found")
-    if not _can_edit(plan, current_user):
-        raise HTTPException(status_code=403, detail="You can't edit this plan")
-    if plan["username"] == current_user["username"]:
+    if access == "viewer":
+        raise HTTPException(status_code=403, detail="You can only view this plan")
+    if access == "owner":
         updated = update_plan(
             plan_id, current_user["username"], req.name, req.selections
         )
@@ -174,7 +156,7 @@ def update_one_plan(
         record_plan_signals(
             current_user["username"], plan["search_data"], req.selections
         )
-    return updated
+    return _plan_out(updated, access)
 
 
 @router.post("/plans/{plan_id}/share")
@@ -206,7 +188,7 @@ def get_shared_plan(token: str):
     (``shares`` table) answers with its options applied."""
     plan = get_plan_by_share_token(token)
     if plan:
-        return _sanitize_shared_plan(plan)
+        return share_public.sanitize_legacy_plan(plan)
     from .shares import public_payload
 
     payload = public_payload(token)
@@ -264,7 +246,7 @@ def add_plan_collaborator(
     request: Request,
     current_user: dict = Depends(get_current_user),
 ):
-    """Invite a user (by username) to co-edit. Owner only. They get access once
+    """Invite a user (by username) to edit or view. Owner only. They get access once
     they accept (``/plan-invites``); until then the entry is ``pending``."""
     plan = get_plan(plan_id)
     if not plan or plan["username"] != current_user["username"]:
@@ -293,7 +275,28 @@ def add_plan_collaborator(
         req.username,
         _invitee(req.username, current_user),
         invited_by=current_user["username"],
+        role=req.role,
     )
+
+
+@router.put("/plans/{plan_id}/collaborators/{username}")
+def change_collaborator_role(
+    plan_id: int,
+    username: str,
+    req: CollaboratorRoleRequest,
+    current_user: dict = Depends(get_current_user),
+):
+    """Let a collaborator edit, or only view. Owner only."""
+    plan = get_plan(plan_id)
+    if not plan or plan["username"] != current_user["username"]:
+        raise HTTPException(status_code=404, detail="Plan not found")
+    person = set_role(plan_id, username, req.role)
+    if person:
+        return {**person, "status": "accepted"}
+    waiting = plan_invites_db.set_role(plan_id, username, req.role)
+    if not waiting:
+        raise HTTPException(status_code=404, detail="Not a collaborator on this plan")
+    return waiting
 
 
 @router.get("/plan-invites")
@@ -304,7 +307,7 @@ def list_plan_invites(current_user: dict = Depends(get_current_user)):
 
 @router.post("/plan-invites/{plan_id}/accept")
 def accept_plan_invite(plan_id: int, current_user: dict = Depends(get_current_user)):
-    """Join a plan as a co-editor; it then shows up in ``GET /plans``."""
+    """Join a plan; it then shows up in ``GET /plans``."""
     if not plan_invites_db.accept(plan_id, current_user["username"]):
         raise HTTPException(status_code=404, detail="Invitation not found")
     return {"success": True}
@@ -323,7 +326,8 @@ def remove_plan_collaborator(
     plan_id: int, username: str, current_user: dict = Depends(get_current_user)
 ):
     """Remove a collaborator. The owner can remove anyone; a collaborator can
-    remove themselves (leave the plan)."""
+    remove themselves (leave the plan). Collaborators used to be shown the
+    plan's public link, so an existing one is replaced when somebody goes."""
     plan = get_plan(plan_id)
     if not plan:
         raise HTTPException(status_code=404, detail="Plan not found")
@@ -334,6 +338,13 @@ def remove_plan_collaborator(
             status_code=403, detail="You can't remove this collaborator"
         )
     withdrawn = is_owner and plan_invites_db.withdraw(plan_id, username)
-    if not (remove_collaborator(plan_id, username) or withdrawn):
+    removed = remove_collaborator(plan_id, username)
+    if not (removed or withdrawn):
         raise HTTPException(status_code=404, detail="Not a collaborator on this plan")
-    return {"success": True}
+    replaced = bool(removed and plan.get("share_token"))
+    if replaced:
+        set_share_token(plan_id, plan["username"], secrets.token_urlsafe(16))
+    out = {"success": True}
+    if is_owner:
+        out["share_link_replaced"] = replaced
+    return out

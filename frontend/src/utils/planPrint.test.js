@@ -2,6 +2,7 @@
 import { describe, it, expect } from 'vitest'
 import { createHash } from 'node:crypto'
 import { buildPlanPrintHtml, escapeHtml, safeUrl } from './planPrint'
+import { cityCache } from './cityNames'
 import { moveSlot, removeSlot } from './itineraryLayout'
 
 const searchData = {
@@ -83,11 +84,32 @@ describe('buildPlanPrintHtml', () => {
   it('includes the cost breakdown with a total that matches its parts', () => {
     const html = build()
     expect(html).toContain('Where the money goes')
+    // for the party of 2: hotel 620 × 3 nights × 1 room, flight 900 × 2,
+    // activity 120 × 2, one SIM plan 25
     expect(html).toContain('$1,860')
-    expect(html).toContain('$900')
-    // 1860 + 900 + 120 + 25
-    expect(html).toContain('$2,905')
+    expect(html).toContain('$1,800')
+    expect(html).toContain('$240')
+    expect(html).toContain('$3,925')
     expect(html).toContain('Budget: $3,000')
+    expect(html).toContain('Total for all 2 travellers.')
+    expect(html).toContain('By estimates: these prices were written by AI')
+    expect(html).toContain('We assumed 1 room')
+    expect(html).toContain('Meals and local transport are not included.')
+  })
+
+  it('multi-city: names the city without a hotel as a city, never as its airport code', () => {
+    const multi = { ...searchData, return_date: '2027-04-08', destinations: ['CDG', 'FCO'], destination_nights: [3, null] }
+    const sel = { hotel: { name: 'Lumen', city: 'Paris', stop_index: 0, price_per_night_usd: 150 } }
+    cityCache.set('FCO', 'Rome')
+    try {
+      const html = build({ searchData: multi, selections: sel })
+      // 150 × 3 nights in the first stop × 1 room
+      expect(html).toContain('$450')
+      expect(html).toContain('1 item has no price and is not counted: stay in Rome (no hotel picked).')
+      expect(html).not.toContain('stay in FCO')
+    } finally { cityCache.delete('FCO') }
+    const unplaced = build({ searchData: { ...multi, destinations: ['Tokyo', 'Kyoto'] }, selections: { hotel: { name: 'Namba', city: 'Osaka', price_per_night_usd: 100 } } })
+    expect(unplaced).toContain('We cannot tell which city of this trip Namba is in')
   })
 
   it('lists every selected section', () => {

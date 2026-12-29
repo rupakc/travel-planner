@@ -254,6 +254,14 @@ def limit_reached(user_id: str) -> bool:
     return active_watch_count(user_id) >= settings.fare_watch_max_active_per_user
 
 
+def limit_reached_for(user: dict) -> bool:
+    """The active-watch gate for a request. Admins have no cap; everyone else
+    shares FARE_WATCH_MAX_ACTIVE_PER_USER across their fare + price watches."""
+    if user.get("is_admin"):
+        return False
+    return limit_reached(user["id"])
+
+
 # Symbols as the UI's Intl.NumberFormat("en-US") writes them; any other code
 # reads "CHF 12.50" (code first), as the UI does.
 _SYMBOLS = {
@@ -401,6 +409,23 @@ def record_created(
     return watch
 
 
+def find_existing(
+    user_id: str, source: PriceSource, spec: dict, key: str | None = None
+) -> dict | None:
+    """The user's watch for ``spec``: by its match key, else whatever the
+    source itself calls the same subject (``same_subject(user_id, spec)``,
+    optional: a hotel is the same property and stay whatever the guests and
+    rooms, including watches stored under an older key). A live watch is
+    preferred to an expired one. Makes no live lookup; ``InvalidSpec`` from
+    ``match_key`` is the caller's to handle."""
+    key = key if key is not None else source.match_key(spec)
+    watch = price_watch_db.find_watch(user_id, source.kind, key) if key else None
+    if watch and watch["status"] != "expired":
+        return watch
+    same = getattr(source, "same_subject", None)
+    return (same(user_id, spec) if same else None) or watch
+
+
 # ── One-tap (pending) watches ─────────────────────────────────────────────────
 
 PENDING_KEY = "_pending_spec"  # in `subject` until the first look matches it
@@ -475,7 +500,8 @@ async def _first_look(
     day = now.date().isoformat()
     held = create_hold(source)
     budget = settings.fare_watch_daily_call_budget
-    if not fare_watch_db.reserve_calls(
+    exempt = fare_watch.budget_exempt(watch["user_id"])  # admins: no budget at all
+    if not exempt and not fare_watch_db.reserve_calls(
         day,
         held,
         budget,
@@ -497,7 +523,7 @@ async def _first_look(
         return CheckOutcome("postponed", watch)
 
     def settle(spent: int) -> None:
-        if 0 <= spent < held:
+        if not exempt and 0 <= spent < held:
             fare_watch_db.adjust_calls(
                 day,
                 spent - held,
@@ -822,12 +848,17 @@ async def _check_watch(
         logger.warning("Price watch %d: estimate_calls raised", watch_id, exc_info=True)
         return _record_failure(watch, f"{type(exc).__name__}: {exc}", now)
     budget = settings.fare_watch_daily_call_budget
-    if cost and not fare_watch_db.reserve_calls(
-        day,
-        cost,
-        budget,
-        user_id=watch["user_id"],
-        user_cap=fare_watch.user_daily_cap(),
+    exempt = fare_watch.budget_exempt(watch["user_id"])  # admins: no budget at all
+    if (
+        cost
+        and not exempt
+        and not fare_watch_db.reserve_calls(
+            day,
+            cost,
+            budget,
+            user_id=watch["user_id"],
+            user_cap=fare_watch.user_daily_cap(),
+        )
     ):
         pool_left = budget - fare_watch_db.calls_used(day) >= cost
         reason = "user" if pool_left else "global"
@@ -867,7 +898,7 @@ async def _check_watch(
         return _record_failure(watch, error, now)
 
     spent = getattr(obs, "calls", cost) or 0
-    if spent != cost:  # settle the reservation to what the look really spent
+    if not exempt and spent != cost:  # settle the reservation to the real spend
         fare_watch_db.adjust_calls(
             day,
             spent - cost,

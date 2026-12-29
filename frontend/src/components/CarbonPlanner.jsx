@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Target, RotateCcw, RefreshCw, Sparkles } from 'lucide-react'
 import { fmtNumber } from '../i18n/format'
+import { leverName } from '../utils/carbonTargetCheck'
 import {
   plannerCategories, targetsFor, sumOf, positionFor, positionsForTotal, reductionOf,
   replanPatch, appetiteBand, MIN_REDUCTION,
@@ -46,9 +47,9 @@ export default function CarbonPlanner({ data, baseAppetite, onReplan, onPendingC
   // button (not just this one) re-plans with these targets.
   useEffect(() => {
     if (onPendingChange && cats.length) {
-      onPendingChange(replanPatch(cats, pos, { suggested: data?.suggested_appetite, base: baseAppetite }))
+      onPendingChange(replanPatch(cats, pos, { base: baseAppetite }))
     }
-  }, [onPendingChange, cats, pos, data, baseAppetite])
+  }, [onPendingChange, cats, pos, baseAppetite])
 
   if (!cats.length) return null
 
@@ -59,7 +60,9 @@ export default function CarbonPlanner({ data, baseAppetite, onReplan, onPendingC
   const reduction = reductionOf(current, target)
   const changed = reduction >= MIN_REDUCTION
   const saved = Math.max(0, current - target)
-  const patch = replanPatch(cats, pos, { suggested: data?.suggested_appetite, base: baseAppetite })
+  // The dial follows the sliders. The answer's `suggested_appetite` belongs to
+  // the target the request carried (the previous re-plan's), not to these.
+  const patch = replanPatch(cats, pos, { base: baseAppetite })
   const catName = (key) => t(`carbon.cat.${key}`)
   const cmp = data?.comparisons || {}
   const totalKg = Number(data?.total_kg) || current
@@ -183,7 +186,7 @@ export default function CarbonPlanner({ data, baseAppetite, onReplan, onPendingC
                     {c.levers.slice(0, 3).map((l, i) => (
                       <li key={l.code || i} className="flex items-start gap-1 text-[11px] text-gray-600">
                         <span aria-hidden="true" className="text-emerald-600">•</span>
-                        <span className="flex-1 min-w-0">{l.label}</span>
+                        <span className="flex-1 min-w-0">{leverName(l, t)}</span>
                         {l.saving_kg > 0 && (
                           <span className="shrink-0 tabular-nums text-emerald-700 font-medium">{t('carbonPlanner.leverSaving', { kg: kg0(l.saving_kg) })}</span>
                         )}

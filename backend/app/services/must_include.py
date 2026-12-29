@@ -188,6 +188,12 @@ def _is_logistics(slot: dict, stop_cities: set[str]) -> bool:
     return _names_two_stops(text, stop_cities)
 
 
+def is_logistics_slot(slot: dict, stop_cities: frozenset[str] = frozenset()) -> bool:
+    """Travel or hotel logistics (arrival, check-in, a transfer): a slot that
+    stands for no place and that no automatic change may move or drop."""
+    return _is_arrival(slot) or _is_logistics(slot, set(stop_cities))
+
+
 def _city_key(text: str | None) -> str:
     return fold_place((text or "").split(",")[0]).strip()
 

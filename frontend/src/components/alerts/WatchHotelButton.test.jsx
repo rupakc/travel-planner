@@ -8,9 +8,15 @@ import { MemoryRouter } from 'react-router-dom'
 
 const auth = { token: 'tok' }
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth, useOptionalAuth: () => auth }))
+// `watched`: check_in → the watch the server holds for a spec with that check-in
+let watched = {}
+const asked = []
 vi.mock('../../context/AlertsContext', () => ({
   useAlerts: () => ({ caps: { fareWatch: true } }),
-  usePriceWatchFor: () => useState(null),
+  usePriceWatchFor: (kind, spec, enabled = true) => {
+    if (spec && enabled) asked.push(spec.check_in)
+    return useState((enabled && spec && watched[spec.check_in]) || null)
+  },
 }))
 let dialogProps = null
 vi.mock('./PriceWatchDialog', () => ({ default: (p) => { dialogProps = p; return null } }))
@@ -37,5 +43,20 @@ describe('WatchHotelButton + dialog contract', () => {
     await act(async () => dialogProps.onWatched(WATCH, { spec: dialogProps.spec, viaSuggestion: false }))
     expect(button('Watching').textContent).toBe('Watching · $398')
     act(() => root.unmount())
+  })
+
+  it('shows a watch made under the old dates of a tie split as "Watching" (2 cities, 5 nights)', async () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const root = createRoot(container)
+    // Server split: Paris 2 nights, Rome 3 (check-in on the 12th). The watch was made when the app said 3 + 2.
+    const multi = { destination: 'Rome', destinations: ['Paris', 'Rome'], departure_date: '2099-12-10', return_date: '2099-12-15', adults: 2 }
+    watched = { '2099-12-13': { ...WATCH, id: 21 } }
+    asked.length = 0
+    await act(async () => root.render(<MemoryRouter><WatchHotelButton hotel={{ name: 'Albergo Sole', city: 'Rome' }} searchData={multi} /></MemoryRouter>))
+    expect(asked).toEqual(['2099-12-12', '2099-12-13'])
+    expect(button('Watching').textContent).toBe('Watching · $398')
+    act(() => root.unmount())
+    watched = {}
   })
 })

@@ -52,8 +52,9 @@
       "pace": "Ritmo del viaje"
     },
     "budget": {
-      "section": "Presupuesto de viaje",
-      "category": "Categoría de presupuesto",
+      "section": "Estilo de gasto",
+      "category": "Tu estilo de gasto habitual",
+      "help": "Una pista sobre el tipo de alojamiento, comida y actividades que sugerimos. No es una cantidad de dinero: el presupuesto lo indicas en cada búsqueda, para todo el viaje y todas las personas que viajan.",
       "low": {
         "label": "Económico",
         "desc": "Hostales, comida callejera, transporte público"

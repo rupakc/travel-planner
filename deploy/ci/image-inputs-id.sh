@@ -12,8 +12,8 @@
 # the `prod` image already carries this id.
 #
 # Not covered (by design, documented in deploy.yml and the runbook): what a
-# RUN step fetches at build time, e.g. pip resolving the version ranges in
-# backend/requirements.txt. The weekly forced rebuild picks those up.
+# RUN step fetches at build time, i.e. apt packages (pip installs the lock,
+# backend/requirements.txt). The weekly forced rebuild picks those up.
 #
 # Fail safe: anything it can't account for exactly exits non-zero, and the
 # workflow then builds:

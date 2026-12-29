@@ -37,9 +37,35 @@ describe('AlertEmailField', () => {
     render({ email: null, emailAlertsAvailable: true, onSave, onSaved })
     act(() => setValue(input(), ' Me@Trip.test '))
     await act(async () => save().click())
-    expect(onSave).toHaveBeenCalledWith('Me@Trip.test')
-    expect(onSaved).toHaveBeenCalledWith('me@trip.test')
+    expect(onSave).toHaveBeenCalledWith('Me@Trip.test', undefined)
+    expect(onSaved).toHaveBeenCalledWith('me@trip.test', { email: 'me@trip.test' })
     expect(container.textContent).toContain('Saved')
+  })
+
+  it('asks for the password when the server wants it, and says the link must be opened', async () => {
+    const refusal = (code) => ({ response: { status: 403, data: { error_code: code, detail: 'x' } } })
+    const onSave = vi.fn()
+      .mockRejectedValueOnce(refusal('reauth_required'))
+      .mockRejectedValueOnce(refusal('password_incorrect'))
+      .mockResolvedValueOnce({ email: 'old@trip.test', email_verified: true, pending_email: 'new@trip.test', verification_sent: true })
+    const onSaved = vi.fn()
+    render({ email: 'old@trip.test', emailAlertsAvailable: true, onSave, onSaved })
+    act(() => setValue(input(), 'new@trip.test'))
+    await act(async () => save().click())
+    const pw = () => container.querySelector('[data-tid="password-prompt.input"]')
+    expect(pw()).not.toBeNull()
+    for (const value of ['wrong', 'right']) {
+      act(() => setValue(pw(), value))
+      await act(async () => container.querySelector('[data-tid="password-prompt.confirm"]').click())
+      if (value === 'wrong') {
+        expect(container.querySelector('[data-tid="password-prompt.error"]').textContent).toBe('That password is incorrect.')
+      }
+    }
+    expect(onSave).toHaveBeenLastCalledWith('new@trip.test', 'right')
+    expect(pw()).toBeNull()
+    expect(input().value).toBe('new@trip.test')
+    expect(container.querySelector('[data-tid="alerts.email-pending"]').textContent).toContain('new@trip.test')
+    expect(onSaved).toHaveBeenCalledWith('old@trip.test', expect.objectContaining({ pending_email: 'new@trip.test' }))
   })
 
   it('blocks an invalid address with a clear message', async () => {

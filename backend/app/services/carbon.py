@@ -33,6 +33,7 @@ from pathlib import Path
 
 from ..schemas.request import allocate_city_days
 from ..utils.geo import haversine_km
+from . import carbon_targets
 
 logger = logging.getLogger(__name__)
 
@@ -195,6 +196,29 @@ def place(name: str) -> tuple[float | None, float | None, str | None] | None:
 
 def _has_point(p) -> bool:
     return bool(p) and p[0] is not None and p[1] is not None
+
+
+def _city_token(v) -> str:
+    """A human label for a flight endpoint that is not an IATA code
+    ("Kingston, Jamaica" → "Kingston"); "?" when there is nothing to show."""
+    return str(v or "").split(",")[0].strip() or "?"
+
+
+def _flight_point(raw) -> tuple[float, float] | None:
+    """(lat, lng) of a flight endpoint. An IATA-shaped token (3 letters) is
+    resolved ONLY against the airports table — never as a city — so a code we
+    do not know ("ZZZ") is reported missing rather than mistaken for a
+    same-spelled place (e.g. the airport ``KIN`` vs. the town Kin, Japan).
+    Anything else (a city name the AI flights agent sometimes emits instead of
+    a code, like "Berlin" or "Kingston, Jamaica") falls back to place
+    resolution so a flight — the biggest contributor — never silently
+    vanishes. None when neither resolves."""
+    code = _code(raw)
+    if code:
+        a = airport(code)
+        return (a[0], a[1]) if a else None
+    p = place(str(raw)) if raw else None
+    return (p[0], p[1]) if _has_point(p) else None
 
 
 def _km(a: tuple, b: tuple) -> float:
@@ -407,7 +431,10 @@ class _Run:
 
     def flight_leg(self, leg: dict, tim: float | None, cabin: str, n: int) -> None:
         o, d = _code(leg.get("origin")), _code(leg.get("destination"))
-        route = f"{o or '?'}–{d or '?'}"
+        route = (
+            f"{o or _city_token(leg.get('origin'))}"
+            f"–{d or _city_token(leg.get('destination'))}"
+        )
         if tim is not None:
             econ = self.tim_kg(leg.get("emissions"), "economy")
             self.flight_meta[len(self.lines)] = {
@@ -436,12 +463,20 @@ class _Run:
                 hops = [hops[0], hops[-1]]
                 pts = [airport(hops[0]), airport(hops[1])]
             else:
-                self.assume(
-                    "flight_unknown_airport",
-                    f"Flight {route} left out: airport not found.",
-                    route=route,
-                )
-                return
+                # Last resort: resolve origin/destination by place name (the AI
+                # flights agent sometimes gives city names, not IATA codes) and
+                # count the direct great-circle, so the leg is never dropped.
+                o_pt = _flight_point(leg.get("origin"))
+                d_pt = _flight_point(leg.get("destination"))
+                if o_pt and d_pt:
+                    pts = [o_pt, d_pt]
+                else:
+                    self.assume(
+                        "flight_unknown_airport",
+                        f"Flight {route} left out: airport not found.",
+                        route=route,
+                    )
+                    return
         km_total = 0.0
         kg_pp = 0.0
         keys = []
@@ -1174,13 +1209,19 @@ def stay_countries(req: dict) -> list[str]:
     return list(dict.fromkeys(out))
 
 
-def compute(req: dict, live: dict | None = None) -> dict:
+def compute(
+    req: dict, live: dict | None = None, *, check_targets: bool = False
+) -> dict:
     """The footprint of one trip. ``req`` is the validated request body as a
     dict: ``search`` plus either ``selections`` (a plan) or ``results`` (a
     search-result summary), optional ``itinerary``, ``diet``, ``cabin``,
     ``rooms``. ``live`` is the crawler overlay (services/carbon_live.py) or
     None: without it the answer comes from the committed table alone. Pure:
-    the same input (and overlay) always gives the same output."""
+    the same input (and overlay) always gives the same output.
+
+    ``check_targets`` adds ``target_check`` (services/carbon_targets.py) when
+    the request carries ``target_kg``, ``targets`` or ``previous_total_kg``:
+    whether this trip meets the targets it was re-planned for."""
     run = _Run(req, live)
     f = run.f
     n = run.travellers()
@@ -1313,4 +1354,8 @@ def compute(req: dict, live: dict | None = None) -> dict:
         # Only when a crawler number was used: a response without the crawler
         # stays exactly what it was (older clients never see the key).
         out["crawler_sources"] = [{"id": sid, **f["sources"][sid]} for sid in live_used]
+    if check_targets:
+        check = carbon_targets.target_check(out, req)
+        if check is not None:
+            out["target_check"] = check
     return out

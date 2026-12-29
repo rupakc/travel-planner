@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { fmtDate, fmtNumber } from '../i18n/format'
 import { scheduleDays, timeRange } from '../utils/schedule'
 import { useCoPilot } from '../context/CoPilotContext'
+import { withoutPlaceholderCosts } from '../utils/itineraryLayout'
 import { dailyCarbonKg, dailyCarbonBasis, fmtCarbonKg } from '../utils/dailyCarbon'
 import {
   allSlots as allPlanSlotsOf, daySlots as dayPlanSlotsOf, planSlotFromSlot, slotKeyOf, allAdded,
@@ -278,7 +279,9 @@ export default function TimelineView({
   selectedSlotKeys, itineraryEdits,
 }) {
   const { t } = useTranslation('itinerary')
-  const days = useMemo(() => scheduleDays(itineraryData?.days), [itineraryData])
+  // A template plan's filler costs are taken out first: no card, day bar or
+  // My Plan slot built here can then show one as a cost
+  const days = useMemo(() => scheduleDays(withoutPlaceholderCosts(itineraryData)?.days), [itineraryData])
   const weatherDays = weatherData?.days || []
 
   const weatherMap = useMemo(() => {

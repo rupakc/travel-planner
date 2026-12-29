@@ -2,6 +2,7 @@
 // before/after metric snapshots so the user can compare the two plans.
 
 import i18n from '../i18n'
+import { hasPlaceholderCosts } from './itineraryLayout'
 import { fmtNumber } from '../i18n/format'
 
 const tt = (key, opts) => i18n.t(`sections:${key}`, opts)
@@ -97,6 +98,8 @@ function minHotelNightly(results) {
 }
 
 function itineraryTotal(results) {
+  // A template plan's total is a sum of fixed fillers: never a cost to compare
+  if (hasPlaceholderCosts(results?.itinerary)) return null
   const total = Number(results?.itinerary?.total_estimated_cost_usd)
   return Number.isFinite(total) && total > 0 ? total : null
 }

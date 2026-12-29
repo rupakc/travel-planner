@@ -14,5 +14,15 @@
   "already_registered.body": "你好 {{username}}，有人尝试用这个邮箱地址注册 Voyager，但你已经有账户了。你可以直接登录，如果忘记了密码，也可以重置密码。",
   "already_registered.button": "前往 Voyager",
   "already_registered.ignore": "如果这不是你本人的操作，请忽略这封邮件，一切都没有改变。",
+  "email_changed.subject": "你的 Voyager 邮箱地址已更改",
+  "email_changed.heading": "你的邮箱地址已更改",
+  "email_changed.body": "{{username}}，你好！此地址已不再是你 Voyager 帐号的邮箱。如果不是你本人操作，请在 {{days}} 天内点击下方按钮：系统会恢复此地址、退出所有设备，并让你设置新密码。",
+  "email_changed.button": "撤销并设置新密码",
+  "email_changed.ignore": "如果是你本人更改的，则无需进行任何操作。",
+  "new_device.subject": "你的 Voyager 帐号有新的登录",
+  "new_device.heading": "在一部手机上有新的登录",
+  "new_device.body": "{{username}}，你好！刚刚有人在一部你以前没有用过的手机上，通过 Voyager 应用登录了你的帐号。如果不是你本人，请立即重置密码：这样会退出所有设备。",
+  "new_device.button": "重置密码",
+  "new_device.ignore": "如果是你本人，则无需进行任何操作。",
   "footer": "此邮件由 Voyager 发送，请勿直接回复。"
 }

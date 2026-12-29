@@ -18,9 +18,16 @@ fees), with the nightly rate as ``unit_price`` — always on the total's basis
 (``hotel_prices._stay_prices``), so alerts never pair a before-tax nightly
 rate with a taxes-included total.
 
-Rooms default to the shared rule (``hotel_prices.rooms_for``: one room for
-up to 4 guests, then one per 4) — the same rooms a trip watch prices and the
-UI sends. A ``plan_id`` is kept only when it is the caller's own plan.
+Rooms default to the shared rule (``hotel_prices.rooms_for``: one room per
+two guests, rounded up) — the same rooms a trip watch prices and the
+UI sends, up to ``MAX_ADULTS`` guests in ``MAX_ROOMS`` rooms (a trip watch
+and My Plan go on to 20 travellers and 10 rooms; a hotel watch does not).
+A ``plan_id`` is kept only when it is the caller's own plan.
+
+One hotel and stay is one watch, whatever the guests and rooms
+(``match_key``, ``same_subject``, ``existing_watch``): a card that counts
+the party differently from the stored watch finds that watch instead of
+making a second one, so a drop is alerted once.
 
 Spec: ``{name, city, check_in, check_out, adults, rooms?=rooms_for(adults),
 property_token?, estimate_total?, plan_id?}``.
@@ -39,6 +46,7 @@ from ..alert_text import DR, J, S, note_text
 from ..fare_watch import date_range
 from ..hotel_prices import HotelOffer, HotelPrice
 from ..price_watch import (
+    PENDING_KEY,
     CreatedWatch,
     InvalidSpec,
     NoLivePrice,
@@ -315,17 +323,49 @@ class HotelSource:
     max_create_calls = 2  # the search, then the property look
 
     def match_key(self, spec: dict) -> str:
+        """The hotel and the stay: name, city, check-in, check-out. Guests
+        and rooms are not part of it: the same property for the same dates
+        is one watch, however the party was counted when it was started
+        (cards once left infants out; see ``same_subject`` for watches
+        stored under the older key, which ended in guests and rooms)."""
         s = _clean(spec)
         return "|".join(
-            [
-                _fold(s["name"]),
-                _fold(s["city"]),
-                s["check_in"],
-                s["check_out"],
-                str(s["adults"]),
-                str(s["rooms"]),
-            ]
+            [_fold(s["name"]), _fold(s["city"]), s["check_in"], s["check_out"]]
         )
+
+    def same_subject(self, user_id: str, spec: dict) -> dict | None:
+        """The user's live watch of this hotel for this stay, whatever its
+        guests and rooms and whatever key it was stored under: the same
+        Google property (a spec with ``property_token``), else the same name
+        (as asked or as Google lists it) in the same city; the same
+        check-in and check-out either way. Reads stored rows only."""
+        s = _clean(spec)
+        stay = (s["check_in"], s["check_out"])
+        named = (_fold(s["name"]), _fold(s["city"]))
+        for watch in reversed(price_watch_db.list_watches(user_id, self.kind)):
+            if watch["status"] == "expired":
+                continue
+            old = watch.get("subject") or {}
+            pending = old.get(PENDING_KEY)
+            if isinstance(pending, dict):  # a one-tap watch before its first look
+                try:
+                    old = _clean(pending)
+                except InvalidSpec:
+                    continue
+            if (old.get("check_in"), old.get("check_out")) != stay:
+                continue
+            token = old.get("property_token")
+            if s["property_token"] and token:
+                if token == s["property_token"]:
+                    return watch
+                continue
+            names = {_fold(str(old.get(k) or "")) for k in ("requested_name", "name")}
+            if (
+                named[0] in names - {""}
+                and _fold(str(old.get("city") or "")) == named[1]
+            ):
+                return watch
+        return None
 
     async def create(
         self, spec: dict, user: dict, api_key: str
@@ -394,10 +434,11 @@ class HotelSource:
 
     def existing_watch(self, user_id: str, created: CreatedWatch) -> dict | None:
         """The user's live watch of the same Google property for the same
-        stay, guests and rooms, however it was found (another card's name,
-        or a "Not this one?" pick)."""
+        stay, however it was found (another card's name, a "Not this one?"
+        pick) and whatever its guests and rooms: one property and stay is
+        one watch, so a drop is never alerted twice."""
         new = created.subject
-        same = ("property_token", "check_in", "check_out", "adults", "rooms")
+        same = ("property_token", "check_in", "check_out")
         for watch in price_watch_db.list_watches(user_id, self.kind):
             old = watch.get("subject") or {}
             if watch["status"] != "expired" and all(

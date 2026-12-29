@@ -702,6 +702,8 @@ async def test_stream_run_attaches_verification_everywhere():
     orch.hotels = _FakeAgent({"results": [{"name": "A"}]}, enriched=hotels_enriched)
     orch.activities = _FakeAgent({"results": [{"name": "X"}]}, enrich_raises=True)
     orch.places = _FakeAgent({"results": [{"name": "P"}]})
+    orch.shopping = _FakeAgent({"results": [{"kind": "spot", "name": "S"}]})
+    orch.gastronomy = _FakeAgent({"results": [{"kind": "restaurant", "name": "G"}]})
     orch.visa = _FakeAgent({"requirement": {"visa_type": "e-visa"}})
     orch.emergency_card = _FakeAgent({"error": "boom"})
     for attr in [
@@ -712,9 +714,13 @@ async def test_stream_run_attaches_verification_everywhere():
         "tips",
         "getting_around",
         "forex",
-        "pricing_advisor",
     ]:
         setattr(orch, attr, _FakeAgent({"ok": True}))
+    # The advisor section streams only with both verdicts known (is_showable); a
+    # result without them is dropped, which its own test covers.
+    orch.pricing_advisor = _FakeAgent(
+        {"price_status": "average", "recommendation": "wait"}
+    )
     orch.itinerary = _FakeAgent({"days": [{"day": 1}]})
     orch.packing_list = _FakeAgent({"categories": []})
     orch.stress_test = _FakeAgent({"overall": "ok"})
@@ -802,6 +808,8 @@ async def test_stream_run_noop_enrich_is_not_pending():
         "flights",
         "activities",
         "places",
+        "shopping",
+        "gastronomy",
         "visa",
         "emergency_card",
         "weather",

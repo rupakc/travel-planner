@@ -260,12 +260,15 @@ async def advice(watch: dict, story: dict, *, locale: str | None = None) -> dict
             422, "advice_no_data", "There is no price history to advise on yet."
         )
     typical = story.get("typical")
+    # What the figure is goes to the agent with it: the middle of a published
+    # range is not a price the watch observed.
     if typical:
-        avg = (typical["low"] + typical["high"]) / 2
+        avg, price_kind = (typical["low"] + typical["high"]) / 2, "typical_mid"
     elif story.get("latest"):
-        avg = story["latest"]["price"]
+        avg, price_kind = story["latest"]["price"], "latest"
     else:
         avg = story["lowest"]["price"] if story.get("lowest") else None
+        price_kind = "lowest"
     try:
         request = TravelSearchRequest(
             origin=watch["origin_code"],
@@ -282,7 +285,7 @@ async def advice(watch: dict, story: dict, *, locale: str | None = None) -> dict
         raise ApiError(422, "spec_invalid", "This watch can't be advised on.") from None
 
     agent = PricingAdvisorAgent(agents_dir=settings.agents_dir)
-    result = await agent.run(request, avg_price=avg)
+    result = await agent.run(request, avg_price=avg, price_kind=price_kind)
     if not isinstance(result, dict) or result.get("error"):
         code = (result or {}).get("error_code") if isinstance(result, dict) else None
         if code in (llm.SPEND_CAP_CODE, llm.BILLING_CODE):

@@ -1,0 +1,481 @@
+{
+  "version": 1,
+  "features": [
+    {
+      "id": "search_trip",
+      "title": "Start a trip search",
+      "area": "discovery",
+      "summary": "Run a full search that plans flights, hotels, activities, visa, itinerary and more.",
+      "steps": [
+        "Open the Search page and enter your origin city, destination, dates, number of travellers and (optionally) a budget for the whole party.",
+        "Add a few interests so activities and the itinerary are tailored to you.",
+        "Tap Search — results stream in section by section as each specialist finishes."
+      ],
+      "where": { "web": "Search page", "android": "Search tab" },
+      "related_tool": "run_search",
+      "platforms": ["web", "android"],
+      "keywords": ["search", "plan", "start", "new trip", "find flights hotels", "run search"]
+    },
+    {
+      "id": "add_flight_to_plan",
+      "title": "Add a flight to My Plan",
+      "area": "discovery",
+      "summary": "Pick a flight into your trip plan.",
+      "steps": [
+        "Open the Flights section on your results.",
+        "Review the options — each shows price, stops and duration.",
+        "Tap a flight's \u201cAdd to plan\u201d, then check it in the My Plan drawer."
+      ],
+      "where": { "web": "ResultsPage \u00b7 Flights section", "android": "Results \u2192 Flights" },
+      "related_tool": "add_to_plan",
+      "platforms": ["web", "android"],
+      "keywords": ["flight", "add flight", "my plan", "book flight", "cheapest flight"]
+    },
+    {
+      "id": "add_hotel_to_plan",
+      "title": "Add a hotel to My Plan",
+      "area": "discovery",
+      "summary": "Pick a hotel into your trip plan across luxury, premium, mid-range or budget tiers.",
+      "steps": [
+        "Open the Hotels section on your results.",
+        "Compare the tiers (luxury, premium, mid-range, budget), nightly rate and review score.",
+        "Tap a hotel card's \u201cAdd to plan\u201d, then review it in the My Plan drawer."
+      ],
+      "where": { "web": "ResultsPage \u00b7 Hotels section", "android": "Results \u2192 Hotels" },
+      "related_tool": "add_to_plan",
+      "platforms": ["web", "android"],
+      "keywords": ["hotel", "stay", "accommodation", "my plan", "add hotel"]
+    },
+    {
+      "id": "add_activity_to_plan",
+      "title": "Add an activity to My Plan",
+      "area": "discovery",
+      "summary": "Save activities and attractions into your plan; they feed the day-by-day itinerary.",
+      "steps": [
+        "Open the Activities or Places to see section.",
+        "Tap \u201cAdd to plan\u201d on anything that appeals.",
+        "They appear in My Plan and are scheduled into the itinerary."
+      ],
+      "where": { "web": "ResultsPage \u00b7 Activities / Places to see", "android": "Results \u2192 Activities" },
+      "related_tool": "add_to_plan",
+      "platforms": ["web", "android"],
+      "keywords": ["activity", "activities", "things to do", "attraction", "places to see", "add activity"]
+    },
+    {
+      "id": "add_best_value_package",
+      "title": "Add the best-value package",
+      "area": "discovery",
+      "summary": "Add a rule-picked set of the best flight, hotel and top activities in one tap.",
+      "steps": [
+        "On the results page, find the Best Value package card.",
+        "Tap \u201cAdd package\u201d to drop the whole set into My Plan (there is an Undo).",
+        "Open the My Plan drawer to tweak individual items."
+      ],
+      "where": { "web": "ResultsPage \u00b7 Best Value", "android": "Results \u2192 Best Value" },
+      "related_tool": "add_best_value_package",
+      "platforms": ["web", "android"],
+      "keywords": ["best value", "package", "add everything", "one tap", "bundle"]
+    },
+    {
+      "id": "remove_from_plan",
+      "title": "Remove an item from My Plan",
+      "area": "discovery",
+      "summary": "Take an item out of your plan, or clear a whole category.",
+      "steps": [
+        "Open the My Plan drawer.",
+        "Tap the remove control next to an item, or clear a category.",
+        "Costs and the itinerary update to match."
+      ],
+      "where": { "web": "My Plan drawer", "android": "My Plan" },
+      "related_tool": "remove_from_plan",
+      "platforms": ["web", "android"],
+      "keywords": ["remove", "delete", "take out", "clear plan", "drop item"]
+    },
+    {
+      "id": "view_my_plan",
+      "title": "See what is in My Plan",
+      "area": "discovery",
+      "summary": "Open the drawer that holds everything you have selected for the trip.",
+      "steps": [
+        "Tap the My Plan pill (bottom of the results or chat page).",
+        "Review your flight, hotel, activities, SIM, tips, transport and itinerary slots.",
+        "From here you can export, save, or see the cost breakdown."
+      ],
+      "where": { "web": "My Plan drawer", "android": "My Plan" },
+      "related_tool": "list_my_plan",
+      "platforms": ["web", "android"],
+      "keywords": ["my plan", "what's in my plan", "selections", "show plan"]
+    },
+    {
+      "id": "itinerary_overview",
+      "title": "Read the day-by-day itinerary",
+      "area": "itinerary_studio",
+      "summary": "A planned schedule that synthesises your activities and hotel into a daily timeline with carbon per day.",
+      "steps": [
+        "Open the Itinerary section (Itinerary Studio).",
+        "Each day lists morning/afternoon/evening slots with locations and estimated costs.",
+        "Each day also shows an estimated carbon figure."
+      ],
+      "where": { "web": "ResultsPage \u00b7 Itinerary Studio", "android": "Results \u2192 Itinerary" },
+      "related_tool": "summarize_itinerary",
+      "platforms": ["web", "android"],
+      "keywords": ["itinerary", "day by day", "schedule", "timeline", "daily plan"]
+    },
+    {
+      "id": "itinerary_swap_why",
+      "title": "Ask why an item is placed, or swap it",
+      "area": "itinerary_studio",
+      "summary": "On a timeline card, the Swap and Why-here pills explain or re-suggest a slot without re-planning.",
+      "steps": [
+        "Open the itinerary timeline.",
+        "On any activity card tap \u201cWhy here?\u201d for the reasoning, or \u201cSwap\u201d for alternatives.",
+        "The co-pilot answers about this itinerary \u2014 it does not rebuild the whole plan."
+      ],
+      "where": { "web": "TimelineView card pills", "android": "Itinerary card pills" },
+      "related_tool": "answer_itinerary_qa",
+      "platforms": ["web", "android"],
+      "keywords": ["why here", "swap", "alternative", "why is", "placement", "better slot"]
+    },
+    {
+      "id": "edit_itinerary",
+      "title": "Edit the itinerary (move, remove, note)",
+      "area": "itinerary_studio",
+      "summary": "Rearrange activities, remove slots or add notes; changes persist as an overlay on your plan.",
+      "steps": [
+        "In Itinerary Studio, drag an activity to another slot, remove it, or add a note.",
+        "Edits are saved against your plan and followed in display, export and share.",
+        "Staged edits are gathered into the next Re-plan."
+      ],
+      "where": { "web": "ResultsPage \u00b7 Itinerary Studio", "android": "Results \u2192 Itinerary (edit)" },
+      "platforms": ["web", "android"],
+      "keywords": ["edit itinerary", "move activity", "rearrange", "note", "itinerary edit"]
+    },
+    {
+      "id": "stress_test",
+      "title": "Re-check the itinerary (stress test)",
+      "area": "itinerary_studio",
+      "summary": "An adversarial audit of pacing, timings, visa deadlines, weather clashes and carbon, with a Trip Health score.",
+      "steps": [
+        "Open the Stress test / Trip Health section after the itinerary is final.",
+        "Read the findings and whether high-risk items were mitigated.",
+        "Tap Re-check to run it again after edits."
+      ],
+      "where": { "web": "ResultsPage \u00b7 Itinerary Studio \u00b7 Stress test", "android": "Results \u2192 Trip Health" },
+      "platforms": ["web", "android"],
+      "keywords": ["stress test", "trip health", "re-check", "audit", "review itinerary"]
+    },
+    {
+      "id": "replan_trip",
+      "title": "Re-plan the trip (carbon, budget, optimizations)",
+      "area": "itinerary_studio",
+      "summary": "Re-run the plan with carbon targets, a budget, or selected optimizations; one search unit.",
+      "steps": [
+        "Use the Carbon planner, Budget planner or Trip Optimization panel.",
+        "Set targets or tick suggestions \u2014 all staged edits are gathered into one request.",
+        "Tap Re-plan; the itinerary and sections rebuild to honour your choices."
+      ],
+      "where": { "web": "ResultsPage planners", "android": "Results \u2192 Re-plan" },
+      "related_tool": "start_replan",
+      "platforms": ["web", "android"],
+      "keywords": ["re-plan", "replan", "cheaper", "lower carbon", "optimize", "make it cheaper"]
+    },
+    {
+      "id": "visa_section",
+      "title": "Check visa & entry requirements",
+      "area": "logistics_wallet",
+      "summary": "Visa type, fee and official entry rules for your nationality and destination.",
+      "steps": [
+        "Open the Visa section (Logistics & Wallet).",
+        "It uses your saved nationality; set it in Preferences for accurate rules.",
+        "Official entry rules carry a source and an \u201cas of\u201d date when available."
+      ],
+      "where": { "web": "ResultsPage \u00b7 Logistics & Wallet \u00b7 Visa", "android": "Results \u2192 Visa" },
+      "related_tool": "explain_section",
+      "platforms": ["web", "android"],
+      "keywords": ["visa", "entry requirements", "passport", "immigration", "permit"]
+    },
+    {
+      "id": "emergency_card",
+      "title": "Use the emergency card",
+      "area": "logistics_wallet",
+      "summary": "Local emergency numbers, your embassy and nearby medical facilities for the destination.",
+      "steps": [
+        "Open the Emergency card (Logistics & Wallet).",
+        "Save or screenshot it before you travel.",
+        "Official numbers carry a source; a number we can't verify is not shown as fact."
+      ],
+      "where": { "web": "ResultsPage \u00b7 Logistics & Wallet \u00b7 Emergency", "android": "Results \u2192 Emergency" },
+      "related_tool": "explain_section",
+      "platforms": ["web", "android"],
+      "keywords": ["emergency", "embassy", "ambulance", "police", "hospital", "emergency numbers"]
+    },
+    {
+      "id": "getting_around",
+      "title": "Plan local transport",
+      "area": "logistics_wallet",
+      "summary": "Metro, bus, taxi and rideshare options for getting around the destination.",
+      "steps": [
+        "Open the Getting around section.",
+        "Compare the transport options and typical costs.",
+        "Add useful ones to My Plan."
+      ],
+      "where": { "web": "ResultsPage \u00b7 Logistics & Wallet \u00b7 Getting around", "android": "Results \u2192 Getting around" },
+      "related_tool": "explain_section",
+      "platforms": ["web", "android"],
+      "keywords": ["transport", "metro", "getting around", "taxi", "bus", "train"]
+    },
+    {
+      "id": "forex",
+      "title": "See currency & exchange rates",
+      "area": "logistics_wallet",
+      "summary": "Local currency and exchange rates, from an official central-bank feed when available.",
+      "steps": [
+        "Open the Forex section.",
+        "Check the local currency and the USD rate.",
+        "Official rates carry a source and date."
+      ],
+      "where": { "web": "ResultsPage \u00b7 Logistics & Wallet \u00b7 Forex", "android": "Results \u2192 Forex" },
+      "related_tool": "explain_section",
+      "platforms": ["web", "android"],
+      "keywords": ["forex", "currency", "exchange rate", "money", "cash", "atm"]
+    },
+    {
+      "id": "sim",
+      "title": "Pick a SIM / eSIM plan",
+      "area": "logistics_wallet",
+      "summary": "Local SIM and eSIM data plans with coverage and price.",
+      "steps": [
+        "Open the SIM section.",
+        "Compare coverage and price; add one to My Plan.",
+        "eSIM plans can be bought before you fly."
+      ],
+      "where": { "web": "ResultsPage \u00b7 Logistics & Wallet \u00b7 SIM", "android": "Results \u2192 SIM" },
+      "related_tool": "explain_section",
+      "platforms": ["web", "android"],
+      "keywords": ["sim", "esim", "data plan", "mobile", "connectivity", "internet"]
+    },
+    {
+      "id": "budget_planner",
+      "title": "Use the budget planner",
+      "area": "logistics_wallet",
+      "summary": "Split your party budget across categories and see where the plan stands.",
+      "steps": [
+        "Open the Budget planner (Deals & Budget).",
+        "It splits the whole-party budget into shares and checks your loaded results.",
+        "\u201cFind cheaper hotels\u201d is the only button that calls the API."
+      ],
+      "where": { "web": "ResultsPage \u00b7 Budget planner", "android": "Results \u2192 Budget" },
+      "related_tool": "compute_cost",
+      "platforms": ["web", "android"],
+      "keywords": ["budget", "budget planner", "spend", "afford", "cost split"]
+    },
+    {
+      "id": "cost_breakdown",
+      "title": "See the cost breakdown",
+      "area": "logistics_wallet",
+      "summary": "A line-by-line party cost of your plan, with estimates clearly labelled.",
+      "steps": [
+        "Open the My Plan drawer and view the cost breakdown.",
+        "Each line shows what it covers; a missing price is listed, never counted as $0.",
+        "Totals on AI-written prices say \u201cby estimates\u201d."
+      ],
+      "where": { "web": "My Plan \u00b7 Cost breakdown", "android": "My Plan \u2192 Cost" },
+      "related_tool": "compute_cost",
+      "platforms": ["web", "android"],
+      "keywords": ["cost", "total cost", "breakdown", "how much", "price of trip"]
+    },
+    {
+      "id": "carbon_planner",
+      "title": "Use the carbon planner",
+      "area": "logistics_wallet",
+      "summary": "See the trip's CO\u2082e and set a target; re-plan to a lower-carbon trip.",
+      "steps": [
+        "Open the Carbon planner.",
+        "Drag the sliders to set a carbon appetite or target.",
+        "Re-plan applies it (never loosening your dial)."
+      ],
+      "where": { "web": "ResultsPage \u00b7 Carbon planner", "android": "Results \u2192 Carbon" },
+      "related_tool": "start_replan",
+      "platforms": ["web", "android"],
+      "keywords": ["carbon", "co2", "emissions", "greener", "carbon target", "lower carbon"]
+    },
+    {
+      "id": "fare_watch",
+      "title": "Watch a flight fare",
+      "area": "alerts",
+      "summary": "Track a flight fare and get an alert when it drops.",
+      "steps": [
+        "On a flight, tap \u201cWatch fare\u201d (needs live prices configured).",
+        "Manage watches on the Alerts page.",
+        "Alerts fire on a real drop, never on the baseline."
+      ],
+      "where": { "web": "Flights \u00b7 Watch fare / Alerts page", "android": "Flights \u2192 Watch / Alerts" },
+      "related_tool": "create_fare_watch",
+      "platforms": ["web", "android"],
+      "keywords": ["fare watch", "watch fare", "flight price alert", "track flight price"]
+    },
+    {
+      "id": "price_watch",
+      "title": "Watch a hotel / activity / trip price",
+      "area": "alerts",
+      "summary": "Track a hotel, activity or whole-trip price and get a drop alert.",
+      "steps": [
+        "On a hotel or activity, tap \u201cWatch price\u201d, or watch the whole trip.",
+        "Manage all watches on the Alerts page.",
+        "Estimated prices are frozen and never alert."
+      ],
+      "where": { "web": "Hotels/Activities \u00b7 Watch / Alerts page", "android": "Results \u2192 Watch / Alerts" },
+      "related_tool": "create_price_watch",
+      "platforms": ["web", "android"],
+      "keywords": ["price watch", "watch price", "hotel price alert", "trip price", "track price"]
+    },
+    {
+      "id": "alerts_settings",
+      "title": "Manage alert settings",
+      "area": "alerts",
+      "summary": "Set quiet hours, per-kind caps and the weekly price digest.",
+      "steps": [
+        "Open the Alerts page settings.",
+        "Set quiet hours (in your timezone), caps and digest.",
+        "The in-app row is always written even when a push is held."
+      ],
+      "where": { "web": "Alerts page \u00b7 Settings", "android": "Alerts \u2192 Settings" },
+      "related_tool": "update_alert_preferences",
+      "platforms": ["web", "android"],
+      "keywords": ["alert settings", "quiet hours", "digest", "notification settings", "caps"]
+    },
+    {
+      "id": "save_plan",
+      "title": "Save a trip plan",
+      "area": "account",
+      "summary": "Save the current plan to your account so you can reopen it later.",
+      "steps": [
+        "Open My Plan and give it a name (or accept the catchy auto name).",
+        "Tap Save.",
+        "Reopen it any time from your saved plans."
+      ],
+      "where": { "web": "My Plan \u00b7 Save", "android": "My Plan \u2192 Save" },
+      "related_tool": "save_plan",
+      "platforms": ["web", "android"],
+      "keywords": ["save plan", "save trip", "store plan", "keep plan"]
+    },
+    {
+      "id": "share_plan",
+      "title": "Share a plan",
+      "area": "account",
+      "summary": "Create a private link to share your plan; dates and origin are hidden by default.",
+      "steps": [
+        "Open My Plan and choose Share.",
+        "A link is created; you can revoke it any time.",
+        "Privacy by default \u2014 dates, origin and name are hidden unless you opt in."
+      ],
+      "where": { "web": "My Plan \u00b7 Share", "android": "My Plan \u2192 Share" },
+      "related_tool": "create_share_link",
+      "platforms": ["web", "android"],
+      "keywords": ["share", "share link", "send plan", "share trip"]
+    },
+    {
+      "id": "export_plan",
+      "title": "Export the plan (calendar / print)",
+      "area": "account",
+      "summary": "Export your itinerary as a calendar (.ics) or print/PDF.",
+      "steps": [
+        "Open My Plan.",
+        "Choose Export \u2192 Calendar (.ics) or Print/PDF.",
+        "The export follows your itinerary edits and notes."
+      ],
+      "where": { "web": "My Plan \u00b7 Export", "android": "My Plan \u2192 Export" },
+      "platforms": ["web", "android"],
+      "keywords": ["export", "calendar", "ics", "print", "pdf", "download plan"]
+    },
+    {
+      "id": "preferences",
+      "title": "Set travel preferences",
+      "area": "account",
+      "summary": "Save nationality, home city, interests, group size, residence permits and visas so searches are tailored.",
+      "steps": [
+        "Open Preferences.",
+        "Fill in nationality (for visas), home city, interests and group size.",
+        "Preferences pre-fill the search form and sync back on submit."
+      ],
+      "where": { "web": "Preferences page", "android": "Settings \u2192 Preferences" },
+      "related_tool": "update_preferences",
+      "platforms": ["web", "android"],
+      "keywords": ["preferences", "nationality", "interests", "home city", "settings", "profile"]
+    },
+    {
+      "id": "compare_destinations",
+      "title": "Compare destinations",
+      "area": "discovery",
+      "summary": "Compare 2\u20133 destinations side by side on cost, flight, hotel, weather, visa and travel ease.",
+      "steps": [
+        "On the Search page choose the Compare mode.",
+        "Enter 2\u20133 destinations plus shared trip fields.",
+        "Review the table, then \u201cPlan this trip\u201d runs a full search for your pick."
+      ],
+      "where": { "web": "Search page \u00b7 Compare", "android": "Search \u2192 Compare" },
+      "related_tool": "compare_destinations",
+      "platforms": ["web", "android"],
+      "keywords": ["compare", "compare destinations", "versus", "which destination", "side by side"]
+    },
+    {
+      "id": "discover_destinations",
+      "title": "Get destination ideas (Surprise me)",
+      "area": "discovery",
+      "summary": "Five destination suggestions when you're not sure where to go.",
+      "steps": [
+        "Use \u201cSurprise me\u201d on the Search page or ask the co-pilot.",
+        "You get five ideas tailored to your interests.",
+        "Pick one to plan a full trip."
+      ],
+      "where": { "web": "Search page \u00b7 Surprise me", "android": "Search \u2192 Surprise me" },
+      "related_tool": "discover_destinations",
+      "platforms": ["web", "android"],
+      "keywords": ["surprise me", "ideas", "where to go", "discover", "suggest destination"]
+    },
+    {
+      "id": "plan_from_link",
+      "title": "Plan from a link",
+      "area": "discovery",
+      "summary": "Paste a URL, text or screenshots of a trip guide and we pull out every place and plan around them.",
+      "steps": [
+        "On the Search page choose \u201cFrom a link\u201d.",
+        "Paste a URL, text, or up to 4 screenshots.",
+        "Review the places found on a map, then plan \u2014 they lead the activities and itinerary."
+      ],
+      "where": { "web": "Search page \u00b7 From a link", "android": "Search \u2192 From a link" },
+      "related_tool": "import_from_link",
+      "platforms": ["web", "android"],
+      "keywords": ["from a link", "import", "paste link", "screenshot", "plan from link"]
+    },
+    {
+      "id": "trips_journey",
+      "title": "Trips & the journey",
+      "area": "trips",
+      "summary": "A saved plan with dates becomes a trip that moves through phases: dreaming, planning, ready, on the road, memories.",
+      "steps": [
+        "Give a saved plan start and end dates to make it a trip.",
+        "Use the trip screens: prep checklist, offline pack, today, expenses, journal and recap.",
+        "The recap tallies the countries and continents you've visited."
+      ],
+      "where": { "web": "Trips hub / trip screen", "android": "Trips tab" },
+      "platforms": ["web", "android"],
+      "keywords": ["trips", "journey", "prep", "offline", "expenses", "journal", "recap"]
+    },
+    {
+      "id": "place_facts",
+      "title": "Read place facts",
+      "area": "discovery",
+      "summary": "Historical, fun and little-known facts about your destinations, with sources where official.",
+      "steps": [
+        "Open the Place facts section (below Tips).",
+        "Browse facts about the city, region and country.",
+        "Facts from official sources carry a citation."
+      ],
+      "where": { "web": "ResultsPage \u00b7 Place facts", "android": "Results \u2192 Place facts" },
+      "related_tool": "explain_section",
+      "platforms": ["web", "android"],
+      "keywords": ["facts", "place facts", "history", "fun facts", "trivia"]
+    }
+  ]
+}

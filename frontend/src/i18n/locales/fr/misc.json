@@ -163,7 +163,19 @@
     "missing": "Manquant : {{list}}",
     "duration": "{{h}} h {{m}} min",
     "errorCheck": "Vérifiez les détails du voyage",
-    "errorUnavailable": "Service indisponible : réessayez"
+    "errorUnavailable": "Service indisponible : réessayez",
+    "estimateNote": "Le coût estimé du voyage est une estimation, pas un devis ; chaque colonne indique ce qu’elle additionne. Un tarif marqué « estimation » a été écrit par l’IA. Votre budget est comparé au coût pour tous les voyageurs.",
+    "byEstimate": "Budget comparé d’après cette estimation, pas un fait établi.",
+    "made": {
+      "flightDaily": "Additionne le prix du vol indiqué ci-dessous et notre dépense quotidienne de référence (hébergement compris) pour chaque jour.",
+      "daily": "Uniquement notre dépense quotidienne de référence (hébergement compris) pour chaque jour. Aucun prix de vol n’a été trouvé : le vol n’y figure pas.",
+      "flightStay": "Additionne le prix du vol indiqué ci-dessous et un tarif d’hôtel type pour le séjour. Repas, transports locaux et activités n’y figurent pas.",
+      "flight": "Uniquement le prix du vol indiqué ci-dessous. Ni l’hébergement ni les dépenses quotidiennes n’y figurent.",
+      "stay": "Uniquement un tarif d’hôtel type pour le séjour. Aucun prix de vol n’a été trouvé ; repas, transports locaux et activités n’y figurent pas non plus."
+    },
+    "byEstimateParty_one": "Budget comparé d’après cette estimation, pas un fait établi. Environ {{amount}} pour {{count}} voyageur.",
+    "byEstimateParty_many": "Budget comparé d’après cette estimation, pas un fait établi. Environ {{amount}} pour les {{count}} voyageurs.",
+    "byEstimateParty_other": "Budget comparé d’après cette estimation, pas un fait établi. Environ {{amount}} pour les {{count}} voyageurs."
   },
   "nearby": {
     "title": "Près de moi",
@@ -186,7 +198,6 @@
     "aroundYou": "Autour de vous",
     "distance": "À environ {{km}} km de vous",
     "attribution": "Lieux fournis par <src/>",
-    "sources": "Sources",
     "openMaps": "Ouvrir dans Google Maps",
     "openMapsAria": "Ouvrir {{name}} dans Google Maps (s’ouvre dans un nouvel onglet)",
     "section": {
@@ -210,6 +221,41 @@
     "api": {
       "network": "Impossible de joindre Voyager. Vérifiez votre connexion et réessayez.",
       "grounding_unavailable": "Les résultats cartographiques en direct ne sont pas disponibles sur ce serveur pour le moment."
+    },
+    "personalize": "Personnaliser",
+    "personalizeHint": "Adapté à vos goûts",
+    "serendipity": "Sérendipité",
+    "serendipityHint": "Trésors cachés et surprises",
+    "tuneLabel": "Affiner les résultats à proximité",
+    "detailAria": "Voir les détails de {{name}}",
+    "bucket": {
+      "personalized": "Pour vous",
+      "gem": "Trésor caché"
+    },
+    "pill": {
+      "free": "Gratuit",
+      "distM": "{{m}} m",
+      "distKm": "{{km}} km",
+      "openNow": "Ouvert",
+      "closed": "Fermé",
+      "reviews_one": "{{countText}} avis",
+      "reviews_many": "{{countText}} avis",
+      "reviews_other": "{{countText}} avis"
+    },
+    "detail": {
+      "view": "Voir les détails",
+      "rating": "Note",
+      "ratingValue": "{{stars}} ({{reviews}})",
+      "price": "Prix",
+      "distance": "Distance",
+      "status": "Statut",
+      "address": "Adresse",
+      "about": "À propos",
+      "why": "Pourquoi y aller",
+      "hours": "Horaires",
+      "reviews": "Ce qu'en disent les visiteurs",
+      "links": "Liens",
+      "website": "Site web"
     }
   },
   "share": {
@@ -271,7 +317,7 @@
     "hours": "{{n}} h",
     "perNight": "{{amount}}/nuit",
     "total": "{{amount}} au total",
-    "totalFlights": "{{amount}} de vols au total / pers.",
+    "totalFlights": "{{amount}} de vols au total",
     "dayN": "Jour {{n}}",
     "alsoFromLink": "Également issus de votre lien : {{names}}",
     "estCost": "Coût estimé de l’itinéraire : {{amount}} / pers.",
@@ -282,7 +328,8 @@
     "validityDays_many": "{{count}} jours",
     "download": "Télécharger la carte du voyage",
     "downloadError": "Impossible de créer la carte du voyage. Veuillez réessayer.",
-    "readOnly": "Partagé en lecture seule — aucune donnée personnelle n’est incluse."
+    "readOnly": "Partagé en lecture seule — aucune donnée personnelle n’est incluse.",
+    "layoversTitle": "Détails d'escale ({{n}})"
   },
   "live": {
     "source": "Source",

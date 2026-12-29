@@ -29,6 +29,8 @@ import WatchTripButton from './WatchTripButton'
 import { PRICE_CARDS, cardFor } from './cards'
 import { DIALOG_BODIES, dialogBodyFor } from './dialogs'
 import { alertKindFor, kindOf } from './alertKinds'
+import { tripPreview } from '../../utils/tripWatch'
+import { computePlanCost } from '../../utils/planHelpers'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
@@ -106,18 +108,62 @@ describe('registries', () => {
 })
 
 describe('TripDialogBody', () => {
-  it('before watching: the plan’s parts as the watch counts them, no guessed total', async () => {
-    const parts = [
-      { key: 'flights', label: 'Flights', amount: 612, note: 'tracked as the cheapest fare on your dates' },
-      { key: 'activities', label: 'Activities', amount: 100, note: 'per person × 2' },
-    ]
-    await render(<TripDialogBody kind="trip" spec={{ plan_id: 3 }} preview={{ price: 712, parts }} />)
-    expect(container.textContent).toContain('Flights')
+  it('before watching: the plan’s parts and total exactly as My Plan counts them', async () => {
+    // 3 travellers, 4 nights, 2 rooms: flight 450 × 3, hotel 110 × 4 × 2, activities (30 + 19.99) × 3, SIM 13
+    const sd = { departure_date: '2099-12-10', return_date: '2099-12-14', num_travelers: 3, adults: 2, infants: 1 }
+    const sel = {
+      flight: { price_usd: 450 }, hotel: { name: 'Lumen Hotel', price_per_night_usd: 110 },
+      activities: [{ name: 'Monastery', price_usd: 30 }, { name: 'Tram 28', price_usd: 19.99 }, { name: 'Fado night', price_usd: 'varies' }],
+      sim: { price_usd: 13 },
+    }
+    const cost = tripPreview(sel, sd)
+    await render(<TripDialogBody kind="trip" spec={{ plan_id: 3 }} preview={{ price: null, parts: cost.parts, cost, planTotal: cost.total }} />)
+    const text = container.textContent
+    expect(text).toContain('$1,350')
+    expect(text).toContain('price per person × 3')
+    expect(text).toContain('tracked as the cheapest fare on your dates')
+    expect(text).toContain('$880')
+    expect(text).toContain('nightly rate × nights (4) × rooms (2)')
+    expect(text).toContain('$150') // 149.97
+    expect(container.querySelector('[data-testid="trip-preview-total"]').textContent).toContain('$2,393')
+    expect(computePlanCost(sel, sd)).toBe(2392.97)
+    const notes = container.querySelector('[data-testid="trip-preview-notes"]').textContent
+    expect(notes).toContain('Total for all 3 travellers.')
+    expect(notes).toContain('By estimates')
+    expect(notes).toContain('We assumed 2 rooms: one for every two travellers.')
+    expect(container.querySelector('[data-testid="trip-preview-unknown"]').textContent)
+      .toBe('1 item has no price and is not counted: Fado night.')
+    expect(text).toContain('Estimates are fixed and never trigger alerts')
+  })
+
+  it('before watching: an older caller without the ledger detail still lists its parts', async () => {
+    const parts = [{ key: 'flights', label: 'Flights', amount: 612, tracked: true }]
+    await render(<TripDialogBody kind="trip" spec={{ plan_id: 3 }} preview={{ parts }} />)
     expect(container.textContent).toContain('$612')
-    expect(container.textContent).toContain('tracked as the cheapest fare on your dates')
-    expect(container.textContent).toContain('per person × 2')
-    expect(container.textContent).not.toContain('$712') // the live total comes from the watch
-    expect(container.textContent).toContain('Estimates are fixed and never trigger alerts')
+    expect(container.querySelector('[data-testid="trip-preview-total"]')).toBeNull()
+  })
+
+  it('once watched: parts with no price are named, in the dialog and on the card', async () => {
+    const unpriced = [{ id: 'activity-2', type: 'activity', group: 'activities', label: 'Fado night', reason: 'no_price' }, { id: 'flight', type: 'flight', group: 'flights', label: 'Flight', reason: 'no_price' }]
+    const watch = { ...TRIP, subject: { ...TRIP.subject, unpriced, ledger: 1 } }
+    await render(<TripDialogBody kind="trip" spec={{ plan_id: 3 }} watch={watch} />)
+    expect(container.querySelector('[data-testid="trip-unpriced"]').textContent)
+      .toBe('2 items have no price and are not counted: Fado night, Flights.')
+    await render(<TripWatchCard watch={watch} onChanged={() => {}} />)
+    expect(container.querySelector('[data-testid="trip-unpriced"]').textContent).toContain('Fado night, Flights')
+    await render(<TripDialogBody kind="trip" spec={{ plan_id: 3 }} watch={TRIP} />)
+    expect(container.querySelector('[data-testid="trip-unpriced"]')).toBeNull()
+    // the ledger's plain words are put in the reader's language; a plan's own name is kept; legs are named once
+    const plain = [
+      { id: 'sim', type: 'other', group: 'other', label: 'SIM', reason: 'no_price' },
+      { id: 'hotel', type: 'hotel', group: 'stay', label: 'Hotel', reason: 'no_dates' },
+      { id: 'flight-1', type: 'flight', group: 'flights', label: 'Flight CDG–LIS', reason: 'no_price' },
+      { id: 'flight-2', type: 'flight', group: 'flights', label: 'Flight', reason: 'no_price' },
+    ]
+    await render(<TripDialogBody kind="trip" spec={{ plan_id: 3 }} watch={{ ...TRIP, subject: { ...TRIP.subject, unpriced: plain } }} />)
+    const said = container.querySelector('[data-testid="trip-unpriced"]')
+    expect(said.textContent).toBe('4 items have no price and are not counted: SIM / eSIM, Hotel, Flights.')
+    expect(said.className).toContain('break-words')
   })
 
   it('once watched: each part says what its price is, and how it differs from My Plan', async () => {

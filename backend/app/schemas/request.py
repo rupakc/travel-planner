@@ -209,7 +209,9 @@ class TravelSearchRequest(BaseModel):
         description="Any existing visas held (e.g. US, Japan, Canada)",
     )
     budget_usd: float | None = Field(
-        None, allow_inf_nan=False, description="Total trip budget in USD"
+        None,
+        allow_inf_nan=False,
+        description="Trip budget in USD for the whole party (all travellers)",
     )
     num_travelers: int = Field(1, ge=1, le=20, description="Number of travelers")
     adults: int = Field(
@@ -362,6 +364,23 @@ class TravelSearchRequest(BaseModel):
     import_source: ImportSource | None = Field(
         None, description="The link or text the trip was imported from"
     )
+
+    # Server-set from the authenticated user's saved Preferences (never
+    # client input): the spending style, a hint and never an amount. Only
+    # "low" or "high", and only when the request has no budget_usd
+    # (services/party.apply_spending_style).
+    spending_style: Literal["low", "high"] | None = Field(
+        None,
+        description="Saved spending style (a hint, not a budget). Set "
+        "server-side by /search and chat from the caller's Preferences when "
+        "no budget_usd is given (a client's value is overwritten there); any "
+        "value other than low or high is dropped.",
+    )
+
+    @field_validator("spending_style", mode="before")
+    @classmethod
+    def _known_spending_style(cls, v):
+        return v if v in ("low", "high") else None
 
     # Server-set from the authenticated user's Taste Graph (never client input).
     # Included in serialisation so cached search results are per-profile.
@@ -621,20 +640,33 @@ class DiscoveryRequest(BaseModel):
 
     origin: PlaceName = Field(..., description="Departure city or airport")
     budget_usd: float | None = Field(
-        None, ge=0, allow_inf_nan=False, description="Total budget in USD"
+        None,
+        ge=0,
+        allow_inf_nan=False,
+        description="Budget in USD for the whole party (all travellers)",
     )
     departure_date: date = Field(..., description="Departure date")
     return_date: date | None = Field(None, description="Return date")
     nationality: PlaceName = Field(..., description="Traveler nationality")
     interests: Tags = Field(default_factory=list)
     locale: Literal["en", "es", "de", "fr", "hi", "zh", "bn"] | None = None
-    adults: int = Field(default=1, ge=1, le=MAX_TRAVELERS)
+    # 0 adults is a valid party (two seniors), as on TravelSearchRequest; the
+    # party as a whole must have someone (checked below).
+    adults: int = Field(default=1, ge=0, le=MAX_TRAVELERS)
     children: int = Field(default=0, ge=0, le=MAX_TRAVELERS)
     seniors: int = Field(default=0, ge=0, le=MAX_TRAVELERS)
     infants: int = Field(default=0, ge=0, le=MAX_TRAVELERS)
 
+    @property
+    def num_travelers(self) -> int:
+        """Everyone travelling. The budget is for all of them
+        (``services.party.budget_line`` reads this name)."""
+        return self.adults + self.children + self.seniors + self.infants
+
     @model_validator(mode="after")
     def resolve_origin_iata(self) -> "DiscoveryRequest":
+        if self.adults + self.children + self.seniors + self.infants < 1:
+            raise ValueError("At least one traveller is required")
         _check_trip_length(self.departure_date, self.return_date)
         self.origin = _resolve_iata(self.origin)
         return self

@@ -31,6 +31,8 @@
     "dark": "Dark"
   },
   "footer": {
+    "madeWith": "Made with <heart></heart> in Berlin",
+    "heartAlt": "love",
     "attribution": "Place data © <geonames>GeoNames</geonames> (<licence>CC BY 4.0</licence>) · Airport data: <ourairports>OurAirports</ourairports>",
     "aiDisclaimer": "Some results are AI generated and may contain mistakes."
   },
@@ -62,5 +64,10 @@
     "added": "Added — remove",
     "book": "Book",
     "close": "Close"
+  },
+  "passwordPrompt": {
+    "label": "Your Voyager password",
+    "confirm": "Confirm",
+    "cancel": "Cancel"
   }
 }

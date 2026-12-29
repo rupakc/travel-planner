@@ -149,7 +149,17 @@
     "missing": "缺少：{{list}}",
     "duration": "{{h}} 小时 {{m}} 分钟",
     "errorCheck": "请检查行程信息",
-    "errorUnavailable": "服务暂不可用——请重试"
+    "errorUnavailable": "服务暂不可用——请重试",
+    "estimateNote": "预计行程费用是估算，不是报价；每一列都说明了它由什么相加而成。标有“预估”的票价由 AI 撰写。您的预算是与全部旅客的费用相比较的。",
+    "byEstimate": "预算对比基于此估算，并非确定事实。",
+    "made": {
+      "flightDaily": "由下方所示的航班价格加上每天的参考每日花费（含住宿）得出。",
+      "daily": "仅为每天的参考每日花费（含住宿）。未找到航班价格，因此不含机票。",
+      "flightStay": "由下方所示的航班价格加上住宿期间的典型酒店价格得出。不含餐饮、当地交通和活动。",
+      "flight": "仅为下方所示的航班价格。不含住宿和每日花费。",
+      "stay": "仅为住宿期间的典型酒店价格。未找到航班价格；也不含餐饮、当地交通和活动。"
+    },
+    "byEstimateParty_other": "预算对比基于此估算，并非确定事实。全部 {{count}} 位旅客合计约 {{amount}}。"
   },
   "nearby": {
     "title": "附近",
@@ -170,7 +180,6 @@
     "aroundYou": "你的周边",
     "distance": "距你约 {{km}} 公里",
     "attribution": "地点来自 <src/>",
-    "sources": "来源",
     "openMaps": "在 Google 地图中打开",
     "openMapsAria": "在 Google 地图中打开 {{name}}（在新标签页打开）",
     "section": {
@@ -194,6 +203,39 @@
     "api": {
       "network": "无法连接到 Voyager。请检查网络后重试。",
       "grounding_unavailable": "此服务器目前无法提供实时地图结果。"
+    },
+    "personalize": "个性化",
+    "personalizeHint": "贴合你的喜好",
+    "serendipity": "意外惊喜",
+    "serendipityHint": "隐藏宝藏与惊喜",
+    "tuneLabel": "调整附近结果",
+    "detailAria": "查看 {{name}} 的详情",
+    "bucket": {
+      "personalized": "为你推荐",
+      "gem": "隐藏宝藏"
+    },
+    "pill": {
+      "free": "免费",
+      "distM": "{{m}} 米",
+      "distKm": "{{km}} 公里",
+      "openNow": "正在营业",
+      "closed": "已关闭",
+      "reviews_other": "{{countText}} 条评价"
+    },
+    "detail": {
+      "view": "查看详情",
+      "rating": "评分",
+      "ratingValue": "{{stars}}（{{reviews}}）",
+      "price": "价格",
+      "distance": "距离",
+      "status": "状态",
+      "address": "地址",
+      "about": "简介",
+      "why": "为何推荐",
+      "hours": "营业时间",
+      "reviews": "大家怎么说",
+      "links": "链接",
+      "website": "网站"
     }
   },
   "share": {
@@ -235,7 +277,7 @@
     "hours": "{{n}} 小时",
     "perNight": "{{amount}}/晚",
     "total": "共 {{amount}}",
-    "totalFlights": "航班总价 {{amount}} / 人",
+    "totalFlights": "航班总价 {{amount}}",
     "dayN": "第 {{n}} 天",
     "alsoFromLink": "你的链接中还有：{{names}}",
     "estCost": "行程预计费用：{{amount}} / 人",
@@ -244,7 +286,8 @@
     "validityDays_other": "{{count}} 天",
     "download": "下载行程卡片",
     "downloadError": "无法生成行程卡片，请重试。",
-    "readOnly": "仅供查看——不包含任何个人信息。"
+    "readOnly": "仅供查看——不包含任何个人信息。",
+    "layoversTitle": "中转详情 ({{n}})"
   },
   "live": {
     "source": "来源",

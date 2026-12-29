@@ -13,7 +13,7 @@ TEXT = CADDYFILE.read_text()
 def _block(opener: str) -> str:
     """The body of the `{ ... }` block that starts at `opener`."""
     start = TEXT.index(opener)
-    i = TEXT.index("{", start)
+    i = start + len(opener) - 1 if opener.endswith("{") else TEXT.index("{", start)
     depth = 0
     for j in range(i, len(TEXT)):
         if TEXT[j] == "{":
@@ -126,7 +126,7 @@ def test_crawler_ua_positives_and_negatives():
 
 def test_crawler_handle_proxies_like_backend_and_falls_back_to_spa():
     crawler = _block("handle @crawler {")
-    backend = _block("handle @backend {")
+    backend = _block("(backend) {")
     assert "rewrite * /api/share/{re.share.1}/page" in crawler
     for setting in (
         "flush_interval -1",
@@ -176,3 +176,14 @@ def test_only_uploads_may_send_a_large_body():
     assert "max_size 32MB" in _block("request_body @uploads")
     assert "max_size 3MB" in _block("request_body @small_bodies")
     assert len(re.findall(r"^\s*request_body\b", TEXT, re.M)) == 2
+
+
+def test_the_name_before_a_move():
+    """Apps keep working on it, browsers are sent on, and without one Caddy
+    asks for no certificate (deploy/ci/compose-smoke.sh runs it for real)."""
+    assert "{$OLD_SITE_HOST:http://old-site.invalid} {" in TEXT
+    block = _block("{$OLD_SITE_HOST:http://old-site.invalid} {")
+    app = block[block.index("@app path") :]
+    assert app.startswith("@app path /api/* /health /health/*")
+    assert "redir https://{$SITE_HOST}{uri} 308" in block
+    assert "import body_limits" in block

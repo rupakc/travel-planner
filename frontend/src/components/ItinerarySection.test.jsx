@@ -118,7 +118,29 @@ describe('ItinerarySection', () => {
     expect(container.querySelector('[data-testid="trip-map"]').dataset.activities)
       .toBe('Park Guell|Market|Tapas|Sagrada Familia|Cathedral')
     expect(container.textContent).toContain('$65 est.') // day 1: 15 + 20 + 30
-    expect(container.textContent).toContain('Est. itinerary cost: $115')
+    // Per person, AI-written, and without flights or the hotel: the figure says so
+    expect(container.textContent).toContain('Est. itinerary cost: $115 per person (AI estimate: activities and meals, without flights or the hotel)')
+  })
+
+  it('never shows a template plan\'s placeholder costs: not the total, not a day, not a slot', () => {
+    // The browser's fallback (source) and the server's (price_basis) fill slots with fixed figures
+    const WITH_DAILY = { ...ITIN, days: ITIN.days.map((d) => ({ ...d, daily_estimated_cost_usd: 65 })) }
+    for (const mark of [{ source: 'template' }, { price_basis: 'placeholder' }]) {
+      render({ data: { ...WITH_DAILY, ...mark }, ...handlers() })
+      expect(container.textContent).not.toContain('Est. itinerary cost')
+      expect(container.textContent).not.toMatch(/\$\d/) // no slot cost either
+    }
+    render({ data: WITH_DAILY, ...handlers() })
+    expect(container.textContent).toContain('Est. itinerary cost')
+    expect(container.textContent).toContain('$65 est.') // a real estimate on a day
+    expect(container.textContent).toContain('$10') // and on a slot
+  })
+
+  it('says so when the total includes a cost the traveller typed', () => {
+    const layout = moveSlot(ITIN, null, '1-morning', 2, 'afternoon')
+    render({ ...handlers(), selections: { itinerary_layout: layout, itinerary_edits: { '1-morning': { cost: 50 } } } })
+    expect(container.textContent).toContain('(AI estimates and the costs you entered: activities and meals, without flights or the hotel)')
+    expect(container.textContent).not.toContain('(AI estimate: activities')
   })
 
   it('renders exactly as before without a layout and without move callbacks', () => {

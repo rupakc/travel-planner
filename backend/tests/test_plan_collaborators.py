@@ -292,3 +292,87 @@ def test_deleting_plan_clears_collaborators(client):
     assert client.delete(f"/api/plans/{pid}", headers=oh).status_code == 200
     # friend no longer lists it
     assert pid not in [p["id"] for p in client.get("/api/plans", headers=fh).json()]
+
+
+def test_a_viewer_reads_but_cannot_change_the_plan(client):
+    _, oh = _user()
+    friend, fh = _user()
+    pid = _make_plan(client, oh)
+    url = f"/api/plans/{pid}/collaborators"
+    r = client.post(
+        url, json={"username": friend["username"], "role": "viewer"}, headers=oh
+    )
+    assert r.json()["role"] == "viewer"
+    assert _invites(client, fh)[0]["role"] == "viewer"
+    client.post(f"/api/plan-invites/{pid}/accept", headers=fh)
+    plan = client.get(f"/api/plans/{pid}", headers=fh).json()
+    assert plan["access"] == "viewer"
+    r = client.put(f"/api/plans/{pid}", json={"name": "Mine now"}, headers=fh)
+    assert r.status_code == 403
+    assert client.get(f"/api/plans/{pid}", headers=oh).json()["name"] == "Trip"
+
+    # only the owner changes the role; an editor may write again
+    one = f"{url}/{friend['username']}"
+    assert client.put(one, json={"role": "editor"}, headers=fh).status_code == 404
+    assert client.put(one, json={"role": "boss"}, headers=oh).status_code == 422
+    assert client.put(one, json={"role": "editor"}, headers=oh).json()["status"] == (
+        "accepted"
+    )
+    r = client.put(f"/api/plans/{pid}", json={"name": "Ours"}, headers=fh)
+    assert r.status_code == 200 and r.json()["access"] == "editor"
+
+
+def test_the_role_of_a_waiting_invitation_can_change(client):
+    _, oh = _user()
+    friend, fh = _user()
+    pid = _make_plan(client, oh)
+    _invite(client, pid, friend["username"], oh)
+    one = f"/api/plans/{pid}/collaborators/{friend['username']}"
+    r = client.put(one, json={"role": "viewer"}, headers=oh)
+    assert r.json()["status"] == "pending" and r.json()["role"] == "viewer"
+    client.post(f"/api/plan-invites/{pid}/accept", headers=fh)
+    assert client.get(f"/api/plans/{pid}", headers=fh).json()["access"] == "viewer"
+    # nobody of that name
+    r = client.put(one + "x", json={"role": "viewer"}, headers=oh)
+    assert r.status_code == 404
+
+
+def test_collaborators_never_get_the_public_link(client):
+    _, oh = _user()
+    friend, fh = _user()
+    pid = _make_plan(client, oh)
+    token = client.post(f"/api/plans/{pid}/share", headers=oh).json()["share_token"]
+    _join(client, pid, friend["username"], oh, fh)
+    replies = [
+        client.get(f"/api/plans/{pid}", headers=fh),
+        client.get("/api/plans", headers=fh),
+        client.put(f"/api/plans/{pid}", json={"name": "New"}, headers=fh),
+        client.get(f"/api/plans/{pid}/collaborators", headers=fh),
+    ]
+    assert all(r.status_code == 200 and token not in r.text for r in replies)
+    mine = client.get(f"/api/plans/{pid}", headers=oh).json()
+    assert mine["share_token"] == token and mine["access"] == "owner"
+
+
+def test_removing_a_collaborator_replaces_the_public_link(client):
+    _, oh = _user()
+    friend, fh = _user()
+    pid = _make_plan(client, oh)
+    one = f"/api/plans/{pid}/collaborators/{friend['username']}"
+    # nothing shared: there is no link to replace, and none is made
+    _join(client, pid, friend["username"], oh, fh)
+    assert client.delete(one, headers=oh).json()["share_link_replaced"] is False
+    assert client.get(f"/api/plans/{pid}", headers=oh).json()["share_token"] is None
+
+    old = client.post(f"/api/plans/{pid}/share", headers=oh).json()["share_token"]
+    # withdrawing an unanswered invitation leaves the link alone
+    _invite(client, pid, friend["username"], oh)
+    assert client.delete(one, headers=oh).json()["share_link_replaced"] is False
+    assert client.get(f"/api/share/{old}").status_code == 200
+
+    _join(client, pid, friend["username"], oh, fh)
+    assert client.delete(one, headers=oh).json()["share_link_replaced"] is True
+    new = client.get(f"/api/plans/{pid}", headers=oh).json()["share_token"]
+    assert new and new != old
+    assert client.get(f"/api/share/{old}").status_code == 404
+    assert client.get(f"/api/share/{new}").status_code == 200

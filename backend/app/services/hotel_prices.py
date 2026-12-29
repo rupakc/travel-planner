@@ -310,13 +310,16 @@ def _base_params(ci: str, co: str, adults: int, rooms: int, api_key: str) -> dic
     }
 
 
-GUESTS_PER_ROOM = 4
+GUESTS_PER_ROOM = 2
 
 
 def rooms_for(guests: int) -> int:
-    """The rooms a party is priced in, everywhere (hotel and trip watches;
-    the UI's ``hotelGuests`` mirrors it): one room for up to 4 guests, then
-    one room per 4."""
+    """The rooms a party is priced in, everywhere: one room per two guests,
+    rounded up. This is the one room rule of the app
+    (``trip_cost.default_rooms``): My Plan's cost, the carbon footprint,
+    Compare and the hotel and trip watches all use it, so the same trip never
+    shows two different stays. A watch stores its rooms when it is created,
+    so watches made under the older rule (one room per four) keep theirs."""
     return max(1, math.ceil(max(1, guests) / GUESTS_PER_ROOM))
 
 

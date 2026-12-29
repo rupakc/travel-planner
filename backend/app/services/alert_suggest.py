@@ -11,7 +11,7 @@ import logging
 
 from fastapi import HTTPException
 
-from ..db import fare_watch_db, price_watch_db
+from ..db import fare_watch_db
 from . import fare_watch, price_watch
 from .activity_prices import page_kind, provider_of
 from .price_sources import activity as activity_src
@@ -111,10 +111,9 @@ def _flight(plan: dict, sd: dict, dep: str | None, ret: str | None) -> dict | No
 def _watched(user_id: str, kind: str, spec: dict) -> bool:
     source = price_watch.get_source(kind)
     try:
-        key = source.match_key(spec) if source else None
+        return bool(source) and _live(price_watch.find_existing(user_id, source, spec))
     except Exception:
         return False
-    return bool(key) and _live(price_watch_db.find_watch(user_id, kind, key))
 
 
 def _hotels(plan: dict, sd: dict, dep, ret) -> list[dict]:

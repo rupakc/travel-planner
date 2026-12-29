@@ -9,16 +9,16 @@ import {
   DollarSign, Users, Globe, Zap, BookmarkPlus, X,
   ChevronDown, ChevronUp, Check, PenLine, MessageSquare, Trash2,
   LogOut, User, Save, RefreshCw, Bookmark, Plus, Minus, Eye,
-  Bus, Map as MapIcon, SlidersHorizontal, Wifi, Bath, Cloud,
+  Bus, Map as MapIcon, SlidersHorizontal, Wifi, Bath, Cloud, Car,
   ShoppingBag, TrendingUp, CalendarDays, HeartPulse,
   Wand2, ArrowDown, ArrowUp, PartyPopper, Share2, Footprints, Link2, BookOpen,
-  Package, Wallet, Leaf
+  Package, Wallet, Leaf, Satellite, Router, Phone, Mail, Utensils
 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
-import { streamSearch, searchFlightsFiltered, searchHotelsFiltered, searchActivitiesFiltered, saveRecentSearch, recheckStressTest, getSerpapiConfigured, generatePlanNameRemote } from '../services/api'
+import { streamSearch, searchFlightsFiltered, searchHotelsFiltered, searchActivitiesFiltered, saveRecentSearch, recheckStressTest, getSerpapiConfigured, generatePlanNameRemote, fetchLayoverDetails, fetchLayover } from '../services/api'
 import { useAuth } from '../context/AuthContext'
 import { useSearchData } from '../context/SearchDataContext'
-import { generatePlanName, computePlanCost, getBudgetStatus, countSelections, sameFlight, EMPTY_SELECTIONS } from '../utils/planHelpers'
+import { generatePlanName, computePlanCost, planBudgetStatus, budgetTone, countSelections, sameFlight, EMPTY_SELECTIONS, layoverKey, applyPlanAction as applyPlanActionToSelections } from '../utils/planHelpers'
 import { clearPendingVerification, stripLinkEvidence } from '../utils/verification'
 import { enumLabel } from '../utils/enumLabel'
 import { REMIX_PRESETS, applyRemix, snapshotMetrics, diffMetrics, formatMetricValue } from '../utils/remix'
@@ -26,6 +26,8 @@ import { track } from '../utils/analytics'
 import { buildBestValuePackage, applyPackage } from '../utils/bestValuePackage'
 import BestValuePackage from '../components/BestValuePackage'
 import BudgetPlanner from '../components/BudgetPlanner'
+import WithinBudget from '../components/WithinBudget'
+import { resultsWithinBudget } from '../utils/budgetFit'
 import { defaultAllocation, reallocate, withTotal, fitResults, capsFromFit, flightKey } from '../utils/budgetPlanner'
 import { cleanReplanPatch, mergeReplanPatch } from '../utils/replan'
 import { buildEmergencyCardHtml } from '../utils/emergencyCardPrint'
@@ -37,6 +39,7 @@ import ItemPhotoProvider from '../components/items/ItemPhotoProvider'
 import SectionFooter from '../components/SectionFooter'
 import { useAirportCities } from '../hooks/useAirportCities'
 import { mergeSlots, removeSlotsByKey } from '../utils/itineraryPlan'
+import { layoverBucket, pickPrefetchedLayover, layoverPlanSelection } from '../utils/layover'
 import { WeatherSection, WeatherAdvice } from '../components/results/WeatherForecast'
 import { FlightBookButton, FlightCompareLinks } from '../components/results/FlightBookLinks'
 import EmissionsChip from '../components/EmissionsChip'
@@ -46,6 +49,9 @@ import AirportSearch from '../components/ui/AirportSearch'
 import NationalitySearch from '../components/ui/NationalitySearch'
 import TagInput from '../components/ui/TagInput'
 import CostBreakdown from '../components/CostBreakdown'
+import { fareUnitLabel, faresForParty, partyUnitLabel, travellersOf } from '../utils/fareLabel'
+import { asStringList } from '../utils/toList'
+import { isPartyFare } from '../utils/tripCost'
 import CarbonFootprint from '../components/CarbonFootprint'
 import { selectionsHaveTravel } from '../utils/carbon'
 import PlanExport from '../components/PlanExport'
@@ -53,8 +59,9 @@ import { toRecentSearch } from '../utils/recentSearches'
 import { apiReturnDate } from '../utils/compare'
 import TripTypeToggle from '../components/search/TripTypeToggle'
 import CarbonAppetiteSlider from '../components/search/CarbonAppetiteSlider'
-import { tripOptionsPayload, tripTypeForSearch } from '../utils/tripOptions'
-import { responseErrorMessage, axiosErrorDetail } from '../utils/httpError'
+import { tripOptionsPayload, tripTypeForSearch, PACE_VALUES, normalizePace } from '../utils/tripOptions'
+import { axiosErrorDetail } from '../utils/httpError'
+import { saveFailure, isPlanLimit } from '../utils/planSave'
 import { snapshotFromResults, hasSnapshotData, searchMatchesPlan } from '../utils/tripSnapshot'
 import { putSnapshot } from '../services/tripsApi'
 import { useJourney } from '../hooks/useJourney'
@@ -73,7 +80,7 @@ import PublishIdeaButton from '../components/social/PublishIdeaButton'
 import { sharingEnabled } from '../utils/share'
 import { useClientConfig, featureOn } from '../hooks/useClientConfig'
 import ItinerarySection from '../components/ItinerarySection'
-import { StressTestSection } from '../components/results/TripOptimization'
+import { StressTestSection, ReviewProgress } from '../components/results/TripOptimization'
 import FromLinkChip, { InspiredBy } from '../components/FromLinkChip'
 import LinkPlanBanner from '../components/LinkPlanBanner'
 import { ensureMustInclude, cityForDay } from '../utils/mustInclude'
@@ -83,10 +90,10 @@ import WatchActivityButton from '../components/alerts/WatchActivityButton'
 import { ActivityTripContext } from '../components/alerts/activityTripContext'
 import WatchHotelButton from '../components/alerts/WatchHotelButton'
 import WatchTripButton from '../components/alerts/WatchTripButton'
-import { QuickWatchHotel, QuickWatchActivity, QuickWatchFare } from '../components/alerts2/QuickWatchFor'
 import WatchSuggestions from '../components/alerts2/WatchSuggestions'
 import { useAlertsV2 } from '../hooks/useAlertsV2'
 import { cheapestFlightPrice, tripFromPlan, tripFromSearch } from '../utils/fareWatch'
+import { googleSearchUrl } from '../utils/liveResults'
 import { daysUntil, priceInsightsChip } from '../utils/fareCalendar'
 import VerificationBadge, { VerificationConflictBanner } from '../components/VerificationBadge'
 import ItemVerifiedBadge from '../components/items/ItemVerifiedBadge'
@@ -107,6 +114,8 @@ const AGENT_CONFIG = {
   hotels:         { icon: Hotel,       color: 'purple'  },
   activities:     { icon: MapPin,      color: 'green'   },
   places_to_see:  { icon: MapIcon,     color: 'lime'    },
+  shopping:       { icon: ShoppingBag, color: 'rose'    },
+  gastronomy:     { icon: Utensils,    color: 'orange'  },
   walking_tours:  { icon: Footprints, color: 'teal'   },
   events:         { icon: PartyPopper, color: 'fuchsia' },
   visa:           { icon: Shield,      color: 'orange'  },
@@ -121,7 +130,7 @@ const AGENT_CONFIG = {
   // Place facts: rendered only when the backend sends the section (not in AGENT_ORDER)
   facts:          { icon: BookOpen,    color: 'orange'  },
 }
-export const AGENT_ORDER = ['flights', 'weather', 'hotels', 'activities', 'places_to_see', 'walking_tours', 'events', 'visa', 'sim', 'tips', 'emergency_card', 'getting_around', 'forex', 'itinerary', 'stress_test', 'packing_list']
+export const AGENT_ORDER = ['flights', 'weather', 'hotels', 'activities', 'places_to_see', 'shopping', 'gastronomy', 'walking_tours', 'events', 'visa', 'sim', 'tips', 'emergency_card', 'getting_around', 'forex', 'itinerary', 'stress_test', 'packing_list']
 
 // Workspace v2 (3-tab results UI, behind features.workspace_v2): the same
 // section cards grouped into three workflow tabs instead of one long scroll.
@@ -130,7 +139,7 @@ export const AGENT_ORDER = ['flights', 'weather', 'hotels', 'activities', 'place
 // where the group is rendered.)
 export const WORKSPACE_TAB_IDS = ['discover', 'itinerary', 'wallet']
 export const WORKSPACE_GROUPS = {
-  discover: ['flights', 'weather', 'hotels', 'activities', 'places_to_see', 'walking_tours', 'events'],
+  discover: ['flights', 'weather', 'hotels', 'activities', 'places_to_see', 'shopping', 'gastronomy', 'walking_tours', 'events'],
   itinerary: ['itinerary', 'stress_test'],
   wallet: ['visa', 'sim', 'tips', 'emergency_card', 'getting_around', 'forex', 'packing_list'],
 }
@@ -254,7 +263,7 @@ export function CollapsibleCard({ id, title, Icon, color = 'indigo', tid, isOpen
 const OUTDOOR_CATS = ['adventure', 'nature', 'outdoor', 'sports', 'hiking', 'beach']
 
 // Three rotating messages per section: loading.<agent>.m1..m3 in the catalogue.
-const LOADING_AGENTS = new Set(['flights', 'hotels', 'activities', 'visa', 'sim', 'tips', 'getting_around', 'forex', 'itinerary', 'places_to_see', 'walking_tours', 'events', 'weather', 'emergency_card', 'packing_list', 'stress_test'])
+const LOADING_AGENTS = new Set(['flights', 'hotels', 'activities', 'visa', 'sim', 'tips', 'getting_around', 'forex', 'itinerary', 'places_to_see', 'shopping', 'gastronomy', 'walking_tours', 'events', 'weather', 'emergency_card', 'packing_list', 'stress_test'])
 
 function Skeleton({ agent }) {
   const { t } = useTranslation('results')
@@ -377,7 +386,8 @@ function activityModalContent(a, t, destination) {
     fact(t('detail.duration'), a.duration_hours ? t('activities.hours', { h: a.duration_hours }) : null),
     fact(t('detail.bestTime'), a.best_time || a.best_time_to_visit),
     fact(t('detail.category'), a.category),
-    fact(t('detail.location'), a.location),
+    fact(t('detail.location'), a.day_trip ? null : a.location),
+    fact(a.cross_border ? t('tags.dayTripIntl') : t('tags.dayTrip'), a.day_trip ? a.location : null),
     fact(t('detail.rating'), a.rating != null ? `${a.rating}${a.review_count ? ` (${fmtNumber(a.review_count)})` : ''}` : null),
   ] }]
   if (a.highlights?.length) rows.push({ type: 'bullets', title: t('detail.highlights'), items: a.highlights })
@@ -398,7 +408,8 @@ function placeModalContent(p, t, destination) {
     fact(t('detail.bestTime'), p.best_time_to_visit),
     fact(t('detail.category'), p.category),
     fact(t('detail.price'), fee),
-    fact(t('detail.location'), p.neighbourhood || p.address),
+    fact(t('detail.location'), p.day_trip ? null : (p.neighbourhood || p.address)),
+    fact(p.cross_border ? t('tags.dayTripIntl') : t('tags.dayTrip'), p.day_trip ? (p.neighbourhood || p.address) : null),
     fact(t('detail.rating'), p.rating != null ? `${p.rating.toFixed(1)}${p.review_count ? ` (${fmtNumber(p.review_count)})` : ''}` : null),
   ] }]
   if (p.why_visit) rows.push({ type: 'paragraph', title: t('detail.whyVisit'), text: p.why_visit })
@@ -412,8 +423,97 @@ function placeModalContent(p, t, destination) {
   }
 }
 
+function shopModalContent(s, t, destination) {
+  const buys = s.kind === 'item' ? s.where_to_buy : s.things_to_buy
+  const rows = [{ type: 'facts', items: [
+    fact(t('detail.category'), s.category),
+    fact(t('detail.price'), s.price_note),
+    fact(t('detail.location'), s.neighbourhood || s.address),
+    fact(t('shopping.hours'), s.opening_hours),
+    fact(t('detail.bestTime'), s.best_time),
+  ] }]
+  if (s.why_visit) rows.push({ type: 'paragraph', title: t('detail.whyVisit'), text: s.why_visit })
+  if (buys?.length) rows.push({ type: 'bullets', title: s.kind === 'item' ? t('shopping.whereToBuy') : t('shopping.thingsToBuy'), items: buys })
+  if (s.local_impact_note) rows.push({ type: 'paragraph', title: t('shopping.localImpact'), text: s.local_impact_note })
+  if (s.description) rows.push({ type: 'paragraph', title: t('detail.about'), text: s.description })
+  const links = isHttpUrl(s.maps_url) ? [{ label: t('shopping.openInMaps'), url: s.maps_url }] : []
+  if (links.length) rows.push({ type: 'links', title: i18n.t('common:detailLinks.title'), newTabLabel: i18n.t('common:detailLinks.newTab'), items: links })
+  return {
+    title: s.name, subtitle: s.category || s.neighbourhood || null, kind: 'shop', accent: 'rose', rows,
+    bookingUrl: s.info_url, bookingLabel: t('detail.visitSite'),
+    hero: { item: s, category: 'place', destination: s.city || destination },
+    verification: s.verification,
+  }
+}
+
+// A street-food market has `specialties` and no `cuisine`/`kind`; an eatery is
+// anything else (restaurant, chain, fine dining, street-food stall).
+const isGastroMarket = (x) => !!x && Array.isArray(x.specialties) && !x.cuisine && x.kind == null
+
+function gastronomyModalContent(g, t, destination) {
+  if (isGastroMarket(g)) {
+    const rows = [{ type: 'facts', items: [
+      fact(t('detail.location'), g.location || g.address),
+      fact(t('gastronomy.hours'), g.hours),
+      fact(t('gastronomy.city'), g.city),
+    ] }]
+    if (g.specialties?.length) rows.push({ type: 'chips', title: t('gastronomy.specialties'), items: g.specialties })
+    if (g.description) rows.push({ type: 'paragraph', title: t('detail.about'), text: g.description })
+    const mlinks = []
+    if (isHttpUrl(g.maps_url)) mlinks.push({ label: t('gastronomy.openInMaps'), url: g.maps_url })
+    if (mlinks.length) rows.push({ type: 'links', title: i18n.t('common:detailLinks.title'), newTabLabel: i18n.t('common:detailLinks.newTab'), items: mlinks })
+    return {
+      title: g.name, subtitle: t('gastronomy.markets'), kind: 'restaurant', accent: 'orange', rows,
+      bookingUrl: g.info_url, bookingLabel: t('detail.visitSite'),
+      hero: { item: g, category: 'place', destination: g.city || destination },
+      verification: g.verification,
+    }
+  }
+  const price = g.price_tier || g.price_note
+  const ratingVal = g.rating != null ? `${Number(g.rating).toFixed(1)}${g.review_count ? ` (${fmtNumber(g.review_count)})` : ''}` : null
+  const michelin = g.michelin_stars ? `${'★'.repeat(g.michelin_stars)} ${t('gastronomy.michelin')}` : (g.world_renowned ? t('gastronomy.worldRenowned') : null)
+  const rows = [{ type: 'facts', items: [
+    fact(t('gastronomy.cuisine'), g.cuisine),
+    fact(t('detail.price'), price),
+    fact(t('gastronomy.dietary'), g.dietary?.length ? g.dietary.join(', ') : null),
+    fact(t('gastronomy.calories'), g.calorie_level),
+    fact(t('gastronomy.carbon'), g.carbon_level),
+    fact(t('detail.location'), g.neighbourhood || g.address),
+    fact(t('gastronomy.hours'), g.opening_hours),
+    fact(t('gastronomy.michelin'), michelin),
+    fact(t('detail.rating'), ratingVal),
+  ] }]
+  if (g.must_try?.length) rows.push({ type: 'bullets', title: t('gastronomy.mustTry'), items: g.must_try })
+  if (g.highlights?.length) rows.push({ type: 'chips', title: t('detail.highlights'), items: g.highlights })
+  if (g.why_eat) rows.push({ type: 'paragraph', title: t('gastronomy.whyEat'), text: g.why_eat })
+  const about = textOf(g.about) || textOf(g.description)
+  if (about) rows.push({ type: 'paragraph', title: t('detail.about'), text: about })
+  const links = []
+  if (isHttpUrl(g.maps_url)) links.push({ label: t('gastronomy.openInMaps'), url: g.maps_url })
+  if (isHttpUrl(g.reservation_url)) links.push({ label: t('gastronomy.reserve'), url: g.reservation_url })
+  if (links.length) rows.push({ type: 'links', title: i18n.t('common:detailLinks.title'), newTabLabel: i18n.t('common:detailLinks.newTab'), items: links })
+  return {
+    title: g.name, subtitle: [g.cuisine, price].filter(Boolean).join(' · ') || null,
+    kind: 'restaurant', accent: 'orange', rows,
+    bookingUrl: g.info_url, bookingLabel: t('detail.visitSite'),
+    hero: { item: g, category: 'place', destination: g.city || destination },
+    verification: g.verification,
+  }
+}
+
+// Every What's On item carries a linked source (constitution): its own ticket
+// page when the model gave one, else a real page the verifier found
+// (`source_url`), else a labelled web search so the item is never source-less.
+function eventSource(ev, destination) {
+  if (isHttpUrl(ev?.url)) return { url: ev.url, labelKey: 'detail.tickets' }
+  if (isHttpUrl(ev?.source_url)) return { url: ev.source_url, labelKey: 'events.moreInfo' }
+  const q = [ev?.name, ev?.city || destination].filter(Boolean).join(' ')
+  return { url: googleSearchUrl(q), labelKey: 'events.findOnline' }
+}
+
 function eventModalContent(ev, t, destination) {
   const dates = formatEventDates(ev.start_date, ev.end_date)
+  const src = eventSource(ev, destination)
   const rows = [{ type: 'facts', items: [
     fact(t('detail.dates'), dates),
     fact(t('detail.venue'), ev.location || ev.venue),
@@ -426,13 +526,13 @@ function eventModalContent(ev, t, destination) {
   if (about) rows.push({ type: 'paragraph', title: t('detail.about'), text: about })
   return {
     title: ev.name, subtitle: dates, kind: 'event', accent: 'fuchsia', rows,
-    bookingUrl: ev.url, bookingLabel: t('detail.tickets'),
+    bookingUrl: src.url, bookingLabel: t(src.labelKey),
     hero: { item: ev, category: 'event', destination: ev.city || destination },
     verification: ev.verification,
   }
 }
 
-function FlightLeg({ leg, direction, onLayover }) {
+function FlightLeg({ leg, direction, onLayover, onLayoverDetails }) {
   const { t } = useTranslation('results')
   if (!leg) return null
   const fmtDur = leg.duration_minutes ? durationLabel(t, leg.duration_minutes) : null
@@ -467,6 +567,23 @@ function FlightLeg({ leg, direction, onLayover }) {
                 <span className={`px-1.5 py-0.5 rounded-full border ${isLong ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-gray-50 text-gray-500 border-gray-200'}`}>
                   🛬 {lv.duration_hours ? t('flights.layoverIn', { hours: lv.duration_hours, place: label }) : t('flights.stopIn', { place: label })}
                 </span>
+                {onLayoverDetails && lv.airport && (
+                  <>
+                    <button type="button" data-tid="results.flight.layover-details"
+                      aria-label={t('layoverDetails.open', { place: label })}
+                      title={t('layoverDetails.title')}
+                      onClick={e => { e.stopPropagation(); onLayoverDetails(lv, leg, direction) }}
+                      className="inline-flex items-center justify-center min-w-[2rem] min-h-[2rem] rounded-full border border-teal-200 text-teal-700 hover:bg-teal-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 transition-colors">
+                      <Info size={14} aria-hidden="true" />
+                    </button>
+                    <button type="button" data-tid="results.flight.layover-details-link"
+                      aria-label={t('layoverDetails.open', { place: label })}
+                      onClick={e => { e.stopPropagation(); onLayoverDetails(lv, leg, direction) }}
+                      className="px-1 py-0.5 text-[11px] font-semibold text-teal-700 hover:text-teal-900 underline decoration-dotted underline-offset-2 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 transition-colors">
+                      {t('layoverDetails.viewDetails')}
+                    </button>
+                  </>
+                )}
                 {isLong && onLayover && (
                   <button type="button" data-tid="results.flight.layover"
                     onClick={e => { e.stopPropagation(); onLayover(lv) }}
@@ -510,6 +627,15 @@ function OverBudgetTag({ children }) {
   return <span className="inline-flex px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">{children}</span>
 }
 
+// The plain sentence under a budget tag: what the verdict rests on. The pill
+// keeps its short words; a verdict on an AI-written price is "by estimates".
+function BudgetNote({ children }) {
+  return <p data-testid="budget-note" className="mt-1 text-[11px] leading-snug font-normal text-gray-600 text-left whitespace-normal">{children}</p>
+}
+
+// A live fare is an observed price; any other fare was written by AI
+const flightNote = (fare, t) => (isPartyFare(fare) ? null : <BudgetNote>{t('budget.noteEst')}</BudgetNote>)
+
 function HiddenByBudgetRow({ count, onShowAll }) {
   const { t } = useTranslation('results')
   if (!count) return null
@@ -534,11 +660,12 @@ function budgetView(items, budget, keyOf, isSelected) {
   return { shown, hidden }
 }
 
-function MultiCityFlightsSection({ legs, selections, onSelect, pricingData, departureDate, onLayover, budget = null }) {
+function MultiCityFlightsSection({ legs, selections, onSelect, pricingData, departureDate, onLayover, onLayoverDetails, budget = null, travellers = 1 }) {
   const { t } = useTranslation('results')
   const [detail, setDetail] = useState(null)
   const chosen = selections.flights || []
-  const chosenTotal = chosen.reduce((sum, f) => sum + (Number(f.price_usd) || 0), 0)
+  // Each leg's fare for the whole party (a live fare as read, an AI fare × travellers)
+  const chosenTotal = faresForParty(chosen, travellers)
   const detailChosen = !!detail && chosen.some(x => sameFlight(x, detail))
   return (
     <div className="p-4 space-y-5">
@@ -549,7 +676,7 @@ function MultiCityFlightsSection({ legs, selections, onSelect, pricingData, depa
       {pricingData && <PricingAdvisorBanner data={pricingData} departureDate={departureDate} />}
       <div className="flex items-center justify-between bg-sky-50 border border-sky-200 rounded-lg px-3 py-2 text-sm">
         <span className="text-sky-800 font-medium">✈️ {t('flights.multiCity', { chosen: chosen.length, total: legs.length })}</span>
-        {chosenTotal > 0 && <span className="text-sky-700 font-bold">{t('total', { amount: `$${fmtNumber(chosenTotal)}` })}</span>}
+        {chosenTotal > 0 && <span className="text-sky-700 font-bold">{t('total', { amount: `$${fmtNumber(chosenTotal)}` })}{travellers > 1 && <span className="font-normal text-gray-600"> {partyUnitLabel(travellers)}</span>}</span>}
       </div>
       {legs.map((leg, li) => {
         const legDate = leg.date ? fmtDate(new Date(`${leg.date}T00:00:00`), { month: 'short', day: 'numeric' }) : null
@@ -574,15 +701,15 @@ function MultiCityFlightsSection({ legs, selections, onSelect, pricingData, depa
                     <div key={i}
                       onClick={() => onSelect('flights', f)}
                       className={`border rounded-xl p-3 cursor-pointer transition-all ${isSelected ? 'border-teal-400 ring-2 ring-teal-300 bg-teal-50' : 'border-gray-200 hover:shadow-md'} group/budget`}>
-                      {over && <div className="mb-2"><OverBudgetTag>{t('budget.overFlight')}</OverBudgetTag></div>}
+                      {over && <div className="mb-2"><OverBudgetTag>{t('budget.overFlight')}</OverBudgetTag>{flightNote(f, t)}</div>}
                       <div className={dim ? OVER_BUDGET_DIM : undefined}>
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex-1 min-w-0">
-                            <FlightLeg leg={f.outbound} direction="outbound" onLayover={onLayover} />
+                            <FlightLeg leg={f.outbound} direction="outbound" onLayover={onLayover} onLayoverDetails={onLayoverDetails} />
                           </div>
                           <div className="text-right shrink-0">
                             <p className="text-base font-bold text-teal-700">{f.price_usd ? `$${fmtNumber(Number(f.price_usd))}` : '—'}</p>
-                            <p className="text-[10px] text-gray-400">{t('flights.perPerson')}</p>
+                            <p className="text-[10px] text-gray-500">{fareUnitLabel(f, travellers)}</p>
                           </div>
                         </div>
                         <div className="mt-2 pt-2 border-t border-gray-100 flex items-center justify-between">
@@ -613,9 +740,9 @@ function MultiCityFlightsSection({ legs, selections, onSelect, pricingData, depa
   )
 }
 
-export function FlightsSection({ data, selections, onSelect, pricingData, departureDate, fareCalendar = null, onLayover, budget = null }) {
+export function FlightsSection({ data, selections, onSelect, pricingData, departureDate, fareCalendar = null, onLayover, onLayoverDetails, budget = null, travellers = 1 }) {
   if (data?.legs?.length) {
-    return <MultiCityFlightsSection legs={data.legs} selections={selections} onSelect={onSelect} pricingData={pricingData} departureDate={departureDate} onLayover={onLayover} budget={budget} />
+    return <MultiCityFlightsSection legs={data.legs} selections={selections} onSelect={onSelect} pricingData={pricingData} departureDate={departureDate} onLayover={onLayover} onLayoverDetails={onLayoverDetails} budget={budget} travellers={travellers} />
   }
   // The pricing banner, Google Flights' own price verdict (live data,
   // single-city only) and the opt-in fare calendar sit above the flights in
@@ -629,12 +756,12 @@ export function FlightsSection({ data, selections, onSelect, pricingData, depart
         <PriceInsightsChip insights={data?.price_insights} />
         {fareCalendar}
       </div>
-      <FlightResults data={data} selections={selections} onSelect={onSelect} onLayover={onLayover} budget={budget} hasHeader={hasHeader} />
+      <FlightResults data={data} selections={selections} onSelect={onSelect} onLayover={onLayover} onLayoverDetails={onLayoverDetails} budget={budget} hasHeader={hasHeader} travellers={travellers} />
     </div>
   )
 }
 
-function FlightResults({ data, selections, onSelect, onLayover, budget = null, hasHeader }) {
+function FlightResults({ data, selections, onSelect, onLayover, onLayoverDetails, budget = null, hasHeader, travellers = 1 }) {
   const { t } = useTranslation('results')
   const [detail, setDetail] = useState(null)
   const flightModal = (isSel) => (
@@ -682,7 +809,7 @@ function FlightResults({ data, selections, onSelect, onLayover, budget = null, h
                     </div>
                   </td>
                   <td className={`px-4 py-3 font-medium${dimCell}`}>{f.airline} {f.flight_number && <span className="text-xs text-gray-400 ml-1">{f.flight_number}</span>}{f.emissions && <div className="mt-1"><EmissionsChip emissions={f.emissions} /></div>}</td>
-                  <td className="px-4 py-3 text-right font-bold text-teal-700"><span className={dimCell.trim() || undefined}>{f.price_usd ? `$${fmtNumber(f.price_usd)}` : '—'}</span>{over && <div className="font-normal"><OverBudgetTag>{t('budget.overFlight')}</OverBudgetTag></div>}</td>
+                  <td className="px-4 py-3 text-right font-bold text-teal-700"><span className={dimCell.trim() || undefined}>{f.price_usd ? `$${fmtNumber(f.price_usd)}` : '—'}</span>{over && <div className="font-normal"><OverBudgetTag>{t('budget.overFlight')}</OverBudgetTag>{flightNote(f, t)}</div>}</td>
                   <td className={`px-4 py-3 text-center${dimCell}`}>
                     <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${f.stops === 0 ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'}`}>
                       {f.stops === 0 ? t('flights.nonStop') : t('flights.stops', { count: f.stops })}
@@ -724,7 +851,7 @@ function FlightResults({ data, selections, onSelect, onLayover, budget = null, h
             onClick={() => onSelect('flight', isSelected ? null : f)}
             className={`border rounded-xl p-4 cursor-pointer transition-all ${isSelected ? 'border-teal-400 ring-2 ring-teal-300 bg-teal-50' : 'border-gray-200 hover:shadow-md'} group/budget`}
           >
-            {over && <div className="mb-2"><OverBudgetTag>{t('budget.overFlight')}</OverBudgetTag></div>}
+            {over && <div className="mb-2"><OverBudgetTag>{t('budget.overFlight')}</OverBudgetTag>{flightNote(f, t)}</div>}
             <div className={dim ? OVER_BUDGET_DIM : undefined}>
               <div className="flex items-start justify-between mb-3">
                 <div className="flex flex-wrap items-center gap-2">
@@ -740,18 +867,18 @@ function FlightResults({ data, selections, onSelect, onLayover, budget = null, h
                 </div>
                 <div className="text-right">
                   <p className="text-lg font-bold text-teal-700">{f.price_usd ? `$${fmtNumber(f.price_usd)}` : '—'}</p>
-                  <p className="text-xs text-gray-400">{isOneWay ? t('flights.perPerson') : t('flights.roundTripPerPerson')}</p>
+                  <p className="text-xs text-gray-500">{fareUnitLabel(f, travellers, { roundTrip: !isOneWay })}</p>
                 </div>
               </div>
 
               {/* Outbound leg */}
-              <FlightLeg leg={f.outbound} direction="outbound" onLayover={onLayover} />
+              <FlightLeg leg={f.outbound} direction="outbound" onLayover={onLayover} onLayoverDetails={onLayoverDetails} />
 
               {/* Return leg — never for a one-way trip (outbound only) */}
               {!isOneWay && f.return && (
                 <>
                   <div className="border-t border-dashed border-gray-200 my-2" />
-                  <FlightLeg leg={f.return} direction="return" onLayover={onLayover} />
+                  <FlightLeg leg={f.return} direction="return" onLayover={onLayover} onLayoverDetails={onLayoverDetails} />
                 </>
               )}
 
@@ -970,7 +1097,7 @@ export function HotelsSection({ data, selections, onSelect, budget = null, searc
             onClick={() => onSelect('hotel', isSelected ? null : h)}
             className={`border rounded-xl p-4 transition-all cursor-pointer min-w-0 ${isSelected ? 'border-purple-400 ring-2 ring-purple-300 bg-purple-50' : 'border-gray-200 hover:shadow-md'} group/budget`}>
             <ItemHero item={h} category="hotel" destination={h.city || destination} className="mb-3" />
-            {over && <div className="mb-2"><OverBudgetTag>{t('budget.overStay')}</OverBudgetTag></div>}
+            {over && <div className="mb-2"><OverBudgetTag>{t('budget.overStay')}</OverBudgetTag><BudgetNote>{t('budget.noteEst')}</BudgetNote></div>}
             <div className={dim ? OVER_BUDGET_DIM : undefined}>
               <div className="flex justify-between items-start mb-2">
                 <div className="flex-1 min-w-0 mr-2">
@@ -1002,7 +1129,6 @@ export function HotelsSection({ data, selections, onSelect, budget = null, searc
                   {h.source && <span className="px-1.5 py-0.5 rounded text-xs bg-violet-50 text-violet-500 border border-violet-200">{h.source}</span>}
                   <ItemVerifiedBadge item={h} kind="hotel" />
                   <WatchHotelButton hotel={h} searchData={searchData} source="results" />
-                  <QuickWatchHotel hotel={h} searchData={searchData} surface="results" />
                 </div>
                 <button type="button" data-tid="results.hotel.add" onClick={e => { e.stopPropagation(); onSelect('hotel', isSelected ? null : h) }}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all ${isSelected ? 'bg-purple-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-purple-100 hover:text-purple-700'}`}>
@@ -1206,7 +1332,7 @@ export function ActivitiesSection({ data, selections, onSelect, weatherData, bud
             onClick={() => onSelect('activities', a)}
             className={`border rounded-xl p-4 transition-all cursor-pointer min-w-0 group/budget ${isSelected ? 'border-green-400 ring-2 ring-green-300 bg-green-50' : a.from_link ? 'border-amber-200 bg-amber-50/30 hover:shadow-md' : 'border-gray-200 hover:shadow-md'}`}>
             <ItemHero item={a} category="activity" destination={a.city || destination} className="mb-3" />
-            {over && <div className="mb-2"><OverBudgetTag>{t('budget.overActivity')}</OverBudgetTag></div>}
+            {over && <div className="mb-2"><OverBudgetTag>{t('budget.overActivity')}</OverBudgetTag><BudgetNote>{t('budget.noteActivityOver')}</BudgetNote></div>}
             <div className={dim ? OVER_BUDGET_DIM : undefined}>
             <div className="flex justify-between items-start mb-2">
               <span className="flex flex-wrap items-start gap-1.5">
@@ -1230,11 +1356,13 @@ export function ActivitiesSection({ data, selections, onSelect, weatherData, bud
               {a.rating && <span className="flex items-center gap-1"><Star size={10} className="text-yellow-400 fill-yellow-400" />{a.rating}{a.review_count ? ` (${fmtNumber(a.review_count)})` : ''}</span>}
             </div>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-1.5">
+              {a.day_trip && (a.cross_border
+                ? <span data-tid="results.activity.daytrip.intl" className="inline-flex items-center gap-1 text-xs bg-violet-50 text-violet-700 border border-violet-200 rounded-full px-2 py-0.5 whitespace-nowrap">🌍 {t('tags.dayTripIntl')}</span>
+                : <span data-tid="results.activity.daytrip" className="inline-flex items-center gap-1 text-xs bg-sky-50 text-sky-700 border border-sky-200 rounded-full px-2 py-0.5 whitespace-nowrap">🧭 {t('tags.dayTrip')}</span>)}
               {a.city && <CityChip city={a.city} />}
               <DetailsButton tid="results.activity.details" onClick={() => setDetail(a)} />
               {isHttpUrl(a.booking_url) && <a href={a.booking_url} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} data-tid="results.activity.book" className="flex items-center gap-1 text-xs text-green-600 hover:text-green-800 font-medium"><ExternalLink size={10} /> {t('activities.bookNow')}</a>}
               <WatchActivityButton activity={a} source="results_activity" />
-              <QuickWatchActivity activity={a} surface="results" />
               {a.source && !a.from_link && <span className="px-1.5 py-0.5 rounded text-xs bg-emerald-50 text-emerald-500 border border-emerald-200">{a.source}</span>}
               <ItemVerifiedBadge item={a} kind="activity" />
               {budget?.picked.has(a.name) && <span className="text-xs bg-green-50 text-green-700 border border-green-200 rounded-full px-2 py-0.5">{t('activities.fitsBudget')}</span>}
@@ -1243,6 +1371,8 @@ export function ActivitiesSection({ data, selections, onSelect, weatherData, bud
               {a.accessibility_features?.length > 0 && <span className="text-xs bg-purple-50 text-purple-600 border border-purple-200 rounded-full px-2 py-0.5">♿ {t('tags.accessible')}</span>}
               {isOutdoor && poorDays > 0 && <span className="text-xs bg-amber-50 text-amber-700 border border-amber-200 rounded-full px-2 py-0.5">⚠️ {t('tags.checkWeather')}</span>}
               {isOutdoor && poorDays === 0 && weatherLoaded && <span className="text-xs bg-green-50 text-green-600 border border-green-200 rounded-full px-2 py-0.5">☀️ {t('tags.goodWeather')}</span>}
+              {/* What the "Fits your budget" pill rests on, as a plain sentence under the row */}
+              {budget?.picked.has(a.name) && <p data-testid="budget-note" className="basis-full text-[11px] leading-snug text-gray-600">{t('budget.noteActivityFits')}</p>}
             </div>
             </div>
           </div>
@@ -1319,6 +1449,9 @@ export function PlacesToSeeSection({ data, selections, onSelect, weatherData, de
               </div>
             )}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-1.5">
+              {place.day_trip && (place.cross_border
+                ? <span data-tid="results.place.daytrip.intl" className="inline-flex items-center gap-1 text-xs bg-violet-50 text-violet-700 border border-violet-200 rounded-full px-2 py-0.5 whitespace-nowrap">🌍 {t('tags.dayTripIntl')}</span>
+                : <span data-tid="results.place.daytrip" className="inline-flex items-center gap-1 text-xs bg-sky-50 text-sky-700 border border-sky-200 rounded-full px-2 py-0.5 whitespace-nowrap">🧭 {t('tags.dayTrip')}</span>)}
               {place.city && <CityChip city={place.city} />}
               <DetailsButton tid="results.place.details" onClick={() => setDetail(place)} />
               {isHttpUrl(place.info_url) && (
@@ -1346,6 +1479,375 @@ export function PlacesToSeeSection({ data, selections, onSelect, weatherData, de
           </div>
         )
       })}
+    </div>
+  )
+}
+
+export function ShoppingSection({ data, selections, onSelect, destination }) {
+  const { t } = useTranslation('results')
+  const [detail, setDetail] = useState(null)
+  const keyOf = (x) => `${x.kind || ''}|${x.name}`
+  const isShopSelected = (s) => (selections.shopping || []).some(x => keyOf(x) === keyOf(s))
+  if (!data?.results?.length) return <div className="p-4 text-sm text-gray-500">{t('shopping.none')}</div>
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4">
+      <ItemDetailModal open={!!detail} content={detail ? shopModalContent(detail, t, destination) : null}
+        isSelected={!!detail && isShopSelected(detail)}
+        onAddToPlan={() => { if (detail) onSelect('shopping', detail) }}
+        onClose={() => setDetail(null)} />
+      {data.results.map((item, i) => {
+        const isSelected = isShopSelected(item)
+        const buys = item.kind === 'item' ? item.where_to_buy : item.things_to_buy
+        return (
+          <div key={i}
+            onClick={() => onSelect('shopping', item)}
+            className={`border rounded-xl p-4 cursor-pointer transition-all min-w-0 ${isSelected ? 'border-rose-400 ring-2 ring-rose-300 bg-rose-50' : 'border-gray-200 hover:shadow-md'}`}
+          >
+            <ItemHero item={item} category="place" destination={item.city || destination} className="mb-3" />
+            <div className="flex items-start justify-between gap-2 mb-2">
+              <span className="flex flex-wrap items-center gap-1.5 min-w-0">
+                <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-rose-100 text-rose-700">
+                  {item.category || (item.kind === 'item' ? t('shopping.item') : t('shopping.spot'))}
+                </span>
+                {item.kind === 'item' && <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-700">{t('shopping.toBuy')}</span>}
+              </span>
+              <button type="button" data-tid="results.shop.add" onClick={e => { e.stopPropagation(); onSelect('shopping', item) }}
+                className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold transition-all shrink-0 ${isSelected ? 'bg-rose-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-rose-100 hover:text-rose-700'}`}>
+                {isSelected ? <><Check size={11}/> {t('plan.added')}</> : <><Plus size={11}/> {t('plan.add')}</>}
+              </button>
+            </div>
+            <h3 className="font-semibold text-gray-900 mb-1">{item.name}</h3>
+            {(item.neighbourhood || item.address) && (
+              <p className="text-xs text-gray-500 mb-1.5 flex items-center gap-1">
+                <MapPin size={10} />{item.neighbourhood || item.address}
+              </p>
+            )}
+            {item.description && <p className="text-sm text-gray-600 mb-2 line-clamp-2">{item.description}</p>}
+            <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500 mb-2">
+              {item.price_note && <span className="flex items-center gap-1"><DollarSign size={10} />{item.price_note}</span>}
+              {item.opening_hours && <span className="flex items-center gap-1"><Clock size={10} />{item.opening_hours}</span>}
+              {item.best_time && <span className="flex items-center gap-1"><Info size={10} />{item.best_time}</span>}
+            </div>
+            {buys?.length > 0 && (
+              <div className="mb-2">
+                <p className="text-xs font-medium text-gray-500 mb-1">{item.kind === 'item' ? t('shopping.whereToBuy') : t('shopping.thingsToBuy')}</p>
+                <div className="flex flex-wrap gap-1">
+                  {buys.slice(0, 6).map((b, j) => (
+                    <span key={j} className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">{b}</span>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-1.5">
+              {item.city && <CityChip city={item.city} />}
+              <DetailsButton tid="results.shop.details" onClick={() => setDetail(item)} />
+              {isHttpUrl(item.info_url) && (
+                <a href={item.info_url} target="_blank" rel="noopener noreferrer"
+                  onClick={e => e.stopPropagation()} data-tid="results.shop.visit"
+                  className="flex items-center gap-1 text-xs text-rose-600 hover:text-rose-700 font-medium">
+                  <ExternalLink size={10} /> {t('detail.visitSite')}
+                </a>
+              )}
+              {isHttpUrl(item.maps_url) && (
+                <a href={item.maps_url} target="_blank" rel="noopener noreferrer"
+                  onClick={e => e.stopPropagation()} data-tid="results.shop.maps"
+                  className="flex items-center gap-1 text-xs text-rose-600 hover:text-rose-700 font-medium">
+                  <MapPin size={10} /> {t('shopping.openInMaps')}
+                </a>
+              )}
+              <ItemVerifiedBadge item={item} kind="place" />
+              {item.local_impact && <span className="text-xs bg-green-50 text-green-700 border border-green-200 rounded-full px-2 py-0.5">🌱 {t('shopping.localImpact')}</span>}
+              {item.hidden_gem && <span className="text-xs bg-fuchsia-50 text-fuchsia-600 border border-fuchsia-200 rounded-full px-2 py-0.5">💎 {t('tags.hiddenGem')}</span>}
+              {item.family_friendly && <span className="text-xs bg-blue-50 text-blue-600 border border-blue-200 rounded-full px-2 py-0.5">👨‍👩‍👧 {t('tags.family')}</span>}
+              {item.accessibility_features?.length > 0 && <span className="text-xs bg-purple-50 text-purple-600 border border-purple-200 rounded-full px-2 py-0.5">♿ {t('tags.accessible')}</span>}
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+// Gastronomy (Discover tab): restaurants, local & international chains, fine
+// dining, street-food stalls, street-food markets, must-try dishes, a
+// conditional Michelin / world-renowned highlight, and food-delivery apps.
+// Models the Places/Shopping card layout and the SimSection sub-block pattern;
+// every eatery and market card carries the full pill set + +Add + View details,
+// and per-item trust chips stay positive-only (verified items only).
+function GastroPill({ children, tone = 'gray', tid }) {
+  const tones = {
+    gray: 'bg-gray-100 text-gray-600',
+    orange: 'bg-orange-50 text-orange-700 border border-orange-200',
+    amber: 'bg-amber-50 text-amber-700 border border-amber-200',
+    green: 'bg-green-50 text-green-700 border border-green-200',
+    red: 'bg-red-50 text-red-700 border border-red-200',
+    violet: 'bg-violet-50 text-violet-700 border border-violet-200',
+    fuchsia: 'bg-fuchsia-50 text-fuchsia-600 border border-fuchsia-200',
+    sky: 'bg-sky-50 text-sky-700 border border-sky-200',
+  }
+  return <span data-tid={tid} className={`inline-flex items-center gap-1 text-xs rounded-full px-2 py-0.5 whitespace-nowrap ${tones[tone] || tones.gray}`}>{children}</span>
+}
+
+// low → green, medium → amber, high → red (honest qualitative band; never grams).
+const LEVEL_TONE = { low: 'green', medium: 'amber', high: 'red' }
+
+export function GastronomySection({ data, selections, onSelect, destination }) {
+  const { t } = useTranslation('results')
+  const [detail, setDetail] = useState(null)
+  const keyOf = (x) => `${x.kind || ''}|${x.name}`
+  const isSelected = (g) => (selections.gastronomy || []).some(x => keyOf(x) === keyOf(g))
+  // Normalise untrusted model list fields to arrays of strings at the data
+  // boundary, so every card and the detail modal are safe (a bare-string
+  // `dietary` used to crash the whole page via `.join`). See utils/toList.
+  const normEatery = (g) => ({ ...g, dietary: asStringList(g.dietary), must_try: asStringList(g.must_try), highlights: asStringList(g.highlights) })
+  const normMarket = (m) => ({ ...m, specialties: asStringList(m.specialties), highlights: asStringList(m.highlights) })
+  const normDish = (d) => ({ ...d, dietary: asStringList(d.dietary) })
+  const results = (Array.isArray(data?.results) ? data.results.filter(r => r && r.name) : []).map(normEatery)
+  const markets = (Array.isArray(data?.street_food_markets) ? data.street_food_markets.filter(m => m && m.name) : []).map(normMarket)
+  const dishes = (Array.isArray(data?.must_try_dishes) ? data.must_try_dishes.filter(d => d && d.name) : []).map(normDish)
+  const apps = Array.isArray(data?.delivery_apps) ? data.delivery_apps.filter(a => a && a.name) : []
+  const michelin = results.filter(r => r.michelin_stars || r.world_renowned)
+  const regular = results.filter(r => !(r.michelin_stars || r.world_renowned))
+  if (!results.length && !markets.length && !dishes.length && !apps.length) {
+    return <div className="p-4 text-sm text-gray-500">{t('gastronomy.none')}</div>
+  }
+
+  const EateryCard = (g, i) => {
+    const sel = isSelected(g)
+    const price = g.price_tier || g.price_note
+    return (
+      <div key={keyOf(g) + i}
+        onClick={() => onSelect('gastronomy', g)}
+        className={`border rounded-xl p-4 cursor-pointer transition-all min-w-0 ${sel ? 'border-orange-400 ring-2 ring-orange-300 bg-orange-50' : 'border-gray-200 hover:shadow-md'}`}
+      >
+        <ItemHero item={g} category="place" destination={g.city || destination} className="mb-3" />
+        <div className="flex items-start justify-between gap-2 mb-2">
+          <span className="flex flex-wrap items-center gap-1.5 min-w-0">
+            <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-orange-100 text-orange-700">
+              {g.kind ? t(`gastronomy.kind.${g.kind}`, { defaultValue: g.kind.replace(/_/g, ' ') }) : t('gastronomy.eatery')}
+            </span>
+          </span>
+          <div className="flex items-center gap-2">
+            {g.rating != null && (
+              <span className="text-xs text-amber-600 font-semibold flex items-center gap-0.5">
+                <Star size={10} className="fill-amber-400 text-amber-400" />
+                {Number(g.rating).toFixed(1)}
+                {g.review_count ? <span className="text-gray-400 font-normal ml-0.5">({fmtNumber(g.review_count)})</span> : null}
+              </span>
+            )}
+            <button type="button" data-tid="results.gastronomy.add" onClick={e => { e.stopPropagation(); onSelect('gastronomy', g) }}
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold transition-all shrink-0 ${sel ? 'bg-orange-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-orange-100 hover:text-orange-700'}`}>
+              {sel ? <><Check size={11}/> {t('plan.added')}</> : <><Plus size={11}/> {t('plan.add')}</>}
+            </button>
+          </div>
+        </div>
+        <h3 className="font-semibold text-gray-900 mb-1">{g.name}</h3>
+        {(g.neighbourhood || g.address) && (
+          <p className="text-xs text-gray-500 mb-1.5 flex items-center gap-1"><MapPin size={10} />{g.neighbourhood || g.address}</p>
+        )}
+        {g.description && <p className="text-sm text-gray-600 mb-2 line-clamp-2">{g.description}</p>}
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 mb-2">
+          {g.cuisine && <GastroPill tone="orange"><Utensils size={10} />{g.cuisine}</GastroPill>}
+          {price && <GastroPill tone="gray"><DollarSign size={10} />{price}</GastroPill>}
+          {g.dietary?.length > 0 && <GastroPill tone="green"><Leaf size={10} />{g.dietary.join(' · ')}</GastroPill>}
+          {g.calorie_level && <GastroPill tone={LEVEL_TONE[g.calorie_level] || 'gray'}><span aria-hidden="true">🔥</span> {t('gastronomy.calories')}: {g.calorie_level}</GastroPill>}
+          {g.carbon_level && <GastroPill tone={LEVEL_TONE[g.carbon_level] || 'gray'}><span aria-hidden="true">🌱</span> {t('gastronomy.carbon')}: {g.carbon_level}</GastroPill>}
+          {g.michelin_stars ? <GastroPill tone="red"><span aria-hidden="true">{'★'.repeat(g.michelin_stars)}</span> {t('gastronomy.michelin')}</GastroPill>
+            : g.world_renowned ? <GastroPill tone="amber"><span aria-hidden="true">🌟</span> {t('gastronomy.worldRenowned')}</GastroPill> : null}
+          {g.exotic && <GastroPill tone="violet"><span aria-hidden="true">🦑</span> {t('gastronomy.exotic')}</GastroPill>}
+          {g.hidden_gem && <GastroPill tone="fuchsia"><span aria-hidden="true">💎</span> {t('tags.hiddenGem')}</GastroPill>}
+        </div>
+        {g.must_try?.length > 0 && (
+          <div className="mb-2">
+            <p className="text-xs font-medium text-gray-500 mb-1">{t('gastronomy.mustTry')}</p>
+            <div className="flex flex-wrap gap-1">
+              {g.must_try.slice(0, 6).map((d, j) => (
+                <span key={j} className="text-xs bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded-full">{d}</span>
+              ))}
+            </div>
+          </div>
+        )}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-1.5">
+          {g.city && <CityChip city={g.city} />}
+          <DetailsButton tid="results.gastronomy.details" onClick={() => setDetail(g)} />
+          {isHttpUrl(g.info_url) && (
+            <a href={g.info_url} target="_blank" rel="noopener noreferrer"
+              onClick={e => e.stopPropagation()} data-tid="results.gastronomy.visit"
+              className="flex items-center gap-1 text-xs text-orange-600 hover:text-orange-700 font-medium">
+              <ExternalLink size={10} /> {t('detail.visitSite')}
+            </a>
+          )}
+          {isHttpUrl(g.maps_url) && (
+            <a href={g.maps_url} target="_blank" rel="noopener noreferrer"
+              onClick={e => e.stopPropagation()} data-tid="results.gastronomy.maps"
+              className="flex items-center gap-1 text-xs text-orange-600 hover:text-orange-700 font-medium">
+              <MapPin size={10} /> {t('gastronomy.openInMaps')}
+            </a>
+          )}
+          {isHttpUrl(g.reservation_url) && (
+            <a href={g.reservation_url} target="_blank" rel="noopener noreferrer"
+              onClick={e => e.stopPropagation()} data-tid="results.gastronomy.reserve"
+              className="flex items-center gap-1 text-xs text-orange-600 hover:text-orange-700 font-medium">
+              <ExternalLink size={10} /> {t('gastronomy.reserve')}
+            </a>
+          )}
+          <ItemVerifiedBadge item={g} kind="place" />
+        </div>
+      </div>
+    )
+  }
+
+  const MarketCard = (m, i) => {
+    const sel = isSelected(m)
+    return (
+      <div key={keyOf(m) + i}
+        onClick={() => onSelect('gastronomy', m)}
+        className={`border rounded-xl p-4 cursor-pointer transition-all min-w-0 ${sel ? 'border-orange-400 ring-2 ring-orange-300 bg-orange-50' : 'border-gray-200 hover:shadow-md'}`}
+      >
+        <ItemHero item={m} category="place" destination={m.city || destination} className="mb-3" />
+        <div className="flex items-start justify-between gap-2 mb-2">
+          <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-orange-100 text-orange-700">{t('gastronomy.market')}</span>
+          <button type="button" data-tid="results.gastronomy.add" onClick={e => { e.stopPropagation(); onSelect('gastronomy', m) }}
+            className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold transition-all shrink-0 ${sel ? 'bg-orange-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-orange-100 hover:text-orange-700'}`}>
+            {sel ? <><Check size={11}/> {t('plan.added')}</> : <><Plus size={11}/> {t('plan.add')}</>}
+          </button>
+        </div>
+        <h3 className="font-semibold text-gray-900 mb-1">{m.name}</h3>
+        {(m.location || m.address) && (
+          <p className="text-xs text-gray-500 mb-1.5 flex items-center gap-1"><MapPin size={10} />{m.location || m.address}</p>
+        )}
+        {m.description && <p className="text-sm text-gray-600 mb-2 line-clamp-2">{m.description}</p>}
+        <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500 mb-2">
+          {m.hours && <span className="flex items-center gap-1"><Clock size={10} />{m.hours}</span>}
+        </div>
+        {m.specialties?.length > 0 && (
+          <div className="mb-2">
+            <p className="text-xs font-medium text-gray-500 mb-1">{t('gastronomy.specialties')}</p>
+            <div className="flex flex-wrap gap-1">
+              {m.specialties.slice(0, 8).map((s, j) => (
+                <span key={j} className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">{s}</span>
+              ))}
+            </div>
+          </div>
+        )}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-1.5">
+          {m.city && <CityChip city={m.city} />}
+          <DetailsButton tid="results.gastronomy.details" onClick={() => setDetail(m)} />
+          {isHttpUrl(m.info_url) && (
+            <a href={m.info_url} target="_blank" rel="noopener noreferrer"
+              onClick={e => e.stopPropagation()} data-tid="results.gastronomy.visit"
+              className="flex items-center gap-1 text-xs text-orange-600 hover:text-orange-700 font-medium">
+              <ExternalLink size={10} /> {t('detail.visitSite')}
+            </a>
+          )}
+          {isHttpUrl(m.maps_url) && (
+            <a href={m.maps_url} target="_blank" rel="noopener noreferrer"
+              onClick={e => e.stopPropagation()} data-tid="results.gastronomy.maps"
+              className="flex items-center gap-1 text-xs text-orange-600 hover:text-orange-700 font-medium">
+              <MapPin size={10} /> {t('gastronomy.openInMaps')}
+            </a>
+          )}
+          <ItemVerifiedBadge item={m} kind="place" />
+        </div>
+      </div>
+    )
+  }
+
+  const SubHeading = ({ icon: Icon, children }) => (
+    <h3 className="flex items-center gap-1.5 text-sm font-semibold text-gray-700 mb-3">
+      {Icon && <Icon size={14} className="text-orange-500" />}{children}
+    </h3>
+  )
+
+  return (
+    <div className="p-4 space-y-6">
+      <ItemDetailModal open={!!detail} content={detail ? gastronomyModalContent(detail, t, destination) : null}
+        isSelected={!!detail && isSelected(detail)}
+        onAddToPlan={() => { if (detail) onSelect('gastronomy', detail) }}
+        onClose={() => setDetail(null)} />
+
+      {michelin.length > 0 && (
+        <div data-tid="results.gastronomy.michelin">
+          <SubHeading icon={Star}>{t('gastronomy.michelinTitle')}</SubHeading>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">{michelin.map(EateryCard)}</div>
+        </div>
+      )}
+
+      {regular.length > 0 && (
+        <div data-tid="results.gastronomy.eateries">
+          {michelin.length > 0 && <SubHeading icon={Utensils}>{t('gastronomy.eateries')}</SubHeading>}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">{regular.map(EateryCard)}</div>
+        </div>
+      )}
+
+      {markets.length > 0 && (
+        <div data-tid="results.gastronomy.markets">
+          <SubHeading icon={MapIcon}>{t('gastronomy.markets')}</SubHeading>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">{markets.map(MarketCard)}</div>
+        </div>
+      )}
+
+      {dishes.length > 0 && (
+        <div data-tid="results.gastronomy.dishes">
+          <SubHeading icon={Utensils}>{t('gastronomy.dishes')}</SubHeading>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {dishes.map((d, i) => (
+              <div key={(d.name || '') + i} className="border border-gray-200 rounded-xl p-3 min-w-0">
+                <div className="flex items-start justify-between gap-2 mb-1">
+                  <h4 className="font-semibold text-gray-900 text-sm">{d.name}</h4>
+                  {d.exotic && <GastroPill tone="violet">🦑 {t('gastronomy.exotic')}</GastroPill>}
+                </div>
+                {d.description && <p className="text-sm text-gray-600 mb-2 line-clamp-3">{d.description}</p>}
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                  {d.where_to_try && <GastroPill tone="sky"><MapPin size={10} />{t('gastronomy.whereToTry')}: {d.where_to_try}</GastroPill>}
+                  {d.dietary?.length > 0 && <GastroPill tone="green"><Leaf size={10} />{d.dietary.join(' · ')}</GastroPill>}
+                  {d.calorie_level && <GastroPill tone={LEVEL_TONE[d.calorie_level] || 'gray'}>🔥 {t('gastronomy.calories')}: {d.calorie_level}</GastroPill>}
+                  {d.carbon_level && <GastroPill tone={LEVEL_TONE[d.carbon_level] || 'gray'}>🌱 {t('gastronomy.carbon')}: {d.carbon_level}</GastroPill>}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {apps.length > 0 && (
+        <div data-tid="results.gastronomy.delivery">
+          <SubHeading icon={Smartphone}>{t('gastronomy.deliveryApps')}</SubHeading>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {apps.map((a, i) => {
+              const links = [
+                { url: a.website_url, label: t('gastronomy.appWebsite'), icon: Globe },
+                { url: a.android_url, label: t('gastronomy.appAndroid'), icon: Smartphone },
+                { url: a.ios_url, label: t('gastronomy.appIos'), icon: Smartphone },
+                { url: a.info_url, label: t('gastronomy.appInfo'), icon: Info },
+              ].filter(l => isHttpUrl(l.url))
+              return (
+                <div key={(a.name || '') + i} data-tid="results.gastronomy.delivery-app" className="border border-gray-200 rounded-xl p-3 min-w-0">
+                  <div className="flex items-center gap-1.5 mb-1">
+                    <Smartphone size={13} className="text-orange-500 shrink-0" />
+                    <h4 className="font-semibold text-gray-900 text-sm">{a.name}</h4>
+                  </div>
+                  {a.description && <p className="text-sm text-gray-600 mb-1">{a.description}</p>}
+                  {a.coverage_note && <p className="text-xs text-gray-500 mb-2">{a.coverage_note}</p>}
+                  {links.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {links.map((l, j) => {
+                        const LI = l.icon
+                        return (
+                          <a key={j} href={l.url} target="_blank" rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-xs text-orange-600 hover:text-orange-800 font-medium border border-orange-200 rounded-full px-2 py-0.5">
+                            <LI size={10} /> {l.label}
+                          </a>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -1549,6 +2051,7 @@ export function EventsSection({ data, selections, onSelect, destination }) {
           const style = EVENT_CATEGORY_STYLE[ev.category] || EVENT_CATEGORY_STYLE.other
           const dates = formatEventDates(ev.start_date, ev.end_date)
           const added = isSelected(ev)
+          const src = eventSource(ev, destination)
           return (
             <div key={i}
               onClick={() => onSelect?.('events', ev)}
@@ -1586,12 +2089,10 @@ export function EventsSection({ data, selections, onSelect, destination }) {
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-2">
                 <DetailsButton tid="results.event.details" onClick={() => setDetail(ev)} />
                 <ItemVerifiedBadge item={ev} kind="event" />
-                {isHttpUrl(ev.url) && (
-                  <a href={ev.url} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} data-tid="results.event.book"
-                    className="flex items-center gap-1 text-xs text-fuchsia-600 hover:text-fuchsia-800 font-medium">
-                    <ExternalLink size={10} /> {t('detail.tickets')}
-                  </a>
-                )}
+                <a href={src.url} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} data-tid="results.event.book"
+                  className="flex items-center gap-1 text-xs text-fuchsia-600 hover:text-fuchsia-800 font-medium">
+                  <ExternalLink size={10} /> {t(src.labelKey)}
+                </a>
               </div>
             </div>
           )
@@ -1600,7 +2101,9 @@ export function EventsSection({ data, selections, onSelect, destination }) {
       {disruptions.length > 0 && (
         <div className="space-y-2">
           <p className="text-xs font-semibold text-amber-700 uppercase tracking-wide">{t('events.planAround')}</p>
-          {disruptions.map((ev, i) => (
+          {disruptions.map((ev, i) => {
+            const src = eventSource(ev, destination)
+            return (
             <div key={i} className="flex items-start gap-2.5 bg-amber-50 border border-amber-200 rounded-xl p-3">
               <AlertTriangle size={14} className="text-amber-500 mt-0.5 shrink-0" />
               <div className="min-w-0">
@@ -1609,9 +2112,14 @@ export function EventsSection({ data, selections, onSelect, destination }) {
                   {formatEventDates(ev.start_date, ev.end_date) && <span className="ml-2 text-xs font-medium text-amber-600">{formatEventDates(ev.start_date, ev.end_date)}</span>}
                 </p>
                 <p className="text-xs text-amber-800">{ev.description}</p>
+                <a href={src.url} target="_blank" rel="noopener noreferrer" data-tid="results.event.disruption-source"
+                  className="inline-flex items-center gap-1 text-xs text-amber-700 hover:text-amber-900 font-medium mt-1">
+                  <ExternalLink size={9} /> {t(src.labelKey)}
+                </a>
               </div>
             </div>
-          ))}
+            )
+          })}
         </div>
       )}
     </div>
@@ -1706,12 +2214,173 @@ export function VisaSection({ data }) {
   )
 }
 
+// SIM v2: informational location-tag chips (where a connectivity option
+// applies). These are NOT trust/verification badges — just neutral place
+// labels, so they use a calm slate pill distinct from any verified styling.
+function LocationTags({ locations }) {
+  const list = (Array.isArray(locations) ? locations : []).filter(l => typeof l === 'string' && l.trim())
+  if (!list.length) return null
+  return (
+    <div className="flex flex-wrap gap-1 mt-1" data-tid="results.sim.location-tags">
+      {list.map((loc, i) => (
+        <span key={i} className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 text-[10px] font-medium whitespace-nowrap">
+          <MapPin size={9} className="shrink-0" /> {loc}
+        </span>
+      ))}
+    </div>
+  )
+}
+
+// SIM v2.1 — reuse the EXISTING `getting_around` selection for the portable-WiFi
+// cards and the Starlink card (never `selections.sim`, which is a single value).
+// Each card maps to a TransportOption-shaped payload. The mapping MUST match
+// Android so a plan saved on one client loads on the other.
+function portableWifiPayload(item) {
+  return {
+    name: item.name,
+    type: 'pocket_wifi',
+    scope: 'portable_wifi',
+    price_info: item.price_info ?? null,
+    tips: item.tips ?? null,
+    booking_url: item.booking_url ?? null,
+  }
+}
+
+function starlinkPayload(data) {
+  const service = (data?.service || '').trim()
+  return {
+    name: `Starlink Satellite Internet${service ? ` (${service})` : ''}`,
+    type: 'satellite_internet',
+    scope: 'starlink',
+    price_info: null,
+    tips: data?.notes ?? null,
+    booking_url: null,
+  }
+}
+
+// Sources row shared by both SIM v2 cards — mirrors the transfer Sources row.
+// Feature-detected and absent-safe: only real http(s) links render.
+function SimSourcesRow({ sources, tid, linkTid }) {
+  const { t } = useTranslation('results')
+  const clean = Array.isArray(sources)
+    ? sources.filter(s => /^https?:\/\//i.test(s?.url || ''))
+    : []
+  if (!clean.length) return null
+  return (
+    <div className="mt-2" data-tid={tid}>
+      <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">{t('sim.sources')}</span>
+      <ul className="mt-0.5 space-y-0.5">
+        {clean.map((s, si) => (
+          <li key={si}>
+            <a data-tid={linkTid} href={s.url} target="_blank" rel="noopener noreferrer"
+              className="inline-flex items-start gap-1 text-xs text-pink-600 hover:text-pink-800 font-medium break-words">
+              <ExternalLink size={10} className="mt-0.5 shrink-0" aria-hidden="true" />
+              <span className="break-words">{s.publisher || s.title || s.url}{s.as_of ? ` · ${s.as_of}` : ''}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function PortableWifiBlock({ data, selections, onSelect }) {
+  const { t } = useTranslation('results')
+  const items = (data?.items || []).filter(it => it && it.name)
+  if (!data || data.available === false || !items.length) return null
+  const selectedTransport = selections?.getting_around || []
+  return (
+    <div className="pt-1" data-tid="results.sim.portable-wifi">
+      <h3 className="text-sm font-bold text-gray-800 flex items-center gap-1.5 mb-3"><Router size={15} className="text-pink-500 shrink-0" /> {t('sim.portableWifiTitle')}</h3>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {items.map((it, i) => {
+          const payload = portableWifiPayload(it)
+          const isSelected = selectedTransport.some(a => a.name === payload.name)
+          return (
+          <div key={i} className={`border rounded-xl p-4 transition-all min-w-0 ${isSelected ? 'border-pink-400 ring-2 ring-pink-300 bg-pink-50' : 'border-gray-200 hover:shadow-md'}`}>
+            <div className="flex items-start justify-between gap-2 mb-1.5 min-w-0">
+              <h4 className="font-semibold text-gray-900 text-sm leading-snug break-words min-w-0">{it.name}</h4>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {it.type && <span className="px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 text-[10px] font-semibold uppercase tracking-wide">{it.type === 'purchase' ? t('sim.typePurchase') : t('sim.typeRental')}</span>}
+                {onSelect && (
+                  <button type="button" data-tid="results.sim.portable-wifi-add" onClick={() => onSelect('getting_around', payload)}
+                    className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold transition-all ${isSelected ? 'bg-pink-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-pink-100 hover:text-pink-700'}`}>
+                    {isSelected ? <><Check size={11}/> {t('plan.addedToPlan')}</> : <><Plus size={11}/> {t('plan.addToPlan')}</>}
+                  </button>
+                )}
+              </div>
+            </div>
+            <LocationTags locations={it.locations} />
+            <div className="space-y-1 text-xs text-gray-600 mt-2">
+              {it.price_info && <div className="flex items-start gap-1.5"><DollarSign size={11} className="text-pink-400 mt-0.5 shrink-0" /><span>{it.price_info}</span></div>}
+              {it.coverage && <div className="flex items-start gap-1.5"><Globe size={11} className="text-pink-400 mt-0.5 shrink-0" /><span><span className="font-medium">{t('sim.coverageLabel')}</span> {it.coverage}</span></div>}
+              {it.device && <div className="flex items-start gap-1.5"><Smartphone size={11} className="text-pink-400 mt-0.5 shrink-0" /><span>{it.device}</span></div>}
+              {it.provider_location && <div className="flex items-start gap-1.5"><MapPin size={11} className="text-pink-400 mt-0.5 shrink-0" /><span>{it.provider_location}</span></div>}
+            </div>
+            {it.tips && <p className="text-[11px] text-gray-400 italic leading-snug mt-2">{it.tips}</p>}
+            {it.booking_url && (
+              <a href={it.booking_url} target="_blank" rel="noopener noreferrer" data-tid="results.sim.portable-wifi-book" className="inline-flex items-center gap-1 text-xs text-pink-600 hover:text-pink-800 font-medium mt-2"><ExternalLink size={10} /> {t('sim.getPlan')}</a>
+            )}
+            <SimSourcesRow sources={it.sources} tid="results.sim.portable-wifi-sources" linkTid="results.sim.portable-wifi-source" />
+          </div>
+          )
+        })}
+      </div>
+      {data.notes && <p className="text-[11px] text-gray-400 leading-snug mt-2">{data.notes}</p>}
+    </div>
+  )
+}
+
+function StarlinkBlock({ data, selections, onSelect }) {
+  const { t } = useTranslation('results')
+  if (!data) return null
+  const avail = data.available
+  // Informational availability status (not a trust badge): calm colours.
+  const status = avail === true
+    ? { label: t('sim.starlinkAvailable'), cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' }
+    : avail === false
+      ? { label: t('sim.starlinkUnavailable'), cls: 'bg-gray-100 text-gray-500 border-gray-200' }
+      : { label: t('sim.starlinkUnknown'), cls: 'bg-amber-50 text-amber-700 border-amber-200' }
+  // +Add only when Starlink is actually available — adding an unavailable or
+  // unconfirmed service to the plan would be dishonest.
+  const payload = starlinkPayload(data)
+  const selectedTransport = selections?.getting_around || []
+  const isSelected = selectedTransport.some(a => a.name === payload.name)
+  const canAdd = avail === true && onSelect
+  return (
+    <div className="pt-1" data-tid="results.sim.starlink">
+      <h3 className="text-sm font-bold text-gray-800 flex items-center gap-1.5 mb-3"><Satellite size={15} className="text-indigo-500 shrink-0" /> {t('sim.starlinkTitle')}</h3>
+      <div className={`border rounded-xl p-4 transition-all ${isSelected ? 'border-indigo-400 ring-2 ring-indigo-300 bg-indigo-50' : 'border-gray-200'}`}>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className={`inline-flex items-center px-2 py-0.5 rounded-full border text-[11px] font-semibold ${status.cls}`}>{status.label}</span>
+          {avail === true && data.service && <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600 border border-indigo-200 text-[10px] font-medium">{t('sim.serviceLabel', { service: data.service })}</span>}
+          {data.as_of && <span className="text-[10px] text-gray-400 ml-auto">{t('sim.asOf', { year: data.as_of })}</span>}
+          {canAdd && (
+            <button type="button" data-tid="results.sim.starlink-add" onClick={() => onSelect('getting_around', payload)}
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold transition-all ${data.as_of ? '' : 'ml-auto'} ${isSelected ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-indigo-100 hover:text-indigo-700'}`}>
+              {isSelected ? <><Check size={11}/> {t('plan.addedToPlan')}</> : <><Plus size={11}/> {t('plan.addToPlan')}</>}
+            </button>
+          )}
+        </div>
+        {avail === true && <LocationTags locations={data.locations} />}
+        {data.notes && <p className="text-xs text-gray-600 leading-snug mt-2">{data.notes}</p>}
+        <SimSourcesRow sources={data.sources} tid="results.sim.starlink-sources" linkTid="results.sim.starlink-source" />
+      </div>
+    </div>
+  )
+}
+
 export function SimSection({ data, selections, onSelect }) {
   const { t } = useTranslation('results')
-  if (!data?.plans?.length) return <div className="p-4 text-sm text-gray-500">{t('sim.none')}</div>
+  const hasPlans = data?.plans?.length
+  const hasPortable = data?.portable_wifi && data.portable_wifi.available !== false && (data.portable_wifi.items || []).some(it => it && it.name)
+  const hasStarlink = !!data?.starlink
+  if (!hasPlans && !hasPortable && !hasStarlink) return <div className="p-4 text-sm text-gray-500">{t('sim.none')}</div>
   const selected = selections.sim
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 p-4">
+    <div className="p-4 space-y-6">
+      {hasPlans && (
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
       {data.plans.map((p, i) => {
         const isSelected = selected && selected.provider === p.provider && selected.plan_name === p.plan_name
         return (
@@ -1744,6 +2413,10 @@ export function SimSection({ data, selections, onSelect }) {
           </div>
         )
       })}
+    </div>
+      )}
+      {hasPortable && <PortableWifiBlock data={data.portable_wifi} selections={selections} onSelect={onSelect} />}
+      {hasStarlink && <StarlinkBlock data={data.starlink} selections={selections} onSelect={onSelect} />}
     </div>
   )
 }
@@ -1895,6 +2568,207 @@ export function GettingAroundSection({ data, selections, onSelect }) {
       {renderGroup(t('transport.inCity'), intraCity)}
       {renderGroup(t('transport.betweenCities'), interCity)}
       {renderGroup(t('transport.other'), other)}
+      <RentalCarsSubsection rentalCars={data.rental_cars} selections={selections} onSelect={onSelect} />
+      <AirportTransfersSubsection transfers={data.airport_transfers} selections={selections} onSelect={onSelect} />
+    </div>
+  )
+}
+
+// PART A — reuse the EXISTING `getting_around` selection for both new card
+// kinds. Each builds a TransportOption-shaped payload and routes it through the
+// existing add/toggle (no new selection kind, no handleSelect branch). The
+// mapping MUST match Android so selections round-trip.
+function rentalCarPayload(item) {
+  return {
+    name: item.name,
+    type: 'car_rental',
+    scope: 'rental',
+    price_info: item.price_info ?? null,
+    tips: item.tips ?? null,
+    booking_url: item.booking_url ?? null,
+  }
+}
+
+function transferOptionPayload(entry, opt) {
+  const airportLabel = (entry.airport || '').trim() || (entry.airport_name || '').trim()
+  const name = airportLabel ? `${opt.name} (${airportLabel})` : opt.name
+  return {
+    name,
+    type: opt.mode ?? null,
+    scope: 'airport_transfer',
+    price_info: opt.price_info ?? null,
+    operating_hours: opt.hours ?? null,
+    tips: opt.how_to ?? null,
+    booking_url: opt.booking_url ?? null,
+  }
+}
+
+// The +Add pill — visually identical to the ordinary transport pill
+// (data-tid="results.transport.add"), reused on Rental Cars and Airport
+// transfer option cards.
+function AddToPlanPill({ isSelected, onClick, t }) {
+  return (
+    <button type="button" data-tid="results.transport.add" onClick={onClick}
+      className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold transition-all shrink-0 ${isSelected ? 'bg-cyan-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-cyan-100 hover:text-cyan-700'}`}>
+      {isSelected ? <><Check size={11}/> {t('plan.added')}</> : <><Plus size={11}/> {t('plan.add')}</>}
+    </button>
+  )
+}
+
+// Rental Cars subsection (additive, display-only). Hidden when absent or when
+// renting is impractical with nothing useful to say. Mobile-first: provider
+// rows stack to one column on narrow screens and all text wraps (min-w-0 +
+// break-words) so nothing overflows or overlaps.
+export function RentalCarsSubsection({ rentalCars, selections, onSelect }) {
+  const { t } = useTranslation('results')
+  if (!rentalCars) return null
+  const items = Array.isArray(rentalCars.items) ? rentalCars.items : []
+  const impractical = rentalCars.available === false
+  // Nothing to show at all → hide the whole subsection.
+  if (!items.length && !rentalCars.notes) return null
+  const selectedTransport = selections?.getting_around || []
+
+  return (
+    <div className="space-y-3" data-tid="results.transport.rental-cars">
+      <h3 className="text-sm font-bold text-gray-700 uppercase tracking-wide flex items-center gap-1.5">
+        <Car size={15} className="text-amber-600 shrink-0" /> {t('transport.rentalCars')}
+      </h3>
+      {impractical && (
+        <p className="text-sm text-gray-600">{t('transport.rentalNotPractical')}</p>
+      )}
+      {items.length > 0 && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {items.map((it, i) => {
+            const payload = rentalCarPayload(it)
+            const isSelected = selectedTransport.some(a => a.name === payload.name)
+            return (
+            <div key={i} className={`border rounded-xl p-4 transition-all min-w-0 ${isSelected ? 'border-cyan-400 ring-2 ring-cyan-300 bg-cyan-50' : 'border-gray-200 hover:shadow-md'}`}>
+              <div className="flex items-start justify-between gap-2 mb-2 min-w-0">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="w-9 h-9 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0"><Car size={16} /></span>
+                  <h4 className="font-semibold text-gray-900 text-sm break-words min-w-0">{it.name}</h4>
+                </div>
+                {onSelect && <AddToPlanPill isSelected={isSelected} onClick={() => onSelect('getting_around', payload)} t={t} />}
+              </div>
+              {it.location && <p className="text-sm text-gray-500 mb-1 break-words"><span className="font-medium">{t('transport.rentalWhere')}</span> {it.location}</p>}
+              {it.price_info && <p className="text-sm text-gray-500 mb-1 break-words"><span className="font-medium">{t('transport.price')}</span> {it.price_info}</p>}
+              {it.requirements && <p className="text-sm text-gray-500 mb-1 break-words"><span className="font-medium">{t('transport.rentalReqs')}</span> {it.requirements}</p>}
+              {it.tips && <p className="text-sm text-gray-500 italic mt-1 break-words">{it.tips}</p>}
+              {it.booking_url && (
+                <a href={it.booking_url} target="_blank" rel="noopener noreferrer" data-tid="results.transport.rental-more" className="flex items-center gap-1 text-xs text-amber-700 hover:text-amber-900 font-medium mt-2"><ExternalLink size={10} /> {t('transport.moreInfo')}</a>
+              )}
+            </div>
+            )
+          })}
+        </div>
+      )}
+      {rentalCars.notes && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
+          <p className="text-xs font-semibold text-amber-700 uppercase tracking-wide mb-1">{t('transport.drivingNotes')}</p>
+          <p className="text-sm text-amber-900 break-words">{rentalCars.notes}</p>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// Airport ↔ City Center transfers subsection (additive, display-only), grouped
+// per airport. Both directions are covered by the per-airport `notes` (which
+// state the options run in reverse). Mobile-first: option rows stack and wrap.
+export function AirportTransfersSubsection({ transfers, selections, onSelect }) {
+  const { t } = useTranslation('results')
+  const list = Array.isArray(transfers) ? transfers.filter(e => e && Array.isArray(e.options) && e.options.length) : []
+  if (!list.length) return null
+  const selectedTransport = selections?.getting_around || []
+
+  const modeIcons = {
+    train: <MapIcon size={15} />, metro: <MapIcon size={15} />, bus: <Bus size={15} />,
+    shuttle: <Bus size={15} />, taxi: <Car size={15} />, rideshare: <Car size={15} />, ferry: <MapIcon size={15} />,
+  }
+
+  return (
+    <div className="space-y-3" data-tid="results.transport.airport-transfers">
+      <h3 className="text-sm font-bold text-gray-700 uppercase tracking-wide flex items-center gap-1.5">
+        <Plane size={15} className="text-indigo-600 shrink-0" /> {t('transport.airportTransfers')}
+      </h3>
+      {list.map((entry, ei) => (
+        <div key={ei} className="border border-gray-200 rounded-xl p-4 min-w-0">
+          <div className="flex items-baseline gap-2 flex-wrap mb-3">
+            {entry.airport && <span className="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 text-[11px] font-bold shrink-0">{entry.airport}</span>}
+            {entry.airport_name && <h4 className="font-semibold text-gray-900 text-sm break-words min-w-0">{entry.airport_name}</h4>}
+          </div>
+          <div className="space-y-2.5">
+            {entry.options.map((opt, oi) => {
+              const payload = transferOptionPayload(entry, opt)
+              const isSelected = selectedTransport.some(a => a.name === payload.name)
+              // Feature-detected (older backend omits these): keep only real
+              // https links; absent sources/contact render nothing.
+              const sources = Array.isArray(opt.sources)
+                ? opt.sources.filter(s => /^https?:\/\//i.test(s?.url || ''))
+                : []
+              const contact = opt.contact || null
+              const contactWebsite = /^https?:\/\//i.test(contact?.website || '') ? contact.website : null
+              const hasContact = contactWebsite || contact?.phone || contact?.email
+              return (
+              <div key={oi} className={`rounded-lg border p-3 min-w-0 transition-all ${isSelected ? 'border-cyan-300 ring-2 ring-cyan-200 bg-cyan-50' : 'bg-gray-50 border-gray-100'}`}>
+                <div className="flex items-start justify-between gap-2 mb-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap min-w-0">
+                    <span className="w-7 h-7 rounded-md bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">{modeIcons[opt.mode] || <Bus size={15} />}</span>
+                    <span className="font-semibold text-gray-900 text-sm break-words min-w-0">{opt.name}</span>
+                    {opt.duration && <span className="inline-flex items-center gap-1 text-xs text-gray-500 shrink-0"><Clock size={11} /> {opt.duration}</span>}
+                  </div>
+                  {onSelect && <AddToPlanPill isSelected={isSelected} onClick={() => onSelect('getting_around', payload)} t={t} />}
+                </div>
+                <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-sm text-gray-500">
+                  {opt.price_info && <span className="break-words"><span className="font-medium">{t('transport.price')}</span> {opt.price_info}</span>}
+                  {opt.frequency && <span className="break-words"><span className="font-medium">{t('transport.frequency')}</span> {opt.frequency}</span>}
+                  {opt.hours && <span className="break-words"><span className="font-medium">{t('transport.hours')}</span> {opt.hours}</span>}
+                </div>
+                {opt.how_to && <p className="text-sm text-gray-500 italic mt-1 break-words">{opt.how_to}</p>}
+                {opt.booking_url && (
+                  <a href={opt.booking_url} target="_blank" rel="noopener noreferrer" data-tid="results.transport.transfer-more" className="flex items-center gap-1 text-xs text-indigo-600 hover:text-indigo-800 font-medium mt-1.5"><ExternalLink size={10} /> {t('transport.moreInfo')}</a>
+                )}
+                {sources.length > 0 && (
+                  <div className="mt-2" data-tid="results.transport.transfer-sources">
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">{t('transport.sources')}</span>
+                    <ul className="mt-0.5 space-y-0.5">
+                      {sources.map((s, si) => (
+                        <li key={si}>
+                          <a data-tid="results.transport.transfer-source" href={s.url} target="_blank" rel="noopener noreferrer"
+                            className="inline-flex items-start gap-1 text-xs text-indigo-600 hover:text-indigo-800 font-medium break-words">
+                            <ExternalLink size={10} className="mt-0.5 shrink-0" aria-hidden="true" />
+                            <span className="break-words">{s.publisher || s.title || s.url}{s.as_of ? ` · ${s.as_of}` : ''}</span>
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {hasContact && (
+                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs" data-tid="results.transport.transfer-contact">
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">{t('transport.contact')}</span>
+                    {contactWebsite && (
+                      <a data-tid="results.transport.transfer-contact-website" href={contactWebsite} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-800 font-medium break-words"><ExternalLink size={10} className="shrink-0" aria-hidden="true" /> {t('transport.website')}</a>
+                    )}
+                    {contact?.phone && (
+                      <a data-tid="results.transport.transfer-contact-phone" href={`tel:${String(contact.phone).replace(/[^\d+*#]/g, '')}`} className="inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-800 font-medium break-words"><Phone size={10} className="shrink-0" aria-hidden="true" /> {contact.phone}</a>
+                    )}
+                    {contact?.email && (
+                      <a data-tid="results.transport.transfer-contact-email" href={`mailto:${contact.email}`} className="inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-800 font-medium break-words"><Mail size={10} className="shrink-0" aria-hidden="true" /> {contact.email}</a>
+                    )}
+                  </div>
+                )}
+              </div>
+              )
+            })}
+          </div>
+          {entry.notes && (
+            <p className="text-xs text-gray-500 mt-3 flex items-start gap-1.5 break-words">
+              <RefreshCw size={12} className="shrink-0 mt-0.5 text-indigo-400" /> {entry.notes}
+            </p>
+          )}
+        </div>
+      ))}
     </div>
   )
 }
@@ -2003,7 +2877,7 @@ export function ForexSection({ data }) {
             {data.atm_info.networks && <p><span className="font-medium text-gray-700">{t('forex.networks')}</span> {data.atm_info.networks}</p>}
             {data.atm_info.withdrawal_limit && <p><span className="font-medium text-gray-700">{t('forex.limit')}</span> {data.atm_info.withdrawal_limit}</p>}
             {data.atm_info.fees && <p><span className="font-medium text-gray-700">{t('forex.fees')}</span> {data.atm_info.fees}</p>}
-            {data.atm_info.best_option && <p className="text-emerald-700 font-medium col-span-2">{data.atm_info.best_option}</p>}
+            {data.atm_info.best_option && <p className="text-emerald-700 font-medium md:col-span-2">{data.atm_info.best_option}</p>}
           </div>
         </div>
       )}
@@ -2295,7 +3169,7 @@ function PricingSparkline({ trendData, daysUntilDeparture }) {
   const nowY = py(nowPoint.relative_price)
 
   return (
-    <svg width={W} height={H + 14} className="overflow-visible">
+    <svg width={W} height={H + 14} className="overflow-visible" role="img" aria-label={t('pricing.chartAria')}>
       <path d={pathD} fill="none" stroke="rgb(var(--c-sky-500))" strokeWidth="1.5" strokeLinecap="round" />
       <circle cx={nowX} cy={nowY} r="5" fill="rgb(var(--c-sky-500))" opacity="0.25" />
       <circle cx={nowX} cy={nowY} r="3" fill="rgb(var(--c-sky-500))" />
@@ -2326,19 +3200,30 @@ export function PricingAdvisorBanner({ data, departureDate }) {
   return (
     <div className={`rounded-xl border ${c.bg} ${c.border} px-4 py-3 mb-4`}>
       <div className="flex items-start gap-4 flex-wrap">
-        {/* Sparkline */}
-        <div className="shrink-0">
+        {/* Sparkline: the model's sketch of the usual shape, never measured
+            prices, so the caption under it says so (open decision 12). */}
+        <div className="shrink-0 w-[180px] max-w-full">
           <PricingSparkline trendData={data.trend_data} daysUntilDeparture={daysToDeparture} />
+          <p className="text-[11px] leading-snug text-gray-500 mt-1" data-testid="pricing-chart-caption">{t('pricing.chartCaption')}</p>
         </div>
-        {/* Text */}
-        <div className="flex-1 min-w-0">
+        {/* Text: wraps under the chart on a phone instead of squeezing beside it */}
+        <div className="flex-1 min-w-[14rem]">
           <div className="flex items-center gap-2 flex-wrap mb-1">
-            <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${c.badge}`}>
-              {data.price_status_label}
-            </span>
-            <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${recColors}`}>
-              {data.recommendation === 'book_now' ? `✓ ${t('pricing.bookNow')}` : `⏳ ${t('pricing.considerWaiting')}`}
-            </span>
+            {/* Our own words for the model's verdict, and only for a verdict it
+                gave: a missing or unknown price_status (no fare to judge) shows
+                nothing. Its free-text label could quote a figure ("15% above
+                the 90-day average") nobody measured, so it is never shown. */}
+            {statusColors[data.price_status] && (
+              <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${c.badge}`} data-testid="pricing-status">
+                {t(`pricing.status.${data.price_status}`)}
+              </span>
+            )}
+            {/* A tip only when the model gave one of the two we know: any other value is no tip */}
+            {(data.recommendation === 'book_now' || data.recommendation === 'wait') && (
+              <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${recColors}`}>
+                {data.recommendation === 'book_now' ? `✓ ${t('pricing.bookNow')}` : `⏳ ${t('pricing.considerWaiting')}`}
+              </span>
+            )}
             <span className="text-xs text-gray-400">{t('pricing.confidence', { level: enumLabel('level', data.confidence) })}</span>
           </div>
           {expanded && (
@@ -2356,7 +3241,8 @@ export function PricingAdvisorBanner({ data, departureDate }) {
       </div>
       <TypicalFares fares={data.typical_fares} />
       <p className="text-xs text-gray-400 mt-2 border-t border-gray-200 pt-2">
-        📊 {t('pricing.estimate', { disclaimer: data.disclaimer || '' })}
+        {/* The app's own sentence only: the model's free-text disclaimer is not shown */}
+        📊 {t('pricing.estimate')}
       </p>
     </div>
   )
@@ -2849,6 +3735,8 @@ export function MyPlanDrawer({ isOpen, onClose, selections, planName, onPlanName
   const [saving, setSaving]         = useState(false)
   const [saveMsg, setSaveMsg]       = useState('')
   const [savedPlans, setSavedPlans] = useState([])
+  // Saved plans keep their stops are kept as airport codes: look their cities up, so the money ledger can place a hotel by its city
+  useAirportCities(savedPlans.flatMap((p) => p?.search_data?.destinations || []))
   const [loadingPlans, setLoadingPlans] = useState(false)
   const [deletingId, setDeletingId] = useState(null)
   const [sharingId, setSharingId] = useState(null)
@@ -2863,7 +3751,7 @@ export function MyPlanDrawer({ isOpen, onClose, selections, planName, onPlanName
 
   const selectedCount = countSelections(selections) + Object.values(selections.itinerary_notes).filter(Boolean).length
   const estimatedCost = computePlanCost(selections, searchData)
-  const budget = getBudgetStatus(estimatedCost, searchData?.budget_usd)
+  const budget = planBudgetStatus(selections, searchData)
 
   const loadPlans = async () => {
     if (!token) return
@@ -2890,7 +3778,13 @@ export function MyPlanDrawer({ isOpen, onClose, selections, planName, onPlanName
     const days = liveItinerary?.days
     const saved = stripLinkEvidence(selections)
     if (!days?.length) return saved
-    return { ...saved, itinerary: { days, total_estimated_cost_usd: liveItinerary.total_estimated_cost_usd } }
+    // source / price_basis travel with the snapshot: they tell every later
+    // reader (plan view, share page, print, apps) that a template's slot
+    // costs are fillers and not to be shown as costs
+    const basis = {}
+    if (liveItinerary.source) basis.source = liveItinerary.source
+    if (liveItinerary.price_basis) basis.price_basis = liveItinerary.price_basis
+    return { ...saved, itinerary: { days, total_estimated_cost_usd: liveItinerary.total_estimated_cost_usd, ...basis } }
   }
 
   // After a save: remember the trip id for "Open trip" and send the offline
@@ -2933,7 +3827,7 @@ export function MyPlanDrawer({ isOpen, onClose, selections, planName, onPlanName
         setSavedTripId(journey.enabled ? tripId : null)
         if (alertsV2.on && tripId != null) setSuggestPlanId(tripId)
         setTimeout(() => { setSaveMsg(''); setSavedTripId(null) }, journey.enabled ? 8000 : 3000)
-      } else setSaveMsg('failed')
+      } else setSaveMsg(await saveFailure(res))
     } catch { setSaveMsg('failed') }
     finally { setSaving(false) }
   }
@@ -2984,7 +3878,7 @@ export function MyPlanDrawer({ isOpen, onClose, selections, planName, onPlanName
         onClearSelections()
         onPlanNameChange(t('drawer.defaultPlanName'))
         setTimeout(() => setSaveMsg(''), 3000)
-      } else setSaveMsg('failed')
+      } else setSaveMsg(await saveFailure(res))
     } catch { setSaveMsg('failed') }
     finally { setSaving(false) }
   }
@@ -3021,7 +3915,7 @@ export function MyPlanDrawer({ isOpen, onClose, selections, planName, onPlanName
             </div>
           </div>
           {budget && (
-            <div className={`mt-1.5 text-xs font-medium px-2.5 py-1 rounded-md inline-flex items-center gap-1.5 ${budget.status === 'under' ? 'bg-green-500/20 text-green-200' : 'bg-red-500/20 text-red-200'}`}>
+            <div className={`mt-1.5 text-xs font-medium px-2.5 py-1 rounded-md inline-flex items-center gap-1.5 ${budgetTone(budget.status, true)}`}>
               <DollarSign size={11} />
               {budget.label}
               {searchData?.budget_usd && <span className="text-white/50 ml-1">{t('drawer.budgetOf', { amount: `$${fmtNumber(searchData.budget_usd)}` })}</span>}
@@ -3073,12 +3967,12 @@ export function MyPlanDrawer({ isOpen, onClose, selections, planName, onPlanName
                 <>
                   <p className="text-xs text-gray-500 mb-0.5">{t('drawer.outbound')} <span className="font-medium text-gray-700">{selections.flight.outbound.airline}</span>{selections.flight.outbound.flight_number && <span className="text-gray-400 ml-1">{selections.flight.outbound.flight_number}</span>} · {selections.flight.outbound.origin} → {selections.flight.outbound.destination}</p>
                   {selections.flight.return && <p className="text-xs text-gray-500 mb-0.5">{t('drawer.return')} <span className="font-medium text-gray-700">{selections.flight.return.airline}</span>{selections.flight.return.flight_number && <span className="text-gray-400 ml-1">{selections.flight.return.flight_number}</span>} · {selections.flight.return.origin} → {selections.flight.return.destination}</p>}
-                  <p className="text-xs font-semibold text-sky-700 mt-1">{t(selections.flight.trip_type === 'round_trip' ? 'drawer.priceRound' : 'drawer.priceOneWay', { price: `$${fmtNumber(selections.flight.price_usd ?? 0)}` })}</p>
+                  <p className="text-xs font-semibold text-sky-700 mt-1">{t(selections.flight.trip_type === 'round_trip' ? 'drawer.priceRound' : 'drawer.priceOneWay', { price: selections.flight.price_usd > 0 ? `$${fmtNumber(selections.flight.price_usd)}` : '—' })}{selections.flight.price_usd > 0 && <span className="font-normal text-gray-600"> · {fareUnitLabel(selections.flight, travellersOf(searchData))}</span>}</p>
                 </>
               ) : (
                 <>
                   <p className="text-sm font-medium">{selections.flight.airline}{selections.flight.flight_number && <span className="text-xs text-gray-400 ml-1">{selections.flight.flight_number}</span>}</p>
-                  <p className="text-xs text-gray-500">{selections.flight.origin} → {selections.flight.destination} · ${fmtNumber(selections.flight.price_usd ?? 0)}</p>
+                  <p className="text-xs text-gray-500">{selections.flight.origin} → {selections.flight.destination}{selections.flight.price_usd > 0 && <> · ${fmtNumber(selections.flight.price_usd)} · {fareUnitLabel(selections.flight, travellersOf(searchData))}</>}</p>
                 </>
               )}
               {selections.flight.booking_url && (
@@ -3087,7 +3981,6 @@ export function MyPlanDrawer({ isOpen, onClose, selections, planName, onPlanName
               <div className="mt-1.5">
                 <WatchFareButton variant="inline" trip={tripFromSearch(searchData)} source="my_plan"
                   price={cheapestFlightPrice(results?.flights)} insights={results?.flights?.price_insights} />
-                <QuickWatchFare trip={tripFromSearch(searchData)} planId={loadedPlanId ?? null} surface="results" />
               </div>
             </div>
           )}
@@ -3105,13 +3998,13 @@ export function MyPlanDrawer({ isOpen, onClose, selections, planName, onPlanName
                         <span className="font-medium text-gray-700">{f.outbound?.airline || f.airline}</span>
                         {(f.outbound?.flight_number || f.flight_number) && <span className="text-gray-400 ml-1">{f.outbound?.flight_number || f.flight_number}</span>}
                       </p>
-                      <p className="text-[11px] text-gray-500">{(f.leg_from || f.outbound?.origin || '').split(',')[0]} → {(f.leg_to || f.outbound?.destination || '').split(',')[0]}{f.leg_date ? ` · ${f.leg_date}` : ''} · <span className="font-semibold text-sky-700">${fmtNumber(Number(f.price_usd || 0))}</span></p>
+                      <p className="text-[11px] text-gray-500">{(f.leg_from || f.outbound?.origin || '').split(',')[0]} → {(f.leg_to || f.outbound?.destination || '').split(',')[0]}{f.leg_date ? ` · ${f.leg_date}` : ''}{f.price_usd > 0 && <> · <span className="font-semibold text-sky-700">${fmtNumber(Number(f.price_usd))}</span> · {fareUnitLabel(f, travellersOf(searchData))}</>}</p>
                     </div>
                     <button data-tid="drawer.remove.flights" onClick={() => onRemoveSelection('flights', f)} className="text-gray-400 hover:text-red-500 shrink-0"><X size={13}/></button>
                   </div>
                 ))}
               </div>
-              <p className="text-xs font-semibold text-sky-700 mt-2">{t('drawer.totalFlights', { amount: `$${fmtNumber(selections.flights.reduce((sum, f) => sum + (Number(f.price_usd) || 0), 0))}` })}</p>
+              <p className="text-xs font-semibold text-sky-700 mt-2">{t('drawer.totalFlights', { amount: `$${fmtNumber(faresForParty(selections.flights, travellersOf(searchData)))}` })} <span className="font-normal text-gray-600">{partyUnitLabel(travellersOf(searchData))}</span></p>
             </div>
           )}
 
@@ -3132,7 +4025,6 @@ export function MyPlanDrawer({ isOpen, onClose, selections, planName, onPlanName
                 <a data-tid="drawer.book-hotel" href={selections.hotel.booking_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-xs text-purple-600 hover:text-purple-800 font-medium mt-1.5"><ExternalLink size={10} /> {t('drawer.viewBook')}</a>
               )}
               <div className="mt-1.5"><WatchHotelButton hotel={selections.hotel} searchData={searchData} source="my_plan" /></div>
-              <div className="mt-1.5"><QuickWatchHotel hotel={selections.hotel} searchData={searchData} planId={loadedPlanId ?? null} surface="results" /></div>
             </div>
           )}
 
@@ -3154,7 +4046,6 @@ export function MyPlanDrawer({ isOpen, onClose, selections, planName, onPlanName
                         <a data-tid="drawer.book-activity" href={a.booking_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-xs text-green-600 hover:text-green-800 font-medium mt-0.5"><ExternalLink size={9} /> {t('drawer.book')}</a>
                       )}
                       <div className="mt-0.5"><WatchActivityButton activity={a} source="my_plan" /></div>
-                      <div className="mt-0.5"><QuickWatchActivity activity={a} planId={loadedPlanId ?? null} surface="results" /></div>
                     </div>
                     <button data-tid="drawer.remove.activities" onClick={() => onRemoveSelection('activities', a)} className="text-gray-400 hover:text-red-500 shrink-0 mt-0.5"><X size={12}/></button>
                   </div>
@@ -3182,6 +4073,54 @@ export function MyPlanDrawer({ isOpen, onClose, selections, planName, onPlanName
                       )}
                     </div>
                     <button data-tid="drawer.remove.places_to_see" onClick={() => onRemoveSelection('places_to_see', place)} className="text-gray-400 hover:text-red-500 shrink-0 mt-0.5"><X size={12}/></button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Selected shopping */}
+          {(selections.shopping?.length > 0) && (
+            <div className="border border-rose-200 bg-rose-50 rounded-xl p-3">
+              <div className="text-xs font-semibold text-rose-700 uppercase tracking-wide mb-2 flex items-center gap-1.5"><ShoppingBag size={11}/> {t('drawer.shopping', { count: selections.shopping.length })}</div>
+              <div className="space-y-2">
+                {selections.shopping.map((item, i) => (
+                  <div key={i} className="flex items-start justify-between border-b border-rose-100 last:border-0 pb-1.5 last:pb-0">
+                    <div className="flex-1 min-w-0 mr-2">
+                      <p className="text-xs font-medium text-gray-800">{item.name}</p>
+                      <div className="flex items-center gap-2 mt-0.5 text-xs text-gray-500">
+                        {item.category && <span className="truncate">{item.category}</span>}
+                        {item.price_note && <span className="truncate">{item.price_note}</span>}
+                      </div>
+                      {item.info_url && (
+                        <a data-tid="drawer.shop-details" href={item.info_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-xs text-rose-600 hover:text-rose-800 font-medium mt-0.5"><ExternalLink size={9} /> {t('drawer.details')}</a>
+                      )}
+                    </div>
+                    <button data-tid="drawer.remove.shopping" onClick={() => onRemoveSelection('shopping', item)} className="text-gray-400 hover:text-red-500 shrink-0 mt-0.5"><X size={12}/></button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Selected gastronomy */}
+          {(selections.gastronomy?.length > 0) && (
+            <div className="border border-orange-200 bg-orange-50 rounded-xl p-3">
+              <div className="text-xs font-semibold text-orange-700 uppercase tracking-wide mb-2 flex items-center gap-1.5"><Utensils size={11}/> {t('drawer.gastronomy', { count: selections.gastronomy.length })}</div>
+              <div className="space-y-2">
+                {selections.gastronomy.map((item, i) => (
+                  <div key={i} className="flex items-start justify-between border-b border-orange-100 last:border-0 pb-1.5 last:pb-0">
+                    <div className="flex-1 min-w-0 mr-2">
+                      <p className="text-xs font-medium text-gray-800">{item.name}</p>
+                      <div className="flex items-center gap-2 mt-0.5 text-xs text-gray-500">
+                        {item.cuisine && <span className="truncate">{item.cuisine}</span>}
+                        {(item.price_tier || item.price_note) && <span className="truncate">{item.price_tier || item.price_note}</span>}
+                      </div>
+                      {item.info_url && (
+                        <a data-tid="drawer.gastro-details" href={item.info_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-xs text-orange-600 hover:text-orange-800 font-medium mt-0.5"><ExternalLink size={9} /> {t('drawer.details')}</a>
+                      )}
+                    </div>
+                    <button data-tid="drawer.remove.gastronomy" onClick={() => onRemoveSelection('gastronomy', item)} className="text-gray-400 hover:text-red-500 shrink-0 mt-0.5"><X size={12}/></button>
                   </div>
                 ))}
               </div>
@@ -3257,6 +4196,32 @@ export function MyPlanDrawer({ isOpen, onClose, selections, planName, onPlanName
                       <SelectedFact fact={fact} />
                     </div>
                     <button data-tid="drawer.remove.place_facts" aria-label={t('drawer.removeFact')} onClick={() => onRemoveSelection('place_facts', fact)} className="text-gray-400 hover:text-red-500 shrink-0 mt-0.5"><X size={12}/></button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Selected layover details */}
+          {selections.layovers?.length > 0 && (
+            <div className="border border-teal-200 bg-teal-50 rounded-xl p-3" data-testid="drawer-layovers">
+              <div className="text-xs font-semibold text-teal-700 uppercase tracking-wide mb-2 flex items-center gap-1.5"><Info size={11}/> {t('drawer.layovers', { count: selections.layovers.length })}</div>
+              <div className="space-y-2">
+                {selections.layovers.map((lo) => (
+                  <div key={layoverKey(lo)} className="flex items-start justify-between border-b border-teal-100 last:border-0 pb-1.5 last:pb-0">
+                    <div className="flex-1 min-w-0 mr-2">
+                      <p className="text-xs font-medium text-gray-800">{lo.title}</p>
+                      {lo.summary && <p className="text-xs text-gray-500 mt-0.5 line-clamp-2">{lo.summary}</p>}
+                      {(lo.bullets || []).length > 0 && (
+                        <ul className="text-[11px] text-gray-500 space-y-0.5 list-disc pl-4 mt-1">
+                          {lo.bullets.slice(0, 3).map((b, i) => <li key={i}>{b}</li>)}
+                        </ul>
+                      )}
+                      {(lo.sources || []).filter(s => /^https?:\/\//i.test(s?.url || '')).map((s, i) => (
+                        <a key={i} data-tid="drawer.layover-source" href={s.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-xs text-teal-600 hover:text-teal-800 font-medium mt-0.5"><ExternalLink size={9} /> {s.title || s.publisher || t('drawer.source')}</a>
+                      ))}
+                    </div>
+                    <button data-tid="drawer.remove.layovers" aria-label={t('drawer.removeLayover')} onClick={() => onRemoveSelection('layovers', lo)} className="text-gray-400 hover:text-red-500 shrink-0 mt-0.5"><X size={12}/></button>
                   </div>
                 ))}
               </div>
@@ -3421,9 +4386,9 @@ export function MyPlanDrawer({ isOpen, onClose, selections, planName, onPlanName
             </button>
           )}
           {saveMsg && (
-            <p className={`text-sm text-center font-medium ${saveMsg === 'failed' ? 'text-red-600' : 'text-green-600'}`}>
-              {t(`drawer.msg.${saveMsg}`)}
-              {journey.enabled && savedTripId && saveMsg !== 'failed' && (
+            <p className={`text-sm text-center font-medium ${saveMsg === 'failed' || isPlanLimit(saveMsg) ? 'text-red-600' : 'text-green-600'}`}>
+              {isPlanLimit(saveMsg) ? t(`errors:${saveMsg}`) : t(`drawer.msg.${saveMsg}`)}
+              {journey.enabled && savedTripId && saveMsg !== 'failed' && !isPlanLimit(saveMsg) && (
                 <>{' '}<Link data-tid="drawer.open-trip" to={tripPath(savedTripId)} className="underline text-teal-700">{tj('saved.openTrip')}</Link></>
               )}
             </p>
@@ -3454,7 +4419,7 @@ export function MyPlanDrawer({ isOpen, onClose, selections, planName, onPlanName
             <div className="space-y-2">
               {savedPlans.map(plan => {
                 const planCost = computePlanCost(plan.selections, plan.search_data)
-                const planBudget = getBudgetStatus(planCost, plan.search_data?.budget_usd)
+                const planBudget = planBudgetStatus(plan.selections, plan.search_data)
                 const isLoaded = loadedPlanId === plan.id
                 return (
                   <div key={plan.id}
@@ -3472,7 +4437,7 @@ export function MyPlanDrawer({ isOpen, onClose, selections, planName, onPlanName
                           <p className="text-xs text-gray-400">{plan.created_at ? fmtDate(plan.created_at.slice(0, 10), { dateStyle: 'medium', timeZone: 'UTC' }) : ''}</p>
                           {planCost > 0 && <span className="text-xs font-medium text-teal-600">${fmtNumber(planCost, { maximumFractionDigits: 0 })}</span>}
                           {planBudget && (
-                            <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full ${planBudget.status === 'under' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                            <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full ${budgetTone(planBudget.status)}`}>
                               {planBudget.label}
                             </span>
                           )}
@@ -3548,8 +4513,19 @@ function SearchPanel({ searchData, isOpen, onToggle, onUpdateSearch }) {
     children: searchData.children ?? 0,
     infants: searchData.infants ?? 0,
     accessibility_needs: searchData.accessibility_needs ?? [],
+    serendipity: searchData.serendipity ?? 0.5,
     // A search from before trip types existed: no return date = one way
     trip_type: tripTypeForSearch(searchData),
+  })
+  // Intermediate stops (multi-city): the journey-ordered `destinations` list
+  // carries the final destination last, so everything before it is a stop on
+  // the way. Edited here as {city, nights(string)} rows, mirroring SearchPage.
+  const [stops, setStops] = useState(() => {
+    const journey = searchData.destinations || []
+    return journey.slice(0, -1).map((city, i) => ({
+      city,
+      nights: searchData.destination_nights?.[i] != null ? String(searchData.destination_nights[i]) : '',
+    }))
   })
   const { t: tSearch } = useTranslation('search')
   const { config: cfg } = useClientConfig()
@@ -3562,10 +4538,16 @@ function SearchPanel({ searchData, isOpen, onToggle, onUpdateSearch }) {
   const handleSubmit = (e) => {
     e.preventDefault()
     const num_travelers = Math.max(1, (form.adults || 0) + (form.seniors || 0) + (form.children || 0) + (form.infants || 0))
-    // The To field is the FINAL destination — keep it in the last slot of the
-    // journey-ordered list when edited (stops on the way stay in front)
-    const destinations = form.destinations?.length > 1 ? [...form.destinations.slice(0, -1), form.destination] : null
-    onUpdateSearch({ ...form, ...tripOptionsPayload(form), num_travelers, destinations, return_date: apiReturnDate(form.return_date), budget_usd: form.budget_usd ? parseFloat(form.budget_usd) : null })
+    // Journey order: stops along the way first, the To city (final
+    // destination) last — rebuilt from the stops editor, mirroring SearchPage.
+    const cleanStops = stops.map(s => ({ city: (s.city || '').trim(), nights: s.nights })).filter(s => s.city)
+    const parseNights = (v) => {
+      const n = parseInt(v, 10)
+      return Number.isFinite(n) && n > 0 ? n : null
+    }
+    const destinations = cleanStops.length ? [...cleanStops.map(s => s.city), form.destination] : null
+    const destination_nights = cleanStops.length ? [...cleanStops.map(s => parseNights(s.nights)), null] : null
+    onUpdateSearch({ ...form, ...tripOptionsPayload(form), num_travelers, destinations, destination_nights, return_date: apiReturnDate(form.return_date), budget_usd: form.budget_usd ? parseFloat(form.budget_usd) : null })
   }
 
   return (
@@ -3596,6 +4578,36 @@ function SearchPanel({ searchData, isOpen, onToggle, onUpdateSearch }) {
               {oneWay && <p id="searchPanel-return-hint" className="mt-1 text-[11px] leading-snug text-gray-500">{tSearch('tripOptions.tripType.tripEndsHint')}</p>}
             </div>
           </div>
+          {/* Intermediate stops — visited on the way to the To city (multi-city) */}
+          <div className="space-y-2">
+            {stops.map((stop, i) => (
+              <div key={i} className="flex items-end gap-2">
+                <div className="flex-1">
+                  <AirportSearch label={tSearch('stops.label', { n: i + 1 })} value={stop.city}
+                    onChange={v => setStops(s => s.map((x, j) => (j === i ? { ...x, city: v } : x)))}
+                    placeholder={tSearch('stops.placeholder')} required />
+                </div>
+                <div className="w-24">
+                  <label className="block text-xs font-medium text-gray-600 mb-1">{tSearch('stops.nights')} <span className="text-gray-400">{tSearch('stops.optional')}</span></label>
+                  <input data-tid="searchPanel.stop-nights" type="number" min="1" max="30" value={stop.nights}
+                    onChange={e => setStops(s => s.map((x, j) => (j === i ? { ...x, nights: e.target.value } : x)))}
+                    placeholder={tSearch('stops.auto')} className={inputClass} />
+                </div>
+                <button type="button" title={tSearch('stops.remove')} data-tid="searchPanel.stop-remove"
+                  onClick={() => setStops(s => s.filter((_, j) => j !== i))}
+                  className="mb-1 p-2 rounded-lg border border-gray-200 text-gray-400 hover:text-red-500 hover:border-red-200 transition-colors">
+                  <X size={14} />
+                </button>
+              </div>
+            ))}
+            {stops.length < 3 && (
+              <button type="button" data-tid="searchPanel.stop-add"
+                onClick={() => setStops(s => [...s, { city: '', nights: '' }])}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-teal-600 hover:text-teal-800 transition-colors">
+                <Plus size={13} /> {tSearch('stops.add')}
+              </button>
+            )}
+          </div>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <div>
               <NationalitySearch
@@ -3605,7 +4617,7 @@ function SearchPanel({ searchData, isOpen, onToggle, onUpdateSearch }) {
                 placeholder={t('searchPanel.nationalityPh')}
               />
             </div>
-            <div><label className="block text-xs font-medium text-gray-600 mb-1">{t('searchPanel.budget')}</label><input type="number" data-tid="searchPanel.budget" value={form.budget_usd} onChange={e=>setForm(f=>({...f,budget_usd:e.target.value}))} placeholder={t('searchPanel.optional')} className={inputClass} /></div>
+            <div><label className="block text-xs font-medium text-gray-600 mb-1">{t('searchPanel.budget')}</label><input type="number" data-tid="searchPanel.budget" value={form.budget_usd} min="0" step="1" onChange={e=>setForm(f=>({...f,budget_usd:e.target.value}))} placeholder={t('searchPanel.optional')} className={inputClass} /></div>
             <div className="col-span-2">
               <label className="block text-xs font-medium text-gray-600 mb-1">{t('searchPanel.travelers')}</label>
               <TravelerPanel form={form} setForm={setForm} />
@@ -3626,12 +4638,47 @@ function SearchPanel({ searchData, isOpen, onToggle, onUpdateSearch }) {
               ))}
             </div>
           </div>
+          {/* Serendipity / Discovery-style dial */}
+          <div className="max-w-md">
+            <div className="flex items-center justify-between mb-1">
+              <label htmlFor="searchPanel-serendipity" className="block text-xs font-medium text-gray-600">{tSearch('dial.label')}</label>
+              <span className="text-xs font-semibold text-teal-600">
+                {form.serendipity < 0.33 ? tSearch('dial.classics') : form.serendipity > 0.66 ? tSearch('dial.gems') : tSearch('dial.balanced')}
+              </span>
+            </div>
+            <input id="searchPanel-serendipity" data-tid="searchPanel.serendipity" type="range" min="0" max="1" step="0.05"
+              value={form.serendipity ?? 0.5}
+              onChange={e => setForm(f => ({ ...f, serendipity: parseFloat(e.target.value) }))}
+              className="w-full accent-teal-600 cursor-pointer" aria-label={tSearch('dial.aria')} />
+            <div className="flex justify-between text-[11px] text-gray-400 mt-0.5">
+              <span>{tSearch('dial.iconic')}</span>
+              <span>{tSearch('dial.offBeaten')}</span>
+            </div>
+          </div>
           {carbonDialOn && (
             <div className="max-w-md">
               <CarbonAppetiteSlider tidPrefix="searchPanel" labelClass="block text-xs font-medium text-gray-600"
                 value={form.carbon_appetite} onChange={v => setForm(f => ({ ...f, carbon_appetite: v }))} />
             </div>
           )}
+          {/* Trip pace: how full each day's itinerary is (optional) */}
+          <div>
+            <label className="block text-xs font-medium text-gray-600 mb-1" id="searchPanel-pace-label">{tSearch('pace.label')}</label>
+            <div role="radiogroup" aria-labelledby="searchPanel-pace-label" className="flex flex-wrap gap-1.5">
+              {PACE_VALUES.map((value) => {
+                const selected = normalizePace(form.pace) === value
+                return (
+                  <button key={value} type="button" role="radio" aria-checked={selected}
+                    data-tid={`searchPanel.pace-${value}`}
+                    onClick={() => setForm(f => ({ ...f, pace: value }))}
+                    className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-all ${selected ? 'bg-teal-700 border-teal-600 text-white' : 'bg-white border-gray-200 text-gray-600 hover:border-teal-300'}`}>
+                    {tSearch(`pace.${value}`)}
+                  </button>
+                )
+              })}
+            </div>
+            <p className="mt-1 text-[11px] text-gray-400">{tSearch('pace.hint')}</p>
+          </div>
           <button type="submit" data-tid="searchPanel.update" className="flex items-center gap-2 px-5 py-2 bg-teal-700 text-white text-sm font-semibold rounded-lg hover:bg-teal-800 transition-colors">
             <RefreshCw size={14} /> {t('searchPanel.update')}
           </button>
@@ -3640,6 +4687,8 @@ function SearchPanel({ searchData, isOpen, onToggle, onUpdateSearch }) {
     </div>
   )
 }
+
+export { SearchPanel }
 
 // ─── Layover Optimizer ──────────────────────────────────────────────────────
 
@@ -3721,6 +4770,232 @@ function LayoverModal({ info, onClose }) {
               )}
             </>
           )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// Layover Details v3: the personalized mini-itinerary. SELECTS, ORDERS and
+// PHRASES among the airport-specific sourced items + the user's taste/duration
+// — planning, not new facts, so NO badge.
+function LayoverPlan({ plan, t }) {
+  if (!plan) return null
+  const steps = Array.isArray(plan.steps) ? plan.steps : []
+  if (!plan.headline && steps.length === 0) return null
+  return (
+    <div data-tid="layover-details.plan" className="rounded-xl border border-teal-100 bg-teal-50/40 p-3 space-y-2.5">
+      {plan.headline && <p className="text-sm font-bold text-gray-800">{plan.headline}</p>}
+      {steps.length > 0 && (
+        <ol className="space-y-2">
+          {steps.map((s, i) => (
+            <li key={i} className="flex gap-2.5">
+              <span className="shrink-0 flex items-center justify-center w-5 h-5 rounded-full bg-teal-700 text-white text-[11px] font-bold mt-0.5" aria-hidden="true">{i + 1}</span>
+              <div className="min-w-0">
+                {s?.title && <p className="text-sm font-semibold text-gray-800">{s.title}</p>}
+                {s?.detail && <p className="text-xs text-gray-600 mt-0.5">{s.detail}</p>}
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  )
+}
+
+// Transit & entry rules (v3) — authoritative, from the visa agent + official
+// entry rules. Shown prominently: feasibility (derived from the rules + the
+// layover length) + each rule with its source link and a small TEXTUAL
+// "Official" marker (never a badge/chip). Rendered only when real rules exist.
+function LayoverTransit({ transit, t }) {
+  const rules = Array.isArray(transit?.rules) ? transit.rules : []
+  if (rules.length === 0) return null
+  const sources = Array.isArray(transit.sources) ? transit.sources : []
+  const feas = transit.can_leave_airport
+  const feasLabel = feas === true
+    ? t('layoverDetails.canLeave')
+    : feas === false
+      ? t('layoverDetails.airsideOnly')
+      : t('layoverDetails.transitUnknown')
+  const feasClasses = feas === true
+    ? 'bg-green-50 text-green-700 border-green-200'
+    : feas === false
+      ? 'bg-gray-50 text-gray-600 border-gray-200'
+      : 'bg-amber-50 text-amber-700 border-amber-200'
+  return (
+    <div data-tid="layover-details.transit" className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-3 space-y-2">
+      <p className="text-sm font-semibold text-gray-800 flex items-center gap-1.5">
+        <Info size={14} className="text-indigo-600" aria-hidden="true" /> {t('layoverDetails.transitHeading')}
+      </p>
+      <div className="flex items-center gap-2 flex-wrap">
+        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-semibold ${feasClasses}`}>
+          {feas === true ? <MapPin size={11} aria-hidden="true" /> : <Info size={11} aria-hidden="true" />}
+          {feasLabel}
+        </span>
+        {transit.nationality && (
+          <span className="text-[11px] text-gray-500">{t('layoverDetails.transitFor', { nationality: transit.nationality })}</span>
+        )}
+      </div>
+      <ul className="space-y-1.5">
+        {rules.map((r, i) => {
+          const src = typeof r.source === 'number' ? sources[r.source] : null
+          const hasLink = src?.url && /^https?:\/\//i.test(src.url)
+          return (
+            <li key={i} className="text-xs text-gray-700">
+              <span>{r.text}</span>
+              {hasLink && (
+                <a data-tid="layover-details.transit-source" href={src.url} target="_blank" rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 ml-1.5 text-indigo-700 hover:text-indigo-900 font-medium align-baseline">
+                  <ExternalLink size={9} aria-hidden="true" />
+                  <span>{src.publisher || src.title || t('layoverDetails.source')}{src.as_of ? ` · ${src.as_of}` : ''}</span>
+                </a>
+              )}
+              {src?.official && (
+                <span className="ml-1.5 text-[10px] font-semibold uppercase tracking-wide text-indigo-600">· {t('layoverDetails.official')}</span>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
+
+// One expandable, interactive section of airport-specific items. In v3.1 these
+// are AI-knowledge items with NO source (covered by the modal's AI-generated
+// disclaimer), so no per-item source link renders. The source link is kept
+// conditional purely for backward-compat with an older v3 backend that still
+// sends item.source. Backend omits empty sections entirely; this also guards
+// against an empty items list.
+function LayoverSection({ section, sources, t }) {
+  const items = Array.isArray(section.items) ? section.items : []
+  const [open, setOpen] = useState(true)
+  if (items.length === 0) return null
+  return (
+    <div className="border border-gray-100 rounded-xl overflow-hidden" data-tid="layover-details.section">
+      <button type="button" data-tid="layover-details.section-toggle" aria-expanded={open}
+        aria-label={t('layoverDetails.toggleSection', { title: section.title })}
+        onClick={() => setOpen(o => !o)}
+        className="w-full flex items-center justify-between px-3 py-2.5 text-left hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500">
+        <span className="text-sm font-semibold text-gray-800">{section.title}</span>
+        <span className="flex items-center gap-2">
+          <span className="text-[11px] text-gray-400">{items.length}</span>
+          <ChevronDown size={16} aria-hidden="true" className={`text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`} />
+        </span>
+      </button>
+      {open && (
+        <ul className="px-3 pb-3 space-y-2.5">
+          {items.map((it, i) => {
+            const src = typeof it.source === 'number' ? sources[it.source] : null
+            const hasLink = src?.url && /^https?:\/\//i.test(src.url)
+            return (
+              <li key={i} className="border-t border-gray-50 pt-2 first:border-0 first:pt-0" data-tid="layover-details.item">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="text-sm font-medium text-gray-800">{it.name}</p>
+                  <div className="flex items-center gap-1 shrink-0">
+                    {it.hours && <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-gray-100 text-gray-600 whitespace-nowrap">{it.hours}</span>}
+                    {it.cost && <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-gray-100 text-gray-600 whitespace-nowrap">{it.cost}</span>}
+                  </div>
+                </div>
+                {it.location && <p className="text-xs text-gray-500 mt-0.5">{it.location}</p>}
+                {it.detail && <p className="text-xs text-gray-600 mt-0.5">{it.detail}</p>}
+                {hasLink && (
+                  <a data-tid="layover-details.item-source" href={src.url} target="_blank" rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 mt-1 text-[11px] text-teal-700 hover:text-teal-900 font-medium">
+                    <ExternalLink size={9} aria-hidden="true" />
+                    <span>{src.publisher || src.title || t('layoverDetails.source')}</span>
+                  </a>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+// Layover Details v3.1: airport-specific info for a flight's layover airport.
+// Section content is AI-knowledge (independently reviewed, no web scrape),
+// carries no source links, and is covered by the AI-generated disclaimer; only
+// the transit block is sourced (visa agent). Each section is an expandable list
+// of items; empty sections are hidden. No badge.
+export function LayoverDetailsModal({ info, onClose, onRetry, onAddToPlan }) {
+  const { t } = useTranslation('results')
+  if (!info) return null
+  const { label, status, data, message } = info
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={onClose}>
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-4 overflow-hidden" onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={t('layoverDetails.title')}>
+        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-gradient-to-r from-teal-50 to-white">
+          <h3 className="font-bold text-lg text-gray-800 flex items-center gap-2">
+            <Info size={18} className="text-teal-600" aria-hidden="true" /> {t('layoverDetails.heading', { place: label })}
+          </h3>
+          <button data-tid="layover-details.close" aria-label={t('layoverDetails.close')} onClick={onClose} className="text-gray-400 hover:text-gray-600 transition-colors"><X size={18} /></button>
+        </div>
+        <div className="px-6 py-5 max-h-[65vh] overflow-y-auto space-y-4" aria-live="polite">
+          {status === 'loading' && (
+            <div className="space-y-3" role="status" aria-label={t('layoverDetails.loading')}>
+              <div className="flex items-center gap-3 text-gray-500 text-sm">
+                <Loader2 size={18} className="animate-spin text-teal-500" aria-hidden="true" /> {t('layoverDetails.loading')}
+              </div>
+              <div className="h-3 bg-gray-100 rounded animate-pulse w-3/4" />
+              <div className="h-3 bg-gray-100 rounded animate-pulse w-full" />
+              <div className="h-3 bg-gray-100 rounded animate-pulse w-5/6" />
+            </div>
+          )}
+          {status === 'error' && (
+            <div className="space-y-3">
+              <p className="text-sm text-red-600">{message || t('layoverDetails.error')}</p>
+              <button type="button" data-tid="layover-details.retry" onClick={onRetry}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-gray-200 text-sm text-gray-700 hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500">
+                <RefreshCw size={13} aria-hidden="true" /> {t('layoverDetails.retry')}
+              </button>
+            </div>
+          )}
+          {status === 'done' && data && (
+            <>
+              <LayoverPlan plan={data.plan} t={t} />
+              <LayoverTransit transit={data.transit} t={t} />
+              {(data.sections || []).map((s) => (
+                <LayoverSection key={s.key} section={s} sources={data.sources || []} t={t} />
+              ))}
+              {(data.sources || []).length > 0 && (
+                <div>
+                  <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">{t('layoverDetails.sources')}</p>
+                  <ul className="space-y-1.5">
+                    {data.sources.filter(src => /^https?:\/\//i.test(src?.url || '')).map((src, i) => (
+                      <li key={i}>
+                        <a data-tid="layover-details.source" href={src.url} target="_blank" rel="noopener noreferrer"
+                          className="inline-flex items-start gap-1 text-xs text-teal-700 hover:text-teal-900 font-medium">
+                          <ExternalLink size={11} className="mt-0.5 shrink-0" aria-hidden="true" />
+                          <span>{src.title || src.publisher || src.url}{src.as_of ? ` · ${src.as_of}` : ''}</span>
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+        <div className="px-6 py-3 border-t border-gray-100 bg-gray-50 space-y-2.5">
+          {status === 'done' && data && (
+            <p data-tid="layover-details.ai-disclaimer" className="text-[11px] leading-snug text-gray-500 flex items-start gap-1.5">
+              <Info size={12} className="mt-px shrink-0 text-gray-400" aria-hidden="true" />
+              <span>{t('layoverDetails.aiDisclaimer')}</span>
+            </p>
+          )}
+          <div className="flex items-center justify-end gap-2">
+            <button type="button" data-tid="layover-details.close-btn" onClick={onClose}
+              className="px-3 py-2 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-400">
+              {t('layoverDetails.close')}
+            </button>
+            <button type="button" data-tid="layover-details.add-to-plan" onClick={onAddToPlan} disabled={status !== 'done' || !data}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500">
+              <Plus size={14} aria-hidden="true" /> {t('layoverDetails.addToPlan')}
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -3836,10 +5111,21 @@ export default function ResultsPage() {
   const cityNameFn = useAirportCities([searchData?.origin, searchData?.destination, ...(searchData?.destinations || [])].filter(Boolean))
   const nm = cityNameFn || ((v) => v)
   const { config: pageConfig } = useClientConfig()
+  // Layover Details icon shows only when the backend advertises the route
+  // (feature-detect; an older backend omits the flag → icon hidden).
+  const layoverDetailsEnabled = featureOn(pageConfig, 'layover_details')
   // Item 7: true until the user edits the plan name, so a late catchy name
   // from the backend only replaces an untouched auto-generated one.
   const planNameAutoRef = useRef(true)
   const [statuses,   setStatuses]   = useState(() => Object.fromEntries(AGENT_ORDER.map(a => [a, 'waiting'])))
+  // What the itinerary review is doing right now (the stream's agent_status
+  // for stress_test: phase, round, max_rounds, high); null before its first
+  // round, after it ends and on an older backend.
+  const [reviewProgress, setReviewProgress] = useState(null)
+  // A preliminary Trip Optimization snapshot streamed mid-review
+  // (stress_test_partial): same shape as the final stress_test, shown as a
+  // live preview in the Trip Optimization card until the final audit lands.
+  const [stressPreview, setStressPreview] = useState(null)
   const [results,    setResults]    = useState({})
   // Place facts status: null until the (optional) section arrives
   const [factsStatus, setFactsStatus] = useState(null)
@@ -3867,7 +5153,7 @@ export default function ResultsPage() {
   const toggleSection = (agent) => setCollapsedSections(prev => ({ ...prev, [agent]: prev[agent] === false }))
   const [planName,   setPlanName]   = useState(() => i18n.t('sections:drawer.defaultPlanName'))
   const [selections, setSelections] = useState({
-    flight: null, flights: [], hotel: null, activities: [], places_to_see: [], walking_tours: [], sim: null, tips: [], getting_around: [], events: [],
+    flight: null, flights: [], hotel: null, activities: [], places_to_see: [], shopping: [], gastronomy: [], walking_tours: [], sim: null, tips: [], getting_around: [], events: [], layovers: [],
     itinerary_notes: {}, itinerary_edits: {}, itinerary_slots: [], itinerary_layout: null,
   })
   // Selections as they were just before "Add all to My Plan" (for Undo)
@@ -3881,6 +5167,8 @@ export default function ResultsPage() {
   // Trip details (dates, budget) of a saved plan loaded into the drawer — it
   // may be a different trip from the results on screen
   const [loadedPlanSearchData, setLoadedPlanSearchData] = useState(null)
+  // An opened plan keeps its own stops as airport codes: look their cities up for the money ledger
+  useAirportCities(loadedPlanSearchData?.destinations || [])
   const [isFlightFilterOpen, setIsFlightFilterOpen] = useState(false)
   const [isFlightFilterLoading, setIsFlightFilterLoading] = useState(false)
   const [activeFlightFilterCount, setActiveFlightFilterCount] = useState(0)
@@ -3903,6 +5191,12 @@ export default function ResultsPage() {
   }, [])
   const [remixInfo, setRemixInfo] = useState(null)  // { label, before } while comparing a remixed run
   const [layoverInfo, setLayoverInfo] = useState(null)  // { city, airport, duration_hours, status, data }
+  // Layover Details modal (source-grounded info): { airport, label, leg, body, status, data, message }
+  const [layoverDetails, setLayoverDetails] = useState(null)
+  // Layover Details v2 pre-fetch: a map airport_code -> { city, country,
+  // buckets: { <bucket>: <LayoverDetails-with-plan> } } streamed during the
+  // search (SLA < 2s on open: the modal reads this, no network). Reset per run.
+  const [layoverPrefetch, setLayoverPrefetch] = useState(null)
   // Health Check re-run against the edited itinerary: { data, forLayoutFingerprint }.
   // Kept apart from results.stress_test, which stays the original audit.
   const [recheck, setRecheck] = useState(null)
@@ -3954,7 +5248,8 @@ export default function ResultsPage() {
     setSelections({ ...EMPTY_SELECTIONS, ...(plan.selections || {}) })
     planNameAutoRef.current = false
     setPlanName(plan.name)
-    setLoadedPlanId(plan.id)
+    // a plan shared to view only is saved as a copy of one's own
+    setLoadedPlanId(plan.access === 'viewer' ? null : plan.id)
     setLoadedPlanSearchData(plan.search_data || null)
     setPackageUndo(null)
     setLayoutUndo([])
@@ -4006,10 +5301,28 @@ export default function ResultsPage() {
   }
 
 
-  // Keep the global Trip co-pilot aware of the trip the user is currently viewing.
+  // Keep the global Trip co-pilot aware of the trip the user is currently
+  // viewing: the search, the live sections, the current My Plan selections, the
+  // section open on screen (so answers are about what they're reading), and a
+  // callback that applies a co-pilot `plan_action` to the SAME selections the
+  // My Plan drawer reads (so "add X to my plan" through the co-pilot surfaces
+  // exactly as tapping Add does).
+  const lastOpenedSection = useMemo(() => {
+    const open = Object.keys(collapsedSections).filter((k) => collapsedSections[k] === false)
+    return open.length ? open[open.length - 1] : null
+  }, [collapsedSections])
+  const applyCoPilotPlanAction = useCallback((event) => {
+    setSelections(s => applyPlanActionToSelections(s, event))
+  }, [])
   useEffect(() => {
-    registerCoPilot({ searchData, selections, results })
-  }, [registerCoPilot, searchData, selections, results])
+    registerCoPilot({
+      searchData,
+      selections,
+      results,
+      activeSection: lastOpenedSection,
+      applyPlanAction: applyCoPilotPlanAction,
+    })
+  }, [registerCoPilot, searchData, selections, results, lastOpenedSection, applyCoPilotPlanAction])
 
   const arrangedItinerary = useMemo(
     () => arrangeItinerary(results.itinerary, selections.itinerary_layout, selections.itinerary_edits),
@@ -4030,7 +5343,7 @@ export default function ResultsPage() {
     if (recheckRun.running || !results.itinerary) return
     const seq = ++recheckSeq.current
     const forLayoutFingerprint = recheckFingerprint(results.itinerary, selections)
-    const payload = { ...buildStressTestPayload(searchData, results, selections), ...(loadedPlanId ? { plan_id: loadedPlanId } : {}) }
+    const payload = { ...buildStressTestPayload(searchData, affordable, selections), ...(loadedPlanId ? { plan_id: loadedPlanId } : {}) }
     setRecheckRun({ running: true, error: null })
     track('health_recheck_run', 'results', {})
     try {
@@ -4047,15 +5360,22 @@ export default function ResultsPage() {
       setRecheckRun({ running: false, error: recheckErrorMessage(err), forFingerprint: forLayoutFingerprint })
     }
   }
+  // With a budget, whatever alone costs more than the whole trip budget is
+  // left out of the default view (utils/budgetFit.js, <WithinBudget>). The
+  // helpers that count or pick for the traveller read the same lists: the
+  // Budget planner, carbon and the health check keep a list in which nothing
+  // fits as it is; the best-value package never picks from one.
+  const affordable = useMemo(() => resultsWithinBudget(results, searchData, { keepWhenAllOver: true }), [results, searchData])
+  const pickable = useMemo(() => resultsWithinBudget(results, searchData), [results, searchData])
   const defaultBudget = useMemo(
-    () => defaultAllocation(searchData, { flights: results.flights, hotels: results.hotels }),
-    [searchData, results.flights, results.hotels],
+    () => defaultAllocation(searchData, { flights: affordable.flights, hotels: affordable.hotels }),
+    [searchData, affordable.flights, affordable.hotels],
   )
   const budgetTouched = !!budgetEdit
   const budgetAllocation = budgetEdit || defaultBudget
   const budgetFit = useMemo(
-    () => (budgetAllocation ? fitResults(results, budgetAllocation, searchData) : null),
-    [budgetAllocation, results, searchData],
+    () => (budgetAllocation ? fitResults(affordable, budgetAllocation, searchData) : null),
+    [budgetAllocation, affordable, searchData],
   )
   const trackBudgetChange = (key) => {
     clearTimeout(budgetTrackTimer.current)
@@ -4131,11 +5451,11 @@ export default function ResultsPage() {
 
   // The package's reasons are translated text: rebuild them when the language changes
   const uiLanguage = i18n.language
+  // Builds incrementally: returns null until a flight/hotel exists, then
+  // refines as more results stream in (no longer gated on the stream finishing).
   const bestValue = useMemo(
-    () => (isDone
-      ? buildBestValuePackage(results, searchData, budgetTouched && budgetFit ? { caps: capsFromFit(budgetFit) } : undefined)
-      : null),
-    [isDone, results, searchData, budgetTouched, budgetFit, uiLanguage],
+    () => buildBestValuePackage(pickable, searchData, budgetTouched && budgetFit ? { caps: capsFromFit(budgetFit) } : undefined),
+    [pickable, searchData, budgetTouched, budgetFit, uiLanguage],
   )
   const handleApplyPackage = () => {
     if (!bestValue) return
@@ -4157,6 +5477,8 @@ export default function ResultsPage() {
 
   const runSearch = (sd, preloadSelections = null) => {
     setStatuses(Object.fromEntries(AGENT_ORDER.map(a => [a, 'waiting'])))
+    setReviewProgress(null)
+    setStressPreview(null)
     setResults({})
     setFactsStatus(null)
     setIsDone(false)
@@ -4173,6 +5495,7 @@ export default function ResultsPage() {
     setFilterErrors({})
     setConfidenceData(null)
     setPricingData(null)
+    setLayoverPrefetch(null)
     setIsFareCalendarOpen(false)
     hasStarted.current = false
     pendingSelections.current = preloadSelections
@@ -4180,7 +5503,7 @@ export default function ResultsPage() {
     if (preloadSelections) {
       setSelections(preloadSelections)
     } else {
-      setSelections({ flight: null, flights: [], hotel: null, activities: [], places_to_see: [], walking_tours: [], sim: null, tips: [], getting_around: [], events: [], itinerary_notes: {}, itinerary_edits: {}, itinerary_slots: [], itinerary_layout: null })
+      setSelections({ flight: null, flights: [], hotel: null, activities: [], places_to_see: [], shopping: [], gastronomy: [], walking_tours: [], sim: null, tips: [], getting_around: [], events: [], layovers: [], itinerary_notes: {}, itinerary_edits: {}, itinerary_slots: [], itinerary_layout: null })
     }
 
     // Small delay so state resets before the effect re-fires
@@ -4214,29 +5537,93 @@ export default function ResultsPage() {
     setLayoverInfo(info)
     track('layover_optimizer_opened', 'results', { city: info.city || info.airport, hours: info.duration_hours })
     try {
-      const res = await fetch('/api/layover', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          city: info.city || info.airport,
-          airport: info.airport,
-          duration_hours: info.duration_hours,
-          nationality: searchData.nationality,
-          interests: searchData.interests || [],
-        }),
-      })
-      if (!res.ok) {
-        // A string `detail` (e.g. the rate-limit message) is worth showing.
-        const message = await responseErrorMessage(res, null)
-        setLayoverInfo(prev => prev && { ...prev, status: 'error', message })
-        return
-      }
-      const data = await res.json()
+      // Through the shared AI client so the auth token + locale ride along:
+      // with ALLOW_ANONYMOUS_AI=false (production) a bare, token-less fetch was
+      // answered 401 "Please sign in to use the AI planner" for every user.
+      const data = await fetchLayover({
+        city: info.city || info.airport,
+        airport: info.airport,
+        duration_hours: info.duration_hours,
+        nationality: searchData.nationality,
+        interests: searchData.interests || [],
+      }, token)
       if (data.error) throw new Error(data.error)
       setLayoverInfo(prev => prev && { ...prev, status: 'done', data })
-    } catch {
-      setLayoverInfo(prev => prev && { ...prev, status: 'error' })
+    } catch (e) {
+      // Show the server's message (rate-limit, sign-in, …) when there is one.
+      const message = axiosErrorDetail(e).detail || undefined
+      setLayoverInfo(prev => prev && { ...prev, status: 'error', message })
     }
+  }
+
+  // Layover Details: honest, source-grounded info for a flight's layover
+  // airport. The request body is derived from the layover + leg the flight
+  // already carries; dedup key is airport + leg (origin→destination).
+  const loadLayoverDetails = async (ctx) => {
+    const body = {
+      airport_code: ctx.airport,
+      city: ctx.city || undefined,
+      airline: ctx.airline || undefined,
+      layover_minutes: ctx.layover_minutes || undefined,
+      // v2: optional personalization context for the on-demand fallback. An
+      // older backend ignores unknown fields; taste is applied server-side.
+      interests: Array.isArray(searchData?.interests) && searchData.interests.length ? searchData.interests : undefined,
+      // v3: nationality/permits/visas let the fallback run the visa agent for
+      // the airport's country so the transit rules still show on a cache miss.
+      nationality: searchData?.nationality || undefined,
+      residence_permits: Array.isArray(searchData?.residence_permits) && searchData.residence_permits.length ? searchData.residence_permits : undefined,
+      existing_visas: Array.isArray(searchData?.existing_visas) && searchData.existing_visas.length ? searchData.existing_visas : undefined,
+    }
+    setLayoverDetails({ ...ctx, status: 'loading', data: null, message: null })
+    try {
+      const data = await fetchLayoverDetails(body, token)
+      if (data?.error) {
+        // Backend error text is human-readable (e.g. the AI-limit message).
+        setLayoverDetails(prev => prev && { ...prev, status: 'error', message: data.error })
+        return
+      }
+      setLayoverDetails(prev => prev && { ...prev, status: 'done', data })
+    } catch (e) {
+      // An older backend has no /layover/details route → honest error state.
+      setLayoverDetails(prev => prev && { ...prev, status: 'error', message: axiosErrorDetail(e) })
+    }
+  }
+
+  const handleLayoverDetails = (lv, leg, direction) => {
+    const label = lv.city || lv.airport
+    // leg_key must match the Android canonical shape exactly so the same
+    // flight+layover dedupes across devices: "<dir>|<origin>-<destination>".
+    const dir = direction === 'return' ? 'ret' : 'out'
+    const legKey = `${dir}|${leg?.origin || ''}-${leg?.destination || ''}`
+    const bucket = layoverBucket(lv.duration_hours)
+    const ctx = {
+      airport: lv.airport,
+      city: lv.city || null,
+      label,
+      leg_key: legKey,
+      airline: leg?.airline || null,
+      layover_minutes: lv.duration_hours ? Math.round(lv.duration_hours * 60) : null,
+      bucket,
+    }
+    track('layover_details_opened', 'results', { airport: ctx.airport, bucket })
+    // Instant path (SLA < 2s): read the pre-fetched LayoverDetails for this
+    // (airport, duration-bucket) out of the already-loaded search results and
+    // render immediately with NO network call. Only on a miss (older saved
+    // results, a cache gap) fall back to the on-demand endpoint.
+    const prefetched = pickPrefetchedLayover(layoverPrefetch, ctx.airport, lv.duration_hours)
+    if (prefetched) {
+      setLayoverDetails({ ...ctx, status: 'done', data: prefetched, message: null })
+      return
+    }
+    loadLayoverDetails(ctx)
+  }
+
+  const handleAddLayoverToPlan = (ctx, data) => {
+    // Stored shape is byte-identical to the Android client (the canonical):
+    // { airport_code, leg_key, title, summary, bullets, sources }. No `id`.
+    // The plan is re-derived on open, never stored (see layoverPlanSelection).
+    handleSelect('layovers', layoverPlanSelection(ctx, data))
+    track('layover_details_added_to_plan', 'results', { airport: ctx.airport })
   }
 
   // Re-plan on a date picked in the fare calendar: a full new search, which
@@ -4262,7 +5649,7 @@ export default function ResultsPage() {
     if (!searchData || hasStarted.current) return
     hasStarted.current = true
 
-    setStatuses(s => ({ ...s, flights:'loading', weather:'loading', hotels:'loading', activities:'loading', places_to_see:'loading', walking_tours:'loading', events:'loading', visa:'loading', sim:'loading', tips:'loading', emergency_card:'loading', getting_around:'loading', forex:'loading', itinerary:'waiting', stress_test:'waiting', packing_list:'waiting' }))
+    setStatuses(s => ({ ...s, flights:'loading', weather:'loading', hotels:'loading', activities:'loading', places_to_see:'loading', shopping:'loading', gastronomy:'loading', walking_tours:'loading', events:'loading', visa:'loading', sim:'loading', tips:'loading', emergency_card:'loading', getting_around:'loading', forex:'loading', itinerary:'waiting', stress_test:'waiting', packing_list:'waiting' }))
 
     if (cleanupWorker.current) cleanupWorker.current()
 
@@ -4276,6 +5663,23 @@ export default function ResultsPage() {
           setPricingData(data)
           return
         }
+        if (type === 'agent_status') {
+          // Only the itinerary review reports its rounds; every other status
+          // event is a plain "searching", which the section states cover.
+          if (data?.agent === 'stress_test' && typeof data.phase === 'string') {
+            setReviewProgress({ phase: data.phase, round: data.round, max_rounds: data.max_rounds, high: data.high })
+          }
+          return
+        }
+        // Preliminary Trip Optimization snapshot (same shape as the final
+        // stress_test): stream it into the card as a live preview. Unknown to
+        // older SPAs, which drop it; an older backend never sends it.
+        if (type === 'stress_test_partial') {
+          if (data && typeof data === 'object' && !data.error) setStressPreview(data)
+          return
+        }
+        // The final audit replaces the preview and ends the review progress.
+        if (type === 'stress_test') { setReviewProgress(null); setStressPreview(null) }
         // AI paused (monthly spend cap, billing off): one plain banner, not N failures
         if (data?.error_code === 'ai_limit' || data?.error_code === 'ai_billing') setError(data.error)
         if (type === 'facts') {
@@ -4286,6 +5690,23 @@ export default function ResultsPage() {
             setResults(r => (data?.error && hasPlaceFacts(r.facts)) ? r : { ...r, facts: data })
           })
           setFactsStatus(prev => (source === 'crawler' && prev !== 'done') ? 'enhancing' : 'done')
+          return
+        }
+        if (type === 'layover_details') {
+          // Pre-fetched during the search so opening the modal is instant (no
+          // network). `data.airports` = [{airport_code, city, country, buckets:
+          // {bucket: LayoverDetails}}]. Re-streamed after enrichment simply
+          // overwrites the matching airports. Optional (older backends omit it).
+          const list = Array.isArray(data?.airports) ? data.airports : []
+          if (list.length) {
+            setLayoverPrefetch(prev => {
+              const next = { ...(prev || {}) }
+              for (const a of list) {
+                if (a?.airport_code) next[a.airport_code] = a
+              }
+              return next
+            })
+          }
           return
         }
         if (!AGENT_ORDER.includes(type)) return
@@ -4320,6 +5741,7 @@ export default function ResultsPage() {
       }
     const finalize = () => {
         setIsDone(true)
+        setReviewProgress(null)
         setFactsStatus(prev => (prev ? 'done' : prev))
         // If itinerary never arrived, generate client-side fallback so section always renders
         setResults(prev => {
@@ -4354,6 +5776,7 @@ export default function ResultsPage() {
           // simply overwritten as fresh events arrive.
           interrupts += 1
           if (interrupts <= 1) {
+            setReviewProgress(null)
             startStream()
           } else {
             setStreamWarning(t('page.interrupted'))
@@ -4372,7 +5795,7 @@ export default function ResultsPage() {
   if (!searchData) return null
 
   const completedCount = Object.values(statuses).filter(s => s === 'done' || s === 'enhancing').length
-  const selectedCount  = (selections.flight ? 1 : 0) + (selections.flights?.length || 0) + (selections.hotel ? 1 : 0) + selections.activities.length + (selections.places_to_see?.length || 0) + (selections.walking_tours?.length || 0) + (selections.sim ? 1 : 0) + (selections.getting_around?.length || 0) + (selections.events?.length || 0) + (selections.itinerary_slots?.length || 0) + (selections.place_facts?.length || 0)
+  const selectedCount  = (selections.flight ? 1 : 0) + (selections.flights?.length || 0) + (selections.hotel ? 1 : 0) + selections.activities.length + (selections.places_to_see?.length || 0) + (selections.shopping?.length || 0) + (selections.walking_tours?.length || 0) + (selections.sim ? 1 : 0) + (selections.getting_around?.length || 0) + (selections.events?.length || 0) + (selections.itinerary_slots?.length || 0) + (selections.place_facts?.length || 0) + (selections.layovers?.length || 0)
 
   const handleSelect = (type, value) => {
     if (type === 'activities') {
@@ -4391,6 +5814,13 @@ export default function ResultsPage() {
         const already = list.some(f => f.id === value.id)
         return { ...s, place_facts: already ? list.filter(f => f.id !== value.id) : [...list, value] }
       })
+    } else if (type === 'layovers') {
+      // Dedup by airport_code + leg_key (matches Android); re-adding replaces.
+      setSelections(s => {
+        const list = s.layovers || []
+        const rest = list.filter(l => layoverKey(l) !== layoverKey(value))
+        return { ...s, layovers: [...rest, value] }
+      })
     } else if (type === 'getting_around') {
       setSelections(s => {
         const already = s.getting_around.some(a => a.name === value.name)
@@ -4405,6 +5835,18 @@ export default function ResultsPage() {
       setSelections(s => {
         const already = (s.places_to_see || []).some(p => p.name === value.name)
         return { ...s, places_to_see: already ? (s.places_to_see || []).filter(p => p.name !== value.name) : [...(s.places_to_see || []), value] }
+      })
+    } else if (type === 'shopping') {
+      const key = (x) => `${x.kind || ''}|${x.name}`
+      setSelections(s => {
+        const already = (s.shopping || []).some(p => key(p) === key(value))
+        return { ...s, shopping: already ? (s.shopping || []).filter(p => key(p) !== key(value)) : [...(s.shopping || []), value] }
+      })
+    } else if (type === 'gastronomy') {
+      const key = (x) => `${x.kind || ''}|${x.name}`
+      setSelections(s => {
+        const already = (s.gastronomy || []).some(p => key(p) === key(value))
+        return { ...s, gastronomy: already ? (s.gastronomy || []).filter(p => key(p) !== key(value)) : [...(s.gastronomy || []), value] }
       })
     } else if (type === 'walking_tours') {
       setSelections(s => {
@@ -4444,8 +5886,14 @@ export default function ResultsPage() {
       setSelections(s => ({ ...s, tips: s.tips.filter(t => t.title !== value.title) }))
     } else if (type === 'place_facts') {
       setSelections(s => ({ ...s, place_facts: (s.place_facts || []).filter(f => f.id !== value.id) }))
+    } else if (type === 'layovers') {
+      setSelections(s => ({ ...s, layovers: (s.layovers || []).filter(l => layoverKey(l) !== layoverKey(value)) }))
     } else if (type === 'places_to_see') {
       setSelections(s => ({ ...s, places_to_see: (s.places_to_see || []).filter(p => p.name !== value.name) }))
+    } else if (type === 'shopping') {
+      setSelections(s => ({ ...s, shopping: (s.shopping || []).filter(p => `${p.kind || ''}|${p.name}` !== `${value.kind || ''}|${value.name}`) }))
+    } else if (type === 'gastronomy') {
+      setSelections(s => ({ ...s, gastronomy: (s.gastronomy || []).filter(p => `${p.kind || ''}|${p.name}` !== `${value.kind || ''}|${value.name}`) }))
     } else if (type === 'walking_tours') {
       setSelections(s => ({ ...s, walking_tours: (s.walking_tours || []).filter(t => t.url !== value.url) }))
     } else if (type === 'events') {
@@ -4561,14 +6009,16 @@ export default function ResultsPage() {
     if (status === 'waiting') return null
     const data = results[agent]
     const renderers = {
-      flights:        () => <FlightsSection    data={data} {...sectionProps} pricingData={pricingData} departureDate={searchData.departure_date} onLayover={handleLayover} budget={flightBudget}
+      flights:        (d = data) => <FlightsSection    data={d} {...sectionProps} pricingData={pricingData} departureDate={searchData.departure_date} onLayover={handleLayover} onLayoverDetails={layoverDetailsEnabled ? handleLayoverDetails : undefined} budget={flightBudget} travellers={travellersOf(searchData)}
         fareCalendar={canShowFareCalendar && isFareCalendarOpen ? <FareCalendarStrip searchData={searchData} token={token} onReplan={handleFareReplan} /> : null} />,
       weather:        () => <WeatherSection    data={data} />,
-      hotels:         () => <HotelsSection     data={data} {...sectionProps} budget={hotelBudget} searchData={searchData} />,
-      activities:     () => <ActivitiesSection   data={data} {...sectionProps} weatherData={results.weather} budget={activityBudget} destination={searchData?.destination} />,
-      places_to_see:  () => <PlacesToSeeSection  data={data} {...sectionProps} weatherData={results.weather} destination={searchData?.destination} />,
+      hotels:         (d = data) => <HotelsSection     data={d} {...sectionProps} budget={hotelBudget} searchData={searchData} />,
+      activities:     (d = data) => <ActivitiesSection   data={d} {...sectionProps} weatherData={results.weather} budget={activityBudget} destination={searchData?.destination} />,
+      places_to_see:  (d = data) => <PlacesToSeeSection  data={d} {...sectionProps} weatherData={results.weather} destination={searchData?.destination} />,
+      shopping:       (d = data) => <ShoppingSection     data={d} {...sectionProps} destination={searchData?.destination} />,
+      gastronomy:     (d = data) => <GastronomySection   data={d} {...sectionProps} destination={searchData?.destination} />,
       walking_tours:  () => <WalkingToursSection data={data} {...sectionProps} />,
-      events:         () => <EventsSection data={data} {...sectionProps} destination={searchData?.destination} />,
+      events:         (d = data) => <EventsSection data={d} {...sectionProps} destination={searchData?.destination} />,
       visa:           () => <VisaSection         data={data} />,
       sim:            () => <SimSection        data={data} {...sectionProps} />,
       tips:           () => <TipsSection       data={data} {...sectionProps} />,
@@ -4604,7 +6054,6 @@ export default function ResultsPage() {
           )}
           <WatchFareButton variant="header" trip={tripFromSearch(searchData)} source="flights_header"
             price={cheapestFlightPrice(data)} insights={data?.price_insights} />
-          <QuickWatchFare trip={tripFromSearch(searchData)} surface="results" onColour />
           {canShowFareCalendar && (
             <button data-tid="page.fare-calendar" onClick={e => {
               e.stopPropagation()
@@ -4669,7 +6118,8 @@ export default function ResultsPage() {
             {filterErrors[agent] && (
               <p role="alert" className="mx-4 mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">{filterErrors[agent]}</p>
             )}
-            {status === 'loading' ? <Skeleton agent={agent} /> : data ? renderers[agent]() : <div className="p-4 text-sm text-gray-500">{t('page.noResults')}</div>}
+            {status === 'loading' && agent === 'stress_test' && <ReviewProgress progress={reviewProgress} className="px-4 pt-4" />}
+            {status === 'loading' ? <Skeleton agent={agent} /> : data ? <WithinBudget section={agent} data={data} searchData={searchData} selections={selections}>{(d) => renderers[agent](d)}</WithinBudget> : <div className="p-4 text-sm text-gray-500">{t('page.noResults')}</div>}
             <div className="px-4 pb-4">
               <SectionFooter onCollapse={() => toggleSection(agent)} onScrollTop={() => scrollSectionToTop(agent)} tidPrefix={`section.${agent}`} />
             </div>
@@ -4707,16 +6157,21 @@ export default function ResultsPage() {
     if (tabId === 'itinerary') {
       // The studio leads; the best-value bundle, budget planner and trip carbon
       // footprint (formerly the Deals & Budget tab) close it out, each as a
-      // collapsible card matching the agent section accordions (closed by default).
+      // collapsible card matching the agent section accordions (closed by
+      // default). They are no longer gated on the stream finishing: each is on
+      // screen as soon as it has something to show and fills in incrementally,
+      // mirroring the Logistics & Wallet sections.
       const extras = []
-      if (isDone && bestValue) extras.push(
+      // Best Value: appears once a flight/hotel exists, then refines.
+      if (bestValue) extras.push(
         <CollapsibleCard key="best-value" id="best_value" title={t('plan:best.title')} Icon={Package} color="teal"
           tid="results.best_value.toggle" isOpen={collapsedSections.best_value === false} onToggle={() => toggleSection('best_value')}>
           <BestValuePackage embedded pkg={bestValue} selections={selections} onSelect={handleSelect}
             searchData={searchData} onApply={handleApplyPackage} onUndo={handleUndoPackage} canUndo={!!packageUndo}
             disabledReason={loadedPlanSearchData ? t('page.packageDisabled') : null} />
         </CollapsibleCard>)
-      if (isDone && budgetAllocation && budgetFit) extras.push(
+      // Budget Planner: only when a budget is set (unchanged precondition).
+      if (budgetAllocation && budgetFit) extras.push(
         <CollapsibleCard key="budget-planner" id="budget_planner" title={t('plan:budget.title')} Icon={Wallet} color="cyan"
           tid="results.budget_planner.toggle" isOpen={collapsedSections.budget_planner === false} onToggle={() => toggleSection('budget_planner')}>
           <BudgetPlanner embedded allocation={budgetAllocation} fit={budgetFit}
@@ -4726,18 +6181,49 @@ export default function ResultsPage() {
             onFindCheaperHotels={handleFindCheaperHotels} findingCheaperHotels={isHotelFilterLoading}
             onReplan={handleBudgetReplan} />
         </CollapsibleCard>)
-      if (isDone) extras.push(
+      // Carbon: always on screen; its fetch is gated until flights+hotels are
+      // ready (ResultsPage passes `ready`) so the stream doesn't trigger a
+      // refetch storm. The body mounts only when the card is expanded.
+      extras.push(
         <CollapsibleCard key="carbon" id="carbon" title={t('results:carbon.title')} Icon={Leaf} color="emerald"
           tid="results.carbon.toggle" isOpen={collapsedSections.carbon === false} onToggle={() => toggleSection('carbon')}>
-          <CarbonFootprint embedded mode="results" searchData={searchData} results={results} onReplan={handleReplanWith} onPendingChange={recordReplan} />
+          <CarbonFootprint embedded mode="results" searchData={searchData} results={affordable}
+            ready={['done', 'enhancing'].includes(statuses.flights) && ['done', 'enhancing'].includes(statuses.hotels)}
+            onReplan={handleReplanWith} onPendingChange={recordReplan} />
         </CollapsibleCard>)
+      // Trip Optimization (stress test): a persistent header card that is always
+      // on screen while the review runs and fills incrementally — the live
+      // preliminary snapshot (stress_test_partial) shows under the review
+      // progress until the final audit lands, which replaces it with the full
+      // card. Closed by default; the body mounts only when expanded.
+      const stressSlot = results.stress_test
+        ? renderSectionCard('stress_test')
+        : (!isDone ? (() => {
+            const isOpen = collapsedSections.stress_test === false
+            return (
+              <div key="stress_test" id="section-stress_test" className="bg-white rounded-xl shadow-md border border-gray-100 ring-1 ring-black/5 overflow-hidden transition-all duration-500" style={{ animation: 'fadeSlideIn 0.5s ease-out forwards', scrollMarginTop: '12rem' }}>
+                <SectionHeader agent="stress_test" status="loading" isOpen={isOpen} onToggle={() => toggleSection('stress_test')} />
+                {isOpen && (
+                  <div id={sectionBodyId('stress_test')}>
+                    <ReviewProgress progress={reviewProgress} className="px-4 pt-4" />
+                    {stressPreview && (
+                      <StressTestSection data={stressPreview} onReplan={handleReplanWith} onPendingChange={recordReplan} />
+                    )}
+                    <div className="px-4 pb-4">
+                      <SectionFooter onCollapse={() => toggleSection('stress_test')} onScrollTop={() => scrollSectionToTop('stress_test')} tidPrefix="section.stress_test" />
+                    </div>
+                  </div>
+                )}
+              </div>
+            )
+          })() : null)
       return [
         <ItineraryStudio key="itinerary-studio" itineraryData={arrangedItinerary}
           weatherData={results.weather} searchData={searchData}
           itineraryEdits={selections.itinerary_edits}
           onAddItinerarySlot={(slot) => handleSlotPlan(slot.key, slot)}
           {...itineraryPlanProps}
-          stressTest={results.stress_test ? renderSectionCard('stress_test') : null} />,
+          stressTest={stressSlot} />,
         ...extras,
       ]
     }
@@ -4793,7 +6279,7 @@ export default function ResultsPage() {
 
   return (
     <ActivityTripContext.Provider value={activityTrip}>
-    <ItemPhotoProvider token={token} ready={isDone}>
+    <ItemPhotoProvider token={token} ready={isDone} enabled={featureOn(pageConfig, 'item_images')}>
     <div className="min-h-screen bg-gray-50">
       {/* Sticky header: top bar + badges */}
       <div className="sticky top-14 z-30">
@@ -4924,6 +6410,14 @@ export default function ResultsPage() {
       />
 
       {layoverInfo && <LayoverModal info={layoverInfo} onClose={() => setLayoverInfo(null)} />}
+      {layoverDetails && (
+        <LayoverDetailsModal
+          info={layoverDetails}
+          onRetry={() => loadLayoverDetails(layoverDetails)}
+          onAddToPlan={() => { handleAddLayoverToPlan(layoverDetails, layoverDetails.data); setLayoverDetails(null) }}
+          onClose={() => setLayoverDetails(null)}
+        />
+      )}
 
       {viewingPlan && (
         <PlanViewModal

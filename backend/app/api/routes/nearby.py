@@ -22,9 +22,10 @@ from ...core.config import settings
 from ...core.places import fold_place
 from ...db.places_db import nearest_place
 from ...db.preferences_db import get_preferences
+from ...db.recent_searches_db import list_recent_searches
 from ...db.taste_db import derive_taste_context
 from ...schemas.request import TravelSearchRequest
-from ...services import nearby_grounded
+from ...services import nearby_grounded, nearby_places
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -55,6 +56,11 @@ class NearbyRequest(BaseModel):
     # v1: 1..20, default 8; v2: per section, 1..10, default 6
     limit: int | None = Field(None, ge=1, le=20)
     sections: bool = False
+    # v2 toggles (default off = most popular & trending). personalize tunes to
+    # the user's tastes; serendipity favours hidden gems; both on = a
+    # half-and-half split per section (services/nearby_grounded.py).
+    personalize: bool = False
+    serendipity: bool = False
     language: (
         Annotated[
             str,
@@ -98,6 +104,72 @@ def _agent_error() -> HTTPException:
     )
 
 
+_MAX_CONTEXT_CHARS = 400
+
+
+def _personal_context(username: str, prefs: dict) -> str:
+    """A short natural-language summary of the user's tastes, inferred from
+    their preferences, learned taste profile (saved plans) and recent search
+    history — used only when Personalize is on. Never stored; built fresh."""
+    parts: list[str] = []
+    interests = [
+        str(i).strip() for i in (prefs.get("interests") or []) if str(i).strip()
+    ]
+    seen = {i.lower() for i in interests}
+    if interests:
+        parts.append("interests: " + ", ".join(dict.fromkeys(interests))[:120])
+
+    dests: list[str] = []
+    extra_interests: list[str] = []
+    for entry in list_recent_searches(username):
+        search = entry.get("search") or {}
+        dest = str(search.get("destination") or "").strip()
+        if dest:
+            dests.append(dest.split(",")[0].strip())
+        for i in search.get("interests") or []:
+            token = str(i).strip()
+            if token and token.lower() not in seen:
+                seen.add(token.lower())
+                extra_interests.append(token)
+    if extra_interests:
+        parts.append("also enjoys: " + ", ".join(extra_interests[:6]))
+    if dests:
+        parts.append("recently searched: " + ", ".join(list(dict.fromkeys(dests))[:5]))
+
+    taste = derive_taste_context(username)
+    if taste:
+        parts.append(taste)
+    return "; ".join(parts)[:_MAX_CONTEXT_CHARS]
+
+
+async def _enrich_sections(
+    sections: list[dict], lat: float, lng: float, language: str
+) -> None:
+    """Fill each item's pills / detail fields from Google Places Details
+    (rating, review count, price, distance, address, hours, website).
+    A no-op when the feature is off; a place that can't be enriched keeps its
+    grounded fields. Grounded values are never overwritten (no keys overlap)."""
+    place_ids = [
+        item["place_id"]
+        for section in sections
+        for item in section["items"]
+        if item.get("place_id")
+    ]
+    if not place_ids:
+        return
+    details = await nearby_places.enrich(
+        place_ids, user_lat=lat, user_lng=lng, language=language
+    )
+    if not details:
+        return
+    for section in sections:
+        for item in section["items"]:
+            extra = details.get(item.get("place_id"))
+            if extra:
+                for key, value in extra.items():
+                    item.setdefault(key, value)
+
+
 async def _sections(body: NearbyRequest, place: dict, user: dict) -> dict:
     """v2. One Maps-grounded call for all four sections, not one per
     section: every Maps query the model issues is billed past the free tier,
@@ -105,12 +177,20 @@ async def _sections(body: NearbyRequest, place: dict, user: dict) -> dict:
     four calls (plus 4x the prompt tokens and 4x the latency risk). The
     combined prompt with one heading per group grounded in every real test
     call; items map to chunks through the grounding supports (then by name),
-    and a name without a chunk is simply dropped. Nothing is cached or
-    stored (Maps grounding terms)."""
+    and a name without a chunk is simply dropped. The grounded answer is
+    never cached or stored (Maps grounding terms); the Places enrichment that
+    follows is cached only by place_id (services/nearby_places.py).
+
+    The two toggles shape the prompt (default = most popular & trending;
+    personalize = tuned to the user's tastes; serendipity = hidden gems; both
+    = a half-and-half split), and each item carries a ``bucket`` for the
+    clients to label."""
     limit = body.limit or V2_DEFAULT_LIMIT
-    interests = (
-        body.interests or get_preferences(user["username"]).get("interests") or []
-    )
+    username = user["username"]
+    prefs = get_preferences(username)
+    mode = nearby_grounded.mode_of(body.personalize, body.serendipity)
+    interests = body.interests or prefs.get("interests") or []
+    personal_context = _personal_context(username, prefs) if body.personalize else ""
     system, prompt = nearby_grounded.build_prompt(
         _label(place),
         body.lat,
@@ -118,6 +198,9 @@ async def _sections(body: NearbyRequest, place: dict, user: dict) -> dict:
         limit,
         interests,
         today=datetime.now(UTC).date().isoformat(),
+        personalize=body.personalize,
+        serendipity=body.serendipity,
+        personal_context=personal_context,
     )
     try:
         out = None
@@ -148,14 +231,14 @@ async def _sections(body: NearbyRequest, place: dict, user: dict) -> dict:
                 status_code=503, detail={"code": e.user_code, "message": str(e)}
             ) from e
         raise _agent_error() from e
-    sections, sources = nearby_grounded.parse_sections(
-        out.text, out.chunks, limit, out.supports
+    sections, _sources = nearby_grounded.parse_sections(
+        out.text, out.chunks, limit, out.supports, mode=mode
     )
+    await _enrich_sections(sections, body.lat, body.lng, body.language or "en")
     return {
         "place": place,
         "sections": sections,
         "attribution": "Google Maps",
-        "sources": sources,
     }
 
 

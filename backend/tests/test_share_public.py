@@ -207,6 +207,40 @@ def test_urls_with_dates_dropped_hidden_and_month():
     assert "note" not in sp.scrub_selections(FLIGHT_SEL, "hidden")["hotel"]
 
 
+def test_layover_sources_and_guidance_survive_scrub():
+    """A shared layover keeps its generic guidance and its clean (dateless)
+    source URLs through the date-scrub in every mode; the ISO `as_of` date may
+    be scrubbed (acceptable), but the URL and text must not be."""
+    sel = {
+        "layovers": [
+            {
+                "airport_code": "ICN",
+                "leg_key": "out|JFK-ICN",
+                "title": "Layover at ICN (3h)",
+                "summary": "A 3h layover at Incheon.",
+                "bullets": ["Check bags are through-checked"],
+                "sources": [
+                    {
+                        "title": "Incheon Airport — Transit",
+                        "url": "https://www.airport.kr/transit",
+                        "publisher": "airport.kr",
+                        "as_of": "2026-01-15",
+                    }
+                ],
+            }
+        ]
+    }
+    for mode in ("hidden", "month", "exact"):
+        out = sp.scrub_selections(sel, mode, show_origin=True)
+        lo = out["layovers"][0]
+        assert lo["title"] == "Layover at ICN (3h)"
+        assert lo["summary"] == "A 3h layover at Incheon."
+        assert lo["bullets"] == ["Check bags are through-checked"]
+        # the clean source URL (no dates) always survives
+        assert lo["sources"][0]["url"] == "https://www.airport.kr/transit"
+        assert lo["sources"][0]["title"] == "Incheon Airport — Transit"
+
+
 def test_origin_scrubbed_in_every_mode():
     for mode in ("hidden", "month", "exact"):
         out = sp.scrub_selections(
@@ -268,3 +302,65 @@ def test_ipv6_clients_share_a_64_bucket():
         req("2001:db8:1:2:ffff::9"), None
     )
     assert caller_key(req("1.2.3.4"), None) == "ip:1.2.3.4"
+
+
+def test_a_shared_multi_city_plan_can_price_its_hotel_like_my_plan():
+    """The hotel's stop and the nights asked per city travel with exact
+    dates, so the share page prices the stay for the same nights as My Plan;
+    without exact dates the nights per city are not shown."""
+    plan = {
+        "name": "Two cities",
+        "search_data": {
+            "destination": "FCO",
+            "destinations": ["CDG", "FCO"],
+            "destination_nights": [3, None],
+            "departure_date": "2027-04-01",
+            "return_date": "2027-04-08",
+            "num_travelers": 2,
+        },
+        "selections": {
+            "hotel": {
+                "name": "Albergo Sole",
+                "city": "Rome",
+                "stop_index": 1,
+                "price_per_night_usd": 120,
+            }
+        },
+    }
+    exact = sp.sanitize_plan(plan, {"dates": "exact"}, None)
+    assert exact["search_data"]["destination_nights"] == [3, None]
+    assert exact["selections"]["hotel"]["stop_index"] == 1
+    from app.services import trip_cost
+
+    cost = trip_cost.compute(
+        {"search": exact["search_data"], "selections": exact["selections"]}
+    )
+    # 7 nights, 3 asked for the first city: Rome gets 4; 120 x 4 x 1 room
+    assert cost["total"]["lo"] == 480.0
+    assert [u["reason"] for u in cost["unknown"]] == ["no_hotel"]
+    for mode in ("hidden", "month"):
+        public = sp.sanitize_plan(plan, {"dates": mode}, None)
+        assert "destination_nights" not in public["search_data"]
+        assert public["selections"]["hotel"]["stop_index"] == 1
+    legacy = sp.sanitize_legacy_plan(plan)
+    assert legacy["search_data"]["destination_nights"] == [3, None]
+    # whole nights or null, whatever was saved
+    # a list or an object among them stays in its place as null: dropping it
+    # would move the later cities' nights onto the wrong city
+    plan["search_data"]["destination_nights"] = [
+        True,
+        "3",
+        [2],
+        {"n": 2},
+        2.5,
+        -1,
+        4,
+        3.0,
+    ]
+    odd = sp.sanitize_plan(plan, {"dates": "exact"}, None)["search_data"]
+    assert odd["destination_nights"] == [None, None, None, None, None, None, 4, 3]
+    plan["search_data"]["destination_nights"] = "3"
+    assert (
+        "destination_nights"
+        not in (sp.sanitize_plan(plan, {"dates": "exact"}, None)["search_data"])
+    )

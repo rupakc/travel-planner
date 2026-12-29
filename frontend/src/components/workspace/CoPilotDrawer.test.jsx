@@ -85,6 +85,61 @@ describe('CoPilotDrawer', () => {
     expect(streamCoPilot).toHaveBeenCalledTimes(1)
   })
 
+  it('sends page_context and client_capabilities (co-pilot v2)', () => {
+    render({})
+    act(() => q('workspace.copilot.quick-food').dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    const [args] = streamCoPilot.mock.calls[0]
+    expect(args.clientCapabilities).toEqual({ tools: true, confirm: true, chips_v2: true })
+    expect(args.pageContext.surface).toBe('drawer')
+    expect(args.pageContext.search_criteria.destination).toBe('Tokyo')
+  })
+
+  it('renders typed chips and round-trips an action chip', () => {
+    render({})
+    act(() => q('workspace.copilot.quick-food').dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    const [, handlers] = streamCoPilot.mock.calls[0]
+    act(() => { handlers.onDelta('Added.', false) })
+    act(() => handlers.onEvent({ type: 'chips', chips: [
+      { id: 'a1', kind: 'action', label: 'Open My Plan', tool: 'list_my_plan', args: {}, confirm: false },
+    ] }))
+    act(() => handlers.onDone())
+    const chip = q('copilot.chip-action')
+    expect(chip).toBeTruthy()
+    streamCoPilot.mockClear()
+    act(() => chip.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    expect(streamCoPilot).toHaveBeenCalledTimes(1)
+    expect(streamCoPilot.mock.calls[0][0].action).toEqual({ tool: 'list_my_plan', args: {}, confirm_token: undefined })
+  })
+
+  it('applies a confirmed plan_action to My Plan via onPlanAction', () => {
+    const onPlanAction = vi.fn()
+    render({ onPlanAction })
+    act(() => q('workspace.copilot.quick-food').dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    const [, handlers] = streamCoPilot.mock.calls[0]
+    const ev = { type: 'plan_action', action: 'set', field: 'hotel', data: { name: 'Hotel A' } }
+    act(() => handlers.onEvent(ev))
+    expect(onPlanAction).toHaveBeenCalledWith(ev)
+  })
+
+  it('shows a gentle hint when a plan_action arrives with no plan to write (no onPlanAction)', () => {
+    render({}) // no onPlanAction → surface with no live plan
+    act(() => q('workspace.copilot.quick-food').dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    const [, handlers] = streamCoPilot.mock.calls[0]
+    act(() => { handlers.onDelta('Added it.', false) })
+    act(() => handlers.onEvent({ type: 'plan_action', action: 'set', field: 'hotel', data: { name: 'Hotel A' } }))
+    act(() => handlers.onDone())
+    expect(q('workspace.copilot.plan-unsaved')).toBeTruthy()
+    expect(document.body.textContent).toContain('page.copilot.planElsewhere')
+  })
+
+  it('sends active_section and trip in page_context (co-pilot v2 context)', () => {
+    render({ activeSection: 'hotels' })
+    act(() => q('workspace.copilot.quick-food').dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    const [args] = streamCoPilot.mock.calls[0]
+    expect(args.pageContext.active_section).toBe('hotels')
+    expect(args.pageContext.trip).toEqual({ title: 'Tokyo' })
+  })
+
   it('close button calls onClose', () => {
     const onClose = vi.fn()
     render({ onClose })

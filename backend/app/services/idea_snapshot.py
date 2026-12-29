@@ -71,6 +71,15 @@ def build(plan: dict, kind: str) -> dict:
     }
 
 
+def texts(snapshot: dict) -> list[str]:
+    """Every text in a snapshot a user may have written: a saved plan can hold
+    any name, destination or interest."""
+    out = [*(snapshot.get("destinations") or []), *(snapshot.get("interests") or [])]
+    for items in (snapshot.get("items") or {}).values():
+        out += [i["name"] for i in items]
+    return out
+
+
 def to_plan(
     title: str, snapshot: dict, idea_id: int, handle: str
 ) -> tuple[str, dict, dict]:

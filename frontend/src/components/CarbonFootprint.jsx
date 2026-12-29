@@ -6,6 +6,7 @@ import { useClientConfig, featureOn } from '../hooks/useClientConfig'
 import { fmtNumber } from '../i18n/format'
 import { SourceLine } from './OfficialData'
 import CarbonPlanner from './CarbonPlanner'
+import { targetCheckSentences } from '../utils/carbonTargetCheck'
 import {
   DIETS, CATEGORY_KEYS, carbonRequestFromResults, carbonRequestFromSelections, pctLabel,
 } from '../utils/carbon'
@@ -52,7 +53,7 @@ const kg1 = (n) => fmtNumber(n, { maximumFractionDigits: n < 10 ? 1 : 0 })
  * "Re-plan trip" button that calls `onReplan({carbon_target_kg,
  * carbon_targets, carbon_appetite})`.
  */
-export default function CarbonFootprint({ mode = 'results', searchData, results, selections, itinerary, compact = false, embedded = false, onReplan, onPendingChange }) {
+export default function CarbonFootprint({ mode = 'results', searchData, results, selections, itinerary, compact = false, embedded = false, ready = true, onReplan, onPendingChange }) {
   const { t } = useTranslation('results')
   const { config } = useClientConfig()
   const on = featureOn(config, 'carbon')
@@ -71,6 +72,11 @@ export default function CarbonFootprint({ mode = 'results', searchData, results,
 
   useEffect(() => {
     if (!on) return undefined
+    // Gated while the inputs are still streaming in (results mode): show a
+    // loading state but hold the POST until the caller says the key sections
+    // (flights, hotels) have arrived, so the stream doesn't trigger a refetch
+    // storm. Defaults to ready for every other caller.
+    if (!ready) { setState({ status: 'loading' }); return undefined }
     const mine = ++seq.current
     setState((s) => (s.status === 'ok' ? { ...s, refreshing: true } : { status: 'loading' }))
     const timer = setTimeout(async () => {
@@ -83,7 +89,7 @@ export default function CarbonFootprint({ mode = 'results', searchData, results,
       }
     }, 350)
     return () => clearTimeout(timer)
-  }, [on, bodyKey])
+  }, [on, ready, bodyKey])
 
   useEffect(() => {
     if (!open) return undefined
@@ -100,6 +106,8 @@ export default function CarbonFootprint({ mode = 'results', searchData, results,
   const total = data?.total_kg || 0
   const hint = (data?.lower_carbon || []).filter((h) => h.saving_kg > 0).sort((a, b) => b.saving_kg - a.saving_kg)[0]
   const cmp = data?.comparisons || {}
+  // Did this (re-planned) trip meet the carbon targets it was planned for?
+  const targetLines = targetCheckSentences(data?.target_check, t)
   const liveSources = Array.isArray(data?.crawler_sources)
     ? data.crawler_sources.filter((s) => s && typeof s === 'object')
     : []
@@ -204,6 +212,14 @@ export default function CarbonFootprint({ mode = 'results', searchData, results,
               {DIETS.map((d) => <option key={d} value={d}>{t(`carbon.diet.${d}`)}</option>)}
             </select>
           </label>
+
+          {targetLines.length > 0 && (
+            <div className="mt-3 rounded-xl border border-gray-200 bg-white p-3 space-y-1" data-testid="carbon-target-check" role="status">
+              {targetLines.map((s) => (
+                <p key={s.key} className={`text-xs ${s.tone === 'note' ? 'text-gray-600' : 'text-gray-900 font-medium'}`}>{s.text}</p>
+              ))}
+            </div>
+          )}
 
           {plannerOn && total > 0 && (
             <CarbonPlanner data={data} baseAppetite={searchData?.carbon_appetite} onReplan={onReplan} onPendingChange={onPendingChange} />

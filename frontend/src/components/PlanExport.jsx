@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { CalendarPlus, Printer } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { useAirportCities } from '../hooks/useAirportCities'
 import { buildPlanIcs, planFileName, planItineraryDays } from '../utils/planExport'
 import { buildPlanPrintHtml } from '../utils/planPrint'
 import { countSelections } from '../utils/planHelpers'
@@ -24,6 +25,9 @@ function downloadFile(contents, type, fileName) {
 export default function PlanExport({ planName, planId = null, searchData, selections, itinerary = null, source, className = '' }) {
   const { t } = useTranslation('plan')
   const [message, setMessage] = useState(null)
+  // Stops are kept as airport codes: look their cities up, so the printed plan
+  // names a city without a hotel ("stay in Rome") and never prints its code
+  useAirportCities(searchData?.destinations || [])
   const hasItinerary = planItineraryDays(selections, itinerary).length > 0
   if (!countSelections(selections) && !hasItinerary) return null
 

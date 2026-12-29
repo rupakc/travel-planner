@@ -73,6 +73,8 @@ class ActivityResult(BaseModel):
     accessibility_features: list[str] = []
     family_friendly: bool | None = None
     age_suitability: str | None = None
+    day_trip: bool | None = None
+    cross_border: bool | None = None
 
 
 class ActivitiesResponse(BaseModel):
@@ -112,8 +114,56 @@ class SimPlan(BaseModel):
     network_quality: NetworkQuality | None = None
 
 
+class SimSource(BaseModel):
+    """Grounded provenance for a connectivity item (portable WiFi / Starlink).
+
+    Mirrors ``TransferSource`` ({title, url, publisher, as_of}). Additive and
+    optional: an older payload omits it (default []), an older client ignores it.
+    """
+
+    title: str | None = None
+    url: str | None = None
+    publisher: str | None = None
+    as_of: str | None = None
+
+
+class PortableWifiItem(BaseModel):
+    """A pocket-WiFi / portable-router option. Decode scaffolding only — the sim
+    agent emits plain dicts; this documents the (additive) ``sources`` shape."""
+
+    name: str | None = None
+    type: str | None = None
+    provider_location: str | None = None
+    price_info: str | None = None
+    coverage: str | None = None
+    device: str | None = None
+    booking_url: str | None = None
+    tips: str | None = None
+    locations: list[str] = []
+    sources: list[SimSource] = []
+
+
+class PortableWifi(BaseModel):
+    available: bool | None = None
+    items: list[PortableWifiItem] = []
+    notes: str | None = None
+
+
+class Starlink(BaseModel):
+    available: bool | None = None
+    service: str | None = None
+    locations: list[str] = []
+    notes: str | None = None
+    as_of: str | None = None
+    sources: list[SimSource] = []
+
+
 class SimResponse(BaseModel):
     plans: list[SimPlan] = []
+    # Additive, optional SIM v2 keys. `plans` is unchanged; an old payload that
+    # omits these decodes fine (defaults), and an old client ignores them.
+    portable_wifi: PortableWifi | None = None
+    starlink: Starlink | None = None
 
 
 class Tip(BaseModel):
@@ -167,8 +217,72 @@ class TransportOption(BaseModel):
     tourist_pass: str | None = None
 
 
+class RentalCarItem(BaseModel):
+    name: str | None = None
+    location: str | None = None
+    price_info: str | None = None
+    requirements: str | None = None
+    booking_url: str | None = None
+    tips: str | None = None
+
+
+class RentalCars(BaseModel):
+    available: bool | None = None
+    items: list[RentalCarItem] = []
+    notes: str | None = None
+
+
+class TransferSource(BaseModel):
+    """Grounded provenance for a transfer option's availability/schedule claim.
+
+    Mirrors the layover source object shape ({title, url, publisher, as_of}).
+    """
+
+    title: str | None = None
+    url: str | None = None
+    publisher: str | None = None
+    as_of: str | None = None
+
+
+class TransferContact(BaseModel):
+    """Grounded-only contact info for an airport-transfer operator.
+
+    ``website`` is the operator's official site (verified like ``booking_url``);
+    ``phone``/``email`` are null unless grounded from a cited source — never
+    fabricated by the model.
+    """
+
+    website: str | None = None
+    phone: str | None = None
+    email: str | None = None
+
+
+class TransferOption(BaseModel):
+    mode: str | None = None
+    name: str | None = None
+    duration: str | None = None
+    price_info: str | None = None
+    frequency: str | None = None
+    hours: str | None = None
+    how_to: str | None = None
+    booking_url: str | None = None
+    sources: list[TransferSource] = []
+    contact: TransferContact | None = None
+
+
+class AirportTransfer(BaseModel):
+    airport: str | None = None
+    airport_name: str | None = None
+    options: list[TransferOption] = []
+    notes: str | None = None
+
+
 class GettingAroundResponse(BaseModel):
     options: list[TransportOption] = []
+    # Additive, optional v2/v2.1 keys. `options` is unchanged; an old payload
+    # that omits these decodes fine (defaults), and an old client ignores them.
+    rental_cars: RentalCars | None = None
+    airport_transfers: list[AirportTransfer] = []
 
 
 class ExchangeRate(BaseModel):
@@ -256,6 +370,8 @@ class PlaceResult(BaseModel):
     accessibility_features: list[str] = []
     wheelchair_accessible: bool | None = None
     family_friendly: bool | None = None
+    day_trip: bool | None = None
+    cross_border: bool | None = None
 
 
 class PlacesResponse(BaseModel):
@@ -273,6 +389,12 @@ class WalkingTour(BaseModel):
     description: str | None = None
     # Full text from the tour's own detail page, when it says more.
     about: str | None = None
+    # True when the provider's own text (about, else description) reached us
+    # cut off: it is shown up to its last complete sentence.
+    about_truncated: bool = False
+    # A fuller text written by the model from this record only, for a cut-off
+    # provider text. Never the provider's words: clients label it as AI.
+    about_ai: str | None = None
     rating: float | None = None
     review_count: int | None = None
     duration: str | None = None
@@ -318,6 +440,8 @@ class TravelSearchResponse(BaseModel):
     hotels: dict = {}
     activities: dict = {}
     places_to_see: dict = {}
+    shopping: dict = {}
+    gastronomy: dict = {}
     walking_tours: dict = {}
     visa: dict = {}
     sim: dict = {}

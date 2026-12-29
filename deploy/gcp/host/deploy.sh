@@ -664,12 +664,15 @@ caddy_cid() { compose ps -q caddy 2>/dev/null || true; }
 # never a second Caddy inside the 96 MB Caddy container), with the real site
 # values, into releases/ID/caddy.json (what reload posts).
 adapt() {
-  local image="$1" rel="$EDGE_DIR/releases/$2" out rc=0
+  local image="$1" rel="$EDGE_DIR/releases/$2" out rc=0 old old_env=()
   out="$(mktemp "$EDGE_DIR/.staging/adapt.XXXXXX")" || return 2
+  old="$(get_var "$SITE_ENV" OLD_SITE_HOST)"
+  [[ -z "$old" ]] || old_env=(-e "OLD_SITE_HOST=$old")
   docker run --rm --pull never --network none --read-only \
     --tmpfs /data:mode=1777 --tmpfs /config:mode=1777 --tmpfs /tmp:mode=1777 \
     --user 10002:10002 --cap-drop ALL --security-opt no-new-privileges:true --memory 128m \
     -e "SITE_HOST=$(get_var "$SITE_ENV" SITE_HOST)" -e "ACME_EMAIL=$(get_var "$SITE_ENV" ACME_EMAIL)" \
+    "${old_env[@]}" \
     -v "$EDGE_DIR:$EDGE_MOUNT:ro" --entrypoint caddy "$image" \
     adapt --config "$EDGE_MOUNT/releases/$2/Caddyfile" --adapter caddyfile --validate \
     >"$out" 2>"$out.err" || rc=$?

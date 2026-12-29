@@ -52,8 +52,9 @@
       "pace": "Rythme du voyage"
     },
     "budget": {
-      "section": "Budget de voyage",
-      "category": "Catégorie de budget",
+      "section": "Style de dépenses",
+      "category": "Votre style de dépenses habituel",
+      "help": "Une indication sur le type d'hébergements, de repas et d'activités que nous suggérons. Ce n'est pas un montant : vous fixez un budget à chaque recherche, pour tout le voyage et pour tous les voyageurs.",
       "low": {
         "label": "Économique",
         "desc": "Auberges, street food, transports en commun"

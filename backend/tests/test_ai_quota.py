@@ -41,7 +41,7 @@ def _make(signup_method, verified=False, admin=False):
         is_first_login=False,
     )
     if verified:
-        users_db.mark_email_verified(user["id"], user["email"])
+        users_db.confirm_email(user["id"], user["email"])
     headers = {"Authorization": f"Bearer {create_access_token({'sub': name})}"}
     return users_db.get_user_by_username(name), headers
 

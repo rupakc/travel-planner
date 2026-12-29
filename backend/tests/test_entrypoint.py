@@ -6,9 +6,11 @@ No network: the Secret Manager accessor is a fake.
 """
 
 import sys
+from pathlib import Path
 
 import httpx
 import pytest
+import yaml
 
 from app import entrypoint
 
@@ -65,6 +67,65 @@ def test_refuses_to_start_without_jwt_key(value):
     env = {} if value is None else {"JWT_SECRET_KEY": value}
     with pytest.raises(entrypoint.StartupError, match="JWT_SECRET_KEY"):
         entrypoint.validate(env)
+
+
+REPO = Path(__file__).resolve().parents[2]
+
+
+@pytest.mark.parametrize("key", ["change-me-in-compose", "CHANGE-ME-" + "x" * 40])
+def test_refuses_an_example_key(key):
+    with pytest.raises(entrypoint.StartupError, match="example"):
+        entrypoint.validate({"JWT_SECRET_KEY": key}, managed=["JWT_SECRET_KEY"])
+
+
+def test_refuses_an_example_admin_password():
+    env = {"JWT_SECRET_KEY": "k" * 40, "ADMIN_PASSWORD": "admin-dev-password"}
+    with pytest.raises(entrypoint.StartupError, match="ADMIN_PASSWORD"):
+        entrypoint.validate(env)
+
+
+@pytest.mark.parametrize(
+    "env",
+    [
+        {"JWT_SECRET_KEY": "k" * 31},
+        {"JWT_SECRET_KEY": "k" * 32, "ADMIN_PASSWORD": "short"},
+    ],
+)
+def test_refuses_short_values(env):
+    with pytest.raises(entrypoint.StartupError, match="at least"):
+        entrypoint.validate(env)
+
+
+def test_a_running_site_with_a_short_managed_value_keeps_starting(caplog):
+    env = {"JWT_SECRET_KEY": "k" * 20}
+    entrypoint.validate(env, managed=["JWT_SECRET_KEY"])
+    assert "at least 32 bytes" in caplog.text
+
+
+def test_good_values_and_no_admin_are_accepted():
+    entrypoint.validate({"JWT_SECRET_KEY": "k" * 32})
+    entrypoint.validate({"JWT_SECRET_KEY": "k" * 32, "ADMIN_PASSWORD": "eight-ch"})
+
+
+async def test_uvicorn_started_by_hand_refuses_an_example_key(monkeypatch):
+    from app import main
+
+    monkeypatch.setattr(main._settings, "jwt_secret_key", "change-me-in-compose")
+    with pytest.raises(RuntimeError, match="JWT_SECRET_KEY"):
+        async with main.lifespan(main.app):
+            pass
+
+
+def test_compose_file_has_no_built_in_secrets_and_stays_on_this_computer():
+    services = yaml.safe_load((REPO / "docker-compose.yml").read_text())["services"]
+    env = services["backend"]["environment"]
+    for name in ("JWT_SECRET_KEY", "ADMIN_PASSWORD"):
+        (line,) = [e for e in env if e.startswith(f"{name}=")]
+        assert line.startswith(f"{name}=${{{name}:?"), line
+    for service in services.values():
+        assert all(
+            p.startswith("${BIND_ADDRESS:-127.0.0.1}:") for p in service["ports"]
+        )
 
 
 def test_uvicorn_argv_defaults():

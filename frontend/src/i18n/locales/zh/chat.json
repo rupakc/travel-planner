@@ -177,7 +177,8 @@
       "failed": "保存失败",
       "sentBack": "计划已移回！",
       "planSaved": "计划已保存！"
-    }
+    },
+    "layoversCount": "中转详情 ({{n}})"
   },
   "trip": {
     "origin": "出发地",
@@ -195,6 +196,12 @@
     "travelDay": "✈️ 出行",
     "perNight": "/晚",
     "mustSee": "必看",
-    "dining": "美食"
+    "dining": "美食",
+    "estCovers": "AI 估算的人均费用：活动和餐饮，不含机票和酒店"
+  },
+  "copilot": {
+    "confirm": "确认",
+    "cancel": "取消",
+    "working": "处理中…"
   }
 }

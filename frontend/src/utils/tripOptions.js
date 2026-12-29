@@ -8,6 +8,21 @@ export const TRIP_TYPES = Object.freeze(['round_trip', 'one_way'])
 export const DEFAULT_TRIP_TYPE = 'round_trip'
 export const DEFAULT_CARBON_APPETITE = 0.5
 
+// Trip pace (TravelSearchRequest `pace`): how full each day's itinerary is.
+// Optional and form-local (not a stored preference), mirroring the Android
+// search form; the backend defaults a missing value to balanced.
+export const PACE_VALUES = Object.freeze(['relaxed', 'balanced', 'packed'])
+export const DEFAULT_PACE = 'balanced'
+
+/**
+ * A known pace, else the balanced default. A missing, legacy or malformed
+ * value keeps today's behaviour (balanced = unchanged agent prompts).
+ * @param {unknown} value
+ */
+export function normalizePace(value) {
+  return PACE_VALUES.includes(value) ? value : DEFAULT_PACE
+}
+
 /**
  * A known trip type, else `fallback` (round trip by default).
  * @param {unknown} value

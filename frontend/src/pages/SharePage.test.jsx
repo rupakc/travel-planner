@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import SharePage from './SharePage'
+import SharePage, { sharedPlanTotal } from './SharePage'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
@@ -126,6 +126,20 @@ describe('SharePage kinds', () => {
     expect(container.querySelector('[data-tid="share.plan-own"]')).toBeTruthy()
   })
 
+  it('shows the flights total when every leg has a price', async () => {
+    const sd = { destination: 'Lisbon', num_travelers: 2 }
+    const leg = (extra) => ({ leg_from: 'NYC', leg_to: 'LIS', outbound: { airline: 'X', origin: 'JFK', destination: 'LIS' }, ...extra })
+    await show({ ...PLAN, search_data: sd, selections: { flights: [leg({ price_usd: 300, live_fare: true }), leg({ price_usd: 200 })] } })
+    expect(text()).toContain('$700 total flights for 2 travellers')
+  })
+
+  it('shows no flights total when a leg has no price (third review)', async () => {
+    const sd = { destination: 'Lisbon', num_travelers: 2 }
+    const leg = (extra) => ({ leg_from: 'NYC', leg_to: 'LIS', outbound: { airline: 'X', origin: 'JFK', destination: 'LIS' }, ...extra })
+    await show({ ...PLAN, search_data: sd, selections: { flights: [leg({ price_usd: 300, live_fare: true }), leg({})] } })
+    expect(text()).not.toContain('total flights')
+  })
+
   it('plan kind without dates or origin shows neither, with a byline when owner_name is present', async () => {
     await show({ ...PLAN, kind: 'plan', options: { dates: 'hidden' }, owner_name: 'Ana', search_data: { destination: 'Lisbon' } })
     expect(text()).not.toContain('From ')
@@ -194,5 +208,16 @@ describe('SharePage kinds', () => {
   it('shows the unavailable state on a failed fetch', async () => {
     await show({}, false)
     expect(container.querySelector('[data-tid="share.plan-own-error"]')).toBeTruthy()
+  })
+})
+
+describe('sharedPlanTotal (independent review)', () => {
+  const sel = { flight: { price_usd: 1640, live_fare: true }, hotel: { name: 'H', price_per_night_usd: 140 } }
+  it('gives the party total when every item can be priced', () => {
+    expect(sharedPlanTotal(sel, { departure_date: '2027-04-01', return_date: '2027-04-07', num_travelers: 2 })).toBe(2480)
+  })
+  it('shows no total when the dates are hidden, instead of one silently short of the hotel', () => {
+    expect(sharedPlanTotal(sel, { num_travelers: 2 })).toBe(0)
+    expect(sharedPlanTotal(sel, { departure_date: '2027-04', return_date: '2027-04', num_travelers: 2 })).toBe(0)
   })
 })

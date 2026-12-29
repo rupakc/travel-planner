@@ -72,5 +72,12 @@
   "checkin_day_invalid": "El registro es solo para hoy. Revisa la fecha de tu dispositivo.",
   "recap_not_ready": "El resumen se abre cuando termina el viaje.",
   "network": "No tienes conexión. Revísala e inténtalo de nuevo.",
-  "generic": "Algo salió mal. Inténtalo de nuevo."
+  "generic": "Algo salió mal. Inténtalo de nuevo.",
+  "reauth_required": "Introduce tu contraseña para hacer este cambio.",
+  "fresh_login_required": "Por seguridad, cierra sesión, vuelve a iniciarla y haz este cambio.",
+  "confirm_password_required": "Introduce tu contraseña de Voyager para confirmar esta dirección de correo.",
+  "confirm_sign_in_required": "Inicia sesión en tu cuenta y vuelve a abrir este enlace.",
+  "plan_too_large": "Ese plan es demasiado grande para guardarlo. Quita algunos elementos e inténtalo de nuevo.",
+  "plan_limit": "Has alcanzado el límite de planes guardados. Elimina uno para guardar otro.",
+  "plan_storage_full": "Tus planes guardados ocupan todo el espacio disponible. Elimina uno para guardar otro."
 }

@@ -12,5 +12,14 @@
     "submit": "Crear cuenta",
     "submitting": "Creando…",
     "signedAs": "Sesión iniciada como {{email}}"
+  },
+  "app": {
+    "title": "Continúa en la app Voyager",
+    "body": "Ya casi has iniciado sesión. Toca el botón para volver a la app.",
+    "open": "Abrir la app Voyager",
+    "warning": "Continúa solo si empezaste a iniciar sesión desde la app Voyager en este teléfono. Si no, cierra esta página.",
+    "failedTitle": "No se pudo completar el inicio de sesión",
+    "failedBody": "Vuelve a la app Voyager y empieza de nuevo.",
+    "otherDevice": "Este enlace funciona en el teléfono donde empezaste a iniciar sesión."
   }
 }

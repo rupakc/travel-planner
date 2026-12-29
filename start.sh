@@ -85,6 +85,9 @@ start_backend() {
     warn "ANTHROPIC_API_KEY not set and no .env file found in backend/"
     warn "Copy backend/.env.example to backend/.env and set your API key"
   fi
+  if [[ -z "${JWT_SECRET_KEY:-}" ]] && ! grep -qsE '^JWT_SECRET_KEY=.+' "$BACKEND_DIR/.env"; then
+    die "JWT_SECRET_KEY is not set. Add it to backend/.env: JWT_SECRET_KEY=\$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+  fi
 
   (
     cd "$BACKEND_DIR"

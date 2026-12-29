@@ -1,6 +1,7 @@
 """Shared-plan collaboration: people (besides the owner) who can open and edit
 a saved plan. Additive over the plans table — the owner stays `plans.username`;
-this table only grants extra access. v1 roles: 'editor' (read+write).
+this table only grants extra access. Roles: 'editor' (read and write) and
+'viewer' (read only).
 
 Edits are last-write-wins (the whole `selections` blob is replaced on PUT);
 there is no live merge, which is acceptable for a small group editing a trip.
@@ -9,7 +10,7 @@ there is no live merge, which is acceptable for a small group editing a trip.
 from .database import get_connection
 
 MAX_COLLABORATORS = 10
-ROLES = ("editor",)
+ROLES = ("editor", "viewer")
 
 
 def create_plan_collaborators_table() -> None:
@@ -33,7 +34,7 @@ def create_plan_collaborators_table() -> None:
 def add_collaborator(
     plan_id: int, username: str, invited_by: str, role: str = "editor"
 ) -> dict:
-    role = role if role in ROLES else "editor"
+    role = role if role in ROLES else "viewer"
     with get_connection() as conn:
         conn.execute(
             "INSERT INTO plan_collaborators (plan_id, username, role, invited_by) "
@@ -46,6 +47,18 @@ def add_collaborator(
             (plan_id, username),
         ).fetchone()
     return dict(row)
+
+
+def set_role(plan_id: int, username: str, role: str) -> dict | None:
+    """Change what a collaborator may do; None when they aren't one."""
+    if role not in ROLES:
+        raise ValueError(role)
+    with get_connection() as conn:
+        conn.execute(
+            "UPDATE plan_collaborators SET role = ? WHERE plan_id = ? AND username = ?",
+            (role, plan_id, username),
+        )
+    return get_collaborator(plan_id, username)
 
 
 def remove_collaborator(plan_id: int, username: str) -> bool:

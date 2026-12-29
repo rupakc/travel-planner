@@ -8,7 +8,8 @@
    dashes: ``JWT_SECRET_KEY`` → ``jwt-secret-key``) or ``ENV_VAR=secret-id``.
    A secret with no version yet is skipped; an env var that is already set
    wins.
-2. Refuse to start without ``JWT_SECRET_KEY``.
+2. Refuse to start without a ``JWT_SECRET_KEY`` that is long enough and not an
+   example value, or with an example ``ADMIN_PASSWORD``.
 3. ``exec`` uvicorn (one worker, ``--timeout-graceful-shutdown 5``).
    ``FORWARDED_ALLOW_IPS`` must list explicit addresses or networks (the
    compose network that Caddy lives on); ``*`` is refused, since it would
@@ -23,9 +24,11 @@ import logging
 import os
 import re
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 
 import httpx
+
+from .core.startup_secrets import examples, too_short
 
 logger = logging.getLogger("app.entrypoint")
 
@@ -126,12 +129,21 @@ def load_secrets(env: dict, accessor, project: str) -> list[str]:
     return loaded
 
 
-def validate(env: dict) -> None:
-    if not env.get("JWT_SECRET_KEY", "").strip():
+def validate(env: dict, managed: Iterable[str] = ()) -> None:
+    """``managed``: what Secret Manager supplied. A short value from there belongs
+    to a running site, which an update must not stop: it is logged instead."""
+    key, password = env.get("JWT_SECRET_KEY", ""), env.get("ADMIN_PASSWORD", "")
+    if not key.strip():
         raise StartupError(
             "JWT_SECRET_KEY is empty: add a version to the jwt-secret-key secret "
             "(or set it in the environment). Refusing to start."
         )
+    if found := examples(key, password):
+        raise StartupError(" ".join(found) + " Refusing to start.")
+    for message in too_short(key, password):
+        if message.split()[0] not in managed:
+            raise StartupError(message + " Refusing to start.")
+        logger.error("%s See docs/Deployment-GCP.md, Replacing the secrets.", message)
 
 
 def _forwarded(value: str) -> str:
@@ -180,6 +192,7 @@ def uvicorn_argv(env: dict) -> list[str]:
 def main(env: dict | None = None, accessor=None, execve=os.execve) -> None:
     logging.basicConfig(level=logging.INFO, format="%(name)s: %(message)s")
     env = dict(os.environ) if env is None else env
+    loaded: list[str] = []
     try:
         if env.get(SPEC_ENV, "").strip():
             project = (
@@ -192,7 +205,7 @@ def main(env: dict | None = None, accessor=None, execve=os.execve) -> None:
             env.setdefault("GOOGLE_CLOUD_PROJECT", project)
             loaded = load_secrets(env, accessor or SecretManagerAccessor(), project)
             logger.info("Loaded %d secret(s) into the environment", len(loaded))
-        validate(env)
+        validate(env, loaded)
         argv = uvicorn_argv(env)
     except StartupError as exc:
         print(f"entrypoint: {exc}", file=sys.stderr)

@@ -58,7 +58,7 @@ export function plannerCategories(data) {
     const hinted = floor != null && floor >= 0 ? clamp(floor, 0, current) : null
     const levers = (Array.isArray(h?.levers) ? h.levers : [])
       .filter((l) => l && typeof l === 'object' && typeof l.label === 'string' && l.label.trim())
-      .map((l) => ({ code: String(l.code || ''), label: l.label.trim(), saving_kg: finite(l.saving_kg), kg_after: finite(l.kg_after) }))
+      .map((l) => ({ code: String(l.code || ''), label: l.label.trim(), saving_kg: finite(l.saving_kg), kg_after: finite(l.kg_after), params: l.params && typeof l.params === 'object' ? l.params : {} }))
     out.push({
       key,
       targetKey: typeof h?.target_key === 'string' && h.target_key ? h.target_key : TARGET_KEY[key],
@@ -123,8 +123,10 @@ export const reductionOf = (current, target) => (current > 0 ? clamp((current - 
 /**
  * carbon_appetite for a re-plan. The backend's formula: clamp(1 − cut/0.45,
  * 0, 1) where cut is the fractional reduction (a 45 % cut or more → 0). A
- * valid `suggested` value from the carbon answer (`suggested_appetite`) wins
- * over the local formula. A re-plan never loosens the traveller's
+ * valid `suggested` value wins over the local formula when a caller passes
+ * one; the Carbon planner does not (the answer's `suggested_appetite` belongs
+ * to the target the request carried, not to where the sliders are now). A
+ * re-plan never loosens the traveller's
  * preference: the result is at most the search's current appetite (`base`,
  * 0.5 when absent).
  */

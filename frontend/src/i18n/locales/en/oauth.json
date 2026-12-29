@@ -12,5 +12,14 @@
     "submit": "Create account",
     "submitting": "Creating…",
     "signedAs": "Signed in as {{email}}"
+  },
+  "app": {
+    "title": "Continue in the Voyager app",
+    "body": "You're almost signed in. Tap the button to go back to the app.",
+    "open": "Open the Voyager app",
+    "warning": "Only continue if you started signing in from the Voyager app on this phone. If not, close this page.",
+    "failedTitle": "Sign-in didn't finish",
+    "failedBody": "Go back to the Voyager app and start again.",
+    "otherDevice": "This link works on the phone where you started signing in."
   }
 }

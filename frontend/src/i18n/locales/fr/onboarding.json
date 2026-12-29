@@ -33,7 +33,7 @@
       }
     },
     "budget": {
-      "title": "Quel est votre budget habituel ?",
+      "title": "Quel est votre style de dépenses habituel ?",
       "options": {
         "shoestring": "Petit budget",
         "mid_range": "Milieu de gamme",
@@ -155,7 +155,7 @@
     "explore": "Simplement explorer",
     "saving": "Sauvegarde…",
     "syncFailed": "Impossible d’enregistrer vos préférences dans votre compte",
-    "syncFailedBody": "Vos réponses restent sur cet appareil. Vos centres d’intérêt, votre budget, votre groupe de voyage et votre passeport n’ont pas atteint votre compte.",
+    "syncFailedBody": "Vos réponses restent sur cet appareil. Vos centres d’intérêt, votre style de dépenses, votre groupe de voyage et votre passeport n’ont pas atteint votre compte.",
     "retry": "Réessayer",
     "continueWithoutSync": "Continuer sans synchroniser"
   },

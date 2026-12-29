@@ -102,7 +102,7 @@ export default function TripOverview({ trip, token, plan = null, planStatus = 'r
       {planning && (
         <CompletenessMeter selections={trip.selections ?? plan.selections ?? {}} searchData={sd} visaChecked={visaChecked} surface="trip" />
       )}
-      <EditPlanToggle editing={editing} onToggle={() => setEditing((v) => !v)} />
+      {plan.access !== 'viewer' && <EditPlanToggle editing={editing} onToggle={() => setEditing((v) => !v)} />}
       <PlanViewModal plan={plan} token={token} inline editing={editing} onSaved={onPlanSaved} />
       <div className="flex flex-col items-start gap-2 rounded-2xl border border-white/60 bg-white/80 p-4 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-gray-600">{t('overview.openPlannerHint')}</p>

@@ -103,6 +103,18 @@ describe('snapshotMetrics', () => {
     },
   }
 
+  it('never compares a template plan\'s filler total as an itinerary cost', () => {
+    // "Itinerary cost $1,400 → $900" with a better/worse arrow, from sums of fixed fillers
+    for (const mark of [{ source: 'template' }, { price_basis: 'placeholder' }]) {
+      const marked = { ...results, itinerary: { ...results.itinerary, ...mark } }
+      expect(snapshotMetrics(marked).itinerary_total_usd).toBeNull()
+      // either side without a figure: no row for it
+      expect(diffMetrics(snapshotMetrics(results), snapshotMetrics(marked)).some((r) => r.key === 'itinerary_total_usd')).toBe(false)
+      expect(diffMetrics(snapshotMetrics(marked), snapshotMetrics(results)).some((r) => r.key === 'itinerary_total_usd')).toBe(false)
+    }
+    expect(diffMetrics(snapshotMetrics(results), snapshotMetrics(results)).some((r) => r.key === 'itinerary_total_usd')).toBe(true)
+  })
+
   it('extracts min flight, min hotel nightly, itinerary total and poor weather days', () => {
     expect(snapshotMetrics(results)).toEqual({
       min_flight_usd: 750,

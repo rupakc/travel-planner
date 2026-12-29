@@ -100,7 +100,7 @@ export default function DataSection({ account }) {
       await deleteAccount(token, hasPassword ? { password: value } : { confirm_username: value.trim() })
       emit('account_action', { action: 'delete' })
       navigate('/login', { replace: true, state: { notice: t('delete.deletedNotice'), notice_code: 'account_deleted' } })
-      logout()
+      logout({ ended: true })
     } catch (err) {
       setDeleteError(errorText(tAll, err))
       setDeleting(false)

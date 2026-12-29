@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { resolveAirportCodes } from '../services/api'
-import { isAirportCode } from '../utils/cityNames'
+import { cityCache, isAirportCode } from '../utils/cityNames'
 
 // code → city name, or null when the lookup found none or failed (the backend
 // then names the city itself). One shared, process-wide cache: a code is looked
 // up once and reused by every header and watch button. Item 6: resolution uses
 // the backend's batch `/airports/resolve` (the same endpoint the Android app
 // calls), so a whole route (origin + destinations) resolves in one request.
-const known = new Map()
+const known = cityCache
 const pending = new Map()
 
 function lookup(codes) {

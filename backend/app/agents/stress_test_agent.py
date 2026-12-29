@@ -1,7 +1,9 @@
 import json
 from datetime import date
 
+from ..core.config import settings
 from ..schemas.request import TravelSearchRequest
+from ..services import trip_cost
 from ..services.itinerary_optimization import (
     normalize_verdict,
     selected_optimizations,
@@ -29,17 +31,26 @@ class StressTestAgent(BaseAgent):
         visa: dict | None = None,
         weather: dict | None = None,
         prior_findings: list[dict] | None = None,
+        hotels: dict | None = None,
+        *,
+        fares_fresh: bool = True,
     ) -> dict:
-        """Audit the plan. ``prior_findings`` (the high findings the itinerary
-        was just revised to fix) turns this into a re-check: the agent reuses
-        their ids for anything still wrong and lists the fixed ones under
-        ``resolved``. Findings always come back normalised (stable ``id``,
-        ``severity``, ``title``, ``detail``, ``suggestion``, legacy ``issue``).
+        """Audit the plan. ``prior_findings`` (the previous audit's findings,
+        among them the high ones the itinerary was just revised to fix) turns
+        this into a re-check: the agent reuses their ids for anything still
+        wrong and lists the fixed ones under ``resolved``. Findings always come back normalised (stable ``id``,
+        ``severity``, ``title``, ``detail``, ``suggestion``, legacy ``issue``),
+        with the score and colour derived from them. ``hotels`` lets the cost
+        check price the stay; without it the stay is an unknown part.
+        ``fares_fresh`` is false on a re-check: fares of unknown age can never
+        prove the trip over the budget.
         """
         if not itinerary or not itinerary.get("days"):
             return {"error": "No itinerary available to stress-test"}
 
-        prompt = self.build_prompt(request, itinerary, flights, visa, weather)
+        prompt = self.build_prompt(
+            request, itinerary, flights, visa, weather, hotels, fares_fresh=fares_fresh
+        )
         prompt += self.optimizations_block(request)
         prompt += self.recheck_block(prior_findings)
         return normalize_verdict(await self.execute(prompt, **locale_kw(request)))
@@ -64,12 +75,19 @@ class StressTestAgent(BaseAgent):
 
     @staticmethod
     def recheck_block(prior_findings: list[dict] | None) -> str:
+        """The re-check instructions. ``prior_findings`` are the previous
+        audit's findings; the ones the revision was written to fix are the
+        high ones, or exactly those marked ``targeted: true`` when the caller
+        marks them (the review loop does)."""
         prior = [
             f
             for f in prior_findings or []
             if isinstance(f, dict) and isinstance(f.get("id"), str) and f["id"]
         ]
-        if not prior:
+        marked = any(isinstance(f.get("targeted"), bool) for f in prior)
+        targeted = [f for f in prior if f.get("targeted", True)] if marked else prior
+        others = [f for f in prior if f.get("targeted") is False] if marked else []
+        if not targeted:
             return ""
         brief = [
             {
@@ -78,9 +96,9 @@ class StressTestAgent(BaseAgent):
                 "detail": f.get("detail") or f.get("issue"),
                 "suggestion": f.get("suggestion"),
             }
-            for f in prior[:12]
+            for f in targeted[:12]
         ]
-        return (
+        out = (
             "\n\nRE-CHECK AFTER REVISION. The itinerary above was revised to fix "
             "these HIGH findings of the previous audit:\n"
             + json.dumps(brief, ensure_ascii=False)
@@ -88,8 +106,34 @@ class StressTestAgent(BaseAgent):
             "again with the SAME `id` (and its real severity now); if the plan "
             "now fixes it, do not report it and list it in `resolved` as "
             '{"id": ..., "resolution": "<one sentence: what changed in the '
-            'plan>"}. Audit everything else afresh as usual.'
+            'plan>"}. Never report a fixed problem again under a new id or in '
+            "new words."
         )
+        if others:
+            kept = [
+                {
+                    "id": f["id"],
+                    "severity": f.get("severity"),
+                    "title": f.get("title"),
+                    "actionable_in_itinerary": f.get("actionable_in_itinerary"),
+                }
+                for f in others[:16]
+            ]
+            out += (
+                "\nThe previous audit also reported these (the revision was not "
+                "asked to change them):\n"
+                + json.dumps(kept, ensure_ascii=False)
+                + "\nFor each that still applies, report it again with the SAME "
+                "`id`, the same `severity` and the same "
+                "`actionable_in_itinerary`, unless this plan really changed it."
+            )
+        out += (
+            "\nAudit everything else afresh, with one rule: report a NEW `high` "
+            "finding only for a real fault that THIS revision introduced (a "
+            "slot it moved, added or re-timed) or that the previous audit "
+            "plainly missed; do not raise the bar from one round to the next."
+        )
+        return out
 
     # ------------------------------------------------------------------
     @staticmethod
@@ -99,6 +143,9 @@ class StressTestAgent(BaseAgent):
         flights: dict | None,
         visa: dict | None,
         weather: dict | None,
+        hotels: dict | None = None,
+        *,
+        fares_fresh: bool = True,
     ) -> str:
         days_out = (request.departure_date - date.today()).days
         dest = (
@@ -118,10 +165,22 @@ class StressTestAgent(BaseAgent):
             f"Travelers: {request.traveler_context}",
             f"Nationality: {request.nationality}",
         ]
-        if request.budget_usd:
-            lines.append(f"Stated budget: ${request.budget_usd:.0f} USD total")
 
         lines.append(StressTestAgent._summarize_itinerary(itinerary, request))
+        # Money: the app does the arithmetic (services/trip_cost.py), with
+        # every amount for the whole party. The agent is never asked to add
+        # up per-person and whole-party prices itself.
+        lines.append(
+            trip_cost.prompt_block(
+                trip_cost.search_ledger(
+                    request,
+                    {"flights": flights, "hotels": hotels},
+                    itinerary,
+                    fares_fresh=fares_fresh,
+                ),
+                app_reports=settings.trip_ledgers_enabled,
+            )
+        )
 
         transit_summary = StressTestAgent._summarize_transit(itinerary)
         if transit_summary:
@@ -183,13 +242,7 @@ class StressTestAgent(BaseAgent):
                 f"Day {day.get('day_number')}{city} ({date_str}{weekday}): "
                 + "; ".join(slots)
             )
-        total = itinerary.get("total_estimated_cost_usd")
-        header = "\nItinerary:"
-        if total is not None:
-            travelers = max(request.num_travelers, 1)
-            header = (
-                f"\nItinerary (estimated ${total} per person, {travelers} traveler(s)):"
-            )
+        header = "\nItinerary (slot costs are AI estimates, per person):"
         return header + "\n" + "\n".join(day_lines)
 
     @staticmethod
@@ -250,8 +303,6 @@ class StressTestAgent(BaseAgent):
                 f"{ret.get('departure_date', '?')} {ret.get('departure_time', '?')}, "
                 f"arrives {ret.get('arrival_time', '?')}, stops: {ret.get('stops', '?')}"
             )
-        if f.get("price_usd") is not None:
-            parts.append(f"Price: ${f['price_usd']} per person")
         return "\n".join(parts)
 
     @staticmethod

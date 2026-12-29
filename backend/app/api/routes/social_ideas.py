@@ -25,6 +25,7 @@ IDEA_DAILY_CAP = 5
 COMMENT_DAILY_CAP = 30
 REPORT_DAILY_CAP = 20
 AUTO_HIDE_REPORTERS = 3
+REVIEW_DAYS = 30  # new posts are held after one was hidden or removed
 TITLE_MAX, CAPTION_MAX, COMMENT_MAX, NOTE_MAX = 80, 500, 300, 200
 
 reads = APIRouter(dependencies=[Depends(rate_limit("social_read"))])
@@ -130,10 +131,21 @@ def publish_idea(body: IdeaBody, user: dict = Depends(get_current_user)):
     if size > idea_snapshot.SNAPSHOT_MAX_BYTES:
         raise ApiError(422, "snapshot_too_large", "That plan is too large to share.")
     existing = db.find_idea(user["id"], body.plan_id, body.kind)
-    if existing and existing["status"] in ("hidden", "removed"):
+    before = db.takedown_status(user["id"], body.plan_id, body.kind)
+    if (existing and existing["status"] in ("hidden", "removed")) or (
+        before == "removed"
+    ):
         raise ApiError(403, "idea_unavailable", "This idea was taken down.")
     if not existing:
         _limit(user, "idea", IDEA_DAILY_CAP)
+    # A held idea stays held (until an admin approves) however it is edited,
+    # and also when it is deleted and published again.
+    held = (
+        verdict == "review"
+        or moderation.verdict(*idea_snapshot.texts(snap)) != "allow"
+        or (existing["status"] == "held" if existing else bool(before))
+        or db.recently_taken_down(user["id"], REVIEW_DAYS)
+    )
     idea_id = db.upsert_idea(
         user["id"],
         body.plan_id,
@@ -142,10 +154,7 @@ def publish_idea(body: IdeaBody, user: dict = Depends(get_current_user)):
         caption,
         snap,
         snap["interests"],
-        # A held idea stays held (until an admin approves) however it is edited.
-        "held"
-        if (verdict == "review" or (existing and existing["status"] == "held"))
-        else "published",
+        "held" if held else "published",
     )
     return _out(db.get_idea(idea_id, user["id"]))
 
@@ -289,11 +298,10 @@ def add_comment(
     if verdict == "reject":
         raise ApiError(422, "content_rejected", "That text can't be used.")
     _limit(user, "comment", COMMENT_DAILY_CAP)
-    cid = db.add_comment(
-        idea_id, user["id"], text, "held" if verdict == "review" else "published"
-    )
+    held = verdict == "review" or db.recently_taken_down(user["id"], REVIEW_DAYS)
+    cid = db.add_comment(idea_id, user["id"], text, "held" if held else "published")
     c = db.get_comment(cid)
-    if verdict != "review":
+    if not held:
         social_notify.idea_commented(idea["author_id"], user["id"], idea_id)
     return _comment_out(
         {**c, "author_handle": me["handle"], "mine": True, "helpful": False}

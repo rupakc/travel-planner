@@ -79,7 +79,30 @@ export function carbonRequestFromResults({ searchData, results, diet }) {
   }
   const itinerary = trimItinerary(results?.itinerary)
   if (itinerary) body.itinerary = itinerary
-  return body
+  return { ...body, ...replanTargets(searchData) }
+}
+
+const CARBON_TARGET_KEYS = ['flights', 'stays', 'transport', 'activities', 'food']
+
+/**
+ * The carbon targets this search was re-planned for (the request's
+ * carbon_target_kg / carbon_targets), as the calculator wants them. With
+ * them the answer carries `target_check`: whether the new plan met them.
+ * Empty for a search that was not a Carbon planner re-plan.
+ */
+export function replanTargets(searchData) {
+  const out = {}
+  const total = searchData?.carbon_target_kg
+  if (typeof total === 'number' && Number.isFinite(total) && total >= 0) out.target_kg = total
+  const raw = searchData?.carbon_targets
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    const targets = {}
+    for (const k of CARBON_TARGET_KEYS) {
+      if (typeof raw[k] === 'number' && Number.isFinite(raw[k]) && raw[k] >= 0) targets[k] = raw[k]
+    }
+    if (Object.keys(targets).length) out.targets = targets
+  }
+  return out
 }
 
 /** Body for a plan's selections (the My Plan drawer card). */

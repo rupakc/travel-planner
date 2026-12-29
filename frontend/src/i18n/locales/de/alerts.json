@@ -80,7 +80,8 @@
     "invalid": "Gib eine vollständige E-Mail-Adresse ein, z. B. name@example.com.",
     "saveFailed": "Deine E-Mail konnte nicht gespeichert werden. Versuch es nochmal.",
     "helpOn": "Wird nur für Preisbeobachtungen genutzt, die du per E-Mail erhalten möchtest. Leer lassen, um sie zu entfernen.",
-    "helpOff": "Dieser Server versendet noch keine E-Mails – Preisalarme bekommst du weiterhin in der App."
+    "helpOff": "Dieser Server versendet noch keine E-Mails – Preisalarme bekommst du weiterhin in der App.",
+    "pending": "Wir haben einen Link an {{email}} gesendet. Die Adresse wird verwendet, sobald du ihn öffnest."
   },
   "kinds": {
     "seeFare": "Preis ansehen",
@@ -202,7 +203,7 @@
     "errorFare": "Drei Prüfungen in Folge sind fehlgeschlagen, deshalb sind die Prüfungen pausiert.",
     "errorPrice": "Die Prüfungen sind pausiert.",
     "replan": "Mit diesem Preis neu planen",
-    "leaveSave": "Am {{day}} abreisen und {{amount}} sparen",
+    "leaveSave": "Abflug {{day}}: etwa {{amount}} weniger bei der letzten Prüfung",
     "bookGoogle": "Bei Google Flights buchen",
     "deleteAria": "Beobachtung {{name}} löschen",
     "confirmDelete": "Löschen bestätigen",
@@ -418,7 +419,8 @@
       "flight": "Flüge sind der günstigste Live-Preis für deine Daten, nicht der Flug, den du gewählt hast",
       "hotel": "das Hotel zählt mit seinem Live-Preis von Google Hotels",
       "activityPer": "Aktivitäten werden pro Person × {{n}} gerechnet",
-      "activityLive": "Aktivitäten nutzen ihre Live-„ab“-Preise"
+      "activityLive": "Aktivitäten nutzen ihre Live-„ab“-Preise",
+      "older": "diese Beobachtung begann, bevor Schätzungen für die ganze Reisegruppe gerechnet wurden"
     }
   },
   "time": {

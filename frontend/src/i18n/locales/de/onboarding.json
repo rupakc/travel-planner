@@ -33,7 +33,7 @@
       }
     },
     "budget": {
-      "title": "Welches Reisebudget hast du normalerweise?",
+      "title": "Wie gibst du auf Reisen normalerweise Geld aus?",
       "options": {
         "shoestring": "Sehr knapp",
         "mid_range": "Mittelklasse",
@@ -154,7 +154,7 @@
     "explore": "Einfach stöbern",
     "saving": "Speichern…",
     "syncFailed": "Einstellungen konnten nicht in deinem Konto gespeichert werden",
-    "syncFailedBody": "Deine Antworten bleiben auf diesem Gerät. Deine Interessen, dein Budget, deine Reisegruppe und dein Reisepass wurden nicht in dein Konto übertragen.",
+    "syncFailedBody": "Deine Antworten bleiben auf diesem Gerät. Deine Interessen, dein Ausgabenstil, deine Reisegruppe und dein Reisepass wurden nicht in dein Konto übertragen.",
     "retry": "Nochmal",
     "continueWithoutSync": "Ohne Synchronisierung fortfahren"
   },

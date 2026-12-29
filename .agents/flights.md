@@ -111,4 +111,5 @@ Flights are factual data, not descriptive copy — do NOT add invented detail fi
 
 - Booking links: do NOT emit `booking_url` or `booking_links`. The backend builds verified route-and-date deep links (Google Flights, Skyscanner, Kayak) for every result and leg from the resolved airport codes and dates, and replaces any URL you write.
 - Do NOT fabricate prices, airlines, flight numbers or times. Set any field you do not know to null rather than guessing.
+- Leave the budget verdict to the app: in no text field say or imply that a fare "fits", is "within" or "under" the budget. The budget is for the whole party and the whole trip, and the app compares it with the prices itself.
 - Cabin/fare detail: ONLY if the underlying search data already contains it may you surface it under an existing key; never invent cabin class, fare rules or baggage allowances.

@@ -51,8 +51,9 @@
       "pace": "Reisetempo"
     },
     "budget": {
-      "section": "Reisebudget",
-      "category": "Budgetkategorie",
+      "section": "Ausgabenstil",
+      "category": "Dein üblicher Ausgabenstil",
+      "help": "Ein Hinweis darauf, welche Art von Unterkünften, Essen und Aktivitäten wir vorschlagen. Es ist kein Geldbetrag: Ein Budget legst du bei jeder Suche fest, für die ganze Reise und alle Mitreisenden.",
       "low": {
         "label": "Günstig",
         "desc": "Hostels, Streetfood, öffentliche Verkehrsmittel"

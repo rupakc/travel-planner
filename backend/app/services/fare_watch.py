@@ -16,7 +16,7 @@ from datetime import UTC, date, datetime, timedelta
 
 from ..core.cache import fresh_reads
 from ..core.config import settings
-from ..db import fare_watch_db, notifications_db
+from ..db import fare_watch_db, notifications_db, users_db
 from ..db.database import airport_city
 from ..schemas.request import TravelSearchRequest
 from . import alert_pipeline, alert_schedule, price_rules, push, serp_flights
@@ -399,6 +399,18 @@ def user_daily_cap() -> int:
     return max(1, math.floor(share + 1e-9))  # 10 × 0.3 is 2.999… in floats
 
 
+def budget_exempt(user_id: str | None) -> bool:
+    """Whether ``user_id``'s watches bypass the SerpAPI call budget entirely.
+
+    Admins are fully exempt: their re-checks are never postponed for budget
+    reasons — neither the per-user daily share nor the shared daily cap — and
+    their calls are not drawn from the shared pool, so regular users keep their
+    whole budget. Regular users are unchanged (per-user share + shared cap).
+    This matches the admin exemptions from rate limits and the daily AI quota.
+    """
+    return users_db.is_admin(user_id)
+
+
 def already_good(watch: dict) -> dict:
     """Whether the fare was already good when watching started."""
     base, target = watch.get("baseline_price"), watch.get("target_price")
@@ -610,8 +622,12 @@ async def _check_watch(
     day = now.date().isoformat()
     cost = _estimate_calls(watch)
     budget = settings.fare_watch_daily_call_budget
-    if cost and not fare_watch_db.reserve_calls(
-        day, cost, budget, user_id=watch["user_id"], user_cap=user_daily_cap()
+    if (
+        cost
+        and not budget_exempt(watch["user_id"])  # admins: never postponed for budget
+        and not fare_watch_db.reserve_calls(
+            day, cost, budget, user_id=watch["user_id"], user_cap=user_daily_cap()
+        )
     ):
         pool_left = budget - fare_watch_db.calls_used(day) >= cost
         reason = "user" if pool_left else "global"

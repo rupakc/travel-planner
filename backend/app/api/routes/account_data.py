@@ -7,13 +7,13 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from ...core.auth import get_current_user
+from ...core.auth import fresh_login, get_current_user
 from ...core.errors import ApiError
 from ...core.rate_limit import rate_limit
 from ...core.session_payload import user_payload
 from ...db import users_db
 from ...services import account_data
-from .auth import confirm_password
+from .auth import confirm_password, reauthenticate
 
 router = APIRouter()
 
@@ -49,12 +49,16 @@ class DeleteAccountBody(BaseModel):
     confirm_username: str | None = Field(default=None, max_length=256)
 
 
-def _check_delete(body: DeleteAccountBody, user: dict, request: Request) -> None:
+def _check_delete(
+    body: DeleteAccountBody, user: dict, request: Request, fresh: bool
+) -> None:
     if user_payload(user)["has_password"]:
         if not body.password or not confirm_password(user, body.password, request):
             raise ApiError(403, "password_incorrect", "That password is incorrect.")
     elif (body.confirm_username or "").strip().lower() != user["username"].lower():
         raise ApiError(400, "confirmation_mismatch", "Type your username to confirm.")
+    else:
+        reauthenticate(user, None, request, fresh)
     if user.get("is_admin") and users_db.count_active_admins() <= 1:
         raise _last_admin()
 
@@ -66,9 +70,10 @@ async def delete_account(
     body: DeleteAccountBody,
     request: Request,
     user: dict = Depends(get_current_user),
+    fresh: bool = Depends(fresh_login),
 ):
     # bcrypt and SQLite run in a worker thread: never block the event loop
-    await asyncio.to_thread(_check_delete, body, user, request)
+    await asyncio.to_thread(_check_delete, body, user, request, fresh)
     try:
         await account_data.delete_user(user)
     except account_data.LastAdminError:

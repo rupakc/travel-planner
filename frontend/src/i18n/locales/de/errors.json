@@ -72,5 +72,12 @@
   "checkin_day_invalid": "Einchecken geht nur für heute. Prüfe das Datum deines Geräts.",
   "recap_not_ready": "Der Rückblick öffnet sich, sobald die Reise vorbei ist.",
   "network": "Du bist offline. Prüfe deine Verbindung und versuche es erneut.",
-  "generic": "Etwas ist schiefgelaufen. Bitte versuche es erneut."
+  "generic": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
+  "reauth_required": "Gib dein Passwort ein, um diese Änderung vorzunehmen.",
+  "fresh_login_required": "Melde dich zu deiner Sicherheit ab und wieder an und nimm die Änderung dann vor.",
+  "confirm_password_required": "Gib dein Voyager-Passwort ein, um diese E-Mail-Adresse zu bestätigen.",
+  "confirm_sign_in_required": "Melde dich bei deinem Konto an und öffne diesen Link dann erneut.",
+  "plan_too_large": "Dieser Plan ist zu groß zum Speichern. Entferne einige Einträge und versuche es erneut.",
+  "plan_limit": "Du hast das Limit für gespeicherte Pläne erreicht. Lösche einen, um einen weiteren zu speichern.",
+  "plan_storage_full": "Deine gespeicherten Pläne belegen den gesamten verfügbaren Platz. Lösche einen, um einen weiteren zu speichern."
 }

@@ -31,6 +31,8 @@
     "dark": "Dunkel"
   },
   "footer": {
+    "madeWith": "Mit <heart></heart> in Berlin gemacht",
+    "heartAlt": "Liebe",
     "attribution": "Ortsdaten © <geonames>GeoNames</geonames> (<licence>CC BY 4.0</licence>) · Flughafendaten: <ourairports>OurAirports</ourairports>",
     "aiDisclaimer": "Einige Ergebnisse werden per KI erstellt und können Fehler enthalten."
   },
@@ -62,5 +64,10 @@
     "added": "Hinzugefügt — entfernen",
     "book": "Buchen",
     "close": "Schließen"
+  },
+  "passwordPrompt": {
+    "label": "Dein Voyager-Passwort",
+    "confirm": "Bestätigen",
+    "cancel": "Abbrechen"
   }
 }

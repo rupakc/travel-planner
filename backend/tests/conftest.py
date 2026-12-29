@@ -25,14 +25,34 @@ os.environ["SMTP_HOST"] = ""  # never send real email
 # default False is tested in test_signup_needs_operator_opt_in
 os.environ["SIGNUP_ENABLED"] = "true"
 
+import asyncio  # noqa: E402
+
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app.core import llm as _llm  # noqa: E402
+from app.services import alert_delivery as _alert_delivery  # noqa: E402
 
 # LLM_PROVIDER=auto never asks the machine's real ADC for a project (that can
 # reach the GCE metadata server); tests that need one patch it back.
 _llm._adc_project = lambda: None
+
+# The shared `client` runs the app for the whole session. Its delivery loop would
+# send what earlier tests queued in the middle of another test, whenever a minute
+# is up. Tests flush by themselves; `delivery_loop` is the real one.
+_delivery_loop = _alert_delivery._loop
+
+
+async def _idle_loop(_interval):
+    await asyncio.Event().wait()
+
+
+_alert_delivery._loop = _idle_loop
+
+
+@pytest.fixture
+def delivery_loop():
+    return _delivery_loop
 
 
 @pytest.fixture(autouse=True)

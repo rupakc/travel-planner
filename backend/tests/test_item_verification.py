@@ -599,6 +599,35 @@ def test_cache_hit_skips_all_network():
     assert first["results"][0]["verification"] == second["results"][0]["verification"]
 
 
+def test_another_link_is_checked_again():
+    first, second = "https://senso-ji.example/", "https://copy.example/senso-ji"
+    page = {"ok": True, "title": "Senso-ji Temple", "text": "Senso-ji"}
+    stub = Stub(pages={first: page})
+    place = {"name": "Senso-ji Temple", "info_url": first}
+    _run("places_to_see", {"results": [place]}, stub)
+    out = _run("places_to_see", {"results": [{**place, "info_url": second}]}, stub)
+    assert stub.fetches == [first, second]
+    links = [
+        v for v in out["results"][0]["verification"]["verifiers"] if v["id"] == "link"
+    ]
+    assert links[0]["status"] == "fail" and links[0]["url"] == second
+
+
+def test_a_site_another_item_links_to_is_not_a_known_source():
+    stub = Stub(
+        hits={"Senso-ji": [_hit("Senso-ji Temple Tokyo", "https://unknown.example/s")]}
+    )
+    data = {
+        "results": [
+            {"name": "Senso-ji Temple"},
+            {"name": "Tokyo Tower", "info_url": "https://unknown.example/t"},
+        ]
+    }
+    out = _run("places_to_see", data, stub)
+    temple = next(i for i in out["results"] if i["name"] == "Senso-ji Temple")
+    assert temple["verification"]["status"] == "unverified"
+
+
 def test_incomplete_checks_are_not_cached():
     stub = Stub(hits={"Senso-ji": RuntimeError("search down")})
     data = {"results": [{"name": "Senso-ji Temple"}]}
@@ -621,7 +650,7 @@ def test_budget_timeout_returns_quickly_and_safely():
     assert out["results"][0]["verification"]["status"] == "unverified"
     assert out["verification"]["pending"] is False
     assert out["item_verification"]["complete"] is False
-    assert iv._cache.get(("places_to_see", "senso-ji temple", "tokyo")) is None
+    assert not iv._cache
 
 
 def test_crosscheck_failure_and_errors_never_raise():
@@ -884,6 +913,81 @@ def test_events_section_level_with_item_evidence():
     assert out["results"][0]["verification"]["status"] == "partial"  # one site
     assert out["verification"]["level"] == "partial"
     assert any(c["label"] == "Event dates" for c in out["verification"]["checks"])
+
+
+def test_url_less_event_gets_source_url_from_web_search_pass():
+    # An event the model gave no link for, but the web search found a real,
+    # reputable page naming it → that page is attached as `source_url` so the
+    # client always has a linked source. Rides the existing search pass.
+    data = {
+        "results": [
+            {
+                "name": "Tokyo Motor Show",
+                "start_date": "2026-11-02",
+                "date_certainty": "confirmed_annual",
+            }
+        ]
+    }
+    stub = Stub(
+        hits={
+            "Motor Show": [
+                _hit(
+                    "Tokyo Motor Show 2026",
+                    "https://www.visittokyo.example/motor",
+                    "Tokyo Motor Show November 2026",
+                )
+            ]
+        },
+        verdicts={"Tokyo Motor Show": OK},
+    )
+    out = _run("events", data, stub)
+    assert out["results"][0]["source_url"] == "https://www.visittokyo.example/motor"
+
+
+def test_event_with_model_url_keeps_no_source_url():
+    # The event already has its own link → we never overwrite it with a
+    # verifier-found one (guard: `not _item_url`).
+    data = {
+        "results": [
+            {
+                "name": "Tokyo Motor Show",
+                "start_date": "2026-11-02",
+                "date_certainty": "confirmed_annual",
+                "url": "https://www.tokyo-motorshow.example/",
+            }
+        ]
+    }
+    stub = Stub(
+        hits={
+            "Motor Show": [
+                _hit(
+                    "Tokyo Motor Show 2026",
+                    "https://www.visittokyo.example/motor",
+                    "Tokyo Motor Show November 2026",
+                )
+            ]
+        },
+        verdicts={"Tokyo Motor Show": OK},
+    )
+    out = _run("events", data, stub)
+    assert "source_url" not in out["results"][0]
+
+
+def test_url_less_event_without_web_search_pass_gets_no_source_url():
+    # No reputable page clearly names it → no `source_url` (the client falls
+    # back to a labelled "Find online" link). Never fabricated.
+    data = {
+        "results": [
+            {
+                "name": "Tokyo Motor Show",
+                "start_date": "2026-11-02",
+                "date_certainty": "confirmed_annual",
+            }
+        ]
+    }
+    stub = Stub(hits={}, verdicts={"Tokyo Motor Show": OK})
+    out = _run("events", data, stub)
+    assert "source_url" not in out["results"][0]
 
 
 # ── section labels: backward compatibility and pending ───────────────────

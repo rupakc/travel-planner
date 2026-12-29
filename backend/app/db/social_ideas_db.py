@@ -74,6 +74,17 @@ def create_social_ideas_tables() -> None:
                 until       TEXT NOT NULL,
                 created_at  TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS takedowns (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id     TEXT NOT NULL,
+                target      TEXT NOT NULL,
+                plan_id     INTEGER,
+                kind        TEXT,
+                status      TEXT NOT NULL,
+                reports     INTEGER NOT NULL DEFAULT 0,
+                created_at  TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_takedowns_user ON takedowns (user_id);
         """)
 
 
@@ -212,8 +223,90 @@ def upsert_idea(
         ).fetchone()["id"]
 
 
+def _record_takedown(conn, target: str, row_id: int) -> None:
+    """Before its author deletes a post that was held, hidden, removed or
+    reported, note that it was (never its text or who reported it)."""
+    row = conn.execute(
+        "SELECT * FROM ideas WHERE id = ?"
+        if target == "idea"
+        else "SELECT * FROM comments WHERE id = ?",
+        (row_id,),
+    ).fetchone()
+    if not row:
+        return
+    reports = conn.execute(
+        "SELECT COUNT(*) FROM reports WHERE target = ? AND target_id = ?"
+        " AND counted = 1 AND resolved = 0",
+        (target, str(row_id)),
+    ).fetchone()[0]
+    if row["status"] == "published" and not reports:
+        return
+    idea = target == "idea"
+    conn.execute(
+        "INSERT INTO takedowns (user_id, target, plan_id, kind, status, reports,"
+        " created_at) VALUES (?,?,?,?,?,?,?)",
+        (
+            row["author_id"],
+            target,
+            row["plan_id"] if idea else None,
+            row["kind"] if idea else None,
+            row["status"],
+            reports,
+            now_iso(),
+        ),
+    )
+
+
+def takedown_status(author_id: str, plan_id: int, kind: str) -> str | None:
+    """What a deleted idea made from this plan was: ``removed``, another state
+    that needs an admin's look, or None."""
+    with get_connection() as conn:
+        rows = conn.execute(
+            "SELECT status FROM takedowns WHERE user_id = ? AND target = 'idea'"
+            " AND plan_id = ? AND kind = ?",
+            (author_id, plan_id, kind),
+        ).fetchall()
+    states = {r["status"] for r in rows}
+    if "removed" in states:
+        return "removed"
+    return next(iter(states), None)
+
+
+def clear_takedowns(author_id: str, plan_id: int, kind: str) -> None:
+    """An admin approved this plan's idea: earlier deleted ones no longer count."""
+    with get_connection() as conn:
+        conn.execute(
+            "DELETE FROM takedowns WHERE user_id = ? AND target = 'idea'"
+            " AND plan_id = ? AND kind = ?",
+            (author_id, plan_id, kind),
+        )
+
+
+def recently_taken_down(author_id: str, days: int) -> bool:
+    """Something this person posted was hidden or removed in the last ``days``
+    days (deleted since or not), and no admin has approved it."""
+    since = (datetime.now(UTC) - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    with get_connection() as conn:
+        return bool(
+            conn.execute(
+                "SELECT EXISTS (SELECT 1 FROM takedowns WHERE user_id = :u"
+                "  AND created_at > :s AND status IN ('hidden', 'removed'))"
+                " OR EXISTS (SELECT 1 FROM ideas WHERE author_id = :u"
+                "  AND updated_at > :s AND status IN ('hidden', 'removed'))"
+                " OR EXISTS (SELECT 1 FROM comments WHERE author_id = :u"
+                "  AND created_at > :s AND status IN ('hidden', 'removed'))",
+                {"u": author_id, "s": since},
+            ).fetchone()[0]
+        )
+
+
 def delete_idea(idea_id: int) -> None:
     with get_connection() as conn:
+        _record_takedown(conn, "idea", idea_id)
+        for r in conn.execute(
+            "SELECT id FROM comments WHERE idea_id = ?", (idea_id,)
+        ).fetchall():
+            _record_takedown(conn, "comment", r["id"])
         for t in ("idea_likes", "idea_saves", "comments"):
             conn.execute(f"DELETE FROM {t} WHERE idea_id = ?", (idea_id,))  # nosec B608
         conn.execute(
@@ -402,6 +495,7 @@ def set_helpful(comment_id: int, on: bool) -> None:
 
 def delete_comment(comment_id: int) -> None:
     with get_connection() as conn:
+        _record_takedown(conn, "comment", comment_id)
         conn.execute("DELETE FROM comments WHERE id = ?", (comment_id,))
         conn.execute(
             "DELETE FROM reports WHERE target = 'comment' AND target_id = ?",

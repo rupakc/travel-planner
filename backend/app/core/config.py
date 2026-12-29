@@ -61,13 +61,92 @@ class Settings(BaseSettings):
     # Place facts section on Results + POST /api/place-facts
     # (docs/Place-Facts.md): crawler facts first, AI fills empty groups
     place_facts_enabled: bool = True
+    # Layover Details modal + POST /api/layover/details (docs/Layover-Details.md):
+    # source-grounded info for a flight's layover airport. On by default.
+    layover_details_enabled: bool = True
+    # Layover Details v2 pre-fetch: during /api/search, once flights are known,
+    # the orchestrator computes a per-(airport, duration bucket) LayoverDetails
+    # for every distinct flight layover in the background and streams a
+    # `layover_details` SSE event, cached with the 30-min search cache, so the
+    # modal opens instantly (SLA < 2s). Never blocks the flights stream, never
+    # raises. These bound the work: concurrent model calls, total distinct
+    # targets, and the overall prefetch deadline (seconds).
+    # Layover Details search-time pre-fetch. Kept deliberately light: it runs on
+    # the small production VM alongside the main search agents, so a big fan-out
+    # of deep retrieval + LLM calls per search would starve CPU/RAM/LLM slots and
+    # slow (or 502) the search itself. It never gates the search stream — see
+    # ``layover_prefetch_grace_s``; anything not ready in time falls back to the
+    # on-demand endpoint when the modal opens.
+    layover_prefetch_concurrency: int = 2
+    layover_prefetch_max_targets: int = 4
+    # Short grace (seconds) the finished search waits for the pre-fetch before
+    # streaming ``done`` without it. NOT a time budget for the whole pre-fetch —
+    # it streams opportunistically during the search; this only bounds the tail.
+    layover_prefetch_grace_s: int = 6
+    layover_prefetch_timeout_s: int = 150
+    # On-demand /api/layover/details (the modal's cache-miss fallback) latency.
+    # That path is what the user waits on, so it is kept to a SINGLE model call:
+    # the independent review pass (a best-effort pruning step with a defined
+    # "no review" fallback) is skipped here, and the visa/transit lookup runs
+    # CONCURRENTLY with generation rather than before it. The background search
+    # pre-fetch still reviews (it is not latency-critical). Flip this to True to
+    # also review on the on-demand path (slower: two serial model calls).
+    layover_details_review_on_demand: bool = False
+    # The money and carbon ledgers (docs/Verification-Architecture.md, step
+    # 1b): the Trip Health Check carries a rule-based budget check
+    # (services/trip_cost.py) and POST /api/carbon/trip answers whether a
+    # re-plan met its carbon targets (services/carbon_targets.py). No model,
+    # no network. Off = neither is sent.
+    trip_ledgers_enabled: bool = True
+    # The adversarial review of the itinerary (services/itinerary_optimization
+    # .py): the plan is audited, revised and audited again until no high
+    # finding the itinerary can fix is left. At most this many revision
+    # rounds (0 = audit only, never revise); a clean first audit costs one
+    # model call whatever the value.
+    itinerary_max_revisions: int = 5
+    # Wall-clock budget of the whole review, in seconds; no new round starts
+    # with less than 8 s of it left. The search stream stays open for it
+    # (keepalives every sse_keepalive_seconds).
+    itinerary_review_budget_s: float = 300.0
+    # After the last round, try the rule-based fixes (move or drop the slot
+    # the auditor named) for plan faults the model did not fix, then audit
+    # once more.
+    itinerary_fallback_fixes_enabled: bool = True
     # Background passes after each search section (never block first paint):
     # real hero images (item page og:image, licensed Wikimedia photos —
     # services/item_images.py) and independent multi-verifier checks
-    # (services/item_verification.py, emergency_verification.py). Kill
-    # switches only: both on by default.
-    item_images_enabled: bool = True
+    # (services/item_verification.py, emergency_verification.py). Kill switches.
+    #
+    # Hero images are OFF BY DEFAULT. Relevant hero images need a reliable,
+    # budget-viable image-search source; the always-free e2-micro production VM
+    # has none (no dedicated image-search key, and the keyless DuckDuckGo image
+    # search is rate-limited/blocked from datacenter IPs), so on that infra the
+    # feature loaded slowly and left many cards imageless. Rather than ship that,
+    # it is disabled until the deployment infrastructure can serve it within SLA.
+    # Re-enable per environment with ``ITEM_IMAGES_ENABLED=true`` (e.g. local dev,
+    # or a VM once a reliable image-search source is configured). The whole
+    # pipeline (quick + complete passes) is gated on this in the orchestrator, so
+    # OFF means no image fetch, no vision review and no latency — cards simply
+    # render with no hero (images are optional/progressive on web and Android).
+    item_images_enabled: bool = False
+    # Quick-pass image SLA (seconds): how long the first, user-facing image pass
+    # may take before the section streams; slower sources fill in afterwards.
+    item_images_quick_budget_s: float = 3.5
+    item_images_quick_review_s: float = 1.5
     item_verification_enabled: bool = True
+    # Free walking tours: when a provider's description reached us cut off and
+    # the tour's own page did not give the rest, one batched model call writes
+    # a fuller text from the tour's own record into the separate `about_ai`
+    # field (clients label it as "Written by AI"). OPT-IN, OFF BY DEFAULT: a
+    # content gate (`walking_tour_about_guard`) catches enumerated invented
+    # facts and multi-word proper nouns, but an LLM can still introduce
+    # open-ended specifics (a stop, a history claim, a distance) that are not
+    # in the record — which would break never-invent-data even behind the "AI"
+    # label — so the owner must enable it explicitly once the gate is proven.
+    # The PRIMARY fix (full provider text, trimmed only at a complete sentence,
+    # with the provider link and the "rest on their page" note) does NOT depend
+    # on this flag and is always on.
+    walking_tour_about_ai_enabled: bool = False
     # Map tiles for every client map (`map` block of /api/config;
     # services/map_tiles.py, docs/Map-Tiles.md). auto = Esri ArcGIS Static
     # Basemap Tiles (arcgis/navigation, English labels) when MAP_TILE_API_KEY
@@ -104,6 +183,23 @@ class Settings(BaseSettings):
         "https://static.tacdn.com/img2/brand_refresh/"
         "Tripadvisor_lockup_horizontal_secondary.svg"
     )
+    # Near Me v2 enrichment (services/nearby_places.py, docs/Trip-Planning-Features.md):
+    # Google Places Details (New) fills each nearby card's rating, review
+    # count, price level, distance, address, opening hours and website for the
+    # pills and the "View details" modal. On only when GOOGLE_PLACES_API_KEY is
+    # set (features.nearby_places); Maps grounding stays the item source and
+    # Places only enriches already-chosen places by place_id. Place data is
+    # cached by place_id for a bounded TTL (Maps Platform terms permit caching
+    # place content up to 30 days; the grounding answer itself is never cached).
+    # The budget is a hard monthly cap on billable Place Details calls (one row
+    # per calendar month in api_budget); a cache hit or an unbilled call is
+    # refunded, and at the cap enrichment stops while the cards still render.
+    google_places_api_key: str = ""
+    google_places_base_url: str = "https://places.googleapis.com/v1"
+    nearby_places_budget_cap: int = 20000  # billable Place Details calls / month
+    nearby_places_cache_ttl_s: int = 21600  # 6 h (well under the 30-day limit)
+    nearby_places_max_enrich: int = 24  # most places enriched per request
+    nearby_places_reviews_per_item: int = 3  # real review quotes kept per place
     # Voyager crawler read API (services/crawler_client.py, docs/Crawler-Data.md):
     # official facts (FX rates, emergency numbers, embassies, medical lists,
     # advisories, visa rules, public holidays, cached fares) with attribution.
@@ -244,8 +340,9 @@ class Settings(BaseSettings):
     apple_key_id: str = ""
     apple_private_key: str = ""
     apple_native_client_ids: list[str] = []
-    # "<base>/auth/callback" is always allowed in addition
-    oauth_mobile_redirects: list[str] = ["voyager://auth/callback"]
+    # Development builds only: any app can claim an address like "x://", so the
+    # default return goes through this site ("<base>/auth/app", always allowed)
+    oauth_mobile_redirects: list[str] = []
     # Daily AI quota per signed-in user (0 = unlimited)
     ai_daily_quota_enabled: bool = True
     ai_daily_quota_search: int = 20
@@ -254,6 +351,13 @@ class Settings(BaseSettings):
     ai_daily_quota_discover: int = 20
     ai_daily_quota_light_ai: int = 200
     ai_daily_quota_import: int = 20
+    # Daily AI use by weight (core/paid_usage.py), 0 = unlimited: per caller,
+    # and for the site, from half of which every caller's allowance shrinks
+    ai_daily_units_user: int = 3_000_000
+    ai_daily_units_site: int = 6_000_000
+    # SerpAPI calls per UTC day for searches (watches have their own budget)
+    serpapi_daily_call_budget: int = 100
+    serpapi_user_daily_calls: int = 25
     game_enabled: bool = True
     journey_ui_enabled: bool = True
     # Workspace v2 (4-tab results UI): groups the result sections into Discover /
@@ -290,6 +394,15 @@ class Settings(BaseSettings):
     play_enabled: bool = True
     # Sharing 2.0 (Phase 4): /api/shares, card and OG page
     sharing_v2_enabled: bool = True
+    # Trip Co-pilot v2 (docs/superpowers/plans/2026-12-25-copilot-overhaul.md):
+    # the context digest, scope classifier, tool registry + confirm flow and
+    # the typed `chips` / `tool_*` SSE events. On by default; the real gate is
+    # per-request capability negotiation (a client that does not send
+    # client_capabilities.tools sees today's behaviour byte-for-byte), so a new
+    # backend paired with an old SPA is unaffected. Revert = COPILOT_V2_ENABLED
+    # =false in app.env → every v2 path is skipped and chat is byte-identical
+    # to before. Exposed as features.copilot_v2 in GET /api/config.
+    copilot_v2_enabled: bool = True
     ready_window_days: int = 14
     trip_max_expenses: int = 2000
     trip_max_journal: int = 500

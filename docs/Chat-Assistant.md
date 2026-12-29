@@ -81,6 +81,8 @@ The frontend renders this as a `TripPlanView`: a Leaflet map, day cards, a budge
 
 ## Session context and history
 
+A chat plan's budget is only an amount the user stated (for the whole party and the whole trip: a per-person or per-day figure is multiplied out). The saved Preferences spending style is never turned into a budget: the parameter extractor is not given it, the system prompt calls it a hint, and it reaches the planning agent as `spending_style` only when no budget was stated.
+
 The chat endpoint is stateless. The frontend sends the messages, current selections, any search results and a `session_context` (destination, dates, budget, travellers, a pending question) with each request, and the server returns `session_context_update` events. Follow-ups like "what about hotels there?" resolve against the trip being discussed, and naming a different city in the question always wins over the remembered trip.
 
 Chat history is stored in the browser under `localStorage['chat_history_<username>']`, trimmed to the last 20 messages if storage is full. `utils/chatHistory.js` builds text stand-ins for structured turns before they are sent back to the model.

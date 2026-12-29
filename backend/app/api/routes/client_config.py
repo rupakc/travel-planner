@@ -6,7 +6,7 @@ from ...core.config import settings
 from ...core.passwords import MIN_PASSWORD_LENGTH_V2
 from ...core.urls import public_base_url
 from ...db.telemetry_db import telemetry_active
-from ...services import crawler_client, map_tiles, tripadvisor
+from ...services import crawler_client, map_tiles, nearby_places, tripadvisor
 from ...services.account_email import email_delivery_available
 from ...services.notify_settings import apns_configured
 
@@ -52,12 +52,29 @@ def client_config(response: Response) -> dict:
             "live_prices": bool(settings.serpapi_key),
             # On-demand Tripadvisor ratings (flag + key; docs/Tripadvisor.md)
             "tripadvisor": tripadvisor.enabled(),
+            # Near Me cards enriched with Google Places Details (rating, review
+            # count, price, distance, hours) for the pills + detail modal. On
+            # only when GOOGLE_PLACES_API_KEY is set; clients feature-detect to
+            # decide whether to expect pills (docs/Trip-Planning-Features.md).
+            "nearby_places": 1 if nearby_places.configured() else 0,
             # Official facts from the crawler with attribution (docs/Crawler-Data.md)
             "crawler_data": crawler_client.configured(),
             # Trip carbon footprint, POST /carbon/trip (docs/Carbon-Footprint.md)
             "carbon": 1 if settings.carbon_footprint_enabled else 0,
             # Place facts section + POST /place-facts (docs/Place-Facts.md)
             "place_facts": 1 if settings.place_facts_enabled else 0,
+            # Layover Details modal + POST /layover/details (docs/Layover-Details.md)
+            "layover_details": 1 if settings.layover_details_enabled else 0,
+            # Hero images on result cards (services/item_images.py). Off by
+            # default on the free production VM; when false, clients neither show
+            # a hero nor ask /item-images, so cards render calmly with no shimmer.
+            "item_images": 1 if settings.item_images_enabled else 0,
+            # Trip Co-pilot v2: context digest, tool registry + confirm flow,
+            # typed chips / tool_* SSE events. Clients feature-detect this and
+            # send client_capabilities on /api/chat; absent/false ⇒ v1 chat.
+            "copilot_v2": bool(settings.copilot_v2_enabled),
+            # Budget check on the Trip Health Check + carbon target check
+            "trip_ledgers": 1 if settings.trip_ledgers_enabled else 0,
             # Search request fields + re-plan buttons (TravelSearchRequest:
             # trip_type, carbon_appetite, carbon_target_kg/targets, optimizations)
             "trip_type": True,
@@ -67,6 +84,11 @@ def client_config(response: Response) -> dict:
             # Catchy auto plan name, POST /plan-name (always available: the
             # route has a deterministic non-AI fallback).
             "plan_namer": True,
+            # The saved Preferences spending style (budget_category) reaches
+            # the agents as a hint when a search has no budget; it is never
+            # turned into an amount. Clients say so on the Search form only
+            # when this is set.
+            "spending_style": True,
         },
         # Price alerts 2.0 discovery block (additive; docs/Alerts-API.md).
         # Self-contained so a client can render the full Alerts UI for all

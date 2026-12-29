@@ -12,12 +12,16 @@ import {
 } from 'lucide-react'
 import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from 'react-leaflet'
 import { useMapTiles } from '../hooks/useMapTiles'
+import { useAirportCities } from '../hooks/useAirportCities'
 import { tileLayerKey, tileLayerProps } from '../utils/mapTiles'
+import { withoutPlaceholderCosts } from '../utils/itineraryLayout'
+import { saveFailure, isPlanLimit } from '../utils/planSave'
 import '../components/mapLook.css'
 import L from 'leaflet'
 import markerIconUrl from 'leaflet/dist/images/marker-icon.png'
 import markerIcon2xUrl from 'leaflet/dist/images/marker-icon-2x.png'
 import markerShadowUrl from 'leaflet/dist/images/marker-shadow.png'
+import WithinBudget from '../components/WithinBudget'
 import PlanViewModal from '../components/PlanViewModal'
 import PlanInvites from '../components/PlanInvites'
 import { MarkdownContent } from '../components/MarkdownContent'
@@ -31,19 +35,21 @@ import { ActivityTripContext } from '../components/alerts/activityTripContext'
 import { messageTrip } from '../utils/activityWatch'
 import WatchHotelButton from '../components/alerts/WatchHotelButton'
 import WatchTripButton from '../components/alerts/WatchTripButton'
-import { QuickWatchHotel, QuickWatchActivity, QuickWatchFare } from '../components/alerts2/QuickWatchFor'
 import WatchSuggestions from '../components/alerts2/WatchSuggestions'
 import { useAlertsV2 } from '../hooks/useAlertsV2'
 import { tripFromPlan, tripFromSearch } from '../utils/fareWatch'
 import TripMap from '../components/TripMap'
 import CostBreakdown from '../components/CostBreakdown'
+import { fareUnitLabel, travellersOf } from '../utils/fareLabel'
 import CarbonFootprint from '../components/CarbonFootprint'
 import { selectionsHaveTravel } from '../utils/carbon'
 import PlanExport from '../components/PlanExport'
 import { enumLabel } from '../utils/enumLabel'
-import { generatePlanName, computePlanCost, getBudgetStatus, countSelections, EMPTY_SELECTIONS } from '../utils/planHelpers'
+import { generatePlanName, computePlanCost, planBudgetStatus, budgetTone, countSelections, EMPTY_SELECTIONS, layoverKey, applyPlanAction as applyPlanActionToSelections } from '../utils/planHelpers'
 import { localeField, workerError } from '../services/api'
 import { buildApiHistory } from '../utils/chatHistory'
+import CoPilotChips from '../components/workspace/CoPilotChips'
+import { COPILOT_CAPABILITIES, buildPageContext } from '../utils/coPilot'
 import { track } from '../utils/analytics'
 import { stripLinkEvidence } from '../utils/verification'
 import { chatImportLink } from '../utils/linkImport'
@@ -86,7 +92,7 @@ const CHAT_COLORS = {
 
 // ─── Chat streaming function ─────────────────────────────────────────────────
 
-function streamChat(messages, onEvent, onDone, onError, token, selections, searchResults, sessionContext) {
+function streamChat(messages, onEvent, onDone, onError, token, selections, searchResults, sessionContext, extra = {}) {
   const worker = new Worker(
     new URL('../workers/chatWorker.js', import.meta.url),
     { type: 'module' }
@@ -109,10 +115,19 @@ function streamChat(messages, onEvent, onDone, onError, token, selections, searc
     worker.terminate()
   }
 
+  // Co-pilot v2 additive fields (page_context, client_capabilities, action);
+  // older backends ignore them, so the full chat stays backward-compatible.
   worker.postMessage({
     url: '/api/chat',
     headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-    body: JSON.stringify({ messages, selections: selections || {}, search_results: searchResults || {}, session_context: sessionContext || {}, ...localeField() }),
+    body: JSON.stringify({
+      messages, selections: selections || {}, search_results: searchResults || {},
+      session_context: sessionContext || {},
+      ...(extra.pageContext ? { page_context: extra.pageContext } : {}),
+      ...(extra.clientCapabilities ? { client_capabilities: extra.clientCapabilities } : {}),
+      ...(extra.action ? { action: extra.action } : {}),
+      ...localeField(),
+    }),
   })
 
   return () => worker.terminate()
@@ -481,9 +496,11 @@ function ChatItinerarySection({ data, selections, onSelect }) {
   const { t } = useTranslation('chat')
   if (!data?.days?.length) return <p className="text-xs text-gray-500">{t('itinerary.none')}</p>
   const selectedSlots = selections?.itinerary_slots || []
+  // A template plan's filler costs are never shown or added to My Plan as costs
+  const shown = withoutPlaceholderCosts(data)
   return (
     <div className="space-y-2">
-      {data.days.map(day => (
+      {shown.days.map(day => (
         <div key={day.day_number} className="border border-gray-200 rounded-lg overflow-hidden">
           <div className={`${day.city ? 'bg-indigo-700' : 'bg-teal-700'} text-white px-3 py-1.5 text-xs font-semibold flex justify-between`}>
             <span>
@@ -537,9 +554,9 @@ function ChatSection({ section, data, status, selections, onSelect, searchContex
   const toggleExpand = () => setIsExpanded(v => !v)
 
   const renderers = {
-    flights:        () => <ChatFlightsSection data={data} selections={selections} onSelect={onSelect} isExpanded={isExpanded} onToggleExpand={toggleExpand} />,
-    hotels:         () => <ChatHotelsSection data={data} selections={selections} onSelect={onSelect} isExpanded={isExpanded} onToggleExpand={toggleExpand} searchContext={searchContext} />,
-    activities:     () => <ChatActivitiesSection data={data} selections={selections} onSelect={onSelect} isExpanded={isExpanded} onToggleExpand={toggleExpand} />,
+    flights:        (d = data) => <ChatFlightsSection data={d} selections={selections} onSelect={onSelect} isExpanded={isExpanded} onToggleExpand={toggleExpand} />,
+    hotels:         (d = data) => <ChatHotelsSection data={d} selections={selections} onSelect={onSelect} isExpanded={isExpanded} onToggleExpand={toggleExpand} searchContext={searchContext} />,
+    activities:     (d = data) => <ChatActivitiesSection data={d} selections={selections} onSelect={onSelect} isExpanded={isExpanded} onToggleExpand={toggleExpand} />,
     visa:           () => <ChatVisaSection data={data} />,
     sim:            () => <ChatSimSection data={data} selections={selections} onSelect={onSelect} isExpanded={isExpanded} onToggleExpand={toggleExpand} />,
     tips:           () => <ChatTipsSection data={data} selections={selections} onSelect={onSelect} isExpanded={isExpanded} onToggleExpand={toggleExpand} />,
@@ -561,7 +578,7 @@ function ChatSection({ section, data, status, selections, onSelect, searchContex
       </button>
       {open && (
         <div className="p-3">
-          {data ? (renderers[section] ? renderers[section]() : <pre className="text-xs">{JSON.stringify(data, null, 2)}</pre>) : (
+          {data ? (renderers[section] ? <WithinBudget section={section} data={data} searchData={searchContext} selections={selections} className="pb-2">{(d) => renderers[section](d)}</WithinBudget> : <pre className="text-xs">{JSON.stringify(data, null, 2)}</pre>) : (
             <div className="flex items-center gap-2 text-xs text-gray-400 py-2">
               <Loader2 size={13} className="animate-spin shrink-0" />
               <span>{t('section.building')}</span>
@@ -622,6 +639,8 @@ export function ChatPlanDrawer({ isOpen, onClose, selections, searchContext, pla
   const [saving, setSaving] = useState(false)
   const [saveMsg, setSaveMsg] = useState('')
   const [savedPlans, setSavedPlans] = useState([])
+  // Saved plans keep their stops are kept as airport codes: look their cities up, so the money ledger can place a hotel by its city
+  useAirportCities([...(searchContext?.destinations || []), ...savedPlans.flatMap((p) => p?.search_data?.destinations || [])])
   const [loadingPlans, setLoadingPlans] = useState(false)
   const [deletingId, setDeletingId] = useState(null)
   const [sharingId, setSharingId] = useState(null)
@@ -637,7 +656,7 @@ export function ChatPlanDrawer({ isOpen, onClose, selections, searchContext, pla
 
   const selectedCount = countSelections(selections)
   const estimatedCost = computePlanCost(selections, searchContext)
-  const budget = getBudgetStatus(estimatedCost, searchContext?.budget_usd)
+  const budget = planBudgetStatus(selections, searchContext)
 
   const loadPlans = async () => {
     if (!token) return
@@ -683,7 +702,7 @@ export function ChatPlanDrawer({ isOpen, onClose, selections, searchContext, pla
         : JSON.stringify({ name: planName, search_data: {}, selections: saved })
       const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body })
       if (res.ok) { const savedId = await saveTripSnapshot(res, isUpdate ? loadedPlanId : null); if (alertsV2.on && savedId != null) setSuggestPlanId(savedId); setSaveMsg(isUpdate ? 'updated' : 'saved'); loadPlans(); setTimeout(() => setSaveMsg(''), 3000) }
-      else setSaveMsg('failed')
+      else setSaveMsg(await saveFailure(res))
     } catch { setSaveMsg('failed') }
     finally { setSaving(false) }
   }
@@ -734,7 +753,7 @@ export function ChatPlanDrawer({ isOpen, onClose, selections, searchContext, pla
         onClearSelections()
         onPlanNameChange(t('plan.defaultName'))
         setTimeout(() => setSaveMsg(''), 3000)
-      } else setSaveMsg('failed')
+      } else setSaveMsg(await saveFailure(res))
     } catch { setSaveMsg('failed') }
     finally { setSaving(false) }
   }
@@ -763,7 +782,7 @@ export function ChatPlanDrawer({ isOpen, onClose, selections, searchContext, pla
             </div>
           </div>
           {budget && (
-            <div className={`mt-1.5 text-xs font-medium px-2.5 py-1 rounded-md inline-flex items-center gap-1.5 ${budget.status === 'under' ? 'bg-green-500/20 text-green-200' : 'bg-red-500/20 text-red-200'}`}>
+            <div className={`mt-1.5 text-xs font-medium px-2.5 py-1 rounded-md inline-flex items-center gap-1.5 ${budgetTone(budget.status, true)}`}>
               <DollarSign size={11} />
               {budget.label}
             </div>
@@ -806,18 +825,17 @@ export function ChatPlanDrawer({ isOpen, onClose, selections, searchContext, pla
                 <>
                   <p className="text-xs text-gray-500 mb-0.5">{t('drawer.outbound')} <span className="font-medium text-gray-700">{selections.flight.outbound.airline}</span>{selections.flight.outbound.flight_number && <span className="text-gray-400 ml-1">{selections.flight.outbound.flight_number}</span>} · {selections.flight.outbound.origin} → {selections.flight.outbound.destination}</p>
                   {selections.flight.return && <p className="text-xs text-gray-500 mb-0.5">{t('drawer.return')} <span className="font-medium text-gray-700">{selections.flight.return.airline}</span>{selections.flight.return.flight_number && <span className="text-gray-400 ml-1">{selections.flight.return.flight_number}</span>} · {selections.flight.return.origin} → {selections.flight.return.destination}</p>}
-                  <p className="text-xs font-semibold text-sky-700 mt-1">${fmtNumber(selections.flight.price_usd)} {selections.flight.trip_type === 'round_trip' ? t('drawer.roundTrip') : t('drawer.oneWay')}</p>
+                  <p className="text-xs font-semibold text-sky-700 mt-1">{selections.flight.price_usd > 0 ? `$${fmtNumber(selections.flight.price_usd)}` : '—'} {selections.flight.trip_type === 'round_trip' ? t('drawer.roundTrip') : t('drawer.oneWay')}{selections.flight.price_usd > 0 && <span className="font-normal text-gray-600"> · {fareUnitLabel(selections.flight, travellersOf(searchContext))}</span>}</p>
                 </>
               ) : (
                 <>
                   <p className="text-sm font-medium">{selections.flight.outbound?.airline || selections.flight.airline}</p>
-                  <p className="text-xs text-gray-500">${fmtNumber(selections.flight.price_usd)}</p>
+                  {selections.flight.price_usd > 0 && <p className="text-xs text-gray-500">${fmtNumber(selections.flight.price_usd)} · {fareUnitLabel(selections.flight, travellersOf(searchContext))}</p>}
                 </>
               )}
               {selections.flight.booking_url && <a href={selections.flight.booking_url} target="_blank" rel="noopener noreferrer" data-tid="chat.link-book" className="flex items-center gap-1 text-xs text-sky-600 hover:text-sky-800 font-medium mt-1"><ExternalLink size={10} /> {t('action.book')}</a>}
               <div className="mt-1.5">
                 <WatchFareButton variant="inline" trip={tripFromSearch(searchContext)} source="chat_plan" />
-                <QuickWatchFare trip={tripFromSearch(searchContext)} planId={loadedPlanId ?? null} surface="chat" />
               </div>
             </div>
           )}
@@ -834,7 +852,6 @@ export function ChatPlanDrawer({ isOpen, onClose, selections, searchContext, pla
                 : t('drawer.hotelLine', { price: `$${fmtNumber(selections.hotel.price_per_night_usd)}` })}</p>
               {selections.hotel.booking_url && <a href={selections.hotel.booking_url} target="_blank" rel="noopener noreferrer" data-tid="chat.link-book" className="flex items-center gap-1 text-xs text-violet-600 hover:text-violet-800 font-medium mt-1"><ExternalLink size={10} /> {t('action.book')}</a>}
               <div className="mt-1.5"><WatchHotelButton hotel={selections.hotel} searchData={searchContext} source="chat_plan" /></div>
-              <div className="mt-1.5"><QuickWatchHotel hotel={selections.hotel} searchData={searchContext} planId={loadedPlanId ?? null} surface="chat" /></div>
             </div>
           )}
 
@@ -851,7 +868,6 @@ export function ChatPlanDrawer({ isOpen, onClose, selections, searchContext, pla
                     </div>
                     {a.booking_url && <a href={a.booking_url} target="_blank" rel="noopener noreferrer" data-tid="chat.link-book" className="text-emerald-600 text-[10px]"><ExternalLink size={8} className="inline" /> {t('action.book')}</a>}
                     <div><WatchActivityButton activity={a} variant="compact" source="chat_plan" /></div>
-                    <div><QuickWatchActivity activity={a} planId={loadedPlanId ?? null} surface="chat" /></div>
                   </div>
                   <button onClick={() => onRemoveSelection('activities', a)} data-tid="chat.remove-activity" aria-label={t('action.remove')} className="text-gray-400 hover:text-red-500 shrink-0"><X size={12} /></button>
                 </div>
@@ -885,6 +901,24 @@ export function ChatPlanDrawer({ isOpen, onClose, selections, searchContext, pla
                     {opt.booking_url && <a href={opt.booking_url} target="_blank" rel="noopener noreferrer" data-tid="chat.link-info" className="text-cyan-600 text-[10px]"><ExternalLink size={8} className="inline" /> {t('action.info')}</a>}
                   </div>
                   <button onClick={() => onRemoveSelection('getting_around', opt)} data-tid="chat.remove-transport" aria-label={t('action.remove')} className="text-gray-400 hover:text-red-500 shrink-0"><X size={12} /></button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {selections.layovers?.length > 0 && (
+            <div className="border border-teal-200 bg-teal-50 rounded-xl p-3">
+              <div className="text-xs font-semibold text-teal-700 uppercase mb-2"><Info size={11} className="inline" /> {t('drawer.layoversCount', { n: selections.layovers.length })}</div>
+              {selections.layovers.map((lo) => (
+                <div key={layoverKey(lo)} className="flex items-start justify-between text-xs py-1 border-b border-teal-100 last:border-0">
+                  <div className="flex-1 min-w-0 mr-2">
+                    <p className="font-medium text-gray-800 truncate">{lo.title}</p>
+                    {lo.summary && <p className="text-gray-500 mt-0.5 line-clamp-2">{lo.summary}</p>}
+                    {(lo.sources || []).filter(s => /^https?:\/\//i.test(s?.url || '')).map((s, i) => (
+                      <a key={i} href={s.url} target="_blank" rel="noopener noreferrer" data-tid="chat.layover-source" className="text-teal-600 text-[10px] block"><ExternalLink size={8} className="inline" /> {s.title || s.publisher || t('action.info')}</a>
+                    ))}
+                  </div>
+                  <button onClick={() => onRemoveSelection('layovers', lo)} data-tid="chat.remove-layover" aria-label={t('action.remove')} className="text-gray-400 hover:text-red-500 shrink-0"><X size={12} /></button>
                 </div>
               ))}
             </div>
@@ -960,7 +994,7 @@ export function ChatPlanDrawer({ isOpen, onClose, selections, searchContext, pla
               <Bookmark size={12} /> {t('drawer.saveSend')}
             </button>
           )}
-          {saveMsg && <p className={`text-sm text-center font-medium ${saveMsg === 'failed' ? 'text-red-600' : 'text-green-600'}`}>{t(`drawer.msg.${saveMsg}`)}</p>}
+          {saveMsg && <p className={`text-sm text-center font-medium ${saveMsg === 'failed' || isPlanLimit(saveMsg) ? 'text-red-600' : 'text-green-600'}`}>{isPlanLimit(saveMsg) ? t(`errors:${saveMsg}`) : t(`drawer.msg.${saveMsg}`)}</p>}
 
           {/* Saved plans — drop zone for current plan */}
           <div
@@ -987,7 +1021,7 @@ export function ChatPlanDrawer({ isOpen, onClose, selections, searchContext, pla
             <div className="space-y-2">
               {savedPlans.map(plan => {
                 const planCost = computePlanCost(plan.selections, plan.search_data)
-                const planBudget = getBudgetStatus(planCost, plan.search_data?.budget_usd)
+                const planBudget = planBudgetStatus(plan.selections, plan.search_data)
                 const isLoaded = loadedPlanId === plan.id
                 return (
                   <div key={plan.id}
@@ -1002,7 +1036,7 @@ export function ChatPlanDrawer({ isOpen, onClose, selections, searchContext, pla
                           <p className="text-xs text-gray-400">{plan.created_at?.slice(0, 10)}</p>
                           {planCost > 0 && <span className="text-xs font-medium text-teal-600">${fmtNumber(planCost, { maximumFractionDigits: 0 })}</span>}
                           {planBudget && (
-                            <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full ${planBudget.status === 'under' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                            <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full ${budgetTone(planBudget.status)}`}>
                               {planBudget.label}
                             </span>
                           )}
@@ -1132,7 +1166,7 @@ function BudgetTracker({ selections, searchContext }) {
   if (!budget || budget <= 0) return null
   const cost = computePlanCost(selections, searchContext)
   if (cost <= 0) return null
-  const budgetStatus = getBudgetStatus(cost, budget)
+  const budgetStatus = planBudgetStatus(selections, searchContext)
   const pct = Math.min((cost / budget) * 100, 100)
   const barColor = budgetStatus?.status === 'over' ? 'bg-red-500' : pct >= 80 ? 'bg-amber-400' : 'bg-emerald-400'
   const textColor = budgetStatus?.status === 'over' ? 'text-red-700' : pct >= 80 ? 'text-amber-700' : 'text-emerald-700'
@@ -1150,6 +1184,9 @@ function BudgetTracker({ selections, searchContext }) {
       </div>
       {budgetStatus?.status === 'over' && (
         <p className="text-[10px] text-red-600 mt-1">{budgetStatus.label}</p>
+      )}
+      {budgetStatus?.status === 'unknown' && (
+        <p className="text-[10px] text-gray-600 mt-1">{budgetStatus.label}</p>
       )}
     </div>
   )
@@ -1289,7 +1326,8 @@ export default function ChatPage({ embedded = false, seed = null } = {}) {
   const handleLoadPlan = (plan) => {
     setSelections({ ...EMPTY_SELECTIONS, ...(plan.selections || {}) })
     setPlanName(plan.name)
-    setLoadedPlanId(plan.id)
+    // a plan shared to view only is saved as a copy of one's own
+    setLoadedPlanId(plan.access === 'viewer' ? null : plan.id)
     setLoadedPlanSearchData(plan.search_data || null)
   }
 
@@ -1324,6 +1362,7 @@ export default function ChatPage({ embedded = false, seed = null } = {}) {
     else if (type === 'tips') setSelections(s => ({ ...s, tips: s.tips.filter(t => t.title !== value.title) }))
     else if (type === 'getting_around') setSelections(s => ({ ...s, getting_around: s.getting_around.filter(a => a.name !== value.name) }))
     else if (type === 'itinerary_slots') setSelections(s => ({ ...s, itinerary_slots: (s.itinerary_slots || []).filter(sl => sl.key !== value.key) }))
+    else if (type === 'layovers') setSelections(s => ({ ...s, layovers: (s.layovers || []).filter(l => layoverKey(l) !== layoverKey(value)) }))
     else setSelections(s => ({ ...s, [type]: null }))
   }
 
@@ -1337,45 +1376,18 @@ export default function ChatPage({ embedded = false, seed = null } = {}) {
   }, [messages])
 
   const applyPlanAction = useCallback((event) => {
-    const { action, field, data } = event
-    if (action === 'clear') {
-      if (field === 'all') {
-        setSelections({ ...EMPTY_SELECTIONS })
-      } else if (['activities', 'tips', 'getting_around', 'itinerary_slots'].includes(field)) {
-        setSelections(s => ({ ...s, [field]: [] }))
-      } else {
-        setSelections(s => ({ ...s, [field]: null }))
-      }
-    } else if (action === 'set') {
-      setSelections(s => ({ ...s, [field]: data }))
-    } else if (action === 'add') {
-      if (['activities', 'tips', 'getting_around', 'itinerary_slots'].includes(field)) {
-        setSelections(s => {
-          const arr = s[field] || []
-          const idKey = field === 'tips' ? 'title' : field === 'itinerary_slots' ? 'key' : 'name'
-          if (arr.some(item => item[idKey] === data[idKey])) return s
-          return { ...s, [field]: [...arr, data] }
-        })
-      } else {
-        setSelections(s => ({ ...s, [field]: data }))
-      }
-    } else if (action === 'remove') {
-      if (['activities', 'tips', 'getting_around', 'itinerary_slots'].includes(field)) {
-        setSelections(s => {
-          const idKey = field === 'tips' ? 'title' : field === 'itinerary_slots' ? 'key' : 'name'
-          return { ...s, [field]: (s[field] || []).filter(item => item[idKey] !== data[idKey]) }
-        })
-      } else {
-        setSelections(s => ({ ...s, [field]: null }))
-      }
-    }
+    setSelections(s => applyPlanActionToSelections(s, event))
   }, [])
 
-  const sendMessage = useCallback((text) => {
-    if (!text.trim() || isStreaming) return
+  const sendMessage = useCallback((text, opts = {}) => {
+    const action = opts.action || null
+    if ((!text || !text.trim()) && !action) return
+    if (isStreaming) return
     track('chat_message_sent', 'chat')
-    const userMsg = { role: 'user', content: text.trim() }
-    const newMessages = [...messages, userMsg]
+    // An action chip round-trip carries no new user text — keep the history.
+    const newMessages = text && text.trim()
+      ? [...messages, { role: 'user', content: text.trim() }]
+      : [...messages]
     setMessages(newMessages)
     setInput('')
     setIsStreaming(true)
@@ -1480,9 +1492,36 @@ export default function ChatPage({ embedded = false, seed = null } = {}) {
         } else if (event.type === 'suggestions') {
           setMessages(prev => {
             const updated = [...prev]
-            updated[assistantIdx] = { ...updated[assistantIdx], suggestions: event.chips }
+            const cur = updated[assistantIdx] || {}
+            // New clients prefer the typed `chips` event; ignore `suggestions`
+            // once chips arrived this turn (frozen §5.2 dedup).
+            if (cur.copilotChips?.length) return updated
+            updated[assistantIdx] = { ...cur, suggestions: event.chips }
             return updated
           })
+        } else if (event.type === 'chips') {
+          structuredReceived = true
+          setMessages(prev => {
+            const updated = [...prev]
+            updated[assistantIdx] = { ...updated[assistantIdx], copilotChips: event.chips, suggestions: undefined }
+            return updated
+          })
+        } else if (event.type === 'tool_proposed') {
+          structuredReceived = true
+          setMessages(prev => {
+            const updated = [...prev]
+            updated[assistantIdx] = { ...updated[assistantIdx], toolRunning: event.tool }
+            return updated
+          })
+        } else if (event.type === 'tool_result') {
+          setMessages(prev => {
+            const updated = [...prev]
+            updated[assistantIdx] = { ...updated[assistantIdx], toolRunning: null, toolOk: event.ok }
+            return updated
+          })
+        } else if (event.type === 'confirm_required') {
+          // The confirm_token travels on the matching `chips` action chip; this
+          // event is informational for progress. No state change needed.
         } else if (event.type === 'planning_done') {
           setMessages(prev => {
             const updated = [...prev]
@@ -1596,9 +1635,19 @@ export default function ChatPage({ embedded = false, seed = null } = {}) {
       selections,
       getLatestSearchResults(),
       sessionContext,
+      {
+        pageContext: buildPageContext({
+          page: 'chat',
+          surface: 'fullscreen',
+          searchData: planTrip || (sessionContext?.destination ? sessionContext : null),
+          signedIn: !!token,
+        }),
+        clientCapabilities: COPILOT_CAPABILITIES,
+        action,
+      },
     )
     stopRef.current = cleanup
-  }, [messages, isStreaming, token, sessionContext, t])
+  }, [messages, isStreaming, token, sessionContext, selections, planTrip, getLatestSearchResults, t])
 
   // Co-pilot hand-off: when the co-pilot's drawer expands into this full view it
   // passes a one-off `seed` ({ prompt, nonce }); send it once per nonce. The nonce
@@ -1684,11 +1733,24 @@ export default function ChatPage({ embedded = false, seed = null } = {}) {
                       />
                       {isAssistant && !msg.streaming && (
                         <div className="flex justify-start ml-11 flex-col gap-1.5">
-                          {followUps.length > 0 && (
-                            <FollowUpChips chips={followUps} onSelect={(chip) => sendMessage(chip)} />
-                          )}
-                          {msg.suggestions?.length > 0 && (
-                            <SuggestionsBar chips={msg.suggestions} onSelect={(chip) => sendMessage(chip)} />
+                          {/* Co-pilot v2 typed chips (question + action); prefer
+                              them over the legacy follow-up/suggestion chips. */}
+                          {msg.copilotChips?.length > 0 ? (
+                            <CoPilotChips
+                              chips={msg.copilotChips}
+                              disabled={isStreaming}
+                              onQuestion={(prompt) => sendMessage(prompt)}
+                              onAction={(chip) => sendMessage('', { action: { tool: chip.tool, args: chip.args || {}, confirm_token: chip.confirm_token } })}
+                            />
+                          ) : (
+                            <>
+                              {followUps.length > 0 && (
+                                <FollowUpChips chips={followUps} onSelect={(chip) => sendMessage(chip)} />
+                              )}
+                              {msg.suggestions?.length > 0 && (
+                                <SuggestionsBar chips={msg.suggestions} onSelect={(chip) => sendMessage(chip)} />
+                              )}
+                            </>
                           )}
                           {msg.importLink && (
                             <button type="button" data-tid="chat.import-link" onClick={() => { track('import_from_chat', 'chat', {}); navigate(chatImportLink(msg.importLink)) }}
@@ -1873,6 +1935,12 @@ function DayCardSkeleton() {
   )
 }
 
+// The label under a chat plan's total. The server stamps a plan written under
+// the cost definition of chat-itinerary.md (per person, activities and meals
+// only); a plan from before it, restored from this browser or saved in a plan,
+// has no stamp and keeps the short label: we do not know what it covers.
+export const chatCostLabelKey = (summary) => (summary?.cost_covers === 'person_activities_meals' ? 'trip.estCovers' : 'trip.estPerPerson')
+
 function TripPlanView({ tripMap, itinerary, generating }) {
   const { t } = useTranslation('chat')
   const { tiles: mapTiles, ready: mapTilesReady } = useMapTiles()
@@ -2011,9 +2079,11 @@ function TripPlanView({ tripMap, itinerary, generating }) {
             </p>
           </div>
           {summary?.total_cost_usd > 0 && (
-            <div className="text-right shrink-0">
+            <div className="text-right shrink-0 max-w-[45%] sm:max-w-[14rem]">
               <p className="font-extrabold text-teal-300 text-xl">${fmtNumber(summary.total_cost_usd)}</p>
-              <p className="text-slate-400 text-[10px] mt-0.5">{t('trip.estPerPerson')}</p>
+              {/* What the figure covers is said only for a plan the server stamped as
+                  written under that definition; an older or restored plan keeps the short label */}
+              <p className="text-slate-400 text-[10px] leading-snug mt-0.5">{t(chatCostLabelKey(summary))}</p>
             </div>
           )}
         </div>

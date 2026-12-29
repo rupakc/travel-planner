@@ -85,7 +85,8 @@
     "invalid": "Saisissez une adresse e-mail complète, par exemple nom@exemple.com.",
     "saveFailed": "Impossible d’enregistrer votre e-mail. Réessayez.",
     "helpOn": "Utilisé uniquement pour les surveillances de tarifs que vous choisissez de recevoir par e-mail. Laissez vide pour le supprimer.",
-    "helpOff": "Ce serveur n’envoie pas encore d’e-mails ; vous recevrez quand même les alertes dans l’application."
+    "helpOff": "Ce serveur n’envoie pas encore d’e-mails ; vous recevrez quand même les alertes dans l’application.",
+    "pending": "Nous avons envoyé un lien à {{email}}. L'adresse sera utilisée une fois le lien ouvert."
   },
   "kinds": {
     "seeFare": "Voir le tarif",
@@ -208,7 +209,7 @@
     "errorFare": "Trois vérifications de suite ont échoué ; les vérifications sont donc suspendues.",
     "errorPrice": "Les vérifications sont suspendues.",
     "replan": "Replanifier avec ce tarif",
-    "leaveSave": "Partez le {{day}} et économisez {{amount}}",
+    "leaveSave": "Partir {{day}} : environ {{amount}} de moins au dernier relevé",
     "bookGoogle": "Réserver sur Google Flights",
     "deleteAria": "Supprimer la surveillance {{name}}",
     "confirmDelete": "Confirmer la suppression",
@@ -433,7 +434,8 @@
       "flight": "les vols sont le tarif en direct le moins cher à vos dates, et non le vol que vous avez choisi",
       "hotel": "l’hôtel est à son prix en direct sur Google Hotels",
       "activityPer": "les activités sont comptées par personne × {{n}}",
-      "activityLive": "les activités utilisent leurs prix « à partir de » en direct"
+      "activityLive": "les activités utilisent leurs prix « à partir de » en direct",
+      "older": "ce suivi a commencé avant que les estimations soient comptées pour tout le groupe"
     }
   },
   "time": {

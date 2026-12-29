@@ -234,3 +234,74 @@ describe('snapshot shape', () => {
     expect(Object.keys(snapshotFromResults({})).sort()).toEqual(['emergency_card', 'forex', 'packing_list', 'visa', 'weather'])
   })
 })
+
+// Incremental Itinerary Studio (Item C): the Best Value, Budget Planner, trip
+// Carbon and Trip Optimization cards are no longer hidden until the whole
+// stream finishes — each is on screen and fills in as results arrive, like the
+// Logistics & Wallet sections.
+describe('Itinerary Studio streams incrementally (no onDone yet)', () => {
+  const FLIGHT = { airline: 'TestAir', flight_number: 'TA1', price_usd: 500, source: 'live', outbound: { airline: 'TestAir', flight_number: 'TA1', stops: 0, duration_minutes: 600 }, return: { stops: 0, duration_minutes: 600 } }
+  const HOTEL = { name: 'Hotel A', star_rating: 3, price_per_night_usd: 100, review_score: 8 }
+  const ACT = { name: 'Tower', price_usd: 10, similarity_score: 0.4, city: 'Lisbon' }
+  const ITIN = { days: [{ day_number: 1, slots: [{ time_of_day: 'morning', activity: 'Tower' }] }] }
+  const SD = { destination: 'Lisbon', departure_date: '2027-04-01', return_date: '2027-04-08', origin: 'NYC', interests: [], budget_usd: 5000, num_travelers: 2, adults: 2, children: 0, seniors: 0, infants: 0 }
+
+  function Starter() {
+    const { setPendingSearchData } = useSearchData()
+    useEffect(() => { setPendingSearchData(SD) }, [])
+    return null
+  }
+  const startStreaming = async () => {
+    act(() => root.render(
+      <MemoryRouter><SearchDataProvider><Starter /><ResultsPage /></SearchDataProvider></MemoryRouter>,
+    ))
+    await act(async () => { await new Promise((r) => setTimeout(r, 120)) })
+    act(() => {
+      emit.onResult('flights', { results: [FLIGHT] })
+      emit.onResult('hotels', { results: [HOTEL] })
+      emit.onResult('activities', { results: [ACT] })
+      emit.onResult('itinerary', ITIN)
+    })
+    await flush()
+    await act(async () => { container.querySelector('[data-tid="workspace.tab.itinerary"]').click() })
+  }
+
+  it('shows the Best Value, Budget, Carbon and Trip Optimization cards before the stream finishes', async () => {
+    mockFetch()
+    await startStreaming()
+    // Studio extra cards are on screen (headers persistent, closed by default).
+    expect(container.querySelector('#section-best_value')).not.toBeNull()
+    expect(container.querySelector('[data-tid="results.best_value.toggle"]')).not.toBeNull()
+    expect(container.querySelector('#section-budget_planner')).not.toBeNull()
+    expect(container.querySelector('[data-tid="results.budget_planner.toggle"]')).not.toBeNull()
+    expect(container.querySelector('#section-carbon')).not.toBeNull()
+    expect(container.querySelector('[data-tid="results.carbon.toggle"]')).not.toBeNull()
+    // Trip Optimization placeholder is present even though stress_test has not
+    // arrived and the stream is not done.
+    const stress = container.querySelector('#section-stress_test')
+    expect(stress).not.toBeNull()
+    const toggle = stress.querySelector('[data-tid="results.section.toggle"]')
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    // The bodies mount only when expanded (closed by default).
+    expect(container.querySelector('#section-body-carbon')).toBeNull()
+  })
+
+  it('renders a live stress_test_partial preview, then the final audit replaces it', async () => {
+    mockFetch()
+    await startStreaming()
+    act(() => {
+      emit.onResult('agent_status', { agent: 'stress_test', phase: 'checking', round: 1, max_rounds: 2 })
+      emit.onResult('stress_test_partial', { overall: 'amber', score: 70, summary: 'Preliminary review in progress', findings: [], mitigated: [], iterations: 1 })
+    })
+    await flush()
+    // Expand the Trip Optimization card and see the preview snapshot.
+    await act(async () => { container.querySelector('#section-stress_test [data-tid="results.section.toggle"]').click() })
+    expect(container.querySelector('[data-tid="optimization.progress"]')).not.toBeNull()
+    expect(container.textContent).toContain('Preliminary review in progress')
+    // The final audit lands and replaces the preview.
+    act(() => { emit.onResult('stress_test', { overall: 'green', score: 95, summary: 'Final audit complete', findings: [], mitigated: [], iterations: 2, resolved: true }) })
+    await flush()
+    expect(container.textContent).toContain('Final audit complete')
+    expect(container.textContent).not.toContain('Preliminary review in progress')
+  })
+})

@@ -6,14 +6,16 @@ import {
   X, Plane, Hotel, MapPin, Map as MapIcon, Smartphone, Calendar,
   Save, Trash2, Loader2, Check, PenLine, ExternalLink,
   ChevronDown, ChevronUp, DollarSign, Star, Lightbulb, Bus, Wifi,
-  PartyPopper, Share2, Footprints, BookOpen
+  PartyPopper, Share2, Footprints, BookOpen, Info
 } from 'lucide-react'
 import WatchFareButton from './alerts/WatchFareButton'
 import WatchTripButton from './alerts/WatchTripButton'
+import WatchHotelButton from './alerts/WatchHotelButton'
+import WatchActivityButton from './alerts/WatchActivityButton'
 import { tripFromPlan } from '../utils/fareWatch'
-import { QuickWatchHotel, QuickWatchActivity, QuickWatchFare, QuickWatchTrip } from './alerts2/QuickWatchFor'
 import { ActivityTripContext } from './alerts/activityTripContext'
-import { computePlanCost, getBudgetStatus } from '../utils/planHelpers'
+import { computePlanCost, planBudgetStatus, budgetTone, layoverKey } from '../utils/planHelpers'
+import { useAirportCities } from '../hooks/useAirportCities'
 import { enumLabel } from '../utils/enumLabel'
 import PlanExport from './PlanExport'
 import { safeUrl } from '../utils/planPrint'
@@ -21,6 +23,7 @@ import { SelectedFact } from './PlaceFactsSection'
 import { arrangeItinerary, slotKey } from '../utils/itineraryLayout'
 import { scheduleDays, timeRange } from '../utils/schedule'
 import PlanCollaborators from './PlanCollaborators'
+import { saveFailure, isPlanLimit } from '../utils/planSave'
 
 const SECTION_COLORS = {
   sky:    'bg-sky-50 border-b border-sky-100 text-sky-800',
@@ -69,8 +72,10 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
   const { t } = useTranslation('plan')
   const tod = (v) => t(`modal.timeOfDay.${v}`, { defaultValue: v })
   const [name, setName]           = useState(plan.name)
+  // Stops are kept as airport codes: look their cities up, so the money ledger can place a hotel by its city
+  useAirportCities(plan.search_data?.destinations || [])
   const [sel,  setSel]            = useState(() => ({
-    flight: null, flights: [], hotel: null, activities: [], places_to_see: [], sim: null, tips: [], getting_around: [], events: [], walking_tours: [],
+    flight: null, flights: [], hotel: null, activities: [], places_to_see: [], sim: null, tips: [], getting_around: [], events: [], walking_tours: [], layovers: [],
     itinerary_notes: {}, itinerary_edits: {}, itinerary_slots: [],
     ...(plan.selections || {}),
   }))
@@ -81,13 +86,17 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
 
   const sd = plan.search_data || {}
   const totalCost = computePlanCost(sel, sd)
-  const budget = getBudgetStatus(totalCost, sd.budget_usd)
+  const budget = planBudgetStatus(sel, sd)
 
   // Edit affordances. `canEdit` controls the Remove buttons and Save; `showName`
   // the name input; `editItinerary` the per-slot note/activity fields.
-  const canEdit = editing !== false
-  const showName = !inline || editing === true
-  const editItinerary = editing === true
+  // Someone else's plan: a viewer changes nothing, and only the owner shares or
+  // deletes it (`access` is absent on an older backend).
+  const viewOnly = plan.access === 'viewer'
+  const isOwner = !plan.access || plan.access === 'owner'
+  const canEdit = editing !== false && !viewOnly
+  const showName = (!inline || editing === true) && !viewOnly
+  const editItinerary = editing === true && !viewOnly
 
   // Itinerary slot edits live in `itinerary_edits[key].activity` and notes in
   // `itinerary_notes[key]`, exactly as the Results-page editor writes them, so
@@ -110,6 +119,8 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
       setSel(s => ({ ...s, tips: (s.tips || []).filter(t => t.title !== value.title) }))
     } else if (type === 'place_facts') {
       setSel(s => ({ ...s, place_facts: (s.place_facts || []).filter(f => f.id !== value.id) }))
+    } else if (type === 'layovers') {
+      setSel(s => ({ ...s, layovers: (s.layovers || []).filter(l => layoverKey(l) !== layoverKey(value)) }))
     } else if (type === 'getting_around') {
       setSel(s => ({ ...s, getting_around: (s.getting_around || []).filter(a => a.name !== value.name) }))
     } else if (type === 'walking_tours') {
@@ -139,7 +150,7 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
         onSaved?.(updated)
         setTimeout(() => setMsg(''), 2000)
       } else {
-        setMsg('saveFailed')
+        setMsg(await saveFailure(res, 'saveFailed'))
       }
     } catch { setMsg('saveFailed') }
     finally { setSaving(false) }
@@ -175,13 +186,14 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
     } finally { setDeleting(false) }
   }
 
-  const hasSelections = sel.flight || sel.flights?.length || sel.hotel || sel.activities?.length || sel.places_to_see?.length || sel.sim || sel.getting_around?.length || sel.tips?.length || sel.place_facts?.length || sel.events?.length || sel.walking_tours?.length || sel.itinerary_slots?.length
+  const hasSelections = sel.flight || sel.flights?.length || sel.hotel || sel.activities?.length || sel.places_to_see?.length || sel.sim || sel.getting_around?.length || sel.tips?.length || sel.place_facts?.length || sel.events?.length || sel.walking_tours?.length || sel.layovers?.length || sel.itinerary_slots?.length
 
   const card = (
       <>
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 bg-gradient-to-r from-slate-500 to-slate-600 text-white shrink-0">
           <div className="flex-1 min-w-0 mr-3">
+            {!inline && !showName && <p className="truncate text-sm font-semibold">{name}</p>}
             {showName && <input
               value={name}
               onChange={e => setName(e.target.value)}
@@ -202,7 +214,7 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
               <div className="flex items-center gap-2 mt-1.5">
                 <span className="text-white font-bold text-sm">{usd0(totalCost)}</span>
                 {budget && (
-                  <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${budget.status === 'under' ? 'bg-green-500/25 text-green-200' : 'bg-red-500/25 text-red-200'}`}>
+                  <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${budgetTone(budget.status, true)}`}>
                     <DollarSign size={9} className="inline -mt-0.5" /> {budget.label}
                   </span>
                 )}
@@ -244,10 +256,6 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
                   {sel.flight.booking_url && (
                     <a data-tid="plan.flight-booking-link" href={sel.flight.booking_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-xs text-sky-600 hover:text-sky-800 font-medium mt-1"><ExternalLink size={10} /> {t('modal.flight.bookThis')}</a>
                   )}
-                  <div className="mt-1 flex flex-wrap gap-2">
-                    <QuickWatchFare trip={tripFromPlan(plan)} planId={plan.id ?? null} surface="results" />
-                    <QuickWatchTrip plan={plan} surface="results" />
-                  </div>
                 </div>
                 {canEdit && (
                   <button data-tid="plan.remove-flight" aria-label={t('modal.delete')} onClick={() => removeItem('flight')} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors">
@@ -307,7 +315,7 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
                   {sel.hotel.booking_url && (
                     <a data-tid="plan.hotel-booking-link" href={sel.hotel.booking_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-xs text-purple-600 hover:text-purple-800 font-medium mt-1"><ExternalLink size={10} /> {t('modal.hotel.viewBook')}</a>
                   )}
-                  <div className="mt-1"><QuickWatchHotel hotel={sel.hotel} searchData={sd} planId={plan.id ?? null} surface="results" /></div>
+                  <div className="mt-1"><WatchHotelButton hotel={sel.hotel} searchData={sd} source="plan_view" /></div>
                 </div>
                 {canEdit && (
                   <button data-tid="plan.remove-hotel" aria-label={t('modal.delete')} onClick={() => removeItem('hotel')} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors">
@@ -336,7 +344,7 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
                       )}
                       <div className="mt-1">
                         <ActivityTripContext.Provider value={{ searchData: sd, itinerary: sel.itinerary || null }}>
-                          <QuickWatchActivity activity={a} planId={plan.id ?? null} surface="results" />
+                          <WatchActivityButton activity={a} source="plan_view" />
                         </ActivityTripContext.Provider>
                       </div>
                     </div>
@@ -472,6 +480,30 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
                     </div>
                     {canEdit && (
                       <button data-tid="plan.remove-place-facts" aria-label={t('modal.delete')} onClick={() => removeItem('place_facts', f)} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors shrink-0">
+                        <Trash2 size={13} />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </Section>
+          )}
+
+          {/* Layover details */}
+          {sel.layovers?.length > 0 && (
+            <Section title={t('modal.section.layovers', { count: sel.layovers.length })} tid="layovers" color="teal" icon={Info}>
+              <div className="space-y-2">
+                {sel.layovers.map((l) => (
+                  <div key={layoverKey(l)} className="flex items-start justify-between py-1.5 border-b border-gray-100 last:border-0">
+                    <div className="flex-1 min-w-0 mr-2">
+                      <p className="text-sm font-medium text-gray-800">{l.title}</p>
+                      {l.summary && <p className="text-xs text-gray-500 mt-0.5">{l.summary}</p>}
+                      {(l.sources || []).filter((s) => s && /^https?:\/\//i.test(s.url || '')).map((s, i) => (
+                        <a key={i} data-tid="plan.layover-source" href={s.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-teal-600 hover:text-teal-800 font-medium mr-2 mt-0.5"><ExternalLink size={9} /> {s.title || s.publisher || s.url}</a>
+                      ))}
+                    </div>
+                    {canEdit && (
+                      <button data-tid="plan.remove-layovers" aria-label={t('modal.delete')} onClick={() => removeItem('layovers', l)} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors shrink-0">
                         <Trash2 size={13} />
                       </button>
                     )}
@@ -636,17 +668,17 @@ export default function PlanViewModal({ plan, token, onClose, onSaved, onDeleted
 
         {/* Footer */}
         <div className="shrink-0 px-5 py-4 border-t border-gray-200 bg-gray-50 flex flex-wrap items-center justify-between gap-2">
-          {!inline && <button onClick={deletePlan} disabled={deleting} data-tid="plan.delete"
+          {!inline && isOwner && <button onClick={deletePlan} disabled={deleting} data-tid="plan.delete"
             className="flex items-center gap-1.5 px-3 py-2 text-red-600 border border-red-200 rounded-lg text-sm font-medium hover:bg-red-50 transition-colors disabled:opacity-50">
             {deleting ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />} {t('modal.delete')}
           </button>}
           <div className="flex flex-wrap items-center gap-2 flex-1 justify-end min-w-0">
-            {msg && <span className={`text-sm font-medium ${/Failed$/.test(msg) ? 'text-red-600' : 'text-green-600'}`}>{t(`modal.msg.${msg}`)}</span>}
-            <button onClick={sharePlan} disabled={sharing} data-tid="plan.share"
+            {msg && <span className={`text-sm font-medium ${/Failed$/.test(msg) || isPlanLimit(msg) ? 'text-red-600' : 'text-green-600'}`}>{isPlanLimit(msg) ? t(`errors:${msg}`) : t(`modal.msg.${msg}`)}</span>}
+            {isOwner && <button onClick={sharePlan} disabled={sharing} data-tid="plan.share"
               title={t('modal.shareTitle')}
               className="flex items-center gap-1.5 px-3 py-2 text-violet-700 border border-violet-300 rounded-lg text-sm font-medium hover:bg-violet-50 transition-colors disabled:opacity-50">
               {sharing ? <Loader2 size={14} className="animate-spin" /> : <Share2 size={14} />} {t('modal.share')}
-            </button>
+            </button>}
             {!inline && <button onClick={onClose} data-tid="plan.modal-close" className="px-4 py-2 text-gray-600 border border-gray-300 rounded-lg text-sm font-medium hover:bg-gray-100 transition-colors">
               {t('modal.close')}
             </button>}

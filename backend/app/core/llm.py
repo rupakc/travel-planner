@@ -21,6 +21,7 @@ from contextlib import aclosing, contextmanager
 from dataclasses import dataclass, field
 from typing import Literal
 
+from . import paid_usage
 from .config import settings
 
 logger = logging.getLogger(__name__)
@@ -122,9 +123,12 @@ class GroundedResponse:
     """A grounded answer: the model's text plus what grounded it.
 
     ``chunks``: ``{"kind": "web"|"maps", "uri", "title", "place_id"}`` in the
-    model's order (``supports`` index into this list). ``supports``:
-    ``{"text", "start", "end", "chunks"}`` — a span of ``text`` and the
-    chunks backing it. ``search_queries``: the web searches the model ran."""
+    model's order (``supports`` index into this list). A ``maps`` chunk may
+    also carry optional ``text`` (a short description), ``reviews`` (real
+    review quotes, ``{"text", "author", "when", "uri"}``) and ``distance_m``
+    when Google provides them. ``supports``: ``{"text", "start", "end",
+    "chunks"}`` — a span of ``text`` and the chunks backing it.
+    ``search_queries``: the web searches the model ran."""
 
     text: str
     chunks: list[dict] = field(default_factory=list)
@@ -723,6 +727,38 @@ def _text_part_bases(candidate) -> dict[int, int]:
     return bases
 
 
+_MAX_REVIEW_CHARS = 600
+
+
+def _maps_review_snippets(src) -> list[dict]:
+    """Real Google review quotes attached to a Maps grounding chunk, as
+    ``{"text", "author", "when", "uri"}`` (author/when/uri optional). Google
+    exposes these on ``place_answer_sources``; the field has been spelled both
+    ``review_snippets`` and ``review_snippet`` across SDK versions, so read
+    either. Shown only to the user who asked, never stored (Maps terms)."""
+    pas = getattr(src, "place_answer_sources", None)
+    if pas is None:
+        return []
+    raw = getattr(pas, "review_snippets", None) or getattr(pas, "review_snippet", None)
+    out: list[dict] = []
+    for r in raw or []:
+        text = (getattr(r, "review", None) or "").strip()
+        if not text:
+            continue
+        author = getattr(getattr(r, "author_attribution", None), "display_name", None)
+        item = {"text": text[:_MAX_REVIEW_CHARS]}
+        if isinstance(author, str) and author.strip():
+            item["author"] = author.strip()
+        when = getattr(r, "relative_publish_time_description", None)
+        if isinstance(when, str) and when.strip():
+            item["when"] = when.strip()
+        uri = getattr(r, "google_maps_uri", None)
+        if isinstance(uri, str) and uri.startswith(("https://", "http://")):
+            item["uri"] = uri
+        out.append(item)
+    return out
+
+
 def _grounded_response(resp) -> GroundedResponse:
     cands = getattr(resp, "candidates", None) or []
     meta = getattr(cands[0], "grounding_metadata", None) if cands else None
@@ -732,14 +768,28 @@ def _grounded_response(resp) -> GroundedResponse:
         src, kind = (maps, "maps") if maps is not None else (web, "web")
         if src is None:  # image / retrieved-context chunks: kept for indices
             kind = None
-        chunks.append(
-            {
-                "kind": kind,
-                "uri": getattr(src, "uri", None) or None,
-                "title": (getattr(src, "title", None) or "").strip(),
-                "place_id": getattr(src, "place_id", None) if kind == "maps" else None,
-            }
-        )
+        chunk = {
+            "kind": kind,
+            "uri": getattr(src, "uri", None) or None,
+            "title": (getattr(src, "title", None) or "").strip(),
+            "place_id": getattr(src, "place_id", None) if kind == "maps" else None,
+        }
+        if kind == "maps":
+            # Extra Maps-chunk metadata Near Me enriches cards with (a short
+            # description, real review quotes and, when present, a route
+            # distance). Additive: callers that read only the keys above are
+            # unchanged, and every value is optional / None when absent.
+            text = getattr(src, "text", None)
+            if isinstance(text, str) and text.strip():
+                chunk["text"] = text.strip()
+            reviews = _maps_review_snippets(src)
+            if reviews:
+                chunk["reviews"] = reviews
+            route = getattr(src, "route", None)
+            dist = getattr(route, "distance_meters", None) if route else None
+            if isinstance(dist, int) and dist >= 0:
+                chunk["distance_m"] = dist
+        chunks.append(chunk)
     # Segment offsets are UTF-8 bytes within one Part (part_index; Vertex
     # omits zeros). ``resp.text`` joins the non-thought text parts, so shift
     # each offset by its part's start in that join; a segment in any other
@@ -902,6 +952,7 @@ def _log_usage(
         **(extra or {}),
     }
     logger.info("llm_usage " + " ".join(f"{k}={v}" for k, v in record.items()))
+    paid_usage.record_ai(record)
     sink = _usage_sink.get()
     if sink is not None:
         sink.append(record)

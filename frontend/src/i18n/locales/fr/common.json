@@ -33,6 +33,8 @@
     "dark": "Sombre"
   },
   "footer": {
+    "madeWith": "Fait avec <heart></heart> à Berlin",
+    "heartAlt": "amour",
     "attribution": "Données de lieux © <geonames>GeoNames</geonames> (<licence>CC BY 4.0</licence>) · Données d’aéroports : <ourairports>OurAirports</ourairports>",
     "aiDisclaimer": "Certains résultats sont générés par IA et peuvent contenir des erreurs."
   },
@@ -64,5 +66,10 @@
     "added": "Ajouté — retirer",
     "book": "Réserver",
     "close": "Fermer"
+  },
+  "passwordPrompt": {
+    "label": "Votre mot de passe Voyager",
+    "confirm": "Confirmer",
+    "cancel": "Annuler"
   }
 }

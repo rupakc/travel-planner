@@ -9,9 +9,9 @@ Legend: ✅ shipped · ⏳ Phase N planned · — not offered · ? not stated in
 | Feature | Web | Android | iOS |
 |---|---|---|---|
 | Sign in with username and password, change password | ✅ | ✅ | ⏳ Phase 7 |
-| Create an account, verify email, reset password | ✅ | ✅ password strength meter (same rules as web); a verify link opened while signed in asks to sign out first (web swaps accounts) | ⏳ Phase 7 |
+| Create an account, verify email, reset password | ✅ | ✅ password strength meter (same rules as web); a verify link for another account asks before switching, as on the web; the app has no sign-up cookie, so confirming a sign-up always asks for the password (web only in another browser than the one that signed up); both ask for it before a confirmed email is changed or a sign-in method is connected | ⏳ Phase 7 |
 | Sessions list and revoke one (`GET/DELETE /auth/sessions`) | ✅ (Account → Security; hidden on an older backend) | ✅ | ⏳ Phase 7 |
-| Sessions: sign out everywhere, refresh tokens on mobile | ✅ | ✅ | ⏳ Phase 7 |
+| Sessions: signing out ends the session on the server and deletes the person's data on the device; sign out everywhere; refresh tokens on mobile | ✅ all open tabs follow | ✅ | ⏳ Phase 7 |
 | Account area: profile, avatar, settings, linked sign-in methods | ✅ | ✅ including linking Google, GitHub and Facebook | ⏳ Phase 7 |
 | Export my data and delete my account | ✅ | ✅ | ⏳ Phase 7 |
 | Daily AI allowance and verified-email requirement | ✅ | ✅ an `email_unverified` refusal raises a banner with a send-link action | ⏳ Phase 7 |
@@ -41,6 +41,7 @@ Legend: ✅ shipped · ⏳ Phase N planned · — not offered · ? not stated in
 | Recent searches | ✅ | ? | ⏳ Phase 7 |
 | Round trip / One way (`trip_type`; one way searches no return flight, the second date becomes the optional "Trip ends"; reaches every agent) | ✅ Search, Results search panel, Compare, Preferences | ✅ | ⏳ Phase 7 |
 | Carbon footprint dial (`carbon_appetite` 0–1, low-carbon / balanced / flexible; shapes flights, stays, getting around, activities and the itinerary) | ✅ Search, Results search panel, Preferences | ✅ | ⏳ Phase 7 |
+| Trip pace (`pace` relaxed / balanced / packed; optional, form-local; shapes the itinerary, chat planning and how long a shortlist the activity/places/tours/events agents offer) | ✅ Search form | ✅ Search form | ⏳ Phase 7 |
 
 ## Results
 
@@ -50,9 +51,12 @@ Legend: ✅ shipped · ⏳ Phase N planned · — not offered · ? not stated in
 | Verification chip and popover per section | ✅ | ✅ | ⏳ Phase 7 |
 | Estimates labelled as such | ✅ | ✅ | ⏳ Phase 7 |
 | Individual sections (flights, weather, hotels, activities, places, walking tours, events, visa, SIM, tips, emergency card, getting around, forex, packing list, pricing advice) | ✅ | ? | ⏳ Phase 7 |
+| Shopping Avenue (Discover tab): a parallel `shopping` specialist recommending markets/shops (spots) and things to buy (items) aligned to taste; two card kinds with price-note estimates, local-impact pill, Google Maps + learn-more links, Add-to-Plan and a detailed View-details modal; prices/ratings never fabricated (server builds links, nulls AI ratings) | ✅ Results Discover tab | ✅ Discover tab (feature/results) | ⏳ Phase 7 |
+| Gastronomy (Discover tab): a parallel `gastronomy` specialist recommending restaurants, local/international chains, street food, food markets, must-try local dishes, exotic foods and (conditionally) Michelin/world-renowned tables, aligned to taste, dietary needs, budget and carbon preference; cards carry cuisine/dietary/calorie-band/carbon-band/price/rating pills, a Must-Try dish list, Add-to-Plan and a detailed View-details modal; a food-delivery-apps sub-block links official download/install pages. Prices/ratings never fabricated (server nulls AI ratings, builds Maps/learn-more/reservation searches); per-item carbon is a labelled qualitative band; delivery-app links come from a curated server registry with a web-search fallback | ✅ Results Discover tab | ✅ Discover tab (feature/results) | ⏳ Phase 7 |
+| SIM v2: portable WiFi / pocket routers + Starlink availability, with informational location tags (`as_of` on Starlink) | ✅ | ⏳ | ⏳ Phase 7 |
 | Day-by-day itinerary, drag and drop, stress-test Re-check | ✅ | ? | ⏳ Phase 7 |
-| Best-value package | ✅ | ? | ⏳ Phase 7 |
-| Budget planner | ✅ | ? | ⏳ Phase 7 |
+| Best-value package (total for the whole party) | ✅ | ✅ | ⏳ Phase 7 |
+| Budget planner (the budget and every share are for the whole party) | ✅ | ✅ | ⏳ Phase 7 |
 | Fare calendar and price insights | ✅ | ? | ⏳ Phase 7 |
 | Trip Remix | ✅ | ? | ⏳ Phase 7 |
 | Trip map | ✅ | ? | ⏳ Phase 7 |
@@ -62,7 +66,8 @@ Legend: ✅ shipped · ⏳ Phase N planned · — not offered · ? not stated in
 | Positive-only per-item trust chip on result cards (flights, hotels, activities, places, events): shown **only** for a genuine positive signal (`verified`, flight `live_fare`, or `link_verified`), suppressed for partial/unverified/conflict/pending; full verifier breakdown in the item detail modal — revises batch-4 #2's "section-header only" rule for positive signals ([Verification Badges](Verification-Badges.md)) | ✅ | ✅ | ⏳ Phase 7 |
 | Official source tier: visa, emergency numbers and forex backed by an official publisher render an "Official · as of &lt;date&gt;" badge instead of a generic "Verified" (additive `authority`/`as_of` on section verification; sections only, never items; forex only for central-bank rates) | ✅ | ✅ | ⏳ Phase 7 |
 | Trip-level trust summary in the My Plan drawer and print/export view (client-side `computePlanTrust`, e.g. "9 of 12 selected items independently confirmed · 2 prices are estimates · visa & emergency info from official sources"; no backend change) | ✅ | ✅ | ⏳ Phase 7 |
-| A photo on every hotel, activity, place and event card: the item's own page, licensed Wikimedia, or a web image search whose results the AI model checks (right item, no watermark); otherwise a photo of the area labelled "Illustrative photo". Stock-library pictures are never shown, a photo that doesn't load is replaced (`fallback_url`, `POST /api/item-images`), and there is no generated art or placeholder; the detail modal is image-free | ✅ | ✅ | ⏳ Phase 7 |
+| A photo on every hotel, activity, place and event card: the item's own page, licensed Wikimedia, or a web image search whose results the AI model checks (right item, no watermark); otherwise a photo of the area labelled "Illustrative photo". Stock-library pictures are never shown, a photo that doesn't load is replaced (`fallback_url`, `POST /api/item-images`), and there is no generated art or placeholder; the detail modal is image-free. **Gated by `features.item_images` (default off on the free production VM, which has no budget-viable image source within SLA): when off the backend attaches no photo and clients show no hero — identical on every client.** Web reads the flag to skip asking `/item-images` when off (no shimmer); Android still renders no hero either way (its on-demand-ask gate is a Phase-7 follow-up) | ✅ | ✅ | ⏳ Phase 7 |
+| Every What's On event — and every "Plan around these" disruption — links a source: the model's ticket `url` (Tickets), else a verifier-found `source_url` (More info), else a labelled "Find online" web search built from the event name + city (constitution: every line-item links a source; backend attaches `source_url` only from a passing `web_search` check, and clients feature-detect it so it also works against the previous backend) | ✅ card, disruption row and detail modal | ✅ card, disruption row and detail sheet | ⏳ Phase 7 |
 | Itinerary **Swap** / **Why here?** pills answer about the existing itinerary (full plan/profile/taste context) via `intent: "itinerary_qa"`, never a re-plan — batch-5 #4 | ✅ | ✅ | ⏳ Phase 7 |
 | Add the whole itinerary, or any single day, to My Plan (deduped by slot, with Undo), like the best-value package — batch-4 #3 | ✅ | ✅ per-day + add-all (re-add idempotent, no Undo snackbar) | ⏳ Phase 7 |
 | Every Re-plan (Carbon planner, Budget planner, Trip Optimization) carries all staged Itinerary-Studio edits into one request — batch-4 #4 | ✅ | ✅ | ⏳ Phase 7 |
@@ -84,13 +89,16 @@ Legend: ✅ shipped · ⏳ Phase N planned · — not offered · ? not stated in
 |---|---|---|---|
 | Select items into My Plan, save and load plans | ✅ | ✅ | ⏳ Phase 7 |
 | Share link | ✅ | ✅ | ⏳ Phase 7 |
-| Group collaboration: invite users to co-edit a saved plan (`/api/plans/{id}/collaborators`, editor role, ≤10, last-write-wins); the invited person accepts or declines (`/api/plan-invites`) | ✅ invite/list/leave in the plan modal; invitations on Trips and in the My Plan drawer | ✅ invite/list/leave on the plan; invitations on Trips | ⏳ Phase 7 |
+| Group collaboration: invite users to co-edit a saved plan (`/api/plans/{id}/collaborators`, editor or viewer role, ≤10, last-write-wins); the invited person accepts or declines (`/api/plan-invites`) | ✅ invite/list/leave in the plan modal; invitations on Trips and in the My Plan drawer | ✅ invite/list/leave on the plan, the owner chooses the role; invitations on Trips | ⏳ Phase 7 |
 | Public share viewer | ✅ | ✅ deep link, plus paste-a-link; recap, savings, quiz and status kinds | ✅ universal link plus paste-a-link; plan, recap, savings and unknown-kind views |
 | Share links 2.0: choose what is revealed (dates, origin, name), share card (link and story sizes), list and revoke links | ✅ | ✅ share sheet with the card PNG, My shares with revoke ([Sharing API](Sharing-API.md)) | ✅ share sheet with reveal options and the card PNG, My shares with revoke |
 | Share a trip recap or savings card as a link | ✅ | ✅ | ✅ savings and plan entries; ⏳ recap entry not yet (no Recap screen on iOS) |
 | Link previews (Open Graph page and card.png for crawlers) | ✅ server-side, all clients | ✅ same links | ✅ same links |
 | Export to calendar (.ics) and print/PDF | ✅ | ✅ | ⏳ Phase 7 |
-| Cost breakdown | ✅ | ? | ⏳ Phase 7 |
+| Cost breakdown (party totals; items without a price are listed, never $0; "by estimates") | ✅ | ✅ | ⏳ Phase 7 |
+| Fare label says what the price covers ("total for 2 travellers" for a live fare, else "per person") | ✅ | ✅ | ⏳ Phase 7 |
+| Carbon target verdict after a re-plan (met / missed / smallest change) | ✅ | ✅ | ⏳ Phase 7 |
+| Rule-based budget check sentence in Trip Optimization; derived Trip Health score | ✅ | ✅ | ⏳ Phase 7 |
 
 ## Trips and the journey
 
@@ -129,6 +137,7 @@ Both are behind `SOCIAL_ENABLED` / `PLAY_ENABLED` (`features.social`, `features.
 | Feature | Web | Android | iOS |
 |---|---|---|---|
 | Streaming chat with plan commands and planning | ✅ | ✅ | ⏳ Phase 7 |
+| Trip Co-pilot v2: context digest (page/results/plan/itinerary-aware), feature how-to guidance, prompt-injection/scope guardrail, server-side tool registry with HMAC confirm flow, typed question+action chips (`features.copilot_v2`, additive `page_context`/`client_capabilities`/`action` on `/api/chat`) | ✅ (drawer + full chat) | ⏳ to mirror (same frozen contract) | ⏳ Phase 7 |
 
 ## Alerts and nearby
 
@@ -140,14 +149,17 @@ Both are behind `SOCIAL_ENABLED` / `PLAY_ENABLED` (`features.social`, `features.
 | Push notifications | — (a toast, or a native notification while the tab is open) | ✅ FCM, per-category channels (inert until configured) | ⏳ registration, routing and payload handling built; inert until the owner provides an APNs key |
 | Price story (chart, lowest, typical range, verdict) | ✅ (behind `PRICE_ALERTS_V2_ENABLED`) | ✅ (needs `features.alerts_api` / `price_alerts_v2`) | ✅ chart, range, verdict, AI timing tip (flights) |
 | Drop moment, savings tally and Deal-hunter XP | ✅ (same flag; savings card follows the light/dark theme, drop-moment badge) | ✅ ("caught a drop", never "saved"); Deal-hunter progress track, Trips-hub bucket ring and confetti on drops and badges (reduced motion and `hide_game` respected) | ✅ savings header, drop-moment card, "caught a drop" wording; ⏳ Deal-hunter progress track not stated |
-| One-tap watch and suggestions | ✅ (same flag; needs `SERPAPI_KEY`) | ✅ (needs `live_prices`; Results cards only so far) | ⏳ data layer, quick-watch and Suggestions sheet built; the sheet has no entry point yet, no alerts-tab create path |
+| One-tap watch and suggestions | ✅ post-save Suggestions (same flag; needs `SERPAPI_KEY`); the duplicate one-tap "Watch price" pill was removed from cards and both plan drawers — the Watching bell (WatchFare/Hotel/Activity/TripButton) is the single watch control | ✅ (needs `live_prices`; Results cards only so far) | ⏳ data layer, quick-watch and Suggestions sheet built; the sheet has no entry point yet, no alerts-tab create path |
 | Weekly digest, quiet hours, caps and grouping (preferences) | ✅ (same flag; digest text localised) | ✅ | ✅ digest row, quiet hours, caps, grouping, paused banner |
 | Local trip reminders | — | ✅ | ✅ device-local time |
 | Notification settings (categories, quiet hours, daily cap) | ✅ (Account → Notifications; shown when `features.notifications_api`) | ✅ (Settings → Notifications) | ✅ categories, quiet hours, daily cap, permission status card |
 | Localized notification text catalog (`/notifications/catalog`) | — (server-side) | ✅ (used for on-device "near you" text) | ✅ used for near-you text |
 | Trip-phase pushes (T-30, T-7, T-1, morning brief) | — | ✅ taps open the trip Today tab; the morning-brief switch now also turns the local trip switch on | ⏳ local trip reminders only; remote push inert until APNs |
 | "Search the web now" on a watch | ✅ | ✅ | ✅ live-check sheet |
-| Near me | ✅ | ✅ (a background geofence arrival notification is not built, by ruling) | ✅ v1 nearest place and activities; ⏳ personalized near-you text and the device switch UI unconfirmed; near-you notifier built |
+| Near me (see/eat/shop/stay from Google Maps grounding, `sections: true`) | ✅ | ✅ (a background geofence arrival notification is not built, by ruling) | ✅ v1 nearest place and activities; ⏳ personalized near-you text and the device switch UI unconfirmed; near-you notifier built |
+| Near me cards: pills (rating, reviews, price, distance, open-now) + "View details" rich modal (facts, about, hours, review quotes, links), image-free; responsive grid | ✅ (`utils/nearbyDetail.js`, `ItemDetailModal`; grid 1/2/3-up) | ✅ (`NearbyDetail.kt`, Material 3 bottom sheet; grid at 600/900 dp) | ⏳ not built (still v1) |
+| Near me **Personalise** / **Serendipity** switches (both off = most popular & trending; independent; both on = half-and-half mix) | ✅ | ✅ | ⏳ not built |
+| Near me pill/modal data from Google Places Details (New) enrichment (`GOOGLE_PLACES_API_KEY`, `features.nearby_places`; place_id-cached content, per-request distance, never invented) | ✅ (server-driven; shown only when real) | ✅ (server-driven; shown only when real) | ⏳ not built |
 | Official crawler data with sources: published FX rates, official emergency numbers, embassies and medical lists, entry rules and travel advice, public holidays, typical cached fares (`features.crawler_data`, off by default; [Crawler Data](Crawler-Data.md)) | ✅ source chips and official blocks in Forex, Emergency card, Visa, Events, Itinerary and the pricing banner | — (replaced values in existing fields show; source chips not yet) | — (same) |
 | Flight CO₂e estimates (Google Travel Impact Model; `emissions` on flight results when `TIM_ENABLED`; [Flight Emissions](Travel-Impact-Model.md)) | ✅ chip on each flight with class breakdown and attribution | ✅ chip on each flight (android #133) | ✅ chip with VoiceOver credit (ios #83) |
 | Trip carbon footprint (`POST /api/carbon/trip`, `features.carbon`; [Carbon Footprint](Carbon-Footprint.md)) | ✅ card on Results and in the My Plan drawer (Results and Chat): breakdown bar, diet choice, train hint, "How we calculate" with sources; crawler factors and grid intensity with their source lines when `crawler_sources` is present | ✅ card on Results and My Plan (android #133) | ✅ card on Results and My Plan (ios #83) |

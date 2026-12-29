@@ -1,3 +1,4 @@
+import i18n from '../i18n'
 import { useTranslation } from 'react-i18next'
 import { bestByRow, fmtUsd, fmtDuration } from '../utils/compare'
 import { track } from '../utils/analytics'
@@ -24,6 +25,22 @@ const Badge = ({ children, tone = 'slate' }) => {
 const Best = ({ t }) => <Badge tone="emerald">{t('compare.best')}</Badge>
 
 const num = (v) => typeof v === 'number' && Number.isFinite(v)
+
+// Which parts the cost estimate of one column adds up (services/compare.py
+// _estimate): the flight when one was priced, then either our reference daily
+// spend, which includes the stay, or (for a place outside that table) the
+// hotel agent's typical rate alone. null when nothing can be said.
+export function madeOf(e) {
+  const flight = num(e?.flight_usd)
+  if (e?.included_in_daily === true) return flight ? 'flightDaily' : 'daily'
+  if (e?.included_in_daily === false) {
+    const stay = num(e?.stay_usd)
+    if (flight && stay) return 'flightStay'
+    if (flight) return 'flight'
+    if (stay) return 'stay'
+  }
+  return null
+}
 const temp = (v) => (num(v) ? `${Math.round(v)}°` : DASH)
 
 // Each row: key (matches bestByRow where numeric; its label is compare.row.<key>), render(summary, t) -> node | null
@@ -40,6 +57,20 @@ const ROWS = [
           {e.budget_status === 'under' && <Badge tone="emerald">{t('compare.underBudget')}</Badge>}
           {e.budget_status === 'over' && <Badge tone="red">{t('compare.overBudget')}</Badge>}
           {e.partial && <div className="text-xs text-slate-500 mt-0.5">{t('compare.partial')}</div>}
+          {/* What THIS column's figure adds up: it differs by destination
+              (a place outside our daily-spend table gets flight + hotel only) */}
+          {madeOf(e) && <div className="text-xs text-slate-500 mt-0.5" data-testid="compare-made-of">{t(`compare.made.${madeOf(e)}`)}</div>}
+          {/* The pills keep their short words; what the verdict rests on is a
+              plain sentence. The budget is the whole party's, the figure above
+              is per person: show the amount it was compared with (newer backends) */}
+          {(e.budget_status === 'under' || e.budget_status === 'over') && (
+            <div className="text-xs text-slate-500 mt-0.5" data-testid="compare-verdict-basis">
+              {/* One translated sentence each: its punctuation belongs to the language */}
+              {num(e.party_total_usd) && Number.isInteger(e.travelers) && e.travelers > 1
+                ? t('compare.byEstimateParty', { count: e.travelers, amount: fmtUsd(e.party_total_usd) })
+                : t('compare.byEstimate')}
+            </div>
+          )}
         </>
       )
     },
@@ -55,7 +86,8 @@ const ROWS = [
         <>
           <span className="font-semibold">{fmtUsd(f.price_usd)}</span>
           {f.source === 'estimate' && <Badge tone="amber">{t('compare.estimate')}</Badge>}
-          <div className="text-xs text-slate-500">{[stops, dur, f.airline].filter(Boolean).join(' · ')}</div>
+          {/* A live fare is for all travellers together; the estimate below is per traveller */}
+          <div className="text-xs text-slate-500">{[stops, dur, f.airline, f.price_covers === 'party' ? i18n.t('plan:cost.how.flightParty') : null].filter(Boolean).join(' · ')}</div>
         </>
       )
     },
@@ -223,6 +255,9 @@ export default function CompareTable({ columns, onPlan, onRetry }) {
           </div>
         ))}
       </div>
+
+      {/* What the cost row is made of, in one plain sentence */}
+      <p className="mt-3 text-xs text-slate-500" data-testid="compare-estimate-note">{t('compare.estimateNote')}</p>
     </div>
   )
 }

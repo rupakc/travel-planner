@@ -93,6 +93,20 @@ describe('TimelineView', () => {
       { key: `${n}-morning`, time_of_day: 'morning', activity: 'Castle' },
     ], ...extra })
 
+    it('never shows a template plan\'s filler costs: no daily spend bar, no slot cost', () => {
+      const days = [{ ...day(1), slots: [{ key: '1-morning', time_of_day: 'morning', activity: 'Castle', estimated_cost_usd: 30 }] }]
+      act(() => root.render(<TimelineView itineraryData={{ days }} />))
+      expect(container.textContent).toContain('Est. daily spend')
+      expect(container.textContent).toContain('$30')
+      for (const mark of [{ source: 'template' }, { price_basis: 'placeholder' }]) {
+        act(() => root.render(<TimelineView itineraryData={{ days, ...mark }} />))
+        expect(container.textContent).not.toContain('Est. daily spend')
+        expect(container.textContent).not.toContain('$30')
+        expect(container.textContent).not.toContain('$120')
+        expect(container.textContent).toContain('Castle')
+      }
+    })
+
     it('renders nothing for days without carbon (older backend)', () => {
       act(() => root.render(<TimelineView itineraryData={{ days: [day(1)] }} />))
       expect(container.textContent).toContain('Est. daily spend')

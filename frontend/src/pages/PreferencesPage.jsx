@@ -183,11 +183,12 @@ export default function PreferencesPage() {
         {/* Learned Taste Graph */}
         <TasteProfileCard token={token} />
 
-        {/* Budget Category */}
+        {/* Spending style (a hint, never an amount) */}
         <div className="px-6 md:px-8 py-6 space-y-5">
           <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-widest mb-4">{t('prefs.budget.section')}</p>
           <div>
             <label className={labelClass}><span className="flex items-center gap-1.5"><DollarSign size={14} /> {t('prefs.budget.category')}</span></label>
+            <p data-tid="prefs.budget-help" className="text-xs text-gray-500 mb-3 break-words">{t('prefs.budget.help')}</p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {BUDGET_OPTIONS.map(({ value, color }) => (
                 <button key={value} type="button" data-tid={`prefs.budget-${value}`}
@@ -225,7 +226,7 @@ export default function PreferencesPage() {
           </div>
 
           <AlertEmailField email={user?.email} emailAlertsAvailable={caps.email}
-            onSave={(email) => updateAccountEmail(email, token)} onSaved={setUserEmail} />
+            onSave={(email, password) => updateAccountEmail(email, token, password)} onSaved={setUserEmail} />
         </div>
 
         {/* Documents */}

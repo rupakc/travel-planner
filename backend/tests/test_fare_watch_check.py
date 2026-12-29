@@ -289,6 +289,22 @@ async def test_exhausted_budget_postpones_to_next_utc_day_and_logs_once(
 
 
 @pytest.mark.asyncio
+async def test_admins_bypass_the_fare_budget_entirely(monkeypatch):
+    """An admin's fare watch is checked even when the shared budget is fully
+    spent, and its calls are not drawn from the pool."""
+    monkeypatch.setattr(settings, "fare_watch_daily_call_budget", 3)
+    monkeypatch.setattr(fare_watch, "_estimate_calls", lambda watch: 1)
+    fare_watch_db.reserve_calls("2026-11-04", 3, 3)  # pool fully spent
+    admin = create_user(f"fw-adm-{uuid.uuid4().hex[:8]}", "pw-123456789", is_admin=True)
+    w = _new_watch(admin)
+    fetch = _fetch(FareCheck(price=500.0, calls=1))
+    out = await _run(w, fetch)
+    assert out.status != "postponed"  # admins are never postponed for budget
+    fetch.assert_called_once()  # the live look still happened
+    assert fare_watch_db.calls_used("2026-11-04") == 3  # pool untouched by the admin
+
+
+@pytest.mark.asyncio
 async def test_check_that_would_overrun_budget_is_postponed(user, monkeypatch):
     monkeypatch.setattr(settings, "fare_watch_daily_call_budget", 10)
     monkeypatch.setattr(fare_watch, "_estimate_calls", lambda watch: 7)

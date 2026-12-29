@@ -9,7 +9,7 @@ import {
 import TripMap from './TripMap'
 import FromLinkChip from './FromLinkChip'
 import {
-  TIMES, slotKey, slotRanks, arrangeItinerary, moveTargets, restoreSlot, layoutChangeCount,
+  TIMES, slotKey, slotRanks, arrangeItinerary, moveTargets, restoreSlot, layoutChangeCount, hasPlaceholderCosts,
 } from '../utils/itineraryLayout'
 import { allSlots as allPlanSlotsOf, daySlots as dayPlanSlotsOf, allAdded } from '../utils/itineraryPlan'
 import { listedInScheduleOrder, pickedTimes, scheduleDays, timeRange, transitLabel } from '../utils/schedule'
@@ -307,11 +307,14 @@ export default function ItinerarySection({
       <TripMap days={arranged.days} />
 
       {/* Header row */}
-      <div className="flex items-center justify-between">
-        {arranged.total_estimated_cost_usd > 0 && (
-          <div className="flex items-center gap-2 p-2.5 bg-teal-50 rounded-lg border border-teal-200 text-sm">
-            <DollarSign size={13} className="text-teal-600" />
-            <span className="text-teal-800 font-medium">{t('section.estCost', { cost: usd(arranged.total_estimated_cost_usd) })}</span>
+      <div className="flex items-center justify-between gap-2">
+        {/* A template plan's slot costs are placeholders (the money ledger does
+            not count them either): arrangeItinerary takes them out, and their
+            sum is never shown as a cost. */}
+        {arranged.total_estimated_cost_usd > 0 && !hasPlaceholderCosts(data) && (
+          <div className="flex items-center gap-2 p-2.5 bg-teal-50 rounded-lg border border-teal-200 text-sm min-w-0">
+            <DollarSign size={13} className="text-teal-600 shrink-0" />
+            <span className="text-teal-800 font-medium">{t(arranged.cost_includes_edits ? 'section.estCostEdited' : 'section.estCost', { cost: usd(arranged.total_estimated_cost_usd) })}</span>
           </div>
         )}
         {data.source === 'template' && (

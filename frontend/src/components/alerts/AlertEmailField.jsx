@@ -1,25 +1,41 @@
 import { useId, useState } from 'react'
 import { CheckCircle2, Loader2, Mail } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { axiosErrorDetail } from '../../utils/httpError'
+import { errorText, toApiError } from '../../services/apiError'
+import PasswordPrompt from '../account/PasswordPrompt'
 
 // Mirrors the server's check: local@domain.tld, no spaces
 const EMAIL_RE = /^[^@\s]+@[^@\s.]+(\.[^@\s.]+)+$/
 export const isEmail = (v) => EMAIL_RE.test(String(v || '').trim())
 
-/** Account email used for fare alert emails (saved on its own, right away). */
+/**
+ * Account email used for fare alert emails (saved on its own, right away).
+ * `onSave(email, password)`: the password only when the server asked for it.
+ */
 export default function AlertEmailField({ email, emailAlertsAvailable, onSave, onSaved }) {
-  const { t } = useTranslation('alerts')
+  const { t } = useTranslation(['alerts', 'errors'])
   const id = useId()
   const [value, setValue] = useState(email || '')
+  const [asking, setAsking] = useState(false) // for the password
+  const [waiting, setWaiting] = useState('')  // address whose link must be opened
   const [error, setError] = useState(null)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+
+  const save = async (password) => {
+    const res = await onSave(value.trim(), password)
+    setAsking(false)
+    setValue(res.pending_email || res.email || '')
+    setWaiting(res.verification_sent ? res.pending_email || res.email || '' : '')
+    onSaved?.(res.email, res)
+    setSaved(true)
+  }
 
   const submit = async (e) => {
     e.preventDefault()
     const trimmed = value.trim()
     setSaved(false)
+    setAsking(false)
     if (trimmed && !isEmail(trimmed)) {
       setError(t('email.invalid'))
       return
@@ -27,12 +43,11 @@ export default function AlertEmailField({ email, emailAlertsAvailable, onSave, o
     setError(null)
     setSaving(true)
     try {
-      const res = await onSave(trimmed)
-      setValue(res.email || '')
-      onSaved?.(res.email)
-      setSaved(true)
+      await save()
     } catch (err) {
-      setError(axiosErrorDetail(err).detail || t('email.saveFailed'))
+      const apiErr = toApiError(err)
+      if (apiErr.code === 'reauth_required') setAsking(true)
+      else setError(apiErr.code || apiErr.detail ? errorText(t, apiErr) : t('email.saveFailed'))
     } finally {
       setSaving(false)
     }
@@ -45,7 +60,7 @@ export default function AlertEmailField({ email, emailAlertsAvailable, onSave, o
       </label>
       <div className="flex flex-col gap-2 sm:flex-row">
         <input id={id} data-tid="alerts.email-input" type="email" autoComplete="email" value={value}
-          onChange={e => { setValue(e.target.value); setSaved(false) }}
+          onChange={e => { setValue(e.target.value); setSaved(false); setAsking(false) }}
           aria-invalid={!!error} aria-describedby={`${id}-help`}
           placeholder="name@example.com"
           className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-400" />
@@ -58,13 +73,18 @@ export default function AlertEmailField({ email, emailAlertsAvailable, onSave, o
         ? <p role="alert" id={`${id}-help`} className="mt-1 text-xs text-red-600">{error}</p>
         : (
           <p id={`${id}-help`} className="mt-1 text-xs text-gray-400">
-            {saved
+            {saved && waiting
+              ? <span data-tid="alerts.email-pending" className="text-slate-700">{t('email.pending', { email: waiting })}</span>
+              : saved
               ? <span className="inline-flex items-center gap-1 text-green-600"><CheckCircle2 size={12} /> {t('email.saved')}</span>
               : emailAlertsAvailable
                 ? t('email.helpOn')
                 : t('email.helpOff')}
           </p>
         )}
+      {asking && (
+        <PasswordPrompt inForm message={t('errors:reauth_required')} onConfirm={save} onCancel={() => setAsking(false)} />
+      )}
     </form>
   )
 }

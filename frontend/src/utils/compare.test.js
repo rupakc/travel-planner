@@ -111,3 +111,14 @@ describe('formatters', () => {
     expect(fmtDuration(null)).toBeNull()
   })
 })
+
+describe('bestByRow: flights are compared per person (independent review)', () => {
+  it('a live fare for two is cheaper per person than a dearer AI fare', () => {
+    const live = { flight: { price_usd: 1640, price_covers: 'party', per_person_usd: 820 } }
+    const ai = { flight: { price_usd: 900, price_covers: 'person', per_person_usd: 900 } }
+    expect([...bestByRow([live, ai]).flight]).toEqual([0])
+  })
+  it('an older backend (no per_person_usd) compares the prices as sent', () => {
+    expect([...bestByRow([{ flight: { price_usd: 1640 } }, { flight: { price_usd: 900 } }]).flight]).toEqual([1])
+  })
+})

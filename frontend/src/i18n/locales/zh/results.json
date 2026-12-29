@@ -1,6 +1,8 @@
 {
   "detailAbout": {
-    "summary": "我们为何推荐"
+    "summary": "我们为何推荐",
+    "aiNote": "由 AI 根据以上信息撰写；请以提供方页面为准。",
+    "partialNote": "这只是提供方介绍的开头，其余内容请见其页面。"
   },
   "weatherForecast": {
     "tempUnit": "温度单位为 °C",
@@ -96,6 +98,14 @@
     "facts": {
       "label": "地点趣闻",
       "badge": "趣闻"
+    },
+    "shopping": {
+      "label": "购物大道",
+      "badge": "购物"
+    },
+    "gastronomy": {
+      "label": "美食",
+      "badge": "餐饮"
     }
   },
   "interests": {
@@ -191,7 +201,17 @@
       "m2": "正在检查开放日、时间安排和行程节奏…",
       "m3": "正在审查预算、签证期限和天气冲突…"
     },
-    "default": "加载中…"
+    "default": "加载中…",
+    "shopping": {
+      "m1": "正在寻找最佳市场和商店...",
+      "m2": "正在精选当地工艺品和纪念品...",
+      "m3": "正在寻找真正惠及当地的创作者..."
+    },
+    "gastronomy": {
+      "m1": "正在寻找最棒的餐厅和当地美食...",
+      "m2": "正在搜罗街头小吃和必尝菜肴...",
+      "m3": "正在查看饮食选项和外卖应用..."
+    }
   },
   "plan": {
     "add": "添加",
@@ -228,7 +248,10 @@
     "overFlight": "超出机票预算",
     "overStay": "超出住宿预算",
     "hiddenShowAll": "已隐藏 {{count}} 项，显示全部",
-    "overActivity": "超出活动预算"
+    "overActivity": "超出活动预算",
+    "noteEst": "按估算：此价格由 AI 撰写，并非实时价格。",
+    "noteActivityOver": "按估算：不在预算活动份额内的入选活动之列。价格由 AI 撰写。",
+    "noteActivityFits": "按估算：在预算的活动份额之内。价格由 AI 撰写。"
   },
   "weather": {
     "estimate": "基于历史气候的估算，实际天气可能有所不同",
@@ -277,7 +300,10 @@
     "numStops": "中转次数",
     "maxPrice": "最高价格（每人）",
     "departureTime": "出发时间",
-    "arrivalTime": "到达时间"
+    "arrivalTime": "到达时间",
+    "partyTotal_other": "{{count}} 位旅客合计",
+    "roundTripPartyTotal_other": "往返，{{count}} 位旅客合计",
+    "forTravellers_other": "共 {{count}} 位旅客"
   },
   "hotels": {
     "none": "没有找到酒店，请放宽预算或清除筛选",
@@ -312,6 +338,8 @@
   },
   "tags": {
     "hiddenGem": "小众宝藏",
+    "dayTrip": "一日游",
+    "dayTripIntl": "跨国一日游",
     "family": "亲子",
     "accessible": "无障碍",
     "checkWeather": "留意天气",
@@ -328,7 +356,9 @@
     "error": "这次未能查询当地活动，不影响你行程的其他部分。",
     "none": "你出行期间没有找到值得关注的活动。",
     "typicalSeason": "通常在此季节，具体日期可能有所不同",
-    "planAround": "安排行程时请留意这些"
+    "planAround": "安排行程时请留意这些",
+    "moreInfo": "更多信息",
+    "findOnline": "在线搜索"
   },
   "visa": {
     "unavailable": "暂无签证信息，请查看本国政府的官方旅行网站",
@@ -354,7 +384,18 @@
     "dataGb": "{{gb}}GB 流量",
     "unlimited": "不限流量",
     "validity_other": "有效期 {{count}} 天",
-    "getPlan": "获取套餐"
+    "getPlan": "获取套餐",
+    "portableWifiTitle": "便携式 WiFi 和随身路由器",
+    "starlinkTitle": "Starlink 卫星互联网",
+    "starlinkAvailable": "可用",
+    "starlinkUnavailable": "不可用",
+    "starlinkUnknown": "覆盖情况未确认",
+    "asOf": "截至 {{year}} 年",
+    "serviceLabel": "{{service}} 服务",
+    "typeRental": "租赁",
+    "typePurchase": "购买",
+    "coverageLabel": "覆盖范围：",
+    "sources": "来源"
   },
   "tips": {
     "none": "暂无旅行贴士",
@@ -372,7 +413,19 @@
     "price": "价格：",
     "hours": "运营时间：",
     "touristPass": "旅游通票：",
-    "moreInfo": "更多信息"
+    "moreInfo": "更多信息",
+    "rentalCars": "租车",
+    "rentalWhere": "地点：",
+    "rentalReqs": "要求：",
+    "rentalNotPractical": "此地不建议租车——公共交通和网约车已能很好地覆盖目的地。",
+    "drivingNotes": "驾车提示",
+    "airportTransfers": "机场 ↔ 市中心",
+    "frequency": "班次：",
+    "sources": "来源：",
+    "contact": "联系方式：",
+    "website": "官网",
+    "phone": "电话",
+    "email": "电子邮件"
   },
   "forex": {
     "unavailable": "暂无货币信息，实时汇率请查看 xe.com",
@@ -418,11 +471,18 @@
   "pricing": {
     "now": "现在",
     "days90": "90天",
-    "bookNow": "立即预订",
-    "considerWaiting": "建议再等等",
-    "confidence": "可信度：{{level}}",
+    "bookNow": "AI 建议：现在预订",
+    "considerWaiting": "AI 建议：可以再等等",
+    "confidence": "AI 自评把握：{{level}}",
     "bestWindow": "最佳时段：{{window}}",
-    "estimate": "基于历史规律的估算，并非实时市场数据。{{disclaimer}}"
+    "estimate": "这是 AI 根据票价一般走势的常识作出的估计，不是这条航线的历史价格，也不是实时价格。",
+    "chartCaption": "AI 勾勒的出发前票价一般走势，不是这条航线的历史价格。",
+    "chartAria": "AI 勾勒的出发前数周的一般票价水平，已标出今天。并非实测价格。",
+    "status": {
+      "above_average": "AI 估计：高于一般水平",
+      "below_average": "AI 估计：低于一般水平",
+      "average": "AI 估计：与一般水平相当"
+    }
   },
   "emergency": {
     "numbers": "紧急电话",
@@ -566,6 +626,28 @@
       "activities_unmodelled": "涉及飞行的活动未计入（没有因子）：{{count}} 项。",
       "hotel_grid": "{{city}} 没有酒店住宿因子：按该国电网（{{g_per_kwh}} g CO₂e/kWh）× 每间夜 {{kwh}} kWh 当量计算。",
       "factors_newer": "有较新 DESNZ {{year}} 数值的因子采用该数值（来自 Voyager 爬虫）；其余来自内置表。"
+    },
+    "check": {
+      "met": "你的目标是 {{target}} kg。此方案为 {{actual}} kg：按我们的估算，目标已达成。",
+      "missed": "你的目标是 {{target}} kg。此方案为 {{actual}} kg：超出 {{over}} kg。",
+      "cannotTell": "我们无法按你的 {{target}} kg 目标衡量此方案。",
+      "catMissed": "{{name}}：{{actual}} kg，比 {{target}} kg 的目标多 {{over}} kg。",
+      "levers": "能达成目标的最小改动：{{levers}}。",
+      "leverItem": "{{name}}（−{{kg}} kg）",
+      "unreachable": "用我们能衡量的改动无法达成这个目标。我们能衡量的最低值约为 {{floor}} kg。",
+      "leftOut": "行程的某些部分未计入这个数字。",
+      "mixedFlights": "航班用两种不同方法衡量，因此其合计为近似值。",
+      "lever": {
+        "economy_cabin": "乘坐经济舱",
+        "nonstop": "乘坐直飞航班",
+        "rail": "乘火车代替飞行",
+        "share_rooms": "合住房间",
+        "public_transport": "乘坐公共交通",
+        "walk_cycle": "步行或骑车",
+        "intercity_rail": "城市之间乘火车",
+        "diet": "餐饮：{{diet}}",
+        "skip_motorised": "不参加游船、大巴游和自驾"
+      }
     }
   },
   "facts": {
@@ -654,6 +736,95 @@
     "leverSaving": "−{{kg}} kg",
     "note": {
       "hotel_country_average": "酒店排放系数是国家平均值，因此换酒店不会降低此估算。"
+    }
+  },
+  "budgetFit": {
+    "hidden": {
+      "flights_other": "有 {{count}} 个航班的全员票价超过了整个行程预算 {{budget}}，已隐藏。",
+      "hotels_other": "有 {{count}} 家酒店的全程住宿费用超过了整个行程预算 {{budget}}，已隐藏。",
+      "activities_other": "有 {{count}} 项活动的全员费用超过了整个行程预算 {{budget}}，已隐藏。",
+      "places_to_see_other": "有 {{count}} 个景点的全员门票超过了整个行程预算 {{budget}}，已隐藏。",
+      "events_other": "有 {{count}} 场活动演出的全员票价超过了整个行程预算 {{budget}}，已隐藏。"
+    },
+    "shown": {
+      "flights_other": "此列表中有 {{count}} 个航班的全员票价超过了整个行程预算 {{budget}}。",
+      "hotels_other": "此列表中有 {{count}} 家酒店的全程住宿费用超过了整个行程预算 {{budget}}。",
+      "activities_other": "此列表中有 {{count}} 项活动的全员费用超过了整个行程预算 {{budget}}。",
+      "places_to_see_other": "此列表中有 {{count}} 个景点的全员门票超过了整个行程预算 {{budget}}。",
+      "events_other": "此列表中有 {{count}} 场活动演出的全员票价超过了整个行程预算 {{budget}}。"
+    },
+    "noneFitsCheapest": "这里找到的选项都超出了整个行程预算 {{budget}}。以下是最便宜的几个。",
+    "noneFits": "这里找到的选项都超出了整个行程预算 {{budget}}。",
+    "showThem": "显示它们",
+    "showAll": "全部显示",
+    "hideThem": "隐藏它们"
+  },
+  "layoverDetails": {
+    "title": "中转详情",
+    "open": "{{place}} 的中转详情",
+    "heading": "{{place}} 中转",
+    "close": "关闭",
+    "loading": "正在加载中转详情…",
+    "error": "无法加载中转详情，请重试。",
+    "retry": "重试",
+    "sources": "来源",
+    "addToPlan": "加入计划",
+    "viewDetails": "查看中转详情",
+    "canLeave": "你可以出机场",
+    "airsideOnly": "仅限安检区内",
+    "transitUnknown": "中转规定未确认",
+    "transitHeading": "中转与入境规定",
+    "transitFor": "适用于{{nationality}}护照持有者",
+    "official": "官方",
+    "source": "来源",
+    "toggleSection": "切换{{title}}",
+    "aiDisclaimer": "此处部分信息由 AI 生成，可能有误。过境与入境规则来自官方来源。"
+  },
+  "shopping": {
+    "none": "暂无购物推荐。",
+    "hours": "营业时间",
+    "whereToBuy": "在哪里购买",
+    "thingsToBuy": "买什么",
+    "localImpact": "支持本地创作者",
+    "openInMaps": "在 Maps 中打开",
+    "item": "本地好物",
+    "spot": "购物",
+    "toBuy": "可购买"
+  },
+  "gastronomy": {
+    "none": "暂无餐饮推荐。",
+    "eatery": "餐馆",
+    "eateries": "餐饮与餐厅",
+    "market": "美食市场",
+    "markets": "街头美食市场",
+    "dishes": "必尝菜肴",
+    "mustTry": "必尝",
+    "cuisine": "菜系",
+    "dietary": "饮食",
+    "calories": "卡路里",
+    "carbon": "碳排放",
+    "hours": "营业时间",
+    "city": "城市",
+    "michelin": "米其林",
+    "michelinTitle": "米其林与世界知名",
+    "worldRenowned": "世界知名",
+    "exotic": "异域风味",
+    "whereToTry": "哪里能尝到",
+    "specialties": "招牌",
+    "whyEat": "为何在此就餐",
+    "openInMaps": "在 Maps 中打开",
+    "reserve": "预订",
+    "deliveryApps": "外卖应用",
+    "appWebsite": "网站",
+    "appAndroid": "安卓应用",
+    "appIos": "iOS 应用",
+    "appInfo": "更多信息",
+    "kind": {
+      "restaurant": "餐厅",
+      "fine_dining": "高级餐饮",
+      "local_chain": "本地连锁",
+      "international_chain": "国际连锁",
+      "street_food": "街头小吃"
     }
   }
 }

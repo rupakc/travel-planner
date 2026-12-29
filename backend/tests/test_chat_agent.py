@@ -323,7 +323,9 @@ class TestChatImprovements:
         )
         cheaper = base.model_copy(update={"budget_usd": 1500})
         affected = agent._diff_affected(base, cheaper)
-        assert affected == {"flights", "hotels"}
+        # The budget sets each priced list's ceiling (services/budget_fit.py),
+        # so activities are re-run with flights and hotels on a budget change.
+        assert affected == {"flights", "hotels", "activities"}
         assert agent._refinement_needs_itinerary is False
 
         longer = base.model_copy(

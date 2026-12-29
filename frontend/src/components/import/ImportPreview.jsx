@@ -357,7 +357,9 @@ export default function ImportPreview({ preview, form, today, token, onPlan, onS
           <div>
             <label className={labelClass} htmlFor="import-budget"><span className="inline-flex items-center gap-1.5"><DollarSign size={13} /> {t('form.budget')}</span></label>
             <input data-tid="search.import-budget" id="import-budget" type="number" min="0" step="100" value={trip.budget_usd ?? ''} placeholder={t('form.totalBudget')}
+              aria-describedby="import-budget-help"
               onChange={(e) => setTrip((t) => ({ ...t, budget_usd: e.target.value }))} className={inputClass} />
+            <p id="import-budget-help" className="mt-1 text-xs text-slate-500 dark:text-slate-400 break-words">{t('form.budgetHelp')}</p>
           </div>
           <TravelerPanel form={trip} setForm={setTrip} />
         </div>

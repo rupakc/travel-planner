@@ -39,6 +39,22 @@ class TestLayoverPrompt:
         assert "Arrival time" not in prompt
         assert "interests" not in prompt.lower()
 
+    @pytest.mark.anyio
+    async def test_locale_is_passed_to_execute(self):
+        # Like every other AI route, the optimizer answers in the UI language.
+        from app.agents.layover_agent import LayoverAgent
+
+        agent = LayoverAgent.__new__(LayoverAgent)
+        agent.execute = AsyncMock(return_value={})
+        await agent.run(
+            city="Doha, Qatar", duration_hours=6, nationality="American", locale="de"
+        )
+        assert agent.execute.call_args.kwargs["locale"] == "de"
+
+        agent.execute = AsyncMock(return_value={})
+        await agent.run(city="Doha, Qatar", duration_hours=6, nationality="American")
+        assert agent.execute.call_args.kwargs["locale"] is None
+
     def test_layover_definition_loads(self):
         from app.agents.loader import load_agent_definition
         from app.core.config import settings
@@ -69,6 +85,22 @@ class TestLayoverRoute:
             )
         assert resp.status_code == 200
         assert resp.json()["feasible_to_exit"] is True
+
+    def test_layover_route_forwards_locale(self, client):
+        # The SPA/Android send the UI language; the route must hand it to the agent.
+        run = AsyncMock(return_value={"feasible_to_exit": False})
+        with patch("app.api.routes.layover.LayoverAgent.run", new=run):
+            resp = client.post(
+                "/api/layover",
+                json={
+                    "city": "Doha, Qatar",
+                    "duration_hours": 6.5,
+                    "nationality": "American",
+                    "locale": "fr",
+                },
+            )
+        assert resp.status_code == 200
+        assert run.call_args.kwargs["locale"] == "fr"
 
     def test_layover_route_validation(self, client):
         assert (

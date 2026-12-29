@@ -1,12 +1,37 @@
 """Per-user / per-IP rate limits on the AI endpoints."""
 
+import uuid
 from unittest.mock import AsyncMock, patch
 
 import pytest
 
 from app.core import rate_limit
+from app.core.auth import create_access_token
 from app.core.config import settings
 from app.core.rate_limit import SlidingWindowLimiter
+
+
+def _headers_for(*, is_admin: bool) -> dict:
+    """A verified (so AI-eligible) user, admin or not, with an auth header."""
+    from app.db.users_db import create_user
+
+    u = create_user(
+        f"rl-{uuid.uuid4().hex[:8]}",
+        "pw-123456789",
+        is_admin=is_admin,
+        email_verified=True,
+    )
+    return {"Authorization": f"Bearer {create_access_token({'sub': u['username']})}"}
+
+
+@pytest.fixture
+def user_headers():
+    return _headers_for(is_admin=False)
+
+
+@pytest.fixture
+def exempt_admin_headers():
+    return _headers_for(is_admin=True)
 
 
 class FakeClock:
@@ -162,13 +187,38 @@ def test_limit_resets_after_window(client, limits, monkeypatch):
 
 
 def test_signed_in_user_and_anonymous_ip_have_separate_buckets(
-    client, limits, monkeypatch, admin_headers
+    client, limits, monkeypatch, user_headers
 ):
     monkeypatch.setattr(settings, "rate_limit_light_ai", 1)
     assert _visa_calls(client, 1)[0].status_code == 200  # ip:testclient
     assert _visa_calls(client, 1)[0].status_code == 429
-    assert _visa_calls(client, 1, admin_headers)[0].status_code == 200  # user:admin
-    assert _visa_calls(client, 1, admin_headers)[0].status_code == 429
+    assert _visa_calls(client, 1, user_headers)[0].status_code == 200  # user:<regular>
+    assert _visa_calls(client, 1, user_headers)[0].status_code == 429
+
+
+# ── Admins are exempt from per-user rate limits ─────────────────────────────
+
+
+def test_admin_is_exempt_from_rate_limits(
+    client, limits, monkeypatch, exempt_admin_headers
+):
+    """An admin never hits a 429, however low the bucket (mirrors the daily
+    AI-quota admin exemption). Regular users and anonymous IPs are unchanged."""
+    monkeypatch.setattr(settings, "rate_limit_light_ai", 1)
+    codes = [r.status_code for r in _visa_calls(client, 5, exempt_admin_headers)]
+    assert codes == [200, 200, 200, 200, 200]
+
+
+def test_admin_exemption_does_not_leak_to_regular_users(
+    client, limits, monkeypatch, user_headers, exempt_admin_headers
+):
+    """The admin's unlimited calls must not consume or waive a regular user's
+    bucket: the regular user is still blocked at the limit."""
+    monkeypatch.setattr(settings, "rate_limit_light_ai", 1)
+    for _ in range(3):
+        assert _visa_calls(client, 1, exempt_admin_headers)[0].status_code == 200
+    assert _visa_calls(client, 1, user_headers)[0].status_code == 200
+    assert _visa_calls(client, 1, user_headers)[0].status_code == 429
 
 
 def test_buckets_are_independent(client, limits, monkeypatch):
@@ -230,6 +280,7 @@ EXPECTED_BUCKETS = {
     ("POST", "/api/hotels/filtered"): "light_ai",
     ("POST", "/api/activities"): "light_ai",
     ("POST", "/api/activities/filtered"): "light_ai",
+    ("POST", "/api/gastronomy"): "light_ai",
     ("POST", "/api/visa"): "light_ai",
     ("POST", "/api/sim"): "light_ai",
     ("POST", "/api/tips"): "light_ai",
@@ -240,6 +291,7 @@ EXPECTED_BUCKETS = {
     ("POST", "/api/place-facts"): "light_ai",
     ("POST", "/api/walking-tours"): "light_ai",
     ("POST", "/api/layover"): "light_ai",
+    ("POST", "/api/layover/details"): "light_ai",
     ("POST", "/api/nearby"): "light_ai",
     # Catchy auto plan name: one light agent call
     ("POST", "/api/plan-name"): "light_ai",

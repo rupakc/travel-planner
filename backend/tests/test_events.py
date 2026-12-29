@@ -153,9 +153,12 @@ class TestEventsAbout:
         out = clean_about(long, DESC)
         assert len(out) <= ABOUT_MAX_CHARS
         assert out.endswith(".")
-        no_stops = "word " * 600
-        capped = clean_about(no_stops, DESC)
-        assert len(capped) <= ABOUT_MAX_CHARS + 1 and capped.endswith("…")
+        # No complete sentence fits: no About (the card's full description is
+        # shown), never a mid-sentence cut with an ellipsis of our own.
+        assert clean_about("word " * 600, DESC) is None
+        early = "One short opening sentence that is complete. " + "word " * 600
+        out = clean_about(early, "x")
+        assert out == "One short opening sentence that is complete."
 
     @pytest.mark.anyio
     async def test_agent_cleans_about_in_results(self):

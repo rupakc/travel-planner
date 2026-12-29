@@ -31,6 +31,8 @@
     "dark": "ডার্ক"
   },
   "footer": {
+    "madeWith": "বার্লিনে <heart></heart> দিয়ে তৈরি",
+    "heartAlt": "ভালোবাসা",
     "attribution": "স্থানের তথ্য © <geonames>GeoNames</geonames> (<licence>CC BY 4.0</licence>) · বিমানবন্দরের তথ্য: <ourairports>OurAirports</ourairports>",
     "aiDisclaimer": "কিছু ফলাফল AI দ্বারা তৈরি এবং এতে ভুল থাকতে পারে।"
   },
@@ -62,5 +64,10 @@
     "added": "যোগ হয়েছে — সরান",
     "book": "বুক করুন",
     "close": "বন্ধ করুন"
+  },
+  "passwordPrompt": {
+    "label": "আপনার Voyager পাসওয়ার্ড",
+    "confirm": "নিশ্চিত করুন",
+    "cancel": "বাতিল করুন"
   }
 }

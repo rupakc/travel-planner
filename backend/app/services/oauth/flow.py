@@ -18,7 +18,8 @@ import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from ...db import account_tokens_db, invites_db, oauth_db, users_db
+from ...core import paid_usage
+from ...db import account_tokens_db, invites_db, oauth_db, sessions_db, users_db
 from ...db.database import get_connection
 from ...db.reserved_usernames import RESERVED_USERNAMES
 from .base import ProviderProfile
@@ -84,7 +85,8 @@ def _attach(user_id: str, provider: str, profile: ProviderProfile, secret_enc):
 
 def _delete_pending_in(conn: sqlite3.Connection, email: str) -> int:
     rows = conn.execute(
-        "SELECT id FROM users WHERE lower(email) = ? AND account_status = 'pending'",
+        "SELECT id FROM users WHERE lower(pending_email) = ?"
+        " AND account_status = 'pending'",
         (email,),
     ).fetchall()
     for r in rows:
@@ -186,12 +188,19 @@ def resolve_identity(
                 _attach(holder["id"], provider, profile, secret_enc)
             except sqlite3.IntegrityError:
                 return Refused("identity_in_use")
+            if not holder.get("email_bound"):
+                # confirmed before links asked for proof of the account: its
+                # password may not be the address owner's
+                if holder.get("password_hash") != "!":
+                    users_db.drop_password(holder["id"])
+                    sessions_db.revoke_all(holder["id"])
+                users_db.mark_email_bound(holder["id"])
+                holder = users_db.get_user_by_id(holder["id"])
             return SignedIn(holder)
-        # 4. a pending native account is replaced (never linked), but only on
-        # a verified + trusted email: an untrusted claim can't evict anyone
-        if holder and holder.get("account_status") == "pending" and _trusted(profile):
+        # 4. unconfirmed native sign-ups are replaced (never linked), but only
+        # on a verified + trusted email: an untrusted claim can't evict anyone
+        if _trusted(profile):
             _delete_pending_with_email(email)
-            holder = users_db.get_user_by_email(email)
         # 5. the email belongs to an account we can't link to
         if holder:
             if not holder.get("is_active"):
@@ -285,8 +294,7 @@ def create_oauth_user(
     Raises UsernameTaken / EmailTaken / InviteInvalid / IdentityTaken.
 
     ``users.email`` is set only for a verified + trusted provider email; any
-    other provider email stays on the identity row (and in the verify token
-    ``complete`` sends)."""
+    other provider email waits in ``pending_email`` for its verify link."""
     email = pending.get("email")
     trusted = _trusted(pending)
     uid = str(uuid.uuid4())
@@ -322,17 +330,19 @@ def create_oauth_user(
         ).fetchone():
             raise IdentityTaken
         verified = bool(email and trusted)
-        # an untrusted claim is never the account's email: it travels only in
-        # the verify token and is set when that link is redeemed
+        # an untrusted claim is not the account's email until its link is used
         stored_email = email if verified else None
+        waiting = None if verified else email
         conn.execute(
             """INSERT INTO users
                (id, username, email, password_hash, is_admin, is_first_login, is_active,
                 created_at, updated_at, signup_method, account_status, email_verified,
-                verified_at, display_name, locale, invite_id)
-               VALUES (?, ?, ?, '!', 0, 0, 1, ?, ?, 'oauth', 'active', ?, ?, ?, ?, ?)""",
+                verified_at, display_name, locale, invite_id, email_bound,
+                pending_email, pending_email_authed)
+               VALUES (?, ?, ?, '!', 0, 0, 1, ?, ?, 'oauth', 'active', ?, ?, ?, ?, ?,
+                       ?, ?, ?)""",
             (uid, username, stored_email, ts, ts, int(verified), ts if verified else None,
-             display_name, locale, invite_id),
+             display_name, locale, invite_id, int(verified), waiting, int(bool(waiting))),
         )  # fmt: skip
         conn.execute(
             """INSERT INTO user_identities
@@ -344,6 +354,11 @@ def create_oauth_user(
              pending.get("picture_url"), pending.get("secret_enc"),
              oauth_db.iso(now), oauth_db.iso(now)),
         )  # fmt: skip
+        who = [paid_usage.identity_of(pending["provider"], pending["subject"])]
+        if stored_email:
+            who.append(paid_usage.identity_of("email", stored_email))
+        for identity in who:
+            paid_usage.restore_for_identity(conn, uid, identity)
     return users_db.get_user_by_id(uid)
 
 

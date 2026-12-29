@@ -363,8 +363,10 @@ describe('WatchCard', () => {
     const watch = { ...WATCH, flexible_days: 3, history: [{ price: 500, cheapest_price: 430, cheapest_departure_date: '2099-12-03', cheapest_return_date: '2099-12-10' }] }
     const p = props({ watch })
     await render(<WatchCard {...p} />)
-    const nearby = button('save $70', container)
+    // What was seen at the last check, not a promised saving ("Leave … and save $70")
+    const nearby = button('about $70 less at the last check', container)
     expect(nearby).toBeDefined()
+    expect(nearby.textContent).not.toContain('save')
     await act(async () => nearby.click())
     expect(p.onReplan).toHaveBeenCalledWith(true)
   })

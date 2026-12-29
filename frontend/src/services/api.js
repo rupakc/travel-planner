@@ -55,7 +55,9 @@ export function streamSearch(searchData, onResult, onDone, onError, token = null
       onDone()
       worker.terminate()
     } else {
-      onResult(data.type, data.data, data.source)
+      // `agent_status` carries its fields on the event itself (agent, status
+      // and, for the itinerary review, phase/round/max_rounds/high)
+      onResult(data.type, data.type === 'agent_status' ? data : data.data, data.source)
     }
   }
 
@@ -186,6 +188,32 @@ export async function discoverDestinations(data, token = null) {
   return res.data
 }
 
+/**
+ * Honest, source-grounded info for a flight's layover airport (the Layover
+ * Details modal). `body` is derived from the layover object the flight already
+ * carries (airport_code required; airport_name/city/country/terminals/
+ * layover_minutes/airline optional). Needs features.layover_details on the
+ * backend; an older backend has no route, so the caller shows the honest error
+ * state. Returns the contract shape or `{ error, error_code }`.
+ */
+export async function fetchLayoverDetails(body, token = null) {
+  const res = await api.post('/layover/details', { ...body, ...localeField() }, token ? authHeaders(token) : undefined)
+  return res.data
+}
+
+/**
+ * Layover Optimizer ("Make the most of it"): a mini city plan for a long
+ * layover. Like every AI route it needs the auth token when the backend runs
+ * ALLOW_ANONYMOUS_AI=false (production) — so it goes through the shared `api`
+ * client (token + locale), never a bare fetch. Returns the plan shape or
+ * `{ error }`; a non-2xx (401 sign-in, 429 rate limit, …) throws an axios error
+ * the caller turns into the modal's message via axiosErrorDetail.
+ */
+export async function fetchLayover(body, token = null) {
+  const res = await api.post('/layover', { ...body, ...localeField() }, token ? authHeaders(token) : undefined)
+  return res.data
+}
+
 const authHeaders = (token) => ({ headers: { Authorization: `Bearer ${token}` } })
 
 export async function getRecentSearches(token) {
@@ -223,15 +251,23 @@ export async function getPlanCollaborators(planId, token) {
   return res.data
 }
 
-/** Invite a user (by username) to co-edit a plan (owner only). They join once they accept. */
-export async function addPlanCollaborator(planId, username, token) {
-  const res = await api.post(`/plans/${encodeURIComponent(planId)}/collaborators`, { username }, authHeaders(token))
+/** Invite a user (by username) to edit or only view a plan (owner only). They join once they accept. */
+export async function addPlanCollaborator(planId, username, token, role = 'editor') {
+  const res = await api.post(`/plans/${encodeURIComponent(planId)}/collaborators`, { username, role }, authHeaders(token))
   return res.data
 }
 
-/** Remove a collaborator (owner removes anyone; a collaborator can remove themselves). */
+/** Let a collaborator edit (`editor`) or only view (`viewer`). Owner only. */
+export async function setPlanCollaboratorRole(planId, username, role, token) {
+  const res = await api.put(`/plans/${encodeURIComponent(planId)}/collaborators/${encodeURIComponent(username)}`, { role }, authHeaders(token))
+  return res.data
+}
+
+/** Remove a collaborator (owner removes anyone; a collaborator can remove themselves).
+ *  `share_link_replaced`: the plan's public link changed, the old one stopped working. */
 export async function removePlanCollaborator(planId, username, token) {
-  await api.delete(`/plans/${encodeURIComponent(planId)}/collaborators/${encodeURIComponent(username)}`, authHeaders(token))
+  const res = await api.delete(`/plans/${encodeURIComponent(planId)}/collaborators/${encodeURIComponent(username)}`, authHeaders(token))
+  return res?.data || {}
 }
 
 /** Plans other people asked the caller to co-edit → { invites: [{plan_id, plan_name, invited_by, created_at}] }. */
@@ -388,8 +424,9 @@ export async function markNotificationsRead(ids, token) {
   return (await api.post('/notifications/read', body, authHeaders(token))).data
 }
 
-export async function updateAccountEmail(email, token) {
-  return (await api.put('/auth/email', { email }, authHeaders(token))).data
+/** `password` is needed to replace or remove a confirmed address (403 reauth_required). */
+export async function updateAccountEmail(email, token, password) {
+  return (await api.put('/auth/email', { email, ...(password ? { password } : {}) }, authHeaders(token))).data
 }
 
 /** Admin analytics: daily users/sessions/events, top events and screens (days 1-90). */
@@ -401,9 +438,15 @@ export async function getTelemetrySummary(days = 30, token) {
 // Both answers are live, grounded results for the signed-in user only: callers
 // keep them in component state and never write them to storage or caches.
 
-/** Places to see / eat / shop / stay around a point (Google Maps grounding). */
-export async function fetchNearby({ lat, lng, language = 'en' }, token) {
-  return (await api.post('/nearby', { lat, lng, sections: true, language }, authHeaders(token))).data
+/** Places to see / eat / shop / stay around a point (Google Maps grounding).
+ * `personalize` tunes to the user's tastes; `serendipity` favours hidden gems;
+ * both on = a half-and-half split. Default off = most popular & trending. */
+export async function fetchNearby({ lat, lng, language = 'en', personalize = false, serendipity = false }, token) {
+  return (await api.post(
+    '/nearby',
+    { lat, lng, sections: true, language, personalize: !!personalize, serendipity: !!serendipity },
+    authHeaders(token),
+  )).data
 }
 
 /** One live web search for a watch the user owns (kind: flight | hotel | activity | trip). */

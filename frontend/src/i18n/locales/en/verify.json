@@ -24,6 +24,10 @@
     "resend": "Send a new link",
     "resent": "If that address needs confirming, a new link is on its way.",
     "invalid": "That link is not valid.",
-    "toSignup": "Create an account"
+    "toSignup": "Create an account",
+    "switchTitle": "Switch account?",
+    "switchBody": "This link confirmed the account {{other}}, but you are signed in as {{current}}. Switch to {{other}}?",
+    "switchConfirm": "Sign out and switch",
+    "switchCancel": "Stay signed in"
   }
 }

@@ -4,7 +4,7 @@
 const STATIC = new Set([
   '/', '/chat', '/nearby', '/preferences', '/alerts', '/admin', '/login', '/change-password',
   '/account', '/signup', '/check-email', '/verify', '/forgot-password', '/reset-password',
-  '/auth/callback', '/auth/username',
+  '/auth/callback', '/auth/app', '/auth/username',
   '/trips', '/explore', '/play', '/you', '/onboarding', '/feed',
 ])
 

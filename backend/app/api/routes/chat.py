@@ -31,6 +31,16 @@ class ChatMessage(BaseModel):
     content: CleanText
 
 
+class CopilotAction(BaseModel):
+    """A tapped co-pilot ACTION / confirm chip (co-pilot v2). Present only when
+    the user accepted a side-effect tool: the server verifies the token before
+    any mutation (agents/copilot/confirm.py)."""
+
+    tool: str = Field(max_length=64)
+    args: JsonObject = {}
+    confirm_token: str | None = Field(None, max_length=512)
+
+
 class ChatRequest(BaseModel):
     messages: list[ChatMessage]
     selections: JsonObject = {}
@@ -42,6 +52,14 @@ class ChatRequest(BaseModel):
     # instead of being mis-routed into a full re-plan. Free-form + optional for
     # forward-compatibility; the agent only acts on values it knows.
     intent: str | None = Field(None, max_length=64)
+    # ── Co-pilot v2 (additive, all optional; absent ⇒ v1 behaviour) ──
+    # Where the traveller is and what they are looking at (never the URL).
+    page_context: JsonObject | None = None
+    # What THIS client can render (tools / confirm / chips_v2). Absent ⇒ no
+    # tools offered, so a new backend + old SPA stays byte-identical to today.
+    client_capabilities: JsonObject | None = None
+    # A tapped ACTION/confirm chip; verified server-side before any mutation.
+    action: CopilotAction | None = None
 
 
 def _bounded_history(messages: list[ChatMessage]) -> list[dict]:
@@ -93,6 +111,10 @@ async def chat(
                 rate_limit_key=caller_key(http_request, user),
                 locale=request.locale,
                 intent=request.intent,
+                page_context=request.page_context,
+                client_capabilities=request.client_capabilities,
+                action=request.action.model_dump() if request.action else None,
+                user=user,
             ):
                 yield f"data: {chunk}\n\n"
         except Exception as e:

@@ -111,6 +111,25 @@ describe('AI calls attach the auth token (ALLOW_ANONYMOUS_AI=false requires sign
     await mod.searchFlightsFiltered(sd, {})
     expect(post.mock.calls[3][2]).toBeUndefined()
   })
+
+  // Regression: the Layover Optimizer ("Make the most of it") used to POST with a
+  // bare fetch and no Authorization header, so in production (ALLOW_ANONYMOUS_AI
+  // =false) every click answered 401 "Please sign in to use the AI planner." It
+  // must go through the shared client like every other AI route.
+  it('fetchLayover ("Make the most of it") sends the token + locale, undefined when anonymous', async () => {
+    const { default: i18n } = await import('../i18n')
+    await i18n.changeLanguage('de')
+    const mod = await import('./api')
+    const post = vi.spyOn(mod.default, 'post').mockResolvedValue({ data: { feasible_to_exit: true } })
+    const body = { city: 'Seoul', airport: 'ICN', duration_hours: 6, nationality: 'American', interests: ['food'] }
+    const out = await mod.fetchLayover(body, 'tok-123')
+    expect(out).toEqual({ feasible_to_exit: true })
+    expect(post.mock.calls[0][0]).toBe('/layover')
+    expect(post.mock.calls[0][1]).toEqual({ ...body, locale: 'de' })
+    expect(post.mock.calls[0][2]).toEqual(authArg)
+    await mod.fetchLayover(body)
+    expect(post.mock.calls[1][2]).toBeUndefined()
+  })
 })
 
 describe('workerError', () => {

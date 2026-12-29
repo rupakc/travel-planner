@@ -11,6 +11,8 @@
 #
 # SITE_HOST: the sslip.io name of the static IP (e.g. 34-23-1-2.sslip.io),
 # later your own domain: change it in site.env, no rebuild needed.
+# OLD_SITE_HOST (optional): the name before a move. Browsers are sent on to
+# SITE_HOST; installed apps, which have the old name built in, keep working.
 {
 	email {$ACME_EMAIL}
 	admin 127.0.0.1:2019
@@ -28,7 +30,7 @@
 	}
 }
 
-{$SITE_HOST} {
+(body_limits) {
 	# Anything larger is refused before it reaches the app (which has its own,
 	# tighter limit per route): screenshots for "plan from a link" (4 × ≤ 5 MB
 	# base64) need 32 MB, everything else (saved plans, photos) fits in 3 MB
@@ -40,6 +42,23 @@
 	request_body @small_bodies {
 		max_size 3MB
 	}
+}
+
+(backend) {
+	reverse_proxy app:8001 {
+		# SSE: write every event as it arrives
+		flush_interval -1
+		# Hold requests while the app restarts during a deploy
+		lb_try_duration 30s
+		lb_try_interval 250ms
+		# Caddy ignores client-sent X-Forwarded-For (no trusted_proxies)
+		# and sets it to the real peer; X-Real-IP for logs
+		header_up X-Real-IP {remote_host}
+	}
+}
+
+{$SITE_HOST} {
+	import body_limits
 
 	# Compress text, but never text/event-stream: SSE must flush per event
 	encode {
@@ -71,16 +90,7 @@
 
 	@backend path /api/* /health /health/*
 	handle @backend {
-		reverse_proxy app:8001 {
-			# SSE: write every event as it arrives
-			flush_interval -1
-			# Hold requests while the app restarts during a deploy
-			lb_try_duration 30s
-			lb_try_interval 250ms
-			# Caddy ignores client-sent X-Forwarded-For (no trusted_proxies)
-			# and sets it to the real peer; X-Real-IP for logs
-			header_up X-Real-IP {remote_host}
-		}
+		import backend
 	}
 
 	# Link-preview crawlers (chat apps, social networks, search bots) asking for
@@ -167,5 +177,29 @@
 		header @share_page Vary User-Agent
 		try_files {path} /index.html
 		file_server
+	}
+}
+
+# Never asks for a certificate while no old name is set (plain http, a name
+# that can't exist)
+{$OLD_SITE_HOST:http://old-site.invalid} {
+	import body_limits
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		-Server
+	}
+	# Not redirected: an app drops its sign-in when a redirect changes the host
+	@app path /api/* /health /health/*
+	handle @app {
+		import backend
+	}
+	# Android checks an installed app's links here and follows no redirect
+	handle /.well-known/* {
+		root * /edge/current/srv
+		file_server
+	}
+	handle {
+		redir https://{$SITE_HOST}{uri} 308
 	}
 }

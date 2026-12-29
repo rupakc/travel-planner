@@ -51,8 +51,39 @@ def _events(response) -> list[dict]:
     ]
 
 
-def _search_hits() -> int:
-    return len(rate_limit.limiter._hits.get("search:user:admin", ()))
+def _search_hits(username: str) -> int:
+    return len(rate_limit.limiter._hits.get(f"search:user:{username}", ()))
+
+
+@pytest.fixture
+def member(client):
+    """A verified, non-admin user (so the rate limits actually apply)."""
+    import uuid
+
+    from app.core.auth import create_access_token
+    from app.db.users_db import create_user
+
+    u = create_user(f"csb-{uuid.uuid4().hex[:8]}", "pw-123456789", email_verified=True)
+    headers = {"Authorization": f"Bearer {create_access_token({'sub': u['username']})}"}
+    return u, headers
+
+
+@pytest.fixture
+def admin_member(client):
+    """A verified admin, to prove admins bypass the shared budget entirely."""
+    import uuid
+
+    from app.core.auth import create_access_token
+    from app.db.users_db import create_user
+
+    u = create_user(
+        f"csb-adm-{uuid.uuid4().hex[:8]}",
+        "pw-123456789",
+        is_admin=True,
+        email_verified=True,
+    )
+    headers = {"Authorization": f"Bearer {create_access_token({'sub': u['username']})}"}
+    return u, headers
 
 
 @pytest.fixture
@@ -115,27 +146,30 @@ def test_try_consume_returns_retry_after_once_over(limits, monkeypatch):
 
 
 def test_full_plan_under_limit_runs_and_uses_one_search_token(
-    client, limits, monkeypatch, admin_headers, agents
+    client, limits, monkeypatch, member, agents
 ):
+    user, headers = member
     monkeypatch.setattr(settings, "rate_limit_search", 2)
-    types = [e["type"] for e in _chat(client, admin_headers, _PLAN_MSG)]
+    types = [e["type"] for e in _chat(client, headers, _PLAN_MSG)]
     assert types[0] == "planning_start"
     assert "comprehensive_itinerary" in types
     assert types[-1] == "planning_done"
     assert agents["itinerary"].return_value.run.await_count == 1
-    assert _search_hits() == 1
+    assert _search_hits(user["username"]) == 1
 
 
 def test_full_plan_over_limit_streams_friendly_message_and_runs_nothing(
-    client, limits, monkeypatch, admin_headers, agents
+    client, limits, monkeypatch, member, agents
 ):
+    _, headers = member
     monkeypatch.setattr(settings, "rate_limit_search", 1)
-    _chat(client, admin_headers, _PLAN_MSG)
+    _chat(client, headers, _PLAN_MSG)
     limits.now += 60  # 540 s until the slot frees -> "about 9 minutes"
-    events = _chat(client, admin_headers, _PLAN_MSG)
+    events = _chat(client, headers, _PLAN_MSG)
     assert [e["type"] for e in events] == ["delta", "done"]
     assert events[0]["text"] == (
-        "You've reached the limit for full trip plans for now (it's shared "
+        "You've reached the limit for full trip plans and flight searches "
+        "for now (it's shared "
         "with the Search page) — try again in about 9 minutes, or ask me a "
         "quick question meanwhile."
     )
@@ -143,28 +177,31 @@ def test_full_plan_over_limit_streams_friendly_message_and_runs_nothing(
 
 
 def test_over_limit_message_says_a_minute_when_under_one(
-    client, limits, monkeypatch, admin_headers, agents
+    client, limits, monkeypatch, member, agents
 ):
+    _, headers = member
     monkeypatch.setattr(settings, "rate_limit_search", 1)
-    _chat(client, admin_headers, _PLAN_MSG)
+    _chat(client, headers, _PLAN_MSG)
     limits.now += settings.rate_limit_window_seconds - 20
-    events = _chat(client, admin_headers, _PLAN_MSG)
+    events = _chat(client, headers, _PLAN_MSG)
     assert "try again in about a minute," in events[0]["text"]
 
 
 def test_plain_question_does_not_use_search_tokens(
-    client, limits, monkeypatch, admin_headers, agents
+    client, limits, monkeypatch, member, agents
 ):
+    user, headers = member
     monkeypatch.setattr(settings, "rate_limit_search", 0)
-    events = _chat(client, admin_headers, _QUESTION)
+    events = _chat(client, headers, _QUESTION)
     assert events[0] == {"type": "delta", "text": "Spring and autumn are lovely."}
     assert events[-1]["type"] == "done"
-    assert _search_hits() == 0
+    assert _search_hits(user["username"]) == 0
 
 
 def test_refinement_needing_a_new_itinerary_is_checked_before_any_specialist(
-    client, limits, monkeypatch, admin_headers, agents
+    client, limits, monkeypatch, member, agents
 ):
+    _, headers = member
     monkeypatch.setattr(settings, "rate_limit_search", 0)
     specialist = MagicMock()
     specialist.return_value.run = AsyncMock(return_value={"results": []})
@@ -182,7 +219,7 @@ def test_refinement_needing_a_new_itinerary_is_checked_before_any_specialist(
     ):
         events = _chat(
             client,
-            admin_headers,
+            headers,
             "Can you extend the trip by two days?",
             session_context={"destination": "Tokyo, Japan"},
         )
@@ -193,14 +230,15 @@ def test_refinement_needing_a_new_itinerary_is_checked_before_any_specialist(
 
 
 def test_search_and_chat_plans_share_one_budget(
-    client, limits, monkeypatch, admin_headers, agents
+    client, limits, monkeypatch, member, agents
 ):
+    _, headers = member
     monkeypatch.setattr(settings, "rate_limit_search", 1)
     with patch("app.api.routes.search.get_orchestrator") as factory:
         factory.return_value.run = AsyncMock(return_value={})
         r = client.post(
             "/api/search/sync",
-            headers=admin_headers,
+            headers=headers,
             json={
                 "origin": "New York",
                 "destination": "Tokyo, Japan",
@@ -210,11 +248,24 @@ def test_search_and_chat_plans_share_one_budget(
             },
         )
         assert r.status_code == 200
-        events = _chat(client, admin_headers, _PLAN_MSG)
+        events = _chat(client, headers, _PLAN_MSG)
         assert [e["type"] for e in events] == ["delta", "done"]
         agents["itinerary"].return_value.run.assert_not_awaited()
 
         limits.now += settings.rate_limit_window_seconds
-        assert _chat(client, admin_headers, _PLAN_MSG)[-1]["type"] == "planning_done"
-        r = client.post("/api/search/sync", headers=admin_headers, json={})
+        assert _chat(client, headers, _PLAN_MSG)[-1]["type"] == "planning_done"
+        r = client.post("/api/search/sync", headers=headers, json={})
         assert r.status_code == 429
+
+
+def test_admins_bypass_the_shared_plan_budget(
+    client, limits, monkeypatch, admin_member, agents
+):
+    """An admin is never refused a chat-triggered plan and never charged a
+    search token, even with the shared budget set to zero."""
+    user, headers = admin_member
+    monkeypatch.setattr(settings, "rate_limit_search", 0)
+    for _ in range(3):
+        assert _chat(client, headers, _PLAN_MSG)[-1]["type"] == "planning_done"
+    assert _search_hits(user["username"]) == 0
+    assert agents["itinerary"].return_value.run.await_count == 3

@@ -196,7 +196,8 @@ def docker(args: list[str]) -> int:
                 print(f"no such image {image}", file=sys.stderr)
                 return 125
             cfg = edge_path(args[args.index("--config") + 1]).read_text()
-            call(f"ADAPT {image}")
+            old = [a for a in args if a.startswith("OLD_SITE_HOST=")]
+            call(" ".join([f"ADAPT {image}", *old]))
             if "INVALID" in cfg:
                 print(
                     "Error: adapting config using caddyfile: INVALID", file=sys.stderr

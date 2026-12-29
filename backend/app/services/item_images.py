@@ -35,6 +35,26 @@ The work comes in two passes, so nothing waits for the slow part:
 ``attach_images`` runs both. They never raise, and stop at their time budget.
 An item goes without an image only when no source could be reached.
 
+The quick pass is held to a tight, settings-tunable SLA
+(``item_images_quick_budget_s`` / ``item_images_quick_review_s``) so a hero shows
+in a few seconds; everything slower moves to ``complete_images``, which runs
+behind the shown section and re-streams it — so the budget never loses an image,
+it only defers the slow ones.
+
+One photo per trip: pass an :class:`ImageLedger` (one per search run, created by
+the orchestrator and shared by every section) and the same picture is never
+shown twice — not within a section and not across Hotels / Places to see /
+Activities / What's on. The ledger dedups on two signals: the canonical URL
+(fast, collapses Wikimedia thumb sizes) and, for any picture whose bytes were
+loaded for the model review, a perceptual hash (``image_review.dhash``) — so the
+SAME photograph served from a DIFFERENT URL or host (one stock shot on a blog, a
+booking site and Commons at once) is caught too, which the URL alone cannot see.
+Illustrative area photos (the most-repeated kind) prefer
+a distinct scene and, when a place's distinct scenes run out, an item is left
+without one rather than repeated. A remote place with no city scene falls back to
+a Commons scene of its country, labelled as such. The ledger only *prevents*
+repeats — it never invents or substitutes an image.
+
 A photo that does not show the item itself says so: ``image["depicts"]`` names
 what it does show ("Alfama, Lisbon"), the attribution starts with it (so clients
 that don't know the field still label it), and clients mark it "Illustrative
@@ -97,6 +117,7 @@ import httpx
 from bs4 import BeautifulSoup
 from cachetools import TTLCache
 
+from ..core import paid_usage
 from ..core.config import settings
 from . import image_cache, image_review, link_fetch, serp_flights
 from .image_review import Candidate, Expansion, Photo, Unreachable, Unusable, Verdict
@@ -105,16 +126,35 @@ from .name_match import distinctive_words, match_score, min_matches, words
 
 logger = logging.getLogger(__name__)
 
-IMAGE_SECTIONS = ("hotels", "activities", "places_to_see", "events")
+IMAGE_SECTIONS = (
+    "hotels",
+    "activities",
+    "places_to_see",
+    "events",
+    "shopping",
+    "gastronomy",
+)
 SOURCES = ("og", "wikimedia", "provider", "serp", "search")
 
-SECTION_BUDGET_S = 12.0  # quick_images
-OG_REVIEW_S = 8.0  # … and then looking at the pages' own images
+# Quick pass (the image the user sees first): kept within a tight SLA so a hero
+# appears in a few seconds. Everything heavier (web search, the vision check for
+# more items, the area last-resort, wider crawling) runs in the background
+# ``complete_images`` pass, which re-streams the section when it finds more — so
+# a lower quick budget never loses an image, it only defers the slow ones.
+# Lookups then the subject check run back to back, so the two together are the
+# quick-pass SLA: 3.5 + 1.5 ≈ 5 s worst case before the section streams. Both
+# are settings-tunable without a deploy.
+SECTION_BUDGET_S = float(
+    getattr(settings, "item_images_quick_budget_s", 3.5)
+)  # quick_images
+OG_REVIEW_S = float(
+    getattr(settings, "item_images_quick_review_s", 1.5)
+)  # … and then looking at the pages' own images
 COMPLETE_BUDGET_S = 50.0  # complete_images: runs behind the shown section
 ROUTE_BUDGET_S = 25.0  # … when someone waits for the answer
 AREA_RESERVE_S = 8.0  # of it, kept for the last resort
-PAGE_TIMEOUT_S = 7.0
-WIKI_TIMEOUT_S = 5.0
+PAGE_TIMEOUT_S = 4.0
+WIKI_TIMEOUT_S = 4.0
 # ddgs asks a second engine when the first fails, 5 s each: a shorter limit
 # would cut the second one off
 SEARCH_TIMEOUT_S = 11.0
@@ -173,6 +213,8 @@ _URL_FIELDS = {
     "activities": ("booking_url", "url", "website"),
     "places_to_see": ("info_url", "url", "website"),
     "events": ("url", "booking_url", "website"),
+    "shopping": ("info_url", "url", "website"),
+    "gastronomy": ("info_url", "url", "website"),
 }
 _MODEL_IMAGE_KEYS = (
     "image",
@@ -208,6 +250,102 @@ _expander: Callable[[str, list[dict], str], Awaitable[dict[int, Expansion]]] | N
 
 _cache: TTLCache = TTLCache(maxsize=4096, ttl=CACHE_TTL_S)
 _NONE = object()  # cached "looked, found nothing"
+
+
+def _dedup_key(url: str) -> str:
+    """A key that catches the SAME picture served under slightly different URLs:
+    a Wikimedia file is keyed by its file name regardless of the thumb width, so
+    a 960px and a 640px copy of the same photo collide; everything else by its
+    URL without the query string. Used by :class:`ImageLedger` so one photo is
+    shown once across the whole trip."""
+    if not url:
+        return ""
+    u = _https(str(url))
+    host = (urlsplit(u).hostname or "").lower()
+    if host.endswith("wikimedia.org") or host.endswith("wikipedia.org"):
+        # .../commons/thumb/a/ab/File.jpg/960px-File.jpg  and the original
+        # .../commons/a/ab/File.jpg  are the same file: key by the file name.
+        m = re.search(r"/([^/]+\.(?:jpe?g|png|gif|webp|svg))", unquote(u), re.I)
+        last = unquote(u).rsplit("/", 1)[-1]
+        name = re.sub(r"^\d+px-", "", last)
+        if m and name:
+            return f"wm:{name.casefold()}"
+    split = urlsplit(u)
+    return f"{split.hostname or ''}{split.path}".casefold()
+
+
+# A perceptual (difference) hash this many bits apart, or fewer, is treated as
+# the SAME photograph. dHash is robust to re-encoding and resizing (a few bits at
+# most), so a small threshold catches "same picture, different URL/host/size"
+# without merging genuinely different photos (which differ by far more). Kept
+# deliberately low so a distinct photo is never dropped as a false duplicate.
+HASH_DISTANCE = 5
+
+
+def _hamming(a: int, b: int) -> int:
+    return (a ^ b).bit_count()
+
+
+class ImageLedger:
+    """Remembers every photo already shown anywhere in one search run, so the
+    SAME illustrative or area photo is never reused within a section or across
+    sections (Hotels / Places to see / Activities / What's on). A run creates one
+    ledger and passes it to every image pass; ``claim`` is atomic so the parallel
+    sections never both take the same picture. Honest by construction: it only
+    *prevents* repeats — it never invents or substitutes an image.
+
+    Two layers catch a repeat: the URL ``_dedup_key`` (fast, exact, and collapses
+    Wikimedia thumb sizes), and — when the picture's bytes were loaded for the
+    model review — a perceptual ``phash``, which catches the SAME photograph
+    served from a DIFFERENT URL or host (a blog, a booking site and Commons all
+    carrying one stock shot) that the URL key alone cannot see."""
+
+    def __init__(self) -> None:
+        self._claimed: set[str] = set()
+        self._hashes: list[int] = []
+        self._lock = asyncio.Lock()
+
+    def _near(self, phash: int) -> bool:
+        return bool(phash) and any(
+            _hamming(phash, h) <= HASH_DISTANCE for h in self._hashes
+        )
+
+    async def claim(self, url: str, phash: int = 0) -> bool:
+        """Reserve ``url`` (and its ``phash``, when known) for one item. Returns
+        ``True`` when it is newly reserved (the caller may show it), ``False``
+        when another item already took this picture — by URL or by content — so
+        the caller must skip it."""
+        key = _dedup_key(url)
+        if not key and not phash:
+            return False
+        async with self._lock:
+            if (key and key in self._claimed) or self._near(phash):
+                return False
+            if key:
+                self._claimed.add(key)
+            if phash:
+                self._hashes.append(phash)
+            return True
+
+    async def release(self, url: str, phash: int = 0) -> None:
+        """Give a reserved picture back (an image that was claimed but then not
+        used), so another item may take it."""
+        key = _dedup_key(url)
+        async with self._lock:
+            if key:
+                self._claimed.discard(key)
+            if phash and phash in self._hashes:
+                self._hashes.remove(phash)
+
+    async def taken(self, url: str, phash: int = 0) -> bool:
+        key = _dedup_key(url)
+        if not key and not phash:
+            return False
+        async with self._lock:
+            return (key in self._claimed) or self._near(phash)
+
+    def snapshot(self) -> set[str]:
+        return set(self._claimed)
 
 
 class _Transient(Exception):
@@ -273,6 +411,40 @@ def _city_name(place: str) -> str:
     return re.sub(r"^\s*[A-Z]{3}\s*[—–:-]\s*", "", name).strip()
 
 
+def _country(item: dict, dests: list[str]) -> str:
+    """The country (or region) for this item, used to pin an image search to
+    the right place and to give the subject check the destination's country
+    ("Kyoto, Japan" → "Japan"), so a Pyongyang sight never keeps a Seoul photo.
+
+    The item's own ``country`` wins. Otherwise, on a multi-country trip, the
+    country of the destination this item's own city belongs to — so a Seoul item
+    on a Kyoto+Seoul trip gets "South Korea", not Japan, and a correct Seoul
+    photo is not rejected as wrong-country. Falls back to the first destination
+    that names a country only when the item's city matches none of them."""
+    own = _str(item.get("country"))
+    if own:
+        return own
+    item_city = _compact(_city_name(_str(item.get("city"))))
+    fallback = ""
+    for dest in dests:
+        parts = [p.strip() for p in _str(dest).split(",") if p.strip()]
+        if len(parts) < 2:
+            continue
+        if item_city and _compact(_city_name(parts[0])) == item_city:
+            return parts[-1]
+        if not fallback:
+            fallback = parts[-1]
+    return fallback
+
+
+def _item_place(item: dict, dests: list[str]) -> str:
+    """ "City, Country" for the subject check — the item's own city and the
+    country it belongs to (multi-country aware)."""
+    cities = _city_names(item, dests)
+    country = _country(item, dests)
+    return ", ".join(dict.fromkeys(c for c in [*cities[:1], country] if c))
+
+
 def _compact(text: str) -> str:
     """Letters and digits of any script, without case, accents or spaces."""
     norm = unicodedata.normalize("NFKD", text or "").casefold()
@@ -311,15 +483,50 @@ def name_matches(name: str, title: str, exclude: list[str]) -> bool:
     return bool(title_words) and title_words <= words(name_f)
 
 
-def _mentions_place(text: str, cities: list[str]) -> bool:
+def _mentions_place(text: str, cities: list[str], country: str = "") -> bool:
+    """The text names one of ``cities`` and, when a ``country`` is given, that
+    country too — so a Wikipedia article about a same-named place in another
+    country (Tripoli LB vs LY, two Victorias) does not pass as this item."""
     if not cities:
         return True  # nothing to disambiguate against
     folded = _fold(text)
-    for city in cities:
-        cw = words(_fold(city))
-        if cw and match_score(cw, folded) >= min_matches(cw):
-            return True
-    return False
+    if not any(
+        (cw := words(_fold(city))) and match_score(cw, folded) >= min_matches(cw)
+        for city in cities
+    ):
+        return False
+    if country:
+        cw = words(_fold(country))
+        if cw and match_score(cw, folded) < min_matches(cw):
+            return False
+    return True
+
+
+# A destination's name on Commons matches many files that are NOT a scene of the
+# place: its banknotes and coins, maps and flags, crests, stamps, charts and
+# people's portraits. These make jarring, off-topic "illustrative" cards (the
+# Pyongyang hotel shown a banknote), so an area/last-resort photo whose title
+# reads as one of these is skipped. Applies ONLY to the area fallback — a real
+# photo of the item itself is judged by the model, not by this list.
+_AREA_OFFTOPIC = re.compile(
+    r"(?<![a-z])("
+    r"banknote|bank note|currency|coin|won|dollar|euro|yuan|rupee|peso|franc|"
+    r"stamp|postage|"
+    r"\bmap\b|topographic|cartogram|locator|satellite|"
+    r"flag|coat of arms|emblem|insignia|logo|"
+    r"diagram|chart|graph|schematic|timeline|infographic|"
+    r"portrait|headshot|mugshot|"
+    r"document|certificate|passport|ticket|poster|leaflet|"
+    r"screenshot|scan"
+    r")s?(?![a-z])",
+    re.I,
+)
+
+
+def _offtopic_area(title: str) -> bool:
+    """True when a Commons title reads as a non-scene (money, map, flag, crest,
+    portrait, document …): never a good illustrative photo of a destination."""
+    return bool(_AREA_OFFTOPIC.search(_str(title).replace("_", " ")))
 
 
 # ── Image URL checks ─────────────────────────────────────────────────────────
@@ -738,19 +945,24 @@ def _from_commons(photo: dict, alt: str, depicts: str | None = None) -> dict:
     )
 
 
-async def _commons_image_by_name(alt: str, cities: list[str]) -> dict | None:
+async def _commons_image_by_name(
+    alt: str, cities: list[str], country: str = ""
+) -> dict | None:
     """A Commons photo whose title names the item (and the place, when we know
     one: there are many Grand Hotels)."""
     for photo in await _commons_photos(f"{alt} {cities[0]}" if cities else alt):
         title = photo["title"].replace("_", " ")
         if name_matches(alt, title, cities) and (
-            _mentions_place(title, cities) or len(distinctive_words(_fold(alt))) > 1
+            _mentions_place(title, cities, country)
+            or len(distinctive_words(_fold(alt))) > 1
         ):
             return _from_commons(photo, alt)
     return None
 
 
-async def _wiki_image(item: dict, alt: str, cities: list[str]) -> dict | None:
+async def _wiki_image(
+    item: dict, alt: str, cities: list[str], country: str = ""
+) -> dict | None:
     query = f"{_fold(alt)} {cities[0]}" if cities else _fold(alt)
     found = await _wiki_get(
         {
@@ -790,7 +1002,7 @@ async def _wiki_image(item: dict, alt: str, cities: list[str]) -> dict | None:
         context = " ".join(
             [title, _str(page.get("description")), _str(page.get("extract"))]
         )
-        if not _mentions_place(context, cities):
+        if not _mentions_place(context, cities, country):
             continue
         return await _commons_image(file_name, page, alt)
     return None
@@ -909,6 +1121,8 @@ async def _serp_google_images(query: str) -> list[dict]:
     key = _str(getattr(settings, "serpapi_key", ""))
     if not key:
         return []
+    if not await paid_usage.take_searches(extra=True):
+        raise _Transient("daily paid-search budget used")
     params = {
         "engine": "google_images",
         "q": query,
@@ -1045,7 +1259,9 @@ async def _default_rest_fetch(url: str) -> link_fetch.FetchedPage:
     return await link_fetch.fetch_url(url, accept=link_fetch.JSON_TYPES)
 
 
-async def _wiki_rest_image(item: dict, alt: str, cities: list[str]) -> dict | None:
+async def _wiki_rest_image(
+    item: dict, alt: str, cities: list[str], country: str = ""
+) -> dict | None:
     """Wikipedia REST ``page/summary`` lead image for a place, when the article
     names the item and mentions the destination (places_to_see fallback)."""
     title = _fold(alt).strip()
@@ -1077,7 +1293,7 @@ async def _wiki_rest_image(item: dict, alt: str, cities: list[str]) -> dict | No
     context = " ".join(
         [rtitle, _str(body.get("description")), _str(body.get("extract"))]
     )
-    if not _mentions_place(context, cities):
+    if not _mentions_place(context, cities, country):
         return None
     for node in (body.get("originalimage"), body.get("thumbnail")):
         if not isinstance(node, dict):
@@ -1157,14 +1373,15 @@ async def _lookup(
         return None
 
     exclude = list(dict.fromkeys([*cities, *dests]))
+    country = _country(item, dests)
     og = (
         (lambda: _og_image(item, url, alt, exclude, page_sem))
         if url and is_item_page(url)
         else None
     )
-    wiki = lambda: _wiki_image(item, alt, cities)  # noqa: E731
-    rest = lambda: _wiki_rest_image(item, alt, cities)  # noqa: E731
-    commons = lambda: _commons_image_by_name(alt, cities)  # noqa: E731
+    wiki = lambda: _wiki_image(item, alt, cities, country)  # noqa: E731
+    rest = lambda: _wiki_rest_image(item, alt, cities, country)  # noqa: E731
+    commons = lambda: _commons_image_by_name(alt, cities, country)  # noqa: E731
     steps: list[Callable[[], Awaitable[dict | None]] | None] = (
         [wiki, og, rest, commons] if section == "places_to_see" else [og, wiki, commons]
     )
@@ -1198,35 +1415,72 @@ def _drop_shared_og(images: dict[int, dict], names: dict[int, str]) -> None:
         del images[idx]
 
 
-async def _drop_marked_og(
-    section: str, images: dict[int, dict], names: dict[int, str], place: str
+# Quick-pass images we derived by TEXT match (a page's og:image, a Wikipedia /
+# Wikimedia article image, a Wikipedia-REST lead image): each is shown AS THE
+# ITEM, so each must pass the model subject check. ``provider`` / ``serp`` images
+# come straight from live search data already attributed to the item, so — like
+# any live data — they are trusted, not re-judged.
+_REVIEWABLE_QUICK_SOURCES = ("og", "wikimedia", "search")
+
+
+async def _gate_quick_images(
+    section: str,
+    images: dict[int, dict],
+    named: dict[int, dict],
+    dests: list[str],
+    hashes: dict[int, int] | None = None,
 ) -> set[int]:
-    """Look at the pages' own images too: some are logos or carry a watermark.
-    One nobody could look at stays, as the listing's own picture, but isn't kept
-    for later searches. Returns those that passed."""
-    idxs = [i for i, img in images.items() if img.get("source") == "og"]
+    """Subject-check every quick-pass image shown AS THE ITEM (og page images,
+    Wikipedia/Wikimedia and Wikipedia-REST). Each is put to the model with the
+    item's name and its city+country: an image is kept only when the model
+    agrees it shows this item (``same``). A watermark/logo, or a photo of a
+    different subject or a same-named place in the wrong country, is dropped —
+    the search pass then finds a gated photo or a clearly-labelled area one.
+
+    When the model could not look (outage), a strong-provenance image stays: its
+    page title, or its Wikipedia article name AND country, were matched before it
+    got here, so it is the item's own photo far more often than not — the floor
+    is still a labelled area photo, never a wrong item photo. Returns the indices
+    the model positively confirmed (those, and only those, may be cached)."""
+    idxs = [
+        i for i, img in images.items() if img.get("source") in _REVIEWABLE_QUICK_SOURCES
+    ]
     photos = await _load_photos([images[i]["url"] for i in idxs])
     looked = [
         (
             i,
             Candidate(
-                section,
-                names[i],
-                place,
-                names[i],
-                _str(images[i]["attribution"]),
-                p,
-                True,
+                section=section,
+                name=_str(named[i].get("name")),
+                place=_item_place(named[i], dests),
+                caption=_str(named[i].get("name")),
+                site=_str(images[i].get("attribution")),
+                photo=p,
+                titled=True,
+                about=_str(named[i].get("description")),
             ),
         )
         for i, p in zip(idxs, photos, strict=True)
         if isinstance(p, Photo)
     ]
+    if hashes is not None:
+        # The picture's content hash, so the ledger can tell this quick-pass
+        # photo apart from the same shot reached by another item under a
+        # different URL (e.g. the same Commons landmark as a different file).
+        for i, c in looked:
+            if c.photo.phash:
+                hashes[i] = c.photo.phash
     verdicts = await _review([c for _, c in looked])
+    confirmed: set[int] = set()
     for n, (i, _) in enumerate(looked):
-        if n in verdicts and not verdicts[n].clean:
+        verdict = verdicts.get(n)
+        if verdict is not None and (not verdict.clean or not verdict.same):
             del images[i]
-    return {i for n, (i, _) in enumerate(looked) if n in verdicts and i in images}
+            if hashes is not None:
+                hashes.pop(i, None)
+        elif verdict is not None:
+            confirmed.add(i)
+    return confirmed
 
 
 # ── Second pass: search, look, widen, and the area ───────────────────────────
@@ -1264,18 +1518,33 @@ class _Search:
     name: str
     cities: list[str]
     queries: list[str]
+    region: str = ""  # the destination country, for a stricter subject check
     scene: str = ""
     similar: dict | None = None  # clean, but not certainly this very item
+    phash: int = 0  # perceptual hash of the exact-item photo, for the ledger
+    similar_phash: int = 0  # … and of the illustrative one
+
+    @property
+    def place(self) -> str:
+        """City (and country, when known) shown to the subject check."""
+        return ", ".join(dict.fromkeys(c for c in [*self.cities, self.region] if c))
 
 
-def _first_queries(name: str, cities: list[str], item: dict) -> list[str]:
+def _first_queries(
+    name: str, cities: list[str], item: dict, country: str = ""
+) -> list[str]:
     city = cities[0] if cities else ""
     first = name if city and _compact(city) in _compact(name) else f"{name} {city}"
-    queries = [first.strip()]
+    first = first.strip()
+    # The country pins the search to the right place when two cities share a
+    # name, so the search is specific rather than a bare term (never generic).
+    if country and _compact(country) not in _compact(first):
+        first = f"{first} {country}".strip()
+    queries = [first]
     venue = _str(item.get("venue"))
     if venue and _compact(venue) not in _compact(name):
-        queries.append(f"{name} {venue}")
-    return queries
+        queries.append(f"{name} {venue} {city}".strip())
+    return [q for q in dict.fromkeys(queries) if q]
 
 
 async def _candidates(s: _Search, section: str, commons: bool) -> list[_Found]:
@@ -1363,7 +1632,7 @@ async def _round(
             Candidate(
                 section=section,
                 name=s.name,
-                place=", ".join(s.cities) or place,
+                place=s.place or place,
                 caption=f.caption,
                 site=f.site,
                 photo=f.photo,
@@ -1378,12 +1647,15 @@ async def _round(
         if s.idx in exact or f.url in used:
             continue
         verdict = verdicts.get(n)
-        if verdict is None:  # nobody looked: only what is safe unseen
-            if not (f.titled and f.known):
-                continue
-        elif not verdict.clean:
+        # The subject check is authoritative: a photo is shown as THIS item's
+        # own only when the model looked and agreed it depicts this very item
+        # (verdict.same). A caption that loosely names the item, even on a
+        # reputable host, is never enough on its own — captions match loosely and
+        # a site's picture may be a different subject. When the model could not
+        # look (verdict is None), we show no image rather than risk a wrong one.
+        if verdict is None or not verdict.clean:
             continue
-        elif not verdict.same:
+        if not verdict.same:
             # Labelled with what it is: the place, or the source's own caption.
             # Never another hotel or sight in place of this one.
             label = f.stands_for or (
@@ -1394,17 +1666,22 @@ async def _round(
             if label and s.similar is None:
                 s.similar = await _as_image(f, s.name, depicts=label)
                 if s.similar:
+                    s.similar_phash = f.photo.phash if f.photo else 0
                     used |= {f.url, s.similar["url"]}
             continue
         img = await _as_image(f, s.name)
         if img:
             exact[s.idx] = img
+            s.phash = f.photo.phash if f.photo else 0
             used |= {f.url, img["url"]}
     return exact
 
 
-async def _area_photos(city: str) -> list[dict]:
-    """Licensed photos of a destination, looked at once and kept."""
+async def _area_photos(city: str, web_fallback: bool = True) -> list[dict]:
+    """Licensed photos of a destination, looked at once and kept. With
+    ``web_fallback`` off, only Wikimedia Commons is used (no image-search
+    fallback) — used for the country-level last resort so it never blocks or
+    competes with the per-item image searches."""
     key = json.dumps(["area", city.casefold()], ensure_ascii=False)
     kept = _cache.get(key)
     if kept is None:
@@ -1413,20 +1690,33 @@ async def _area_photos(city: str) -> list[dict]:
         _cache[key] = kept
         return kept
     photos: dict[str, dict] = {}
-    for query in (f'"{city}" skyline', f'"{city}" landmark', f'"{city}" street', city):
+    for query in (
+        f'"{city}" skyline',
+        f'"{city}" landmark',
+        f'"{city}" old town',
+        f'"{city}" street',
+        f'"{city}" panorama',
+        city,
+    ):
         try:
             for p in await _commons_photos(query, 20):
+                if _offtopic_area(p["title"]):
+                    continue  # a banknote/map/flag/portrait, not a scene
                 if _mentions_place(p["title"], [city]) or _compact(city) in _compact(
                     p["title"]
                 ):
                     photos.setdefault(p["url"], p)
         except _Transient as exc:
             logger.info("item_images: area photos deferred (%s)", exc)
-        if len(photos) >= MAX_ITEMS // 2:
+        if len(photos) >= MAX_ITEMS:
             break
-    listed = list(photos.values())[: MAX_ITEMS // 2]
+    # Keep a wide pool: one search run now spends distinct area photos across
+    # every section (no repeats), so a handful is not enough for a busy city.
+    listed = list(photos.values())[:MAX_ITEMS]
     loaded = await _load_photos([p["url"] for p in listed])
     looked = [(p, img) for p, img in zip(listed, loaded, strict=True) if img]
+    for p, img in looked:
+        p["phash"] = img.phash  # internal only; lets the ledger dedup by content
     verdicts = await _review(
         [
             Candidate("area", city, city, p["title"], "Wikimedia Commons", img, True)
@@ -1437,7 +1727,7 @@ async def _area_photos(city: str) -> list[dict]:
     good = [
         p for n, (p, _) in enumerate(looked) if n not in verdicts or verdicts[n].clean
     ]
-    if not good:
+    if not good and web_fallback:
         good = await _area_from_web(city)
     if good:
         _cache[key] = good
@@ -1457,14 +1747,23 @@ async def _area_from_web(city: str) -> list[dict]:
         if n in verdicts and verdicts[n].clean and verdicts[n].same:
             img = await _as_image(f, city)
             if img:
-                out.append({**img, "title": f.caption, "source": "search"})
+                out.append(
+                    {
+                        **img,
+                        "title": f.caption,
+                        "source": "search",
+                        "phash": f.photo.phash if f.photo else 0,
+                    }
+                )
     return out
 
 
-async def _area_images(places: list[str]) -> dict[str, list[dict]]:
+async def _area_images(
+    places: list[str], web_fallback: bool = True
+) -> dict[str, list[dict]]:
     out: dict[str, list[dict]] = {}
     for place in places:
-        out[place] = await _area_photos(place)
+        out[place] = await _area_photos(place, web_fallback=web_fallback)
     return out
 
 
@@ -1502,8 +1801,11 @@ async def _search_missing(
     dests: list[str],
     budget_s: float,
     avoid: frozenset[str],
+    ledger: ImageLedger | None = None,
 ) -> None:
-    """Fill ``images`` for every item of ``missing``."""
+    """Fill ``images`` for every item of ``missing``. When a ``ledger`` is given
+    the same picture is never reused within this section or across sections: a
+    collision leaves the item for a different photo rather than repeating one."""
     deadline = asyncio.get_running_loop().time() + budget_s
     search_deadline = deadline - AREA_RESERVE_S
     place = _city_name(dests[0]) if dests else ""
@@ -1512,15 +1814,33 @@ async def _search_missing(
     searches: list[_Search] = []
     for idx, item in missing.items():
         name, cities = _str(item.get("name")), _city_names(item, dests)
-        s = _Search(idx, item, name, cities, _first_queries(name, cities, item))
+        country = _country(item, dests)
+        s = _Search(
+            idx,
+            item,
+            name,
+            cities,
+            _first_queries(name, cities, item, country),
+            region=country,
+        )
         kept = await _cached(_cache_key(section, item, cities))
         if kept and kept["url"] not in avoid and kept.get("depicts"):
             s.similar = kept
         searches.append(s)
-    # The last resort is prepared alongside, so it is there when time runs out
+    # The last resort is prepared alongside, so it is there when time runs out.
     places = list(dict.fromkeys(s.cities[0] if s.cities else place for s in searches))
     area_task = asyncio.create_task(_area_images([p for p in places if p]))
+    # The country is prepared in a separate, Commons-only task, so a remote town
+    # the photo sites have nothing on can still fall back to a scene of its
+    # country (labelled as such). Commons-only (no image-search, no paid budget)
+    # keeps it off the per-item search engines; it still shares the small
+    # Wikimedia request semaphore, which is intended.
+    countries = list(dict.fromkeys(s.region for s in searches if s.region))
+    country_task = asyncio.create_task(
+        _area_images([c for c in countries if c], web_fallback=False)
+    )
 
+    by_idx = {s.idx: s for s in searches}
     try:
         todo = [s for s in searches if s.similar is None]
         for widened in (False, True):
@@ -1546,28 +1866,74 @@ async def _search_missing(
                 for i in range(0, len(todo), 6)
             ]
             for got in await asyncio.gather(*rounds):
-                images.update(got or {})
+                for idx, img in (got or {}).items():
+                    # Claim the photo for one item only; a cross-section (or
+                    # within-section) collision — by URL or by content (phash) —
+                    # keeps the item in ``todo`` so the next round or the area
+                    # last-resort finds it a distinct one.
+                    if ledger is None or await ledger.claim(
+                        img["url"], by_idx[idx].phash
+                    ):
+                        images[idx] = img
             todo = [s for s in todo if s.idx not in images and s.similar is None]
         areas = await _until(deadline, asyncio.shield(area_task)) or {}
+        country_areas = await _until(deadline, asyncio.shield(country_task)) or {}
     finally:
         area_task.cancel()
+        country_task.cancel()
 
     for s in searches:
         fresh = s.idx in images
         if not fresh and s.similar:
-            images[s.idx], fresh = s.similar, True
-            used.add(s.similar["url"])
+            if ledger is None or await ledger.claim(s.similar["url"], s.similar_phash):
+                images[s.idx], fresh = s.similar, True
+                used.add(s.similar["url"])
         if fresh:
             key = _cache_key(section, s.item, s.cities)
             await _remember(key, images[s.idx])
     for n, s in enumerate(x for x in searches if x.idx not in images):
-        spot = s.cities[0] if s.cities else place
-        photos = [p for p in areas.get(spot, []) if p["url"] not in avoid]
-        if photos:
-            unused = [p for p in photos if p["url"] not in used]
-            pick = unused[0] if unused else photos[n % len(photos)]
+        city_spot = s.cities[0] if s.cities else place
+        # The item's own city first (from the city area pool); then its country
+        # (from the Commons-only country pool), so a remote place with no city
+        # scene still gets a relevant, country-labelled photo.
+        options: list[tuple[str, dict]] = []
+        for spot, pool in ((city_spot, areas), (s.region, country_areas)):
+            if spot and (spot, pool) not in options:
+                options.append((spot, pool))
+        for spot, pool in options:
+            photos = [p for p in pool.get(spot, []) if p["url"] not in avoid]
+            if ledger is not None:
+                # Illustrative photos are the most-repeated kind, so never show
+                # one already used anywhere in this trip: prefer distinct photos
+                # and, if even the country's distinct photos are exhausted, leave
+                # the item without one rather than repeat (a repeat is exactly
+                # the trust problem the owner called out).
+                free = [
+                    p
+                    for p in photos
+                    if p["url"] not in used
+                    and not await ledger.taken(p["url"], p.get("phash", 0))
+                ]
+                # Honour the claim result: ``taken`` and ``claim`` are both
+                # yield points, so two sections filling the same pool at once
+                # could pick the same photo — only the item whose atomic claim
+                # wins keeps it; the rest fall through to another photo/spot or
+                # go imageless, never repeating.
+                pick = None
+                for candidate in free:
+                    if await ledger.claim(candidate["url"], candidate.get("phash", 0)):
+                        pick = candidate
+                        break
+                if pick is None:
+                    continue
+            elif photos:
+                unused = [p for p in photos if p["url"] not in used]
+                pick = unused[0] if unused else photos[n % len(photos)]
+            else:
+                continue
             used.add(pick["url"])
             images[s.idx] = _area_image(pick, s.name, spot)
+            break
 
 
 # ── Per section ──────────────────────────────────────────────────────────────
@@ -1618,9 +1984,11 @@ async def quick_images(
     request: Any = None,
     *,
     avoid: frozenset[str] = frozenset(),
+    ledger: ImageLedger | None = None,
 ) -> dict:
     """The first pass (see the module docstring). Never raises; returns ``data``
-    itself when there is nothing to do."""
+    itself when there is nothing to do. ``ledger`` (one per search run) keeps the
+    same picture from being shown twice within or across sections."""
     try:
         if not _usable(section, data):
             return data
@@ -1654,7 +2022,6 @@ async def quick_images(
                 images[tasks[task]] = task.result()
         names = {i: _str(item.get("name")) for i, item in named.items()}
         _drop_shared_og(images, names)
-        place = _city_name(dests[0]) if dests else ""
         fresh = {
             i: img
             for i, img in images.items()
@@ -1662,16 +2029,30 @@ async def quick_images(
             != img["url"]
         }
         kept = dict(fresh)
-        passed = await _until(
-            asyncio.get_running_loop().time() + OG_REVIEW_S,
-            _drop_marked_og(section, kept, names, place),
+        quick_hashes: dict[int, int] = {}
+        confirmed = (
+            await _until(
+                asyncio.get_running_loop().time() + OG_REVIEW_S,
+                _gate_quick_images(section, kept, named, dests, quick_hashes),
+            )
+            or set()
         )
         for i, img in fresh.items():
             if i not in kept:
-                del images[i]
-            elif img["source"] == "wikimedia" or i in (passed or ()):
+                del images[i]  # the model judged it a watermark or the wrong item
+            elif i in confirmed:
+                # cache only subject-confirmed photos; a strong-provenance image
+                # kept during a model outage is shown but looked up again next time
                 key = _cache_key(section, named[i], _city_names(named[i], dests))
                 await _remember(key, img)
+        if ledger is not None:
+            # One picture per trip: claim each surviving image; if another item
+            # (here or in another section) already took it, drop it so the
+            # background pass finds this item a different, distinct photo. Sorted
+            # for a stable winner when two items in this section collide.
+            for i in sorted(images):
+                if not await ledger.claim(images[i]["url"], quick_hashes.get(i, 0)):
+                    del images[i]
         logger.info(
             "item_images: %s %d/%d item(s) with image, first pass",
             section,
@@ -1691,9 +2072,12 @@ async def complete_images(
     *,
     avoid: frozenset[str] = frozenset(),
     budget_s: float = COMPLETE_BUDGET_S,
+    ledger: ImageLedger | None = None,
 ) -> dict:
     """The second pass: an image for every item that has none yet. Never raises;
-    returns ``data`` itself when nothing was found or needed."""
+    returns ``data`` itself when nothing was found or needed. ``ledger`` (one per
+    search run) keeps the same picture from being reused within or across
+    sections."""
     try:
         if not missing_images(section, data):
             return data
@@ -1706,7 +2090,7 @@ async def complete_images(
         missing = {i: item for i, item in named.items() if i not in images}
         had = len(images)
         await _search_missing(
-            section, missing, images, _destinations(request), budget_s, avoid
+            section, missing, images, _destinations(request), budget_s, avoid, ledger
         )
         logger.log(
             logging.INFO if len(images) == len(named) else logging.WARNING,
@@ -1729,10 +2113,13 @@ async def attach_images(
     *,
     avoid: frozenset[str] = frozenset(),
     budget_s: float = COMPLETE_BUDGET_S,
+    ledger: ImageLedger | None = None,
 ) -> dict:
     """Both passes, for callers that answer once."""
-    data = await quick_images(section, data, request, avoid=avoid)
-    return await complete_images(section, data, request, avoid=avoid, budget_s=budget_s)
+    data = await quick_images(section, data, request, avoid=avoid, ledger=ledger)
+    return await complete_images(
+        section, data, request, avoid=avoid, budget_s=budget_s, ledger=ledger
+    )
 
 
 def clear_cache() -> None:

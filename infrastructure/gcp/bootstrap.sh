@@ -22,18 +22,21 @@
 #   e2-micro VM in us-east1, Debian 13, 30 GB pd-standard, Shielded VM,
 #   OS Login, cloud-platform scope (least privilege is in IAM)
 #   daily snapshot schedule (keep 7, storage location us-east1)
-#   backup bucket (us-east1, uniform access, PAP, no soft delete, capped
-#   versioning, 30-day noncurrent lifecycle)
+#   backup bucket (us-east1, uniform access, PAP, deleted objects
+#   recoverable for 7 days, capped versioning, 30-day noncurrent lifecycle)
+#   audit logs of who reads or writes the secrets and the bucket
 #   Secret Manager secrets, created EMPTY (you add versions; see the runbook)
 #   budget "Voyager total (alerts)": ₹2,300/month (pre-tax), 50/90/100 % +
 #   forecast alerts; "Voyager Gemini spend cap": ₹1,800/month hard cap on
 #   Gemini Enterprise Agent Platform (Vertex AI). Skipped when they exist.
 #   uptime check on https://<host>/health matching "backup_ok":true + email alert
+#   email alert when the VM sends more than 2 GiB in an hour
 #
 # Never: a load balancer, NAT, Cloud Run, Artifact Registry, IPv6, logging
 # agents, no CI identity in GCP (CI signs with Sigstore and pushes to GHCR;
-# the VM pulls). Existing resources are never modified, except IAM bindings
-# and custom-role permissions, which are re-asserted.
+# the VM pulls). Existing resources are never modified, except IAM bindings,
+# custom-role permissions, audit logs and the bucket's settings, which are
+# re-asserted.
 #
 # --dry-run prints every command and calls nothing (no gcloud needed).
 #
@@ -95,6 +98,10 @@ GEMINI_PERMS="aiplatform.endpoints.predict"
 FCM_ROLE="voyagerFcmSender"
 FCM_PERMS="cloudmessaging.messages.create"
 IAP_RANGE="35.235.240.0/20"
+# Whoever takes over the VM can delete backups, not this safety net: changing it
+# needs storage.buckets.update, which objectUser does not have
+SOFT_DELETE="7d"
+AUDITED_SERVICES=(secretmanager.googleapis.com storage.googleapis.com)
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 # BOOTSTRAP_WORK (tests): keep the work files (host bundle, JSON) there
@@ -155,6 +162,7 @@ host_bundle() {
 preflight() {
   ((DRY_RUN)) && return 0
   command -v gcloud >/dev/null || { echo "gcloud CLI not found" >&2; exit 1; }
+  command -v python3 >/dev/null || { echo "python3 not found (audit logs)" >&2; exit 1; }
   local installed missing=()
   if installed="$(gcloud components list --only-local-state --format='value(id)' 2>/dev/null)"; then
     grep -qx beta <<<"$installed" || missing+=(beta)
@@ -280,17 +288,61 @@ bucket() {
   gx storage buckets describe "gs://$BUCKET" ||
     g storage buckets create "gs://$BUCKET" --location="$REGION" \
       --default-storage-class=STANDARD --uniform-bucket-level-access \
-      --public-access-prevention --soft-delete-duration=0
+      --public-access-prevention --soft-delete-duration="$SOFT_DELETE"
   cat >"$WORK/lifecycle.json" <<'JSON'
 {"rule": [
   {"action": {"type": "Delete"}, "condition": {"isLive": false, "numNewerVersions": 100}},
   {"action": {"type": "Delete"}, "condition": {"isLive": false, "daysSinceNoncurrentTime": 30}}
 ]}
 JSON
-  g storage buckets update "gs://$BUCKET" --versioning --clear-soft-delete \
-    --lifecycle-file="$WORK/lifecycle.json"
+  g storage buckets update "gs://$BUCKET" --versioning \
+    --soft-delete-duration="$SOFT_DELETE" --lifecycle-file="$WORK/lifecycle.json"
   g storage buckets add-iam-policy-binding "gs://$BUCKET" \
     --member="serviceAccount:$RUNTIME_SA" --role=roles/storage.objectUser >/dev/null
+}
+
+audit_logs() {
+  say "Audit logs: every read and write of the secrets and the backup bucket"
+  if ((DRY_RUN)); then
+    echo "  add DATA_READ and DATA_WRITE for ${AUDITED_SERVICES[*]} to the IAM policy of $PROJECT_ID"
+    return
+  fi
+  local current="$WORK/iam-policy.json" updated="$WORK/iam-policy-audit.json"
+  gcloud --project="$PROJECT_ID" projects get-iam-policy "$PROJECT_ID" --format=json >"$current"
+  # Adds only what is missing and keeps the etag, so a policy that somebody
+  # changed in the meantime is refused, never overwritten. Exit 3: complete.
+  local rc=0
+  python3 - "$current" "$updated" "${AUDITED_SERVICES[@]}" <<'PY' || rc=$?
+import json
+import sys
+
+source, target, *services = sys.argv[1:]
+with open(source) as f:
+    policy = json.load(f)
+if not policy.get("bindings") or not policy.get("etag"):
+    sys.exit("the project's IAM policy could not be read")
+configs = policy.setdefault("auditConfigs", [])
+changed = False
+for service in services:
+    entry = next((c for c in configs if c["service"] == service), None)
+    if entry is None:
+        entry = {"service": service, "auditLogConfigs": []}
+        configs.append(entry)
+    logs = entry.setdefault("auditLogConfigs", [])
+    for kind in ("DATA_READ", "DATA_WRITE"):
+        if not any(log["logType"] == kind for log in logs):
+            logs.append({"logType": kind})
+            changed = True
+if not changed:
+    sys.exit(3)
+with open(target, "w") as f:
+    json.dump(policy, f)
+PY
+  case "$rc" in
+    0) g projects set-iam-policy "$PROJECT_ID" "$updated" >/dev/null ;;
+    3) echo "  already on" ;;
+    *) return "$rc" ;;
+  esac
 }
 
 secrets() {
@@ -500,6 +552,48 @@ JSON
   g monitoring policies create --policy-from-file="$WORK/policy.json"
 }
 
+# Sent by Cloud Monitoring, so it also works when the VM has no SMTP settings
+traffic_alert() {
+  say "Email alert: the VM sends more than 2 GiB in an hour"
+  local channel="projects/$PROJECT_ID/notificationChannels/CHANNEL_ID" policies=""
+  if ((!DRY_RUN)); then
+    policies="$(gcloud --project="$PROJECT_ID" monitoring policies list \
+      --filter='displayName="voyager-unusual-traffic"' --format='value(name)')"
+    channel="$(gcloud --project="$PROJECT_ID" beta monitoring channels list \
+      --filter="labels.email_address=\"$ALERT_EMAIL\"" --format='value(name)' | head -n1)"
+  fi
+  if [[ -n "$policies" ]]; then
+    echo "  alert policy exists"
+    return
+  fi
+  cat >"$WORK/traffic.json" <<JSON
+{
+  "displayName": "voyager-unusual-traffic",
+  "combiner": "OR",
+  "documentation": {
+    "content": "The VM sent more than 2 GiB in an hour. See 'Egress governor' in docs/Deployment-GCP.md; on the VM: sudo /opt/voyager/governor.py status",
+    "mimeType": "text/markdown"
+  },
+  "conditions": [{
+    "displayName": "more than 2 GiB sent in an hour",
+    "conditionThreshold": {
+      "filter": "metric.type=\"compute.googleapis.com/instance/network/sent_bytes_count\" AND resource.type=\"gce_instance\" AND metric.label.instance_name=\"$VM\"",
+      "aggregations": [{
+        "alignmentPeriod": "3600s",
+        "perSeriesAligner": "ALIGN_DELTA",
+        "crossSeriesReducer": "REDUCE_SUM",
+        "groupByFields": ["metric.label.instance_name"]
+      }],
+      "comparison": "COMPARISON_GT",
+      "thresholdValue": 2147483648,
+      "duration": "0s"
+    }
+  }],
+  "notificationChannels": ["$channel"]
+}
+JSON
+  g monitoring policies create --policy-from-file="$WORK/traffic.json"
+}
 
 main() {
   ((DRY_RUN)) && echo "# DRY RUN: nothing is called; commands are printed"
@@ -513,11 +607,13 @@ main() {
   service_accounts
   network
   bucket
+  audit_logs
   secrets
   snapshots
   vm
   budgets
   uptime
+  traffic_alert
   say "Done. Next (docs/Deployment-GCP.md):"
   cat <<EOF
   1. Add secret versions (values never pass through this script):

@@ -91,7 +91,13 @@ describe('buildStressTestPayload', () => {
     expect(p.visa).toEqual({ visa_required: false })
     expect(p.weather).toEqual({ daily: [{ date: '2027-05-01' }] })
     expect(p.itinerary).not.toHaveProperty('verification')
-    expect(p).not.toHaveProperty('hotels')
+    // hotels travel as prices only, for the server's budget check
+    expect(p.hotels).toEqual({ results: [{ name: 'H', price_per_night_usd: undefined, total_price_usd: undefined }] })
+    // on a multi-city trip the hotel's city travels too: a stay is priced for its own city's nights
+    const placed = { results: [{ name: 'R', city: 'Rome', stop_index: 1, price_per_night_usd: 90, location: 'x' }] }
+    expect(buildStressTestPayload(SEARCH, { ...RESULTS, hotels: placed }, selections()).hotels)
+      .toEqual({ results: [{ name: 'R', price_per_night_usd: 90, total_price_usd: undefined, city: 'Rome', stop_index: 1 }] })
+    expect(buildStressTestPayload(SEARCH, { ...RESULTS, hotels: { error: 'x' } }, selections()).hotels).toBeNull()
     expect(p).not.toHaveProperty('stress_test')
     // inputs are not mutated
     expect(RESULTS.flights.verification).toBeDefined()

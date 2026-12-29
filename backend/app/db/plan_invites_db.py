@@ -28,13 +28,19 @@ def create_plan_invites_table() -> None:
             CREATE INDEX IF NOT EXISTS idx_plan_invites_invitee
                 ON plan_invites (invitee);
         """)
+        cols = {r["name"] for r in conn.execute("PRAGMA table_info(plan_invites)")}
+        if "role" not in cols:
+            conn.execute(
+                "ALTER TABLE plan_invites ADD COLUMN role TEXT NOT NULL"
+                " DEFAULT 'editor'"
+            )
 
 
 def _entry(row) -> dict:
     """The invitation as the owner sees it, shaped like a collaborator."""
     return {
         "username": row["username"],
-        "role": "editor",
+        "role": row["role"],
         "invited_by": row["invited_by"],
         "created_at": row["created_at"],
         "status": "pending",
@@ -42,14 +48,19 @@ def _entry(row) -> dict:
 
 
 def add_invite(
-    plan_id: int, username: str, invitee: str | None, invited_by: str
+    plan_id: int,
+    username: str,
+    invitee: str | None,
+    invited_by: str,
+    role: str = "editor",
 ) -> dict:
-    """Record an invitation; one already sent is left as it is."""
+    """Record an invitation; for one already sent only the role changes."""
     with get_connection() as conn:
         conn.execute(
-            "INSERT OR IGNORE INTO plan_invites (plan_id, username, invitee,"
-            " invited_by) VALUES (?,?,?,?)",
-            (plan_id, username, invitee, invited_by),
+            "INSERT INTO plan_invites (plan_id, username, invitee, invited_by,"
+            " role) VALUES (?,?,?,?,?)"
+            " ON CONFLICT(plan_id, username) DO UPDATE SET role = excluded.role",
+            (plan_id, username, invitee, invited_by, role),
         )
         row = conn.execute(
             "SELECT * FROM plan_invites WHERE plan_id = ? AND username = ?",
@@ -71,7 +82,8 @@ def list_for_user(username: str) -> list[dict]:
     """Invitations waiting for this person's answer, newest first."""
     with get_connection() as conn:
         rows = conn.execute(
-            "SELECT i.plan_id, p.name AS plan_name, i.invited_by, i.created_at"
+            "SELECT i.plan_id, p.name AS plan_name, i.invited_by, i.role,"
+            " i.created_at"
             " FROM plan_invites i JOIN plans p ON p.id = i.plan_id"
             " AND p.username = i.invited_by"
             " WHERE i.invitee = ? AND i.declined = 0"
@@ -90,7 +102,7 @@ def accept(plan_id: int, username: str) -> bool:
     """Turn a waiting invitation into a collaborator, in one transaction."""
     with get_connection() as conn:
         row = conn.execute(
-            "SELECT invited_by FROM plan_invites WHERE plan_id = ?"
+            "SELECT invited_by, role FROM plan_invites WHERE plan_id = ?"
             " AND invitee = ? AND declined = 0",
             (plan_id, username),
         ).fetchone()
@@ -98,8 +110,8 @@ def accept(plan_id: int, username: str) -> bool:
             return False
         conn.execute(
             "INSERT OR IGNORE INTO plan_collaborators"
-            " (plan_id, username, role, invited_by) VALUES (?,?,'editor',?)",
-            (plan_id, username, row["invited_by"]),
+            " (plan_id, username, role, invited_by) VALUES (?,?,?,?)",
+            (plan_id, username, row["role"], row["invited_by"]),
         )
         conn.execute(
             "DELETE FROM plan_invites WHERE plan_id = ? AND invitee = ?",
@@ -116,6 +128,20 @@ def decline(plan_id: int, username: str) -> bool:
             (plan_id, username),
         )
     return bool(cur.rowcount)
+
+
+def set_role(plan_id: int, username: str, role: str) -> dict | None:
+    """Change what a waiting invitation gives; None when there is none."""
+    with get_connection() as conn:
+        conn.execute(
+            "UPDATE plan_invites SET role = ? WHERE plan_id = ? AND username = ?",
+            (role, plan_id, username),
+        )
+        row = conn.execute(
+            "SELECT * FROM plan_invites WHERE plan_id = ? AND username = ?",
+            (plan_id, username),
+        ).fetchone()
+    return _entry(row) if row else None
 
 
 def withdraw(plan_id: int, username: str) -> bool:

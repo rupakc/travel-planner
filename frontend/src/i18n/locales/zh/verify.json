@@ -24,6 +24,10 @@
     "resend": "发送新链接",
     "resent": "如果该地址需要确认，新的链接已在路上。",
     "invalid": "此链接无效。",
-    "toSignup": "创建账户"
+    "toSignup": "创建账户",
+    "switchTitle": "切换账号？",
+    "switchBody": "此链接确认的是账号 {{other}}，但你当前以 {{current}} 登录。要切换到 {{other}} 吗？",
+    "switchConfirm": "退出并切换",
+    "switchCancel": "保持登录"
   }
 }

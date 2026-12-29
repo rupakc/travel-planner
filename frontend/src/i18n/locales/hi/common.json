@@ -31,6 +31,8 @@
     "dark": "डार्क"
   },
   "footer": {
+    "madeWith": "बर्लिन में <heart></heart> से बनाया गया",
+    "heartAlt": "प्यार",
     "attribution": "जगह डेटा © <geonames>GeoNames</geonames> (<licence>CC BY 4.0</licence>) · हवाई अड्डा डेटा: <ourairports>OurAirports</ourairports>",
     "aiDisclaimer": "कुछ परिणाम AI द्वारा बनाए गए हैं और उनमें गलतियाँ हो सकती हैं।"
   },
@@ -62,5 +64,10 @@
     "added": "जोड़ा गया — हटाएँ",
     "book": "बुक करें",
     "close": "बंद करें"
+  },
+  "passwordPrompt": {
+    "label": "आपका Voyager पासवर्ड",
+    "confirm": "पुष्टि करें",
+    "cancel": "रद्द करें"
   }
 }

@@ -13,6 +13,7 @@ import { telemetryAllowed } from './consent'
 import { routeTemplate, currentRoute } from './routes'
 import { startAutocapture } from './autocapture'
 import { startPerf } from './perf'
+import { onUserDataCleared } from '../utils/userData'
 
 const ENDPOINT = '/api/telemetry'
 const CONFIG_URL = '/api/config'
@@ -411,6 +412,17 @@ function flushOnHide() {
     }
   }
 }
+
+// The person is signing out: what is queued goes now, without an account, so it
+// is never sent under the next one's. The next event starts a new session.
+onUserDataCleared(() => {
+  userPresent = false
+  flushOnHide()
+  queue = []
+  sRemove(QUEUE_KEY)
+  session = null
+  sRemove(SESSION_KEY, 'session')
+})
 
 // ── lifecycle ───────────────────────────────────────────────────────────────
 function emitScreenTime(now) {

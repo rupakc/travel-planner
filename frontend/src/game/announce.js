@@ -5,6 +5,8 @@
 // the signed-in layout, and its celebration listener, mounts. A delta announced
 // while no `replay` listener is mounted is kept for 15 s and handed, once, to
 // the next listener that subscribes with `{ replay: true }`.
+import { onUserDataCleared } from '../utils/userData'
+
 const REPLAY_MS = 15_000
 const listeners = new Set()
 const replayers = new Set()
@@ -28,3 +30,5 @@ export function onGameAnnounce(fn, { replay = false } = {}) {
   }
   return () => { listeners.delete(fn); replayers.delete(fn) }
 }
+
+onUserDataCleared(() => { pending = null })

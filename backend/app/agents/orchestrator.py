@@ -5,13 +5,17 @@ from datetime import timedelta
 from ..core.config import settings
 from ..schemas.request import MAX_TRIP_DAYS, TravelSearchRequest
 from ..services import (
+    budget_fit,
     carbon_daily,
     emergency_verification,
     item_images,
     item_verification,
     itinerary_optimization,
+    trip_checks,
 )
+from ..services import layover_details as layover_details_svc
 from ..services.must_include import ensure_must_include
+from ..services.party import party_size
 from ..services.verification import attach_verification
 from .activities_agent import ActivitiesAgent
 from .base_agent import ToolAgent
@@ -19,13 +23,16 @@ from .emergency_card_agent import EmergencyCardAgent
 from .events_agent import EventsAgent
 from .flights_agent import FlightsAgent
 from .forex_agent import ForexAgent
+from .gastronomy_agent import GastronomyAgent
 from .getting_around_agent import GettingAroundAgent
 from .hotels_agent import HotelsAgent
 from .itinerary_agent import ItineraryAgent
+from .layover_details_agent import LayoverDetailsAgent
 from .packing_list_agent import PackingListAgent
 from .place_facts_agent import PlaceFactsAgent, crawler_section
 from .places_agent import PlacesAgent
-from .pricing_advisor_agent import PricingAdvisorAgent
+from .pricing_advisor_agent import PricingAdvisorAgent, fares_per_person, is_showable
+from .shopping_agent import ShoppingAgent
 from .sim_agent import SimAgent
 from .stress_test_agent import StressTestAgent
 from .tips_agent import TipsAgent
@@ -37,7 +44,7 @@ from .weather_agent import WeatherAgent
 logger = logging.getLogger(__name__)
 
 # Sections whose first AI yield is followed by a URL-enrichment re-yield
-_ENRICH_PENDING = {"hotels", "activities", "places_to_see"}
+_ENRICH_PENDING = {"hotels", "activities", "places_to_see", "shopping", "gastronomy"}
 # Queue marker of the place-facts crawler step (Phase 0 of the facts section)
 _FACTS_PHASE0 = "__facts_crawler__"
 
@@ -76,7 +83,9 @@ def _attach_verification(
 # ── Background post-processing (images + independent verification) ──────────
 # Runs after URL enrichment, off the first paint; the section re-streams once.
 _IMAGE_SECTIONS = frozenset(item_images.IMAGE_SECTIONS)
-_ITEM_VERIFY_SECTIONS = frozenset({"flights", "activities", "places_to_see", "events"})
+_ITEM_VERIFY_SECTIONS = frozenset(
+    {"flights", "activities", "places_to_see", "events", "shopping", "gastronomy"}
+)
 _LOGISTICS_VERIFY_SECTIONS = frozenset({"visa", "emergency_card"})
 
 
@@ -123,15 +132,19 @@ def _merge_images(imaged: dict, verified: dict) -> dict:
     return merged
 
 
-async def _post_process(name: str, data: dict, request) -> dict | None:
+async def _post_process(
+    name: str, data: dict, request, ledger: "item_images.ImageLedger | None" = None
+) -> dict | None:
     """Real images + independent multi-verifier checks for one section, run in
     parallel. Returns the processed section, or None when nothing applies or
-    both passes failed. Never raises (each service is itself never-raise)."""
+    both passes failed. Never raises (each service is itself never-raise).
+    ``ledger`` (one per search run) keeps a photo from being reused across
+    sections."""
     if not isinstance(data, dict) or data.get("error"):
         return None
     jobs: dict[str, object] = {}
     if _images_on() and name in _IMAGE_SECTIONS:
-        jobs["images"] = item_images.quick_images(name, data, request)
+        jobs["images"] = item_images.quick_images(name, data, request, ledger=ledger)
     if _verification_on():
         if name in _ITEM_VERIFY_SECTIONS:
             jobs["verify"] = item_verification.verify_section(name, data, request)
@@ -176,6 +189,8 @@ class TravelOrchestrator:
         self.getting_around = GettingAroundAgent(agents_dir)
         self.forex = ForexAgent(agents_dir)
         self.places = PlacesAgent(agents_dir)
+        self.shopping = ShoppingAgent(agents_dir)
+        self.gastronomy = GastronomyAgent(agents_dir)
         self.itinerary = ItineraryAgent(agents_dir)
         self.weather = WeatherAgent(agents_dir)
         self.emergency_card = EmergencyCardAgent(agents_dir)
@@ -186,6 +201,7 @@ class TravelOrchestrator:
         self.stress_test = StressTestAgent(agents_dir)
         self.place_facts = PlaceFactsAgent(agents_dir)
         self.travel_ease = TravelEaseAgent(agents_dir)
+        self.layover_details = LayoverDetailsAgent(agents_dir)
 
     def _facts_agent(self):
         """The place facts agent when the feature is on (tests that build the
@@ -214,6 +230,8 @@ class TravelOrchestrator:
             self.events.run(request),
             self.walking_tours.run(request),
             self._run_facts(request),
+            self.shopping.run(request),
+            self.gastronomy.run(request),
             return_exceptions=True,
         )
 
@@ -234,7 +252,15 @@ class TravelOrchestrator:
         places_to_see = safe(phase1_results[8], {"results": []})
         events = safe(phase1_results[9], {"results": []})
         walking_tours = safe(phase1_results[10], {"results": []})
+        # The streaming path re-streams `about_ai` from `enrich`; the sync path
+        # has no re-stream, so fill it inline (the orchestrator agent is per
+        # request, so `run` already stashed the locale on it).
+        walking_tours = (
+            await self.walking_tours.enrich(walking_tours)
+        ) or walking_tours
         facts = phase1_results[11]
+        shopping = safe(phase1_results[12], {"results": []})
+        gastronomy = safe(phase1_results[13], {"results": []})
 
         # Phase 2: Itinerary uses activities + hotels
         itinerary = await self.itinerary.run(
@@ -265,6 +291,8 @@ class TravelOrchestrator:
             "hotels": hotels,
             "activities": activities,
             "places_to_see": places_to_see,
+            "shopping": shopping,
+            "gastronomy": gastronomy,
             "walking_tours": walking_tours,
             "events": events,
             "visa": visa,
@@ -282,13 +310,138 @@ class TravelOrchestrator:
         agent = self._facts_agent()
         return None if agent is None else await agent.run(request)
 
+    async def _build_layover_details(
+        self, request: TravelSearchRequest, flights_result: dict
+    ) -> dict | None:
+        """Pre-compute one LayoverDetails per distinct ``(airport, bucket)``
+        across every flight layover, bounded + deduped, for the modal to open
+        instantly (streamed with the search and cached with it).
+
+        Returns the ``layover_details`` event payload's ``data`` (an ``airports``
+        list) or ``None`` when there is nothing to send (feature off, no flights,
+        no layovers, or every compute errored). Never raises — layover enrichment
+        must never break search."""
+        if not settings.layover_details_enabled:
+            return None
+        try:
+            targets = layover_details_svc.collect_layover_targets(flights_result)
+        except Exception as e:  # pragma: no cover - collect is pure
+            logger.warning("Layover target collection failed: %s", e)
+            return None
+        if not targets:
+            return None
+
+        # Bound the work: a deterministic cap on distinct (airport, bucket)
+        # computes (ordered airport then bucket so the cap is stable).
+        max_targets = max(1, int(getattr(settings, "layover_prefetch_max_targets", 12)))
+        targets.sort(
+            key=lambda t: (
+                t["airport_code"],
+                layover_details_svc.BUCKET_ORDER.index(t["bucket"])
+                if t["bucket"] in layover_details_svc.BUCKET_ORDER
+                else 99,
+            )
+        )
+        targets = targets[:max_targets]
+
+        concurrency = max(1, int(getattr(settings, "layover_prefetch_concurrency", 3)))
+        sem = asyncio.Semaphore(concurrency)
+
+        # Per-run cache so the heavy work runs ONCE, never per bucket: the
+        # authoritative transit rules (visa agent + crawler) are per country,
+        # memoized by a shared awaitable Task so concurrent buckets of the same
+        # country await the same single computation. The AI generation + review
+        # calls run per (airport, bucket); there is NO network fetch (v3.1).
+        transit_cache: dict[str, asyncio.Task] = {}
+        resolved_cache: dict[str, dict] = {}
+
+        def _airport(code: str, city: str | None) -> dict:
+            if code not in resolved_cache:
+                resolved_cache[code] = layover_details_svc.resolve_airport(
+                    code, None, city, None
+                )
+            return resolved_cache[code]
+
+        def _transit(country: str | None) -> asyncio.Task | None:
+            if not country:
+                return None
+            key = country.strip().lower()
+            if key not in transit_cache:
+                transit_cache[key] = asyncio.create_task(
+                    layover_details_svc.build_transit_base(self.visa, request, country)
+                )
+            return transit_cache[key]
+
+        async def one(target: dict) -> dict | None:
+            async with sem:
+                try:
+                    airport = _airport(target["airport_code"], target.get("city"))
+                    transit_task = _transit(airport.get("country"))
+                    transit_base = await transit_task if transit_task else None
+                    details = await self.layover_details.build_for_search(
+                        request,
+                        airport_code=target["airport_code"],
+                        bucket=target["bucket"],
+                        minutes=target.get("minutes"),
+                        city=target.get("city"),
+                        transit_base=transit_base,
+                    )
+                except Exception as e:
+                    logger.warning(
+                        "Layover details compute failed for %s/%s: %s",
+                        target["airport_code"],
+                        target["bucket"],
+                        e,
+                    )
+                    return None
+                # An AI error (spend cap etc.) or a nothing-to-show (None) is
+                # skipped, not shown.
+                if not isinstance(details, dict) or details.get("error"):
+                    return None
+                return {"target": target, "details": details}
+
+        computed = await asyncio.gather(*(one(t) for t in targets))
+
+        # Group by airport, keyed by bucket.
+        airports: dict[str, dict] = {}
+        for item in computed:
+            if not item:
+                continue
+            target, details = item["target"], item["details"]
+            code = target["airport_code"]
+            ap = details.get("airport") or {}
+            entry = airports.setdefault(
+                code,
+                {
+                    "airport_code": code,
+                    "city": ap.get("city") or target.get("city"),
+                    "country": ap.get("country"),
+                    "buckets": {},
+                },
+            )
+            # Prefer the most complete airport labels seen across buckets.
+            entry["city"] = entry["city"] or ap.get("city")
+            entry["country"] = entry["country"] or ap.get("country")
+            entry["buckets"][target["bucket"]] = details
+
+        airports_list = [a for a in airports.values() if a["buckets"]]
+        if not airports_list:
+            return None
+        return {"airports": airports_list}
+
     async def _optimize_plan(
-        self, request: TravelSearchRequest, itinerary: dict | None, results: dict
+        self,
+        request: TravelSearchRequest,
+        itinerary: dict | None,
+        results: dict,
+        on_progress=None,
     ) -> "itinerary_optimization.OptimizationOutcome":
-        """Stress-test ``itinerary``; while it has HIGH findings, let the
-        itinerary agent revise it with them as must-fix constraints and
-        re-check (``services/itinerary_optimization.py``: at most 2 rounds,
-        bounded time; a clean plan costs one stress-test call)."""
+        """Stress-test ``itinerary``; while it has HIGH findings the plan can
+        fix, let the itinerary agent revise it with them as must-fix
+        constraints and re-check (``services/itinerary_optimization.py``:
+        until none is left, at most ``ITINERARY_MAX_REVISIONS`` rounds within
+        ``ITINERARY_REVIEW_BUDGET_S``; a clean plan costs one stress-test
+        call). ``on_progress`` hears about every round."""
 
         async def run_stress(itin: dict, prior: list[dict] | None):
             kw = {
@@ -296,6 +449,7 @@ class TravelOrchestrator:
                 "flights": results.get("flights"),
                 "visa": results.get("visa"),
                 "weather": results.get("weather"),
+                "hotels": results.get("hotels"),
             }
             if prior:
                 kw["prior_findings"] = prior
@@ -312,7 +466,11 @@ class TravelOrchestrator:
             )
 
         return await itinerary_optimization.optimize(
-            itinerary, run_stress, run_revision
+            itinerary,
+            run_stress,
+            run_revision,
+            check=trip_checks.for_search(request, results),
+            on_progress=on_progress,
         )
 
     async def stream_run(self, request: TravelSearchRequest):
@@ -330,10 +488,15 @@ class TravelOrchestrator:
         Phase 2 (itinerary):
             Wait for the itinerary agent with keepalive pings; fall back to
             the template builder after 60 s. The itinerary streams at once;
-            the stress test then audits it, and HIGH findings trigger up to
-            two bounded revisions (``services/itinerary_optimization.py``).
+            the stress test then audits it, and HIGH findings the plan can
+            fix trigger revision rounds until none is left
+            (``services/itinerary_optimization.py``, bounded by
+            ``ITINERARY_MAX_REVISIONS`` and ``ITINERARY_REVIEW_BUDGET_S``).
+            Every round is announced with an ``agent_status`` event for
+            ``stress_test`` (``phase``, ``round``, ``max_rounds``, ``high``).
             A revised plan re-streams as ``itinerary`` right before the final
-            ``stress_test`` (medium/low findings, ``mitigated``, ``iterations``).
+            ``stress_test`` (medium/low findings, advisories, open issues,
+            ``mitigated``, ``iterations``, ``rounds``, ``resolved``).
         """
         import json
 
@@ -384,6 +547,8 @@ class TravelOrchestrator:
             "hotels",
             "activities",
             "places_to_see",
+            "shopping",
+            "gastronomy",
             "walking_tours",
             "events",
             "visa",
@@ -399,6 +564,9 @@ class TravelOrchestrator:
 
         # ── Phase 1: Parallel AI agents (fast — no web searches) ────────
         results = {}
+        # One image ledger for the whole search run: no photo (illustrative or
+        # the item's own) is shown twice within a section or across sections.
+        image_ledger = item_images.ImageLedger()
         queue: asyncio.Queue = asyncio.Queue()
         itinerary_task = None
         packing_list_task = None
@@ -406,6 +574,8 @@ class TravelOrchestrator:
         travel_ease_task = None
         stress_test_task = None
         stress_started_at = None
+        # Layover Details v2: pre-fetch per (airport, bucket) once flights are in
+        layover_task = None
 
         async def run_agent(name: str, coro):
             try:
@@ -426,6 +596,8 @@ class TravelOrchestrator:
             "hotels": self.hotels,
             "activities": self.activities,
             "places_to_see": self.places,
+            "shopping": self.shopping,
+            "gastronomy": self.gastronomy,
             "walking_tours": self.walking_tours,
             "events": self.events,
             "visa": self.visa,
@@ -506,7 +678,7 @@ class TravelOrchestrator:
                 out = None
             try:
                 processed = await _post_process(
-                    name, out if out is not None else data, request
+                    name, out if out is not None else data, request, ledger=image_ledger
                 )
                 if processed is not None:
                     out = processed
@@ -517,7 +689,9 @@ class TravelOrchestrator:
         async def finish_images(name: str, data: dict):
             """The slow half of the images (web search, vision check): the
             section re-streams once more when every item has one."""
-            out = await item_images.complete_images(name, data, request)
+            out = await item_images.complete_images(
+                name, data, request, ledger=image_ledger
+            )
             await enrich_queue.put((name, out if out is not data else None))
 
         for _ in range(len(phase1_tasks)):
@@ -643,18 +817,28 @@ class TravelOrchestrator:
                 and "flights" in results
                 and not flights_result.get("error")
                 and len(flights_result.get("results", [])) >= 3
+                # No priced fare, no advisor: it would have nothing to judge.
+                # The agent works out the per-person average itself.
+                and fares_per_person(flights_result, party_size(request))
             ):
-                prices = [
-                    f["price_usd"]
-                    for f in flights_result.get("results", [])
-                    if f.get("price_usd")
-                ]
-                avg_price = sum(prices) / len(prices) if prices else None
                 logger.info("Starting pricing_advisor agent")
                 pricing_advisor_task = asyncio.create_task(
-                    self.pricing_advisor.run(
-                        request, flights=flights_result, avg_price=avg_price
-                    )
+                    self.pricing_advisor.run(request, flights=flights_result)
+                )
+
+            # Layover Details v2: once flights are known, pre-compute every
+            # distinct (airport, bucket) layover in the background and stream it
+            # with the search (cached with the run) so the modal opens instantly.
+            # Layovers are stable from the first flights result (URL enrichment
+            # only adds booking links), so start as soon as flights arrive.
+            if (
+                layover_task is None
+                and name == "flights"
+                and not result.get("error")
+                and settings.layover_details_enabled
+            ):
+                layover_task = asyncio.create_task(
+                    self._build_layover_details(request, result)
                 )
 
         # ── Phase 2: Drain remaining enrichments + itinerary + deferred ─────────────
@@ -678,21 +862,12 @@ class TravelOrchestrator:
                 )
             )
 
-        if pricing_advisor_task is None:
-            prices = [
-                f["price_usd"]
-                for f in results.get("flights", {}).get("results", [])
-                if f.get("price_usd")
-            ]
-            if prices:
-                avg_price = sum(prices) / len(prices)
-                pricing_advisor_task = asyncio.create_task(
-                    self.pricing_advisor.run(
-                        request,
-                        flights=results.get("flights"),
-                        avg_price=avg_price,
-                    )
-                )
+        if pricing_advisor_task is None and fares_per_person(
+            results.get("flights"), party_size(request)
+        ):
+            pricing_advisor_task = asyncio.create_task(
+                self.pricing_advisor.run(request, flights=results.get("flights"))
+            )
 
         if travel_ease_task is None:
             travel_ease_task = asyncio.create_task(
@@ -705,6 +880,16 @@ class TravelOrchestrator:
         travel_ease_done = travel_ease_task is None
         packing_done = packing_list_task is None
         pricing_done = pricing_advisor_task is None
+        # The layover pre-fetch is best-effort and MUST NOT hold the search
+        # stream: it streams opportunistically from the loop below the instant it
+        # is ready, and if it is not ready by the time the real search work is
+        # done it gets only a short grace (below) before the stream finishes
+        # without it — the modal then falls back to the on-demand endpoint. It is
+        # deliberately NOT part of the while-loop exit condition, so a slow
+        # pre-fetch can never keep the connection open long enough for the
+        # gateway to 502 or leave the client with partial results.
+        layover_done = layover_task is None
+        layover_grace = max(0, int(getattr(settings, "layover_prefetch_grace_s", 6)))
         # Deferred agents share the LLM concurrency semaphore with ~12
         # enrichment calls, so under contention they can sit queued for a
         # while before their first token — deadlines must absorb that.
@@ -713,17 +898,23 @@ class TravelOrchestrator:
         # travel_ease makes two serial model calls (draft + self-critique), so it
         # gets a slightly larger budget than the single-call deferred agents.
         travel_ease_timeout = 150
-        # The stress test now runs the adversarial optimisation loop (stress
-        # test → revise on high findings → re-check), which bounds each call
-        # itself (90 s stress, 60 s revision, TOTAL_BUDGET overall); this
-        # outer deadline is only a safety net.
-        stress_timeout = itinerary_optimization.TOTAL_BUDGET + 10
+        # The stress test runs the adversarial review loop (stress test →
+        # revise on high findings → re-check, until none is left), which
+        # bounds each call itself (90 s stress, 60 s revision) and the whole
+        # review (ITINERARY_REVIEW_BUDGET_S); this outer deadline is only a
+        # safety net.
+        stress_timeout = itinerary_optimization.outer_deadline()
         timer_start = asyncio.get_event_loop().time()
+        # What the review loop is doing, for the traveller: one agent_status
+        # event per model call of a round (drained by the loop below).
+        review_progress: list[dict] = []
 
         def start_stress_test(itinerary_data: dict):
             nonlocal stress_test_task, stress_started_at
             stress_test_task = asyncio.create_task(
-                self._optimize_plan(request, itinerary_data, results)
+                self._optimize_plan(
+                    request, itinerary_data, results, review_progress.append
+                )
             )
             stress_started_at = asyncio.get_event_loop().time()
 
@@ -737,6 +928,33 @@ class TravelOrchestrator:
         ):
             now = asyncio.get_event_loop().time()
             elapsed = now - timer_start
+
+            # Layover Details pre-fetch: stream the event as soon as it is ready,
+            # WITHOUT gating the loop (not in the while condition above), so it
+            # never holds the search stream open. If it is still running when the
+            # real work finishes, the post-loop grace below waits briefly and
+            # then lets the stream finish without it (the modal falls back to the
+            # on-demand endpoint).
+            if not layover_done and layover_task is not None and layover_task.done():
+                try:
+                    layover_data = layover_task.result()
+                except Exception as e:
+                    logger.warning("Layover details pre-fetch failed: %s", e)
+                    layover_data = None
+                if layover_data:
+                    yield f"data: {json.dumps({'type': 'layover_details', 'data': layover_data})}\n\n"
+                layover_done = True
+
+            while review_progress and not stress_done:
+                step = review_progress.pop(0)
+                # A snapshot rides the progress step as an additive, backward-
+                # compatible preview: older SPAs ignore the unknown type, the
+                # final `stress_test` emit below is unchanged. Pull it out so
+                # the `agent_status` event stays byte-for-byte as before.
+                snapshot = step.pop("snapshot", None)
+                yield f"data: {json.dumps({'type': 'agent_status', 'agent': 'stress_test', 'status': 'searching', **step})}\n\n"
+                if snapshot is not None:
+                    yield f"data: {json.dumps({'type': 'stress_test_partial', 'data': snapshot})}\n\n"
 
             if not itinerary_done and elapsed > itinerary_timeout:
                 itinerary_task.cancel()
@@ -862,7 +1080,10 @@ class TravelOrchestrator:
                 except Exception as e:
                     logger.warning(f"Pricing advisor agent failed: {e}")
                     pricing_result = {"error": str(e)}
-                if not pricing_result.get("error"):
+                # Sent only with both verdicts known (is_showable): the web app
+                # from before this rule draws a status and a tip whatever
+                # it is sent
+                if is_showable(pricing_result):
                     yield f"data: {json.dumps({'type': 'pricing_advisor', 'data': _attach_verification('pricing_advisor', pricing_result, request), 'source': 'ai'})}\n\n"
                 pricing_done = True
                 continue
@@ -913,6 +1134,34 @@ class TravelOrchestrator:
                         )
             except TimeoutError:
                 yield ": keepalive\n\n"
+
+        # The real search work is done. Give the best-effort layover pre-fetch a
+        # SHORT grace to land (it has usually finished during Phase 2 already);
+        # if it is not ready in time, finish the stream without it rather than
+        # holding the connection open — the modal falls back to the on-demand
+        # endpoint. Never raises; always cancels a still-running task so it does
+        # not leak past the stream.
+        if not layover_done and layover_task is not None:
+            # Wait at most ``layover_grace`` for it; ``asyncio.wait`` does not
+            # cancel on timeout, so we cancel explicitly below — a not-ready
+            # pre-fetch is abandoned (the modal uses the on-demand fallback)
+            # rather than holding the stream open.
+            finished, _ = await asyncio.wait({layover_task}, timeout=layover_grace)
+            if layover_task in finished:
+                try:
+                    layover_data = layover_task.result()
+                    if layover_data:
+                        yield f"data: {json.dumps({'type': 'layover_details', 'data': layover_data})}\n\n"
+                except Exception as e:  # never let enrichment break the stream
+                    logger.warning("Layover details pre-fetch failed: %s", e)
+            else:
+                logger.info(
+                    "Layover details pre-fetch not ready within %ds grace — "
+                    "finishing search; modal will use on-demand fallback",
+                    layover_grace,
+                )
+            if not layover_task.done():
+                layover_task.cancel()
 
         yield f"data: {json.dumps({'type': 'done'})}\n\n"
 
@@ -1018,11 +1267,17 @@ class TravelOrchestrator:
             else 7
         )
         nights = min(nights, MAX_TRIP_DAYS)
+        # Like the itinerary agent: nothing that alone costs more than the
+        # whole budget is scheduled (no-op without a budget)
         activity_list = [
-            a for a in (activities.get("results") or []) if not a.get("error")
+            a
+            for a in budget_fit.affordable(activities.get("results") or [])
+            if not a.get("error")
         ]
         hotel_name = (
-            hotels.get("results", [{}])[0].get("name", "your hotel")
+            budget_fit.cheapest_first_if_all_over(hotels["results"])[0].get(
+                "name", "your hotel"
+            )
             if hotels.get("results")
             else "your hotel"
         )
@@ -1141,5 +1396,11 @@ class TravelOrchestrator:
                 }
             )
 
-        itinerary = {"days": days, "total_estimated_cost_usd": round(total_cost, 2)}
+        # The slot costs here are fixed placeholders, not prices for this
+        # trip: "price_basis" tells the money ledger not to count them.
+        itinerary = {
+            "days": days,
+            "total_estimated_cost_usd": round(total_cost, 2),
+            "price_basis": "placeholder",
+        }
         return ensure_must_include(itinerary, request)

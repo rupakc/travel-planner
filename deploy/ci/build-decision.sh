@@ -8,8 +8,8 @@
 #   build=true fresh=true fresh_at=<now>
 #       a refresh: FORCE=true (the weekly schedule, a dispatch), or `prod`'s
 #       io.voyager.fresh-at is missing, unreadable or older than MAX_AGE.
-#       The workflow builds without cache, so pip re-resolves its version
-#       ranges and every layer is rebuilt on the newest pinned bases;
+#       The workflow builds without cache, so every
+#       layer is rebuilt on the newest pinned bases;
 #   build=true fresh=false fresh_at=<prod's fresh-at>
 #       inputs changed: a normal (cached) build that carries the last
 #       refresh time forward.

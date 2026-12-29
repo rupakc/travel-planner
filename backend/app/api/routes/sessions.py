@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, Depends, Header, Response
 from pydantic import BaseModel, Field
 
-from ...core.auth import get_current_user
+from ...core.auth import end_session, get_current_user
 from ...core.errors import ApiError
 from ...core.rate_limit import rate_limit
 from ...core.session import access_token_for
@@ -45,7 +45,9 @@ def refresh(req: RefreshRequest):
 
 
 @router.post(
-    "/auth/logout", status_code=204, dependencies=[Depends(rate_limit("refresh"))]
+    "/auth/logout",
+    status_code=204,
+    dependencies=[Depends(rate_limit("refresh")), Depends(end_session)],
 )
 def logout(req: LogoutRequest | None = None):
     if req and req.refresh_token:

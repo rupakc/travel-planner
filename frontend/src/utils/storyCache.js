@@ -1,4 +1,5 @@
 import { getStory } from '../services/alertsApi'
+import { onUserDataCleared } from './userData'
 
 // Shared story loader for the Alerts page: one request per kind:id:last_checked_at
 // (a newer check is a new key), at most LIMIT in flight at once.
@@ -27,3 +28,4 @@ export function loadStory(token, kind, id, stamp = '') {
 }
 
 export function _resetStoryCache() { cache.clear(); queue.length = 0; active = 0 }
+onUserDataCleared(() => { cache.clear(); queue.length = 0 })

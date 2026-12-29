@@ -80,6 +80,11 @@ def world(monkeypatch):
     async def loads(url):
         return url not in w.dead
 
+    # The feature ships off by default; these tests exercise the pipeline's
+    # logic, so turn it on for them (see test_hero_images_are_off_by_default).
+    monkeypatch.setattr(
+        item_images.settings, "item_images_enabled", True, raising=False
+    )
     monkeypatch.setattr(item_images, "_ddg_image_search", search)
     monkeypatch.setattr(item_images, "_transport", httpx.MockTransport(wiki))
     monkeypatch.setattr(item_images, "_photo_loader", load_photo)
@@ -135,7 +140,7 @@ def test_every_item_gets_a_photo_even_when_nothing_shows_it(world, section):
 
 def test_a_photo_of_the_item_beats_one_of_the_area(world):
     world.commons['"Lisbon" skyline'] = commons("Lisbon at dusk")
-    world.web["Lumen Hotel Lisbon"] = [hit("lumen", "Lumen Hotel, Lisbon")]
+    world.web["Lumen Hotel Lisbon Portugal"] = [hit("lumen", "Lumen Hotel, Lisbon")]
     lumen, other = images("hotels", "Lumen Hotel", "Unknown Inn")
     assert lumen["url"] == "https://blog.example/lumen.jpg"
     assert "depicts" not in lumen
@@ -147,6 +152,39 @@ def test_the_area_photo_is_of_the_items_own_city(world):
     world.commons['"Lisbon" skyline'] = commons("Lisbon at dusk")
     porto, lisbon = images("events", {"name": "Fair", "city": "Porto"}, "Another Fair")
     assert (porto["depicts"], lisbon["depicts"]) == ("Porto", "Lisbon")
+
+
+def test_same_photo_under_different_urls_not_reused_across_sections(world, monkeypatch):
+    """The reported bug: ONE photograph on several line items in different
+    sections. The URL ledger can't see it when the same shot is served from
+    different URLs/hosts; the perceptual hash can, so the second item falls back
+    to a distinct area photo instead of repeating the picture."""
+    judge(monkeypatch, world, lambda c: Verdict(True, True, True))
+
+    async def no_expand(*_a):
+        return {}
+
+    monkeypatch.setattr(item_images, "_expander", no_expand)
+
+    async def load_photo(url):
+        # Both "shared…" thumbnails are the SAME photograph (one content hash);
+        # every other picture is content-unknown (hash 0), deduped by URL only.
+        return Photo(url.encode(), 1200, 800, 0b1 if "shared" in url else 0)
+
+    monkeypatch.setattr(item_images, "_photo_loader", load_photo)
+    world.web["Alpha Lisbon Portugal"] = [hit("shared", "Alpha", site="a.example")]
+    world.web["Bravo Lisbon Portugal"] = [hit("sharedtoo", "Bravo", site="b.example")]
+    world.commons['"Lisbon" skyline'] = commons("Lisbon A", "Lisbon B")
+
+    ledger = item_images.ImageLedger()
+    (alpha,) = images("activities", "Alpha", ledger=ledger)
+    (bravo,) = images("events", "Bravo", ledger=ledger)
+
+    assert alpha["url"] == "https://a.example/shared.jpg" and "depicts" not in alpha
+    # Bravo must NOT get the same photograph (its hit is the same picture); it
+    # falls back to a distinct, labelled area photo.
+    assert bravo["url"] != alpha["url"]
+    assert bravo.get("depicts") == "Lisbon"
 
 
 def test_the_area_photo_survives_a_search_that_never_answers(world, monkeypatch):
@@ -164,7 +202,7 @@ def test_the_area_photo_survives_a_search_that_never_answers(world, monkeypatch)
 
 def test_more_than_24_items_are_covered(world):
     names = [f"Kayak{i:02d} Alfa" for i in range(30)]
-    world.web = {f"{n} Lisbon": [hit(n[:7].lower(), n)] for n in names}
+    world.web = {f"{n} Lisbon Portugal": [hit(n[:7].lower(), n)] for n in names}
     got = images("activities", *names)
     assert [g["url"] for g in got] == [
         f"https://blog.example/kayak{i:02d}.jpg" for i in range(30)
@@ -182,7 +220,7 @@ def test_the_model_widens_a_search_that_found_nothing(world, monkeypatch):
         return {0: Expansion(["Museu do Azulejo Lisboa"], "")}
 
     monkeypatch.setattr(item_images, "_expander", expand)
-    world.web["Lumen Hotel Lisbon"] = [hit("lumen", "Lumen Hotel")]
+    world.web["Lumen Hotel Lisbon Portugal"] = [hit("lumen", "Lumen Hotel")]
     world.web["Museu do Azulejo Lisboa"] = [hit("tiles", "Museu Nacional do Azulejo")]
     judge(
         monkeypatch,
@@ -203,7 +241,9 @@ def test_the_neighbourhood_stands_in_for_a_hotel_never_another_hotel(
 
     monkeypatch.setattr(item_images, "_expander", expand)
     judge(monkeypatch, world, lambda c: Verdict(True, False, True))
-    world.web["Casa Azul Lisbon"] = [hit("other", "Hotel Mundial, a hotel in Lisbon")]
+    world.web["Casa Azul Lisbon Portugal"] = [
+        hit("other", "Hotel Mundial, a hotel in Lisbon")
+    ]
     world.commons["Alfama, Lisbon"] = commons("Alfama street in Lisbon")
     (got,) = images("hotels", "Casa Azul")
     assert got["depicts"] == "Alfama, Lisbon"
@@ -212,7 +252,7 @@ def test_the_neighbourhood_stands_in_for_a_hotel_never_another_hotel(
 
 def test_a_similar_activity_is_labelled_with_its_own_caption(world, monkeypatch):
     judge(monkeypatch, world, lambda c: Verdict(True, False, True))
-    world.web["Sunset Kayak Lisbon"] = [hit("kayak", "Kayaking on the Tagus")]
+    world.web["Sunset Kayak Lisbon Portugal"] = [hit("kayak", "Kayaking on the Tagus")]
     (got,) = images("activities", "Sunset Kayak")
     assert got["depicts"] == "Kayaking on the Tagus"
     assert got["attribution"] == "Kayaking on the Tagus · blog.example"
@@ -242,7 +282,8 @@ def test_a_generic_name_needs_the_destination_in_the_caption():
 def test_airport_style_destinations_are_searched_by_city(world):
     request = SimpleNamespace(destination="BCN — Barcelona, Spain", destinations=None)
     images("hotels", "Casa Azul", request=request)
-    assert "Casa Azul Barcelona" in world.queries
+    # by the city name (never the IATA code), and pinned to the country
+    assert "Casa Azul Barcelona Spain" in world.queries
 
 
 # ── No watermarks ────────────────────────────────────────────────────────────
@@ -263,7 +304,9 @@ def test_airport_style_destinations_are_searched_by_city(world):
 )
 def test_stock_previews_are_never_used(world, url):
     assert item_images.acceptable_image_url(url) is None
-    world.web["Lumen Hotel Lisbon"] = [hit("x", "Lumen Hotel Lisbon", original=url)]
+    world.web["Lumen Hotel Lisbon Portugal"] = [
+        hit("x", "Lumen Hotel Lisbon Portugal", original=url)
+    ]
     # nor when an earlier plan or a provider already carries one
     assert images(
         "hotels", {"name": "Lumen Hotel", "image": {"url": url, "source": "search"}}
@@ -271,7 +314,7 @@ def test_stock_previews_are_never_used(world, url):
 
 
 def test_a_stock_page_or_caption_is_refused_wherever_the_picture_sits(world):
-    world.web["Lumen Hotel Lisbon"] = [
+    world.web["Lumen Hotel Lisbon Portugal"] = [
         hit("a", "Lumen Hotel", link="https://www.alamy.com/lumen-hotel.html"),
         hit("b", "Lumen Hotel Lisbon Stock Photo - Alamy"),
         hit("c", "Lumen Hotel", source="Shutterstock"),
@@ -293,7 +336,7 @@ def test_a_marked_picture_is_skipped_for_a_clean_one(world, monkeypatch):
     judge(
         monkeypatch, world, lambda c: Verdict(b"marked" not in c.photo.jpeg, True, True)
     )
-    world.web["Lumen Hotel Lisbon"] = [
+    world.web["Lumen Hotel Lisbon Portugal"] = [
         hit("marked", "Lumen Hotel"),
         hit("clean", "Lumen Hotel"),
     ]
@@ -301,16 +344,15 @@ def test_a_marked_picture_is_skipped_for_a_clean_one(world, monkeypatch):
     assert got["url"] == "https://blog.example/clean.jpg"
 
 
-def test_without_the_model_only_known_sites_are_trusted(world, monkeypatch):
+def test_without_the_model_no_search_image_is_shown(world, monkeypatch):
+    # When the subject check can't run, a search hit is never shown as the item,
+    # even a titled caption on a reputable host: prefer no image over a wrong one.
     judge(monkeypatch, world, lambda c: None)
-    world.web["Lumen Hotel Lisbon"] = [hit("a", "Lumen Hotel")]
-    world.web["Casa Azul Lisbon"] = [
+    world.web["Lumen Hotel Lisbon Portugal"] = [hit("a", "Lumen Hotel")]
+    world.web["Casa Azul Lisbon Portugal"] = [
         hit("b", "Casa Azul", site="cdn.booking.com"),
     ]
-    assert [bool(i) for i in images("hotels", "Lumen Hotel", "Casa Azul")] == [
-        False,
-        True,
-    ]
+    assert images("hotels", "Lumen Hotel", "Casa Azul") == [None, None]
 
 
 def test_commons_files_with_a_watermark_or_without_a_licence_are_refused(world):
@@ -346,14 +388,14 @@ def test_the_pages_own_image_is_looked_at_too(world, monkeypatch):
 
 def test_a_picture_that_does_not_load_is_replaced_by_the_engines_copy(world):
     world.dead = {"https://blog.example/lumen.jpg"}
-    world.web["Lumen Hotel Lisbon"] = [hit("lumen", "Lumen Hotel")]
+    world.web["Lumen Hotel Lisbon Portugal"] = [hit("lumen", "Lumen Hotel")]
     (got,) = images("hotels", "Lumen Hotel")
     assert got["url"] == "https://tse1.mm.bing.net/th?id=lumen"
     assert "fallback_url" not in got
 
 
 def test_a_spare_address_travels_with_the_picture(world):
-    world.web["Lumen Hotel Lisbon"] = [hit("lumen", "Lumen Hotel")]
+    world.web["Lumen Hotel Lisbon Portugal"] = [hit("lumen", "Lumen Hotel")]
     (got,) = images("hotels", "Lumen Hotel")
     assert got["fallback_url"] == "https://tse1.mm.bing.net/th?id=lumen"
 
@@ -363,12 +405,12 @@ def test_dead_pictures_make_room_for_the_next_results(world):
         hit("ok", "Lumen Hotel")
     ]
     world.dead = {h["thumbnail"] for h in hits[:3]}
-    world.web["Lumen Hotel Lisbon"] = hits
+    world.web["Lumen Hotel Lisbon Portugal"] = hits
     assert images("hotels", "Lumen Hotel")[0]["url"] == "https://blog.example/ok.jpg"
 
 
 def test_a_broken_photo_reported_by_a_client_is_not_answered_again(world):
-    world.web["Lumen Hotel Lisbon"] = [
+    world.web["Lumen Hotel Lisbon Portugal"] = [
         hit("one", "Lumen Hotel"),
         hit("two", "Lumen Hotel"),
     ]
@@ -381,7 +423,7 @@ def test_a_broken_photo_reported_by_a_client_is_not_answered_again(world):
 
 
 def test_finds_survive_a_restart(world):
-    world.web["Lumen Hotel Lisbon"] = [hit("lumen", "Lumen Hotel")]
+    world.web["Lumen Hotel Lisbon Portugal"] = [hit("lumen", "Lumen Hotel")]
     first = images("hotels", "Lumen Hotel")
     item_images._cache.clear()  # what a restart loses
     world.web, asked = {}, len(world.queries)
@@ -475,6 +517,38 @@ def test_unusable_pictures_are_refused(monkeypatch, body):
 def test_a_site_that_refuses_its_picture_does_not_load(monkeypatch):
     serve(monkeypatch, picture(), status=403)
     assert run(image_review.loads("https://x.example/a")) is False
+
+
+def test_dhash_is_stable_for_the_same_photo_and_differs_for_another(monkeypatch):
+    serve(monkeypatch, picture(1200, 800))
+    a = run(image_review.load_photo("https://x.example/a"))
+    assert a.phash != 0  # a real photo always has a content hash
+    serve(monkeypatch, picture(1200, 800))
+    b = run(image_review.load_photo("https://x.example/b"))
+    assert a.phash == b.phash  # same content, different URL → same hash
+    # A visibly different picture (right half light, left half dark) hashes apart.
+    other = Image.new("RGB", (1200, 800), (12, 12, 12))
+    other.paste((245, 245, 245), (600, 0, 1200, 800))
+    buf = io.BytesIO()
+    other.save(buf, format="JPEG")
+    serve(monkeypatch, buf.getvalue())
+    c = run(image_review.load_photo("https://x.example/c"))
+    assert item_images._hamming(a.phash, c.phash) > item_images.HASH_DISTANCE
+
+
+def test_ledger_dedups_by_url_and_by_content():
+    led = item_images.ImageLedger()
+    assert run(led.claim("https://a/x.jpg")) is True
+    assert run(led.claim("https://a/x.jpg")) is False  # same URL
+    assert run(led.claim("https://b/y.jpg", 0b1010)) is True
+    # One bit apart (≤ HASH_DISTANCE) counts as the same photograph.
+    assert run(led.claim("https://c/z.jpg", 0b1011)) is False
+    assert run(led.taken("https://c/z.jpg", 0b1011)) is True
+    # A clearly different photo is allowed.
+    assert run(led.claim("https://d/w.jpg", 0b1010 ^ ((1 << 60) - 1))) is True
+    # phash 0 means "content unknown": it never collides on content.
+    assert run(led.claim("https://e/1.jpg", 0)) is True
+    assert run(led.claim("https://f/2.jpg", 0)) is True
 
 
 def candidate(name="Lumen Hotel") -> image_review.Candidate:
@@ -652,7 +726,7 @@ def test_the_search_stream_sends_the_section_again_with_every_photo(world):
 
     orch = TravelOrchestrator.__new__(TravelOrchestrator)
     for name in (
-        "flights activities places visa emergency_card weather walking_tours events sim"
+        "flights activities places shopping gastronomy visa emergency_card weather walking_tours events sim"
         " tips getting_around forex pricing_advisor packing_list stress_test travel_ease"
     ).split():
         setattr(orch, name, Agent({"ok": True}))
@@ -697,3 +771,205 @@ def test_a_page_image_nobody_could_look_at_is_not_kept(world, monkeypatch):
     item = {"name": "Lumen Hotel", "booking_url": "https://lumen.example/stay"}
     assert images("hotels", dict(item))[0]["source"] == "og"
     assert not any("lumen.example" in str(v) for v in item_images._cache.values())
+
+
+# ── The subject check is authoritative (round-3 image-relevance fix) ──────────
+
+
+def test_a_reputable_host_still_must_pass_the_subject_check(world, monkeypatch):
+    # A hit on a reputable host whose caption loosely names the item but whose
+    # subject the model rejects is NOT shown as the item (prefer no image).
+    judge(monkeypatch, world, lambda c: Verdict(True, False, False))
+    world.web["Lumen Hotel Lisbon Portugal"] = [
+        hit("wrong", "Lumen Hotel", site="tripadvisor.com")
+    ]
+    assert images("hotels", "Lumen Hotel") == [None]
+
+
+def test_a_reputable_host_photo_the_model_confirms_is_shown(world, monkeypatch):
+    judge(monkeypatch, world, lambda c: Verdict(True, True, True))
+    world.web["Lumen Hotel Lisbon Portugal"] = [
+        hit("right", "Lumen Hotel", site="tripadvisor.com")
+    ]
+    (got,) = images("hotels", "Lumen Hotel")
+    assert got["url"] == "https://tripadvisor.com/right.jpg"
+    assert "depicts" not in got
+
+
+def test_the_query_and_subject_check_carry_the_country(world, monkeypatch):
+    judge(monkeypatch, world, lambda c: Verdict(True, True, True))
+    world.web["Lumen Hotel Lisbon Portugal"] = [hit("lumen", "Lumen Hotel")]
+    images("hotels", "Lumen Hotel")
+    # the search is pinned to the country, and the model is told the country too
+    assert "Lumen Hotel Lisbon Portugal" in world.queries
+    assert any(c.place == "Lisbon, Portugal" for c in world.reviewed)
+
+
+def test_an_og_image_of_the_wrong_subject_is_dropped(world, monkeypatch):
+    # A page's og:image that the model says is not this item (a logo or a
+    # generic share banner) is dropped by the quick pass's subject check.
+    page = (
+        '<html><head><meta property="og:title" content="Lumen Hotel">'
+        '<meta property="og:image" content="https://lumen.example/banner.jpg">'
+    )
+
+    async def fetch(url):
+        return link_fetch.FetchedPage(url, "text/html", page)
+
+    monkeypatch.setattr(item_images, "_page_fetcher", fetch)
+    judge(monkeypatch, world, lambda c: Verdict(True, False, False))
+    item = {"name": "Lumen Hotel", "booking_url": "https://lumen.example/stay"}
+    assert images("hotels", dict(item)) == [None]
+
+
+def test_the_search_tries_duckduckgo_before_serpapi(world, monkeypatch):
+    # Keyless-first: SerpAPI is asked only when DuckDuckGo found nothing.
+    order = []
+
+    async def ddg(query):
+        order.append("ddg")
+        return []
+
+    async def serp(query):
+        order.append("serp")
+        return [hit("lumen", "Lumen Hotel")]
+
+    monkeypatch.setattr(item_images, "_ddg_image_search", ddg)
+    monkeypatch.setattr(item_images, "_image_search", serp)
+    # an area photo on Commons keeps the area fallback off the image engines
+    world.commons['"Lisbon" skyline'] = commons("Lisbon at dusk")
+    judge(monkeypatch, world, lambda c: Verdict(True, True, True))
+    (got,) = images("hotels", "Lumen Hotel")
+    assert got["url"] == "https://blog.example/lumen.jpg"
+    assert order == ["ddg", "serp"]
+
+
+# ── Diversity: one photo is shown once per trip (image ledger) ────────────────
+
+
+def test_image_ledger_claims_once_and_collapses_thumbnail_variants():
+    led = item_images.ImageLedger()
+    base = "https://upload.wikimedia.org/wikipedia/commons"
+    assert run(led.claim(f"{base}/thumb/a/ab/Foo.jpg/960px-Foo.jpg"))
+    # The same Commons file under a different thumb width is already taken.
+    assert not run(led.claim(f"{base}/thumb/a/ab/Foo.jpg/640px-Foo.jpg"))
+    # … and so is the full-resolution original of that file.
+    assert not run(led.claim(f"{base}/a/ab/Foo.jpg"))
+    # A different picture is free; releasing frees it for the next item.
+    assert run(led.claim("https://blog.example/bar.jpg?w=5"))
+    assert not run(led.claim("https://blog.example/bar.jpg?w=9"))  # query ignored
+    run(led.release("https://blog.example/bar.jpg"))
+    assert run(led.claim("https://blog.example/bar.jpg"))
+
+
+def test_the_same_area_photo_is_never_reused_across_sections(world):
+    # A city with four distinct scenes; two sections, two items each.
+    world.commons['"Lisbon" skyline'] = commons(
+        "Lisbon at dusk", "Lisbon rooftops", "Alfama Lisbon", "Belem Lisbon"
+    )
+    led = item_images.ImageLedger()
+    hotels = images("hotels", "No Show A", "No Show B", ledger=led)
+    acts = images("activities", "No Show C", "No Show D", ledger=led)
+    urls = [g["url"] for g in (*hotels, *acts) if g]
+    assert len(urls) == 4
+    assert len(set(urls)) == 4  # no repeat within OR across the two sections
+
+
+def test_distinct_area_photos_exhaust_rather_than_repeat(world):
+    # Only two scenes, but three items need the fallback: two get distinct
+    # photos, the third is left without one rather than repeating a photo.
+    world.commons['"Lisbon" skyline'] = commons("Lisbon one", "Lisbon two")
+    led = item_images.ImageLedger()
+    got = images("hotels", "No Show 1", "No Show 2", "No Show 3", ledger=led)
+    shown = [g["url"] for g in got if g]
+    assert len(shown) == len(set(shown))  # never the same photo twice
+    assert shown  # at least the distinct ones are shown
+
+
+# ── Off-topic area photos (money / map / flag / crest) are skipped ────────────
+
+
+@pytest.mark.parametrize(
+    "title,offtopic",
+    [
+        ("5000 won banknote of North Korea", True),
+        ("North Korean won currency", True),
+        ("Map of Pyongyang", True),
+        ("Flag of Valencia", True),
+        ("Coat of arms of Lisbon", True),
+        ("Portrait of a diplomat", True),
+        ("Postage stamp of Pyongyang", True),
+        ("Pyongyang skyline at dusk", False),
+        ("Old town street in Valencia", False),
+        ("Belem Tower panorama", False),
+    ],
+)
+def test_offtopic_area_titles(title, offtopic):
+    assert item_images._offtopic_area(title) is offtopic
+
+
+def test_area_fallback_skips_a_banknote_even_when_it_names_the_city(world):
+    pyongyang = SimpleNamespace(destination="Pyongyang", destinations=None)
+    world.commons['"Pyongyang" skyline'] = commons(
+        "5000 won Pyongyang banknote", "Pyongyang riverside panorama"
+    )
+    (got,) = images("hotels", "Ryugyong Hotel", request=pyongyang)
+    assert got is not None
+    assert "banknote" not in got["url"].lower() and "won" not in got["url"].lower()
+
+
+def test_quick_pass_budget_stays_within_the_sla():
+    # The first, user-facing image pass must resolve quickly; slow sources move
+    # to the background pass. Lookups then the subject check run back to back, so
+    # their SUM is the SLA — guard against a regression past 5 s.
+    assert item_images.SECTION_BUDGET_S + item_images.OG_REVIEW_S <= 5.0
+
+
+def test_concurrent_sections_never_show_the_same_area_photo(world):
+    # Two sections' background passes run concurrently (as the orchestrator runs
+    # them), sharing one ledger, with a ONE-photo city pool. Exactly one section
+    # may show it; the other must go without rather than repeat it.
+    world.commons['"Lisbon" skyline'] = commons("Lisbon alone")
+    led = item_images.ImageLedger()
+
+    def section(name, *items):
+        data = {"results": [{"name": i} for i in items]}
+        return item_images.complete_images(name, data, REQ, ledger=led)
+
+    async def both():
+        return await asyncio.gather(
+            section("hotels", "No Show H"),
+            section("activities", "No Show A"),
+        )
+
+    hotels, acts = run(both())
+    urls = [
+        it["image"]["url"]
+        for sec in (hotels, acts)
+        for it in sec["results"]
+        if isinstance(it.get("image"), dict)
+    ]
+    assert len(urls) == len(set(urls))  # no repeat under concurrency
+    assert len(urls) == 1  # one photo, one winner; the other goes without
+
+
+def test_a_remote_place_without_city_scenes_falls_back_to_its_country(world):
+    # A remote town the photo sites have nothing on: no city scene, but the
+    # country has one — shown labelled as the country, never as the item.
+    remote = SimpleNamespace(destination="Sanaa, Yemen", destinations=None)
+    world.commons['"Yemen" skyline'] = commons("Highlands of Yemen")
+    (got,) = images("places_to_see", "Obscure Ruin", request=remote)
+    assert got is not None
+    # Honest: labelled as a scene of the country, not passed off as the ruin.
+    assert got["depicts"] == got["alt"] == "Yemen"
+
+
+def test_hero_images_are_off_by_default_on_free_infra():
+    """The feature ships OFF: the always-free production VM cannot serve hero
+    images within SLA (no budget-viable image-search source). Re-enable per
+    environment with ITEM_IMAGES_ENABLED=true. Guards against an accidental
+    global re-enable. (The pipeline itself still works when turned on — every
+    other test in this file exercises it by calling it directly.)"""
+    from app.core.config import Settings
+
+    assert Settings.model_fields["item_images_enabled"].default is False

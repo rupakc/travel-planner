@@ -5,6 +5,10 @@ import { createRoot } from 'react-dom/client'
 
 vi.mock('./alerts/WatchFareButton', () => ({ default: () => null }))
 vi.mock('./alerts/WatchTripButton', () => ({ default: () => null }))
+// The classic bell watch controls that replace the removed QuickWatch pill —
+// mocked to a text marker so we can assert each section still mounts one.
+vi.mock('./alerts/WatchHotelButton', () => ({ default: () => 'WATCH_HOTEL_MARKER' }))
+vi.mock('./alerts/WatchActivityButton', () => ({ default: () => 'WATCH_ACTIVITY_MARKER' }))
 vi.mock('./PlanExport', () => ({ default: () => null }))
 
 import PlanViewModal from './PlanViewModal'
@@ -46,6 +50,28 @@ describe('PlanViewModal', () => {
     expect(tid('plan.name-input')).not.toBeNull()
     await act(async () => document.body.querySelector('.backdrop-blur-sm').click())
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('a plan shared to view only: no editing, sharing or deleting', async () => {
+    await render(<PlanViewModal plan={{ ...PLAN, access: 'viewer' }} token="tok" onClose={() => {}} />)
+    for (const id of ['plan.name-input', 'plan.save', 'plan.share', 'plan.delete']) expect(tid(id)).toBeNull()
+    expect(document.body.textContent).toContain('Lisbon in spring')
+  })
+
+  it('an editor saves, but only the owner shares or deletes', async () => {
+    await render(<PlanViewModal plan={{ ...PLAN, access: 'editor' }} token="tok" onClose={() => {}} />)
+    expect(tid('plan.save')).not.toBeNull()
+    expect(tid('plan.share')).toBeNull()
+    expect(tid('plan.delete')).toBeNull()
+  })
+
+  it('says why a plan is too big to save', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error_code: 'plan_too_large' }), { status: 422 })))
+    await render(<PlanViewModal plan={PLAN} token="tok" onClose={() => {}} />)
+    await act(async () => { tid('plan.save').click() })
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+    vi.unstubAllGlobals()
+    expect(document.body.textContent).toContain('too big to save')
   })
 
   it('inline: no dialog role, no backdrop, no close button; the plan body and Save stay', async () => {
@@ -93,6 +119,24 @@ describe('PlanViewModal', () => {
     expect(tid('plan.edit-slot-note')).not.toBeNull()
     expect(tid('plan.edit-slot-activity').value).toBe('Castle visit')
     expect(tid('plan.save')).not.toBeNull()
+  })
+
+  it('keeps a hotel and an activity watch control after the QuickWatch pill is removed', async () => {
+    const plan = {
+      ...PLAN,
+      selections: {
+        hotel: { name: 'Casa Azul', price_per_night: 120 },
+        activities: [{ name: 'Tram 28 ride' }],
+      },
+    }
+    await render(<PlanViewModal plan={plan} token="tok" inline />)
+    await act(async () => tid('plan.section-hotel').click())
+    await act(async () => tid('plan.section-activities').click())
+    // The classic bell (mocked) renders in both sections — no orphaned card.
+    expect(document.body.textContent).toContain('WATCH_HOTEL_MARKER')
+    expect(document.body.textContent).toContain('WATCH_ACTIVITY_MARKER')
+    // The removed one-tap pill leaves no trace.
+    expect(document.body.querySelector('[data-tid="quick-watch"]')).toBeNull()
   })
 })
 

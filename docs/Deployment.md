@@ -10,7 +10,7 @@ Production runs on a single always-free **e2-micro VM** in `us-east1` (project `
 
 | Path | What |
 |---|---|
-| `deploy/gcp/compose.yaml` | app + caddy, images pinned by digest, memory limits, log rotation, health checks |
+| `deploy/gcp/compose.yaml` | app + caddy, images pinned by digest, memory and process limits, read-only file systems, log rotation, health checks |
 | `deploy/gcp/Caddyfile`, `deploy/gcp/caddy.Dockerfile` | TLS, SPA caching, `/api` + `/health` proxy (SSE-safe); the Caddy image bakes in the built SPA |
 | `deploy/gcp/app.env.example` | non-secret app settings on the VM |
 | `deploy/gcp/host/` | `first-boot.sh` (provisioning), `deploy.sh` (signed-digest deployer with rollback), `governor.py` (egress governor), `window.sh`, systemd units |

@@ -13,6 +13,7 @@ from .api.routes import (
     activities,
     flights,
     forex,
+    gastronomy,
     getting_around,
     hotels,
     itinerary,
@@ -85,19 +86,27 @@ from .core.errors import ApiError
 from .core.json_guard import clean_text
 from .core.logging_config import configure_logging
 from .core.rate_limit import rate_limit, require_ai_access
+from .core.startup_secrets import problems as secret_problems
 from .db import vm_backup
 from .db.backup import backup_to_gcs, restore_from_gcs, start_periodic_backup
 from .db.database import create_tables
 from .db.plan_collaborators_db import create_plan_collaborators_table
 from .db.plan_invites_db import create_plan_invites_table
-from .db.plans_db import create_plans_table
+from .db.plans_db import MAX_PLANS, PlanLimitError, create_plans_table
 from .db.preferences_db import create_preferences_table
 from .db.recent_searches_db import create_recent_searches_table
 from .db.seed_airports import seed as seed_airports
 from .db.seed_nationalities import seed as seed_nationalities
 from .middleware.analytics import AnalyticsMiddleware
 from .middleware.request_id import RequestIdMiddleware
-from .services import alert_delivery, crawler_client, fare_watch, price_watch, push
+from .services import (
+    alert_delivery,
+    crawler_client,
+    disk_space,
+    fare_watch,
+    price_watch,
+    push,
+)
 from .services.account_maintenance import account_maintenance
 from .services.activity_url_resolver import close_client as _close_activity_client
 from .services.serp_flights import close_client as _close_serp_client
@@ -110,6 +119,12 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     vm_mode = _settings.backup_mode == "vm"
+    # The container's entrypoint checked these already; this covers uvicorn
+    # started by hand (start.sh)
+    if not vm_mode and (
+        found := secret_problems(_settings.jwt_secret_key, _settings.admin_password)
+    ):
+        raise RuntimeError(" ".join(found))
     export_dir = _settings.backup_export_dir or tempfile.gettempdir()
     if vm_mode:
         # The disk is authoritative: guard + restore only if the DB is missing.
@@ -295,6 +310,25 @@ app.add_middleware(
 app.add_middleware(RequestIdMiddleware)
 
 
+_PLAN_LIMITS = {
+    "plan_too_large": (422, "That plan is too big to save."),
+    "plan_limit": (
+        409,
+        f"You can keep up to {MAX_PLANS} saved plans. Delete one to save another.",
+    ),
+    "plan_storage_full": (
+        409,
+        "Your saved plans use all the space they can. Delete one to save another.",
+    ),
+}
+
+
+@app.exception_handler(PlanLimitError)
+async def _plan_limit(_request, exc: PlanLimitError) -> JSONResponse:
+    status, detail = _PLAN_LIMITS[exc.code]
+    return JSONResponse(ApiError(status, exc.code, detail).body(), status_code=status)
+
+
 @app.exception_handler(ApiError)
 async def _api_error_handler(request: Request, exc: ApiError) -> JSONResponse:
     return JSONResponse(exc.body(), status_code=exc.status, headers=exc.headers)
@@ -404,6 +438,12 @@ app.include_router(
     activities.router,
     prefix="/api",
     tags=["activities"],
+    dependencies=_limited("light_ai"),
+)
+app.include_router(
+    gastronomy.router,
+    prefix="/api",
+    tags=["gastronomy"],
     dependencies=_limited("light_ai"),
 )
 app.include_router(
@@ -603,6 +643,15 @@ def _tripadvisor_budget_ok() -> bool:
         return True
 
 
+def _nearby_places_budget_ok() -> bool:
+    from .services import nearby_places
+
+    try:
+        return nearby_places.budget_ok()
+    except Exception:
+        return True
+
+
 @app.get("/health")
 async def health():
     body = {
@@ -621,15 +670,22 @@ async def health():
         # content-match "tripadvisor_budget_ok":true (false from 80 % on)
         "tripadvisor": _tripadvisor_health(),
         "tripadvisor_budget_ok": _tripadvisor_budget_ok(),
+        # Near Me Google Places enrichment: configured + monthly budget under
+        # 80 % (content-match "nearby_places_budget_ok":true)
+        "nearby_places_configured": bool(_settings.google_places_api_key),
+        "nearby_places_budget_ok": _nearby_places_budget_ok(),
         # Google Travel Impact Model: flights sent today / daily cap
         "travel_impact_model": _tim_health(),
         # Crawler read API (docs/Crawler-Data.md): configured + answering
         "crawler": await crawler_client.health(),
     }
-    # VM backups: the uptime check content-matches "backup_ok":true
+    disk_ok = disk_space.ok()
+    body["disk_ok"] = disk_ok
+    # VM backups: the uptime check content-matches "backup_ok":true. A disk
+    # that is nearly full alerts through it too: the next copy may not fit.
     backup = vm_backup.status()
     if backup is not None:
-        body["backup_ok"] = backup["ok"]
+        body["backup_ok"] = backup["ok"] and disk_ok
         # The kind of error only; its text (names, paths) is in the server log
         error = backup["error"]
         body["backup"] = {**backup, "error": error and error.split(":")[0]}

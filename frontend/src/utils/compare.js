@@ -34,7 +34,7 @@ export function buildCompareRequests(form) {
     1,
     (shared.adults || 0) + (shared.children || 0) + (shared.seniors || 0) + (shared.infants || 0),
   )
-  const budget = shared.budget_usd ? parseFloat(shared.budget_usd) : null
+  const budget = shared.budget_usd ? parseInt(shared.budget_usd, 10) : null
   return unique.map((destination) => ({
     ...shared,
     num_travelers: travelers,
@@ -52,7 +52,9 @@ const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
 export const ROW_RULES = {
   // A partial total omits unknown costs, so it can't be called the cheapest
   estimate: [(s) => (s?.estimate?.partial === true ? null : num(s?.estimate?.total_usd)), 'min'],
-  flight: [(s) => num(s?.flight?.price_usd), 'min'],
+  // Per person in every column: a live fare is the party's total (backend
+  // `per_person_usd`; an older backend sends only price_usd, as before)
+  flight: [(s) => num(s?.flight?.per_person_usd) ?? num(s?.flight?.price_usd), 'min'],
   hotel: [(s) => num(s?.hotel?.typical_nightly_usd), 'min'],
   weather: [(s) => num(s?.weather?.poor_days), 'min'],
   ease: [(s) => num(s?.ease?.total), 'max'],

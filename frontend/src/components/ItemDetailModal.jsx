@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import {
   X, Plane, Hotel, MapPin, Footprints, PartyPopper, Package,
-  ExternalLink, Check, Plus, Dot,
+  ExternalLink, Check, Plus, Dot, Utensils,
 } from 'lucide-react'
 
 // Accent → literal Tailwind classes. Built as a static map (never a dynamic
@@ -30,6 +30,7 @@ const KIND_ICON = {
   walkingTour: Footprints,
   event: PartyPopper,
   package: Package,
+  restaurant: Utensils,
 }
 
 const isHttpUrl = (u) =>
@@ -183,16 +184,18 @@ export default function ItemDetailModal({ open, content, isSelected, onAddToPlan
 
         {/* Footer */}
         <div className="shrink-0 px-4 py-3 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/60 flex items-center gap-2">
-          <button
-            onClick={onAddToPlan}
-            data-tid="modal.add-to-plan"
-            aria-pressed={!!isSelected}
-            className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-xl bg-teal-700 text-white text-sm font-semibold hover:bg-teal-800 active:bg-teal-800 transition-colors"
-          >
-            {isSelected
-              ? (<><Check size={16} aria-hidden="true" /> {t('itemModal.added')}</>)
-              : (<><Plus size={16} aria-hidden="true" /> {t('itemModal.addToPlan')}</>)}
-          </button>
+          {onAddToPlan && (
+            <button
+              onClick={onAddToPlan}
+              data-tid="modal.add-to-plan"
+              aria-pressed={!!isSelected}
+              className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-xl bg-teal-700 text-white text-sm font-semibold hover:bg-teal-800 active:bg-teal-800 transition-colors"
+            >
+              {isSelected
+                ? (<><Check size={16} aria-hidden="true" /> {t('itemModal.added')}</>)
+                : (<><Plus size={16} aria-hidden="true" /> {t('itemModal.addToPlan')}</>)}
+            </button>
+          )}
 
           {showBook && (
             <a
@@ -200,7 +203,7 @@ export default function ItemDetailModal({ open, content, isSelected, onAddToPlan
               target="_blank"
               rel="noopener noreferrer"
               data-tid="modal.book"
-              className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-xl border bg-white dark:bg-transparent text-sm font-semibold transition-colors ${theme.book}`}
+              className={`${onAddToPlan ? '' : 'flex-1'} inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-xl border bg-white dark:bg-transparent text-sm font-semibold transition-colors ${theme.book}`}
             >
               {bookingLabel || t('itemModal.book')}
               <ExternalLink size={14} aria-hidden="true" />
@@ -246,6 +249,15 @@ function Row({ row, theme }) {
         {row.title && <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-1">{row.title}</h3>}
         <p className="text-sm leading-relaxed text-gray-600 dark:text-gray-300 whitespace-pre-line break-words">{row.text}</p>
       </div>
+    )
+  }
+
+  // A plain, muted sentence about the block next to it (e.g. who wrote the
+  // text below). Text only — never a badge, chip or pill.
+  if (row.type === 'note') {
+    if (!row.text) return null
+    return (
+      <p data-testid="item-modal-note" className="text-xs leading-relaxed text-gray-500 dark:text-gray-400 break-words">{row.text}</p>
     )
   }
 

@@ -12,5 +12,14 @@
     "submit": "创建账户",
     "submitting": "正在创建…",
     "signedAs": "已以 {{email}} 登录"
+  },
+  "app": {
+    "title": "在 Voyager 应用中继续",
+    "body": "登录即将完成。点按按钮返回应用。",
+    "open": "打开 Voyager 应用",
+    "warning": "只有当你是在这部手机上的 Voyager 应用中开始登录时，才继续操作。否则请关闭此页面。",
+    "failedTitle": "登录未完成",
+    "failedBody": "请返回 Voyager 应用重新开始。",
+    "otherDevice": "此链接只能在你开始登录的手机上使用。"
   }
 }

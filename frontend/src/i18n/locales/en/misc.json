@@ -156,7 +156,18 @@
     "missing": "Missing: {{list}}",
     "duration": "{{h}}h {{m}}m",
     "errorCheck": "Please check the trip details",
-    "errorUnavailable": "Service unavailable — try again"
+    "errorUnavailable": "Service unavailable — try again",
+    "estimateNote": "Est. trip cost is an estimate, not a quote; each column says what it adds up. A fare marked “estimate” was written by AI. Your budget is compared with the cost for all travellers.",
+    "byEstimate": "Budget compared by this estimate, not a fact.",
+    "made": {
+      "flightDaily": "Adds the flight price shown below and our reference daily spend (stay included) for each day.",
+      "daily": "Our reference daily spend (stay included) for each day only. No flight price was found, so the flight is not in it.",
+      "flightStay": "Adds the flight price shown below and a typical hotel rate for the stay. Food, local transport and activities are not in it.",
+      "flight": "The flight price shown below only. No stay or daily costs are in it.",
+      "stay": "A typical hotel rate for the stay only. No flight price was found; food, local transport and activities are not in it either."
+    },
+    "byEstimateParty_one": "Budget compared by this estimate, not a fact. About {{amount}} for {{count}} traveller.",
+    "byEstimateParty_other": "Budget compared by this estimate, not a fact. About {{amount}} for all {{count}} travellers."
   },
   "nearby": {
     "title": "Near me",
@@ -178,7 +189,6 @@
     "aroundYou": "Around you",
     "distance": "About {{km}} km from you",
     "attribution": "Places from <src/>",
-    "sources": "Sources",
     "openMaps": "Open in Google Maps",
     "openMapsAria": "Open {{name}} in Google Maps (opens in a new tab)",
     "section": {
@@ -202,6 +212,40 @@
     "api": {
       "network": "We couldn’t reach Voyager. Check your connection and try again.",
       "grounding_unavailable": "Live map results aren’t available on this server right now."
+    },
+    "personalize": "Personalize",
+    "personalizeHint": "Tuned to your tastes",
+    "serendipity": "Serendipity",
+    "serendipityHint": "Hidden gems & surprises",
+    "tuneLabel": "Tune nearby results",
+    "detailAria": "View details for {{name}}",
+    "bucket": {
+      "personalized": "For you",
+      "gem": "Hidden gem"
+    },
+    "pill": {
+      "free": "Free",
+      "distM": "{{m}} m",
+      "distKm": "{{km}} km",
+      "openNow": "Open now",
+      "closed": "Closed",
+      "reviews_one": "{{countText}} review",
+      "reviews_other": "{{countText}} reviews"
+    },
+    "detail": {
+      "view": "View details",
+      "rating": "Rating",
+      "ratingValue": "{{stars}} ({{reviews}})",
+      "price": "Price",
+      "distance": "Distance",
+      "status": "Status",
+      "address": "Address",
+      "about": "About",
+      "why": "Why go",
+      "hours": "Opening hours",
+      "reviews": "What people say",
+      "links": "Links",
+      "website": "Website"
     }
   },
   "share": {
@@ -253,7 +297,7 @@
     "hours": "{{n}}h",
     "perNight": "{{amount}}/night",
     "total": "{{amount}} total",
-    "totalFlights": "{{amount}} total flights / person",
+    "totalFlights": "{{amount}} total flights",
     "dayN": "Day {{n}}",
     "alsoFromLink": "Also from your link: {{names}}",
     "estCost": "Est. itinerary cost: {{amount}} / person",
@@ -263,7 +307,8 @@
     "validityDays_other": "{{count}} days",
     "download": "Download trip card",
     "downloadError": "Couldn’t create the trip card. Please try again.",
-    "readOnly": "Shared read-only — personal details are never included."
+    "readOnly": "Shared read-only — personal details are never included.",
+    "layoversTitle": "Layover details ({{n}})"
   },
   "live": {
     "source": "Source",

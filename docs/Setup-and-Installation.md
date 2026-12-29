@@ -69,14 +69,22 @@ The Vite dev server proxies `/api` and `/health` to `http://localhost:8001` (`fr
 ```bash
 git clone https://github.com/rupakc/travel-planner.git
 cd travel-planner
-export ANTHROPIC_API_KEY=sk-ant-...   # or put it in a .env file at the repo root
+cat > .env <<EOF
+ANTHROPIC_API_KEY=sk-ant-...
+JWT_SECRET_KEY=$(python3 -c "import secrets; print(secrets.token_hex(32))")
+ADMIN_PASSWORD=<choose one>
+EOF
 docker compose up --build
 ```
 
 - Frontend (nginx): http://localhost:8080
 - Backend: http://localhost:8001 (Swagger UI at `/docs`)
 
-`docker-compose.yml` builds the backend from the repo root (`context: .`, `dockerfile: backend/Dockerfile`), because the image copies both `backend/` and `.agents/`. Compose reads `ANTHROPIC_API_KEY`, `JWT_SECRET_KEY` and `ADMIN_PASSWORD` from your shell or a root `.env`. If unset, `JWT_SECRET_KEY` falls back to `change-me-in-compose` and `ADMIN_PASSWORD` to `admin-dev-password`; change both for anything other than a local trial. The backend stores its database in the `backend_data` volume (`DATA_DIR=/data`), GCS backup is off, and the frontend waits for the backend's `/health` check. `docker compose down -v` also deletes the volume and therefore all users and plans.
+`docker-compose.yml` builds the backend from the repo root (`context: .`, `dockerfile: backend/Dockerfile`), because the image copies both `backend/` and `.agents/`. Compose reads `ANTHROPIC_API_KEY`, `JWT_SECRET_KEY` and `ADMIN_PASSWORD` from your shell or a root `.env`, and doesn't start without the last two. Only your own computer can reach the ports; `BIND_ADDRESS=0.0.0.0` opens them to your network, without encryption, so put a reverse proxy with TLS in front of anything real.
+
+**Coming from an older checkout:** compose used to fill in a published signing key and admin password. Set your own `JWT_SECRET_KEY` (everyone signs in again), and change the admin's password in the app, because `ADMIN_PASSWORD` only creates the first admin.
+
+The backend stores its database in the `backend_data` volume (`DATA_DIR=/data`), GCS backup is off, and the frontend waits for the backend's `/health` check. `docker compose down -v` also deletes the volume and therefore all users and plans.
 
 ---
 

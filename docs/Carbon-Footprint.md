@@ -27,6 +27,7 @@ Every line of the answer says how it was worked out:
 
   DESNZ publishes these for flights to or from the UK; we use them as distance-band factors for any route. No extra routing uplift is added to the great-circle distance. Note that TIM figures don't include non-CO₂ effects, so a TIM flight and a DESNZ flight of the same length differ.
 - The cabin defaults to economy (`cabin` in the request).
+- **Endpoints by code or by name.** A leg's `origin`/`destination` are looked up as IATA airport codes first. A 3-letter code that isn't a known airport is reported missing (never mistaken for a same-spelled town). When the value isn't a code at all — the flights agent sometimes writes a city name like `Berlin` or `Kingston, Jamaica` instead — the endpoint falls back to that place's coordinates and the direct great-circle is counted, so a flight (the biggest contributor) is never silently dropped.
 
 ### Stays
 
@@ -182,6 +183,15 @@ Every answer also carries `targets_hint`, the ranges the Carbon planner's per-ca
 - **Ground:** `public_transport` (local km by metro, the lowest city public-transport factor), `walk_cycle` (local trips at zero; this is the floor) and `intercity_rail` (moves between cities by national rail).
 - **Food:** one `diet` lever per lower-carbon diet basket; the floor is the vegan basket.
 - **Activities:** `skip_motorised` (the floor is 0).
+
+**Did the re-plan meet its target?** Post any of `target_kg`, `targets` (`{flights, stays, transport, activities, food}` in kg, the search request's `carbon_targets`; unknown keys are ignored) or `previous_total_kg`, and the answer carries `target_check` (`services/carbon_targets.py`; off with `TRIP_LEDGERS_ENABLED=false`):
+
+- `total`: `{target_kg, actual_kg, over_kg, state, met}` with `state` `met`, `missed` or `cannot_tell` (nothing could be measured, or the flights or the stay are left out of the total); `null` without `target_kg`. The total is met within 0.5 kg, because the apps send it as a whole number.
+- `categories`: the same for each category that has a target, met within 0.05 kg; `cannot_tell` when that category has no line.
+- `levers`: the **smallest set of changes** whose measured savings reach a missed target, chosen by trying every combination of the levers in `targets_hint` (fewest changes first, then the smallest cut beyond what is needed). `[]` when nothing is missed. `reachable: false` and `levers: null` when no combination is enough; `floor_kg` is the lowest figure the levers can reach.
+- `not_higher`: whether the footprint is no higher than `previous_total_kg`; `weakest_method`; `flight_methods` (two entries mean the flight total mixes two methods); `left_out`: assumption codes for parts that are not counted.
+
+The apps send the targets after a Carbon planner re-plan and show the verdict as sentences under the breakdown ("Your target was 400 kg. This plan comes to 456 kg: 56 kg over. The smallest change that would reach it: Meals: Vegan (−61 kg)."). "Met" is always said as "by our estimates". Without those inputs the answer is exactly what it was.
 
 Post `target_kg` (0 – 1,000,000) to also get `suggested_appetite`: the search `carbon_appetite` a re-plan should send, from `carbon_appetite_from_targets(current, target)` = `1 − cut / 0.45` clamped to 0..1, where `cut = 1 − target / current`. No cut keeps 1.0 (flexible), a 15 % cut gives 0.67 (balanced), 30 % gives 0.33 (low), 45 % or more 0.0. The mapping is ours, not a published figure; it is `null` when the current footprint is 0.
 
