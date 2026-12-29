@@ -51,7 +51,10 @@ def _join(client, pid, username, owner_headers, headers, role="editor"):
         headers=owner_headers,
     )
     assert r.status_code == 200, r.text
-    assert client.post(f"/api/plan-invites/{pid}/accept", headers=headers).status_code == 200
+    assert (
+        client.post(f"/api/plan-invites/{pid}/accept", headers=headers).status_code
+        == 200
+    )
 
 
 # ── Versioning + attribution ────────────────────────────────────────────────
@@ -175,7 +178,12 @@ def test_votes_tally_and_clear(client):
     pid = _make_plan(client, oh)
     _join(client, pid, viewer["username"], oh, vh, role="viewer")
 
-    body = {"item_kind": "activity", "item_key": "teamlab", "vote": 1, "label": "teamLab"}
+    body = {
+        "item_kind": "activity",
+        "item_key": "teamlab",
+        "vote": 1,
+        "label": "teamLab",
+    }
     r = client.put(f"/api/plans/{pid}/votes", json=body, headers=oh)
     assert r.status_code == 200, r.text
     assert r.json()["mine"]["activity:teamlab"] == 1
@@ -203,7 +211,9 @@ def test_votes_need_plan_access(client):
     _, sh = _user()
     pid = _make_plan(client, oh)
     body = {"item_kind": "hotel", "item_key": "x", "vote": 1}
-    assert client.put(f"/api/plans/{pid}/votes", json=body, headers=sh).status_code == 404
+    assert (
+        client.put(f"/api/plans/{pid}/votes", json=body, headers=sh).status_code == 404
+    )
     assert client.get(f"/api/plans/{pid}/votes", headers=sh).status_code == 404
 
 
@@ -259,7 +269,12 @@ def test_plan_live_pubsub_and_presence():
         q = plan_live.subscribe(7)
         plan_live.publish_plan_updated(7, version=3, by="a", changed=["hotel"])
         ev = await asyncio.wait_for(q.get(), 1)
-        assert ev == {"type": "plan_updated", "version": 3, "by": "a", "sections": ["hotel"]}
+        assert ev == {
+            "type": "plan_updated",
+            "version": 3,
+            "by": "a",
+            "sections": ["hotel"],
+        }
         viewers = plan_live.touch_presence(7, "a", "editor", True)
         assert viewers == [{"username": "a", "role": "editor", "editing": True}]
         assert plan_live.present_usernames(7) == {"a"}

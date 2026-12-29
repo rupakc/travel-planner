@@ -433,9 +433,7 @@ def _sse(obj: dict) -> str:
 
 
 @router.get("/plans/{plan_id}/events")
-async def plan_events(
-    plan_id: int, current_user: dict = Depends(get_current_user)
-):
+async def plan_events(plan_id: int, current_user: dict = Depends(get_current_user)):
     """Server-Sent Events for a shared plan: an initial ``hello`` (current
     version + who's here), then ``plan_updated`` / ``presence`` /
     ``votes_updated`` as they happen. Owner and collaborators only. The open

@@ -140,7 +140,9 @@ def _broadcast_presence(plan_id: int, now: float) -> list[dict]:
     return viewers
 
 
-def publish_plan_updated(plan_id: int, *, version: int, by: str, changed: list[str]) -> None:
+def publish_plan_updated(
+    plan_id: int, *, version: int, by: str, changed: list[str]
+) -> None:
     publish(
         plan_id,
         {"type": "plan_updated", "version": version, "by": by, "sections": changed},
