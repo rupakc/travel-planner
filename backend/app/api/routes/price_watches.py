@@ -315,7 +315,7 @@ async def create_price_watch(
         return serialize(existing, already_watching=True)
     if body.email_enabled:
         _check_email_allowed(user)
-    if price_watch.limit_reached(user["id"]):
+    if price_watch.limit_reached_for(user):
         raise _limit_error()
 
     now = fare_watch.utcnow()
@@ -418,7 +418,7 @@ def update_price_watch(
             raise HTTPException(
                 status_code=409, detail="This watch has ended, so it can't resume."
             )
-        if price_watch.limit_reached(user["id"]):
+        if price_watch.limit_reached_for(user):
             raise _limit_error()
         fields["status"] = "active"
         if watch["status"] == "error":  # "Retry": check again right away

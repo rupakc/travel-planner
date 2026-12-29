@@ -157,6 +157,21 @@ def get_user_by_id(user_id: str) -> dict | None:
     return _row_to_dict(row) if row else None
 
 
+def is_admin(user_id: str | None) -> bool:
+    """Whether ``user_id`` is an admin account (one cheap lookup by id).
+
+    Used by the watch scheduler to exempt admins from the SerpAPI call budget
+    entirely (per-user share and shared cap alike). An unknown id is not admin.
+    """
+    if not user_id:
+        return False
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT is_admin FROM users WHERE id = ?", (user_id,)
+        ).fetchone()
+    return bool(row and row["is_admin"])
+
+
 class EmailInUseError(Exception):
     """Another account already uses this email address."""
 

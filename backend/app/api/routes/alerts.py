@@ -222,7 +222,7 @@ def _quick_price(body: QuickWatchBody, user: dict, serialize) -> tuple[dict, boo
 
 
 def _require_room(user: dict) -> None:
-    if price_watch.limit_reached(user["id"]):
+    if price_watch.limit_reached_for(user):
         raise ApiError(409, "watch_limit", price_watch.limit_message())
 
 

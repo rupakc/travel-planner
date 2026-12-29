@@ -193,6 +193,12 @@ def rate_limit(bucket: str) -> Callable:
     async def enforce(
         request: Request, user: dict | None = Depends(get_optional_user)
     ) -> None:
+        # Admins are exempt from per-user rate limits, exactly as they are from
+        # the daily AI quota (see ai_quota._unlimited). Regular users are
+        # unaffected. This lifts every interactive 429 for admins, including the
+        # Alerts routes (live-check, watch match, …).
+        if user and user.get("is_admin"):
+            return
         wait = try_consume(bucket, caller_key(request, user))
         if wait is not None:
             raise too_many(wait)

@@ -95,8 +95,9 @@ def _require_live_fares() -> None:
 
 
 def _limit_reached(user: dict) -> bool:
-    """The active-watch limit counts fare and price watches together."""
-    return price_watch.limit_reached(user["id"])
+    """The active-watch limit counts fare and price watches together; admins
+    have no cap (price_watch.limit_reached_for)."""
+    return price_watch.limit_reached_for(user)
 
 
 def _limit_error() -> HTTPException:
