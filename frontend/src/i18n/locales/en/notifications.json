@@ -1,6 +1,6 @@
 {
   "title": "Notifications",
-  "intro": "Choose what Voyager may send you. These settings follow your account on every device.",
+  "intro": "Choose what Argonaut may send you. These settings follow your account on every device.",
   "loading": "Loading notification settings",
   "categories": {
     "price_drops": {
@@ -47,7 +47,7 @@
     "more": "More notifications per day",
     "value": "{{count}} per day"
   },
-  "noDevices": "Push notifications are not available on this device yet. Install the Voyager app and sign in to receive them; in-app notifications still work.",
+  "noDevices": "Push notifications are not available on this device yet. Install the Argonaut app and sign in to receive them; in-app notifications still work.",
   "error": {
     "load": "Could not load your notification settings.",
     "save": "Could not save that change. It was undone."

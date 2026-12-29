@@ -57,11 +57,11 @@
   "revokeNo": "Mantener",
   "close": "Cerrar",
   "text": {
-    "plan": "Mi plan de viaje en Voyager",
-    "recap": "El resumen de mi viaje en Voyager",
-    "savings": "Bajadas de precio que cacé con Voyager",
-    "quiz": "Mi resultado del quiz en Voyager",
-    "status": "El estado de mi viaje en Voyager"
+    "plan": "Mi plan de viaje en Argonaut",
+    "recap": "El resumen de mi viaje en Argonaut",
+    "savings": "Bajadas de precio que cacé con Argonaut",
+    "quiz": "Mi resultado del quiz en Argonaut",
+    "status": "El estado de mi viaje en Argonaut"
   },
   "page": {
     "byline": "Compartido por {{name}}",

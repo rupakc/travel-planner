@@ -158,13 +158,13 @@
       "stay": "No places to stay turned up right around you."
     },
     "geo": {
-      "denied": "Location access is turned off for Voyager. Allow location for this site in your browser’s settings, then try again.",
+      "denied": "Location access is turned off for Argonaut. Allow location for this site in your browser’s settings, then try again.",
       "unavailable": "Your device couldn’t work out where you are. Check that location services are on, then try again.",
       "timeout": "Finding your location took too long. Try again — it’s often quicker the second time.",
       "unsupported": "This browser can’t share your location, so Near me can’t work here."
     },
     "api": {
-      "network": "We couldn’t reach Voyager. Check your connection and try again.",
+      "network": "We couldn’t reach Argonaut. Check your connection and try again.",
       "grounding_unavailable": "Live map results aren’t available on this server right now."
     }
   },
@@ -173,7 +173,7 @@
     "unavailableBody": "The link may have been revoked or mistyped.",
     "planOwn": "Plan your own trip",
     "planOwnArrow": "Plan your own trip →",
-    "posterTag": "✈ Voyager Trip",
+    "posterTag": "✈ Argonaut Trip",
     "defaultDestination": "Somewhere wonderful",
     "defaultPlanName": "My Trip Plan",
     "fromOrigin": "from {{origin}}",

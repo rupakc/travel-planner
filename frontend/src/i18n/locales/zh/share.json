@@ -57,11 +57,11 @@
   "revokeNo": "保留",
   "close": "关闭",
   "text": {
-    "plan": "我在 Voyager 上的旅行计划",
-    "recap": "我在 Voyager 上的旅行回顾",
-    "savings": "我用 Voyager 抓到的降价",
-    "quiz": "我在 Voyager 上的测验结果",
-    "status": "我在 Voyager 上的旅行动态"
+    "plan": "我在 Argonaut 上的旅行计划",
+    "recap": "我在 Argonaut 上的旅行回顾",
+    "savings": "我用 Argonaut 抓到的降价",
+    "quiz": "我在 Argonaut 上的测验结果",
+    "status": "我在 Argonaut 上的旅行动态"
   },
   "page": {
     "byline": "由 {{name}} 分享",

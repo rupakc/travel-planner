@@ -171,7 +171,7 @@
   "print": {
     "defaultName": "Plan de viaje",
     "printButton": "Imprimir / Guardar como PDF",
-    "footer": "Planificado con Voyager. Los precios y la disponibilidad son estimaciones: confírmalos antes de reservar.",
+    "footer": "Planificado con Argonaut. Los precios y la disponibilidad son estimaciones: confírmalos antes de reservar.",
     "inspiredBy": "Inspirado en {{source}}",
     "travelers_one": "{{count}} viajero",
     "travelers_many": "{{count}} viajeros",

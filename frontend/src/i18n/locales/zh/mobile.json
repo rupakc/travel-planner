@@ -6,7 +6,7 @@
     "you": "我的"
   },
   "infoPlist": {
-    "location": "Voyager 仅在你使用“附近”功能时使用你的位置，以显示你周围的地点。位置信息不会被存储。"
+    "location": "Argonaut 仅在你使用“附近”功能时使用你的位置，以显示你周围的地点。位置信息不会被存储。"
   },
   "permissions": {
     "notificationsTitle": "随时掌握你的行程",
@@ -14,7 +14,7 @@
     "allow": "允许通知",
     "notNow": "暂不",
     "locationTitle": "显示你附近的地点",
-    "locationBody": "Voyager 仅在你使用“附近”功能时使用你的位置，以显示你周围的地点。位置信息不会被存储。",
+    "locationBody": "Argonaut 仅在你使用“附近”功能时使用你的位置，以显示你周围的地点。位置信息不会被存储。",
     "openSettings": "打开设置"
   },
   "session": {
@@ -22,7 +22,7 @@
   },
   "server": {
     "title": "服务器",
-    "hint": "Voyager 服务器地址，例如 http://127.0.0.1:8001",
+    "hint": "Argonaut 服务器地址，例如 http://127.0.0.1:8001",
     "invalid": "请输入有效的 http 或 https 地址。",
     "save": "保存",
     "reset": "恢复默认"
@@ -33,7 +33,7 @@
     "t1Title": "{{destination}} 之行就在明天",
     "t1Body": "最后确认一遍你的航班、酒店和行李清单。",
     "dayTitle": "{{destination}}第 {{day}} 天",
-    "dayBody": "在 Voyager 中查看今天的计划。",
+    "dayBody": "在 Argonaut 中查看今天的计划。",
     "lastDayTitle": "{{destination}}的最后一天",
     "lastDayBody": "查看退房时间、航班，以及你还想去看的地方。",
     "t30Title": "距离 {{destination}} 还有 30 天",
@@ -58,8 +58,8 @@
     "image": "分享图片",
     "openInBrowser": "在浏览器中打开",
     "openLinkLabel": "打开分享链接",
-    "openLinkPlaceholder": "粘贴 Voyager 链接",
-    "openLinkInvalid": "这看起来不是 Voyager 分享链接。",
+    "openLinkPlaceholder": "粘贴 Argonaut 链接",
+    "openLinkInvalid": "这看起来不是 Argonaut 分享链接。",
     "byline": "由 {{name}} 分享",
     "recapTag": "旅行回顾",
     "remix": "改编到我的行程",
@@ -71,12 +71,12 @@
     "update": "请更新应用以查看此问题。"
   },
   "notifSettings": {
-    "permissionDenied": "Voyager 的通知已关闭。请在设置中开启，以接收提醒和价格提醒。",
+    "permissionDenied": "Argonaut 的通知已关闭。请在设置中开启，以接收提醒和价格提醒。",
     "pushUnavailable": "服务器暂不支持推送通知。应用内通知仍可使用。"
   },
   "nearYou": {
     "fallbackTitle": "附近值得一看的地方",
-    "fallbackBody": "在旅行地点附近打开 Voyager 即可查看推荐。"
+    "fallbackBody": "在旅行地点附近打开 Argonaut 即可查看推荐。"
   },
   "rules": {
     "title": "社区规则",

@@ -252,7 +252,7 @@
     },
     "browser": {
       "title": "Auch auf diesem Gerät benachrichtigt werden?",
-      "body": "Solange Voyager in einem anderen Fenster geöffnet ist, kann dein Browser bei einem Preisrückgang einen kleinen Hinweis anzeigen. Du kannst das jederzeit im Browser ändern.",
+      "body": "Solange Argonaut in einem anderen Fenster geöffnet ist, kann dein Browser bei einem Preisrückgang einen kleinen Hinweis anzeigen. Du kannst das jederzeit im Browser ändern.",
       "allow": "Browser-Hinweise erlauben",
       "notNow": "Jetzt nicht"
     },

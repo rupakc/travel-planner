@@ -1,12 +1,12 @@
 {
   "steps": {
     "welcome": {
-      "title": "Bienvenue sur Voyager",
+      "title": "Bienvenue sur Argonaut",
       "body": "Planifiez vos voyages avec l'IA : vols, hôtels, activités et un programme jour par jour, le tout au même endroit."
     },
     "howYouTravel": {
       "title": "Comment voyagez-vous ?",
-      "body": "Six questions rapides adaptent Voyager à vous. Vous pouvez en passer n'importe laquelle."
+      "body": "Six questions rapides adaptent Argonaut à vous. Vous pouvez en passer n'importe laquelle."
     },
     "homeAndPassport": {
       "title": "Domicile et passeport",
@@ -18,7 +18,7 @@
     },
     "firstTrip": {
       "title": "Planifiez votre premier voyage",
-      "body": "Recherchez une destination ou demandez à Voyager de vous surprendre."
+      "body": "Recherchez une destination ou demandez à Argonaut de vous surprendre."
     }
   },
   "quiz": {

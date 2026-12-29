@@ -10,7 +10,7 @@
     "menu": "菜单",
     "signOut": "退出登录",
     "adminBadge": "管理员",
-    "home": "Voyager 首页",
+    "home": "Argonaut 首页",
     "unread_other": "{{count}} 条未读",
     "alertsUnread_other": "价格提醒，{{count}} 条未读"
   },

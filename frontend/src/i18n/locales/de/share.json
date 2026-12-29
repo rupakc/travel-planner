@@ -57,11 +57,11 @@
   "revokeNo": "Behalten",
   "close": "Schließen",
   "text": {
-    "plan": "Mein Reiseplan auf Voyager",
-    "recap": "Mein Reiserückblick auf Voyager",
-    "savings": "Preisrückgänge, die ich mit Voyager erwischt habe",
-    "quiz": "Mein Quiz-Ergebnis auf Voyager",
-    "status": "Der Stand meiner Reise auf Voyager"
+    "plan": "Mein Reiseplan auf Argonaut",
+    "recap": "Mein Reiserückblick auf Argonaut",
+    "savings": "Preisrückgänge, die ich mit Argonaut erwischt habe",
+    "quiz": "Mein Quiz-Ergebnis auf Argonaut",
+    "status": "Der Stand meiner Reise auf Argonaut"
   },
   "page": {
     "byline": "Geteilt von {{name}}",

@@ -1,12 +1,12 @@
 {
   "steps": {
     "welcome": {
-      "title": "欢迎使用 Voyager",
+      "title": "欢迎使用 Argonaut",
       "body": "用 AI 规划旅行：航班、酒店、活动和逐日行程，一站搞定。"
     },
     "howYouTravel": {
       "title": "你喜欢怎样旅行？",
-      "body": "六个简短问题，让 Voyager 更贴合你。任何一个都可以跳过。"
+      "body": "六个简短问题，让 Argonaut 更贴合你。任何一个都可以跳过。"
     },
     "homeAndPassport": {
       "title": "所在地与护照",
@@ -18,7 +18,7 @@
     },
     "firstTrip": {
       "title": "规划你的第一次旅行",
-      "body": "搜索目的地，或让 Voyager 给你一个惊喜。"
+      "body": "搜索目的地，或让 Argonaut 给你一个惊喜。"
     }
   },
   "quiz": {

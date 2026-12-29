@@ -164,7 +164,7 @@
   "print": {
     "defaultName": "ভ্রমণ প্ল্যান",
     "printButton": "প্রিন্ট / PDF হিসেবে সেভ",
-    "footer": "Voyager দিয়ে প্ল্যান করা। দাম ও উপলব্ধতা আনুমানিক — বুক করার আগে নিশ্চিত করুন।",
+    "footer": "Argonaut দিয়ে প্ল্যান করা। দাম ও উপলব্ধতা আনুমানিক — বুক করার আগে নিশ্চিত করুন।",
     "inspiredBy": "অনুপ্রেরণা: {{source}}",
     "travelers_one": "{{count}} জন যাত্রী",
     "travelers_other": "{{count}} জন যাত্রী",

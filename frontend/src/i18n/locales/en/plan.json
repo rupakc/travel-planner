@@ -164,7 +164,7 @@
   "print": {
     "defaultName": "Trip plan",
     "printButton": "Print / Save as PDF",
-    "footer": "Planned with Voyager. Prices and availability are estimates — confirm before booking.",
+    "footer": "Planned with Argonaut. Prices and availability are estimates — confirm before booking.",
     "inspiredBy": "Inspired by {{source}}",
     "travelers_one": "{{count}} traveler",
     "travelers_other": "{{count}} travelers",

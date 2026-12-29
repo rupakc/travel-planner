@@ -258,7 +258,7 @@
     },
     "browser": {
       "title": "¿Quieres un aviso también en este dispositivo?",
-      "body": "Mientras Voyager esté abierto en otra ventana, tu navegador puede mostrar un aviso breve cuando baje un precio. Puedes cambiarlo en tu navegador cuando quieras.",
+      "body": "Mientras Argonaut esté abierto en otra ventana, tu navegador puede mostrar un aviso breve cuando baje un precio. Puedes cambiarlo en tu navegador cuando quieras.",
       "allow": "Permitir avisos del navegador",
       "notNow": "Ahora no"
     },

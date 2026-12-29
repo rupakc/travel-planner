@@ -129,7 +129,7 @@
       }
     },
     "err": {
-      "network": "We couldn't reach Voyager. Check your connection and try again.",
+      "network": "We couldn't reach Argonaut. Check your connection and try again.",
       "unknown": "Something went wrong while reading that. Try again in a moment.",
       "tooLarge": "That upload is too big — use up to 4 screenshots of 5 MB or less."
     },

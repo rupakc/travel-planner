@@ -1,12 +1,12 @@
 {
   "steps": {
     "welcome": {
-      "title": "Te damos la bienvenida a Voyager",
+      "title": "Te damos la bienvenida a Argonaut",
       "body": "Planifica viajes con IA: vuelos, hoteles, actividades y un itinerario día a día, todo en un solo lugar."
     },
     "howYouTravel": {
       "title": "¿Cómo viajas?",
-      "body": "Seis preguntas rápidas adaptan Voyager a ti. Puedes omitir cualquiera."
+      "body": "Seis preguntas rápidas adaptan Argonaut a ti. Puedes omitir cualquiera."
     },
     "homeAndPassport": {
       "title": "Tu ciudad y tu pasaporte",
@@ -18,7 +18,7 @@
     },
     "firstTrip": {
       "title": "Planifica tu primer viaje",
-      "body": "Busca un destino o pide a Voyager que te sorprenda."
+      "body": "Busca un destino o pide a Argonaut que te sorprenda."
     }
   },
   "quiz": {

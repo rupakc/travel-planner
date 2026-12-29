@@ -164,7 +164,7 @@
   "print": {
     "defaultName": "Reiseplan",
     "printButton": "Drucken / Als PDF speichern",
-    "footer": "Geplant mit Voyager. Preise und Verfügbarkeit sind Schätzungen – bitte vor der Buchung prüfen.",
+    "footer": "Geplant mit Argonaut. Preise und Verfügbarkeit sind Schätzungen – bitte vor der Buchung prüfen.",
     "inspiredBy": "Inspiriert von {{source}}",
     "travelers_one": "{{count}} Reisender",
     "travelers_other": "{{count}} Reisende",

@@ -1,12 +1,12 @@
 {
   "steps": {
     "welcome": {
-      "title": "Willkommen bei Voyager",
+      "title": "Willkommen bei Argonaut",
       "body": "Plane Reisen mit KI: Flüge, Hotels, Aktivitäten und ein Tag-für-Tag-Reiseplan, alles an einem Ort."
     },
     "howYouTravel": {
       "title": "Wie reist du?",
-      "body": "Sechs kurze Fragen passen Voyager an dich an. Du kannst jede überspringen."
+      "body": "Sechs kurze Fragen passen Argonaut an dich an. Du kannst jede überspringen."
     },
     "homeAndPassport": {
       "title": "Heimatort und Reisepass",
@@ -18,7 +18,7 @@
     },
     "firstTrip": {
       "title": "Plane deine erste Reise",
-      "body": "Suche nach einem Reiseziel oder lass dich von Voyager überraschen."
+      "body": "Suche nach einem Reiseziel oder lass dich von Argonaut überraschen."
     }
   },
   "quiz": {

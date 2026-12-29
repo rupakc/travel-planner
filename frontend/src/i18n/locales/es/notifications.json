@@ -1,6 +1,6 @@
 {
   "title": "Notificaciones",
-  "intro": "Elige qué puede enviarte Voyager. Estos ajustes acompañan a tu cuenta en todos tus dispositivos.",
+  "intro": "Elige qué puede enviarte Argonaut. Estos ajustes acompañan a tu cuenta en todos tus dispositivos.",
   "loading": "Cargando ajustes de notificaciones",
   "categories": {
     "price_drops": {
@@ -47,7 +47,7 @@
     "more": "Más notificaciones al día",
     "value": "{{count}} al día"
   },
-  "noDevices": "Las notificaciones push aún no están disponibles en este dispositivo. Instala la app de Voyager e inicia sesión para recibirlas; las notificaciones dentro de la app siguen funcionando.",
+  "noDevices": "Las notificaciones push aún no están disponibles en este dispositivo. Instala la app de Argonaut e inicia sesión para recibirlas; las notificaciones dentro de la app siguen funcionando.",
   "error": {
     "load": "No se pudieron cargar tus ajustes de notificaciones.",
     "save": "No se pudo guardar el cambio. Se deshizo."

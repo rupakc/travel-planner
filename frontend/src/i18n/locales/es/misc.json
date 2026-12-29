@@ -166,13 +166,13 @@
       "stay": "No hay alojamientos justo a tu alrededor."
     },
     "geo": {
-      "denied": "El acceso a la ubicación está desactivado para Voyager. Permite la ubicación para este sitio en los ajustes del navegador y vuelve a intentarlo.",
+      "denied": "El acceso a la ubicación está desactivado para Argonaut. Permite la ubicación para este sitio en los ajustes del navegador y vuelve a intentarlo.",
       "unavailable": "Tu dispositivo no pudo determinar dónde estás. Comprueba que los servicios de ubicación estén activados y vuelve a intentarlo.",
       "timeout": "Encontrar tu ubicación tardó demasiado. Inténtalo de nuevo: suele ser más rápido la segunda vez.",
       "unsupported": "Este navegador no puede compartir tu ubicación, así que Cerca de mí no funciona aquí."
     },
     "api": {
-      "network": "No pudimos conectar con Voyager. Comprueba tu conexión e inténtalo de nuevo.",
+      "network": "No pudimos conectar con Argonaut. Comprueba tu conexión e inténtalo de nuevo.",
       "grounding_unavailable": "Los resultados de mapa en directo no están disponibles en este servidor ahora mismo."
     }
   },
@@ -181,7 +181,7 @@
     "unavailableBody": "Puede que el enlace se haya revocado o tenga un error.",
     "planOwn": "Planifica tu propio viaje",
     "planOwnArrow": "Planifica tu propio viaje →",
-    "posterTag": "✈ Viaje con Voyager",
+    "posterTag": "✈ Viaje con Argonaut",
     "defaultDestination": "Un lugar maravilloso",
     "defaultPlanName": "Mi plan de viaje",
     "fromOrigin": "desde {{origin}}",

@@ -166,13 +166,13 @@
       "stay": "Aucun hébergement juste autour de vous."
     },
     "geo": {
-      "denied": "L’accès à la position est désactivé pour Voyager. Autorisez la localisation pour ce site dans les réglages de votre navigateur, puis réessayez.",
+      "denied": "L’accès à la position est désactivé pour Argonaut. Autorisez la localisation pour ce site dans les réglages de votre navigateur, puis réessayez.",
       "unavailable": "Votre appareil n’a pas pu déterminer où vous êtes. Vérifiez que la localisation est activée, puis réessayez.",
       "timeout": "La recherche de votre position a pris trop de temps. Réessayez : c’est souvent plus rapide la seconde fois.",
       "unsupported": "Ce navigateur ne peut pas partager votre position, « Près de moi » ne peut donc pas fonctionner ici."
     },
     "api": {
-      "network": "Impossible de joindre Voyager. Vérifiez votre connexion et réessayez.",
+      "network": "Impossible de joindre Argonaut. Vérifiez votre connexion et réessayez.",
       "grounding_unavailable": "Les résultats cartographiques en direct ne sont pas disponibles sur ce serveur pour le moment."
     }
   },
@@ -181,7 +181,7 @@
     "unavailableBody": "Le lien a peut-être été révoqué ou mal saisi.",
     "planOwn": "Planifiez votre propre voyage",
     "planOwnArrow": "Planifiez votre propre voyage →",
-    "posterTag": "✈ Voyage Voyager",
+    "posterTag": "✈ Voyage Argonaut",
     "defaultDestination": "Un endroit merveilleux",
     "defaultPlanName": "Mon plan de voyage",
     "fromOrigin": "depuis {{origin}}",

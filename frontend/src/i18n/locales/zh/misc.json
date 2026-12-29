@@ -150,13 +150,13 @@
       "stay": "你附近没有找到住宿。"
     },
     "geo": {
-      "denied": "已关闭 Voyager 的位置访问权限。请在浏览器设置中允许此网站使用位置信息，然后重试。",
+      "denied": "已关闭 Argonaut 的位置访问权限。请在浏览器设置中允许此网站使用位置信息，然后重试。",
       "unavailable": "你的设备无法确定所在位置。请确认已开启定位服务，然后重试。",
       "timeout": "获取位置用时过长。请重试——第二次通常会更快。",
       "unsupported": "此浏览器无法共享你的位置，因此“附近”功能在这里无法使用。"
     },
     "api": {
-      "network": "无法连接到 Voyager。请检查网络后重试。",
+      "network": "无法连接到 Argonaut。请检查网络后重试。",
       "grounding_unavailable": "此服务器目前无法提供实时地图结果。"
     }
   },
@@ -165,7 +165,7 @@
     "unavailableBody": "链接可能已被撤销或输入有误。",
     "planOwn": "规划你自己的旅行",
     "planOwnArrow": "规划你自己的旅行 →",
-    "posterTag": "✈ Voyager 行程",
+    "posterTag": "✈ Argonaut 行程",
     "defaultDestination": "某个美好的地方",
     "defaultPlanName": "我的旅行计划",
     "fromOrigin": "从 {{origin}} 出发",

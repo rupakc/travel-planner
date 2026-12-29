@@ -57,11 +57,11 @@
   "revokeNo": "Garder",
   "close": "Fermer",
   "text": {
-    "plan": "Mon plan de voyage sur Voyager",
-    "recap": "Le récap de mon voyage sur Voyager",
-    "savings": "Les baisses de prix repérées avec Voyager",
-    "quiz": "Mon résultat de quiz sur Voyager",
-    "status": "L'état de mon voyage sur Voyager"
+    "plan": "Mon plan de voyage sur Argonaut",
+    "recap": "Le récap de mon voyage sur Argonaut",
+    "savings": "Les baisses de prix repérées avec Argonaut",
+    "quiz": "Mon résultat de quiz sur Argonaut",
+    "status": "L'état de mon voyage sur Argonaut"
   },
   "page": {
     "byline": "Partagé par {{name}}",

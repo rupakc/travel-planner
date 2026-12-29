@@ -258,7 +258,7 @@
     },
     "browser": {
       "title": "Être prévenu aussi sur cet appareil ?",
-      "body": "Tant que Voyager est ouvert dans une autre fenêtre, votre navigateur peut afficher une petite alerte quand un prix baisse. Vous pouvez le modifier à tout moment dans votre navigateur.",
+      "body": "Tant que Argonaut est ouvert dans une autre fenêtre, votre navigateur peut afficher une petite alerte quand un prix baisse. Vous pouvez le modifier à tout moment dans votre navigateur.",
       "allow": "Autoriser les alertes du navigateur",
       "notNow": "Pas maintenant"
     },

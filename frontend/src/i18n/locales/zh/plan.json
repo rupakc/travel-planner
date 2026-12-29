@@ -157,7 +157,7 @@
   "print": {
     "defaultName": "旅行计划",
     "printButton": "打印 / 另存为 PDF",
-    "footer": "由 Voyager 规划。价格和可用性均为估算——预订前请确认。",
+    "footer": "由 Argonaut 规划。价格和可用性均为估算——预订前请确认。",
     "inspiredBy": "灵感来源：{{source}}",
     "travelers_other": "{{count}} 位旅客",
     "book": "预订",

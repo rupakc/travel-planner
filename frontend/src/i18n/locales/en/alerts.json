@@ -252,7 +252,7 @@
     },
     "browser": {
       "title": "Get a heads-up on this device too?",
-      "body": "While Voyager is open in another window, your browser can show a small alert when a price drops. You can change this in your browser any time.",
+      "body": "While Argonaut is open in another window, your browser can show a small alert when a price drops. You can change this in your browser any time.",
       "allow": "Allow browser alerts",
       "notNow": "Not now"
     },

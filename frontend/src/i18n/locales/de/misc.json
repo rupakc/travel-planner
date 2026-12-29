@@ -158,13 +158,13 @@
       "stay": "Direkt in deiner Nähe wurden keine Unterkünfte gefunden."
     },
     "geo": {
-      "denied": "Der Standortzugriff ist für Voyager ausgeschaltet. Erlaube den Standort für diese Website in den Browsereinstellungen und versuche es erneut.",
+      "denied": "Der Standortzugriff ist für Argonaut ausgeschaltet. Erlaube den Standort für diese Website in den Browsereinstellungen und versuche es erneut.",
       "unavailable": "Dein Gerät konnte nicht feststellen, wo du bist. Prüfe, ob die Ortungsdienste eingeschaltet sind, und versuche es erneut.",
       "timeout": "Die Standortbestimmung hat zu lange gedauert. Versuche es erneut – beim zweiten Mal geht es oft schneller.",
       "unsupported": "Dieser Browser kann deinen Standort nicht teilen, daher funktioniert „In der Nähe“ hier nicht."
     },
     "api": {
-      "network": "Wir konnten Voyager nicht erreichen. Prüfe deine Verbindung und versuche es erneut.",
+      "network": "Wir konnten Argonaut nicht erreichen. Prüfe deine Verbindung und versuche es erneut.",
       "grounding_unavailable": "Live-Kartenergebnisse sind auf diesem Server derzeit nicht verfügbar."
     }
   },
@@ -173,7 +173,7 @@
     "unavailableBody": "Der Link wurde möglicherweise widerrufen oder falsch eingegeben.",
     "planOwn": "Plane deine eigene Reise",
     "planOwnArrow": "Plane deine eigene Reise →",
-    "posterTag": "✈ Voyager-Reise",
+    "posterTag": "✈ Argonaut-Reise",
     "defaultDestination": "Irgendwo Wunderbares",
     "defaultPlanName": "Mein Reiseplan",
     "fromOrigin": "ab {{origin}}",
