@@ -1,9 +1,12 @@
 import asyncio
+import copy
+import hashlib
 import json
 import logging
 import re
 
 from ..core import llm
+from ..core.cache import get_cache
 from ..services.name_match import (
     STOP_WORDS,
     distinctive_words,
@@ -184,6 +187,54 @@ class BaseAgent:
         return {
             "error": f"Agent returned no parseable result after {_MAX_RETRIES} attempts"
         }
+
+    async def execute_cached(
+        self,
+        prompt: str | list[dict],
+        locale: str | None = None,
+        trip_context: "TripGuidance | str | None" = None,
+    ) -> dict:
+        """Like :meth:`execute`, but memoised on the exact model inputs.
+
+        The model's output is a function only of this agent's static system
+        prompt (identified by ``agent_name``), the user ``prompt``, the
+        ``locale`` language instruction and the resolved trip guidance — so a
+        request with identical values returns the answer the shared cache
+        already holds, at the same 30-min TTL as the whole-run search cache
+        (no new staleness window). Only complete, error-free results are
+        cached, and every stored and returned value is a deep copy, so a
+        caller that mutates the result (e.g. a later merge step) can never
+        corrupt the cache. Use only where :meth:`execute` is called with a
+        string ``prompt`` and no other model inputs — the stable,
+        static-backed agents whose answers do not depend on live data.
+        """
+        guidance = self.trip_guidance(trip_context)
+        key = (
+            "agentcall:"
+            + hashlib.md5(
+                json.dumps(
+                    [self.agent_name, prompt, locale or "", guidance or ""],
+                    sort_keys=True,
+                    default=str,
+                ).encode(),
+                usedforsecurity=False,
+            ).hexdigest()
+        )
+        cache = get_cache()
+        hit = cache.get(key)
+        if hit is not None:
+            return copy.deepcopy(hit)
+        # Forward only the inputs actually supplied, so execute() is called
+        # exactly as it would be without the cache (locale_kw omits defaults).
+        kwargs: dict = {}
+        if locale is not None:
+            kwargs["locale"] = locale
+        if trip_context is not None:
+            kwargs["trip_context"] = trip_context
+        result = await self.execute(prompt, **kwargs)
+        if isinstance(result, dict) and not result.get("error"):
+            cache[key] = copy.deepcopy(result)
+        return result
 
     def _parse_json(self, text: str) -> dict:
         """Parse JSON from agent output with 3 fallback strategies."""

@@ -106,6 +106,18 @@ def _no_tripadvisor_network(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _clear_shared_cache():
+    """The in-memory result cache (core.cache) is process-global; clear it
+    around every test so one test's cached search results or memoised agent
+    calls can never leak into the next."""
+    from app.core.cache import get_cache
+
+    get_cache().clear()
+    yield
+    get_cache().clear()
+
+
+@pytest.fixture(autouse=True)
 def _no_tim_network(monkeypatch):
     """Google TIM is never called from tests: a test that needs it installs an
     httpx.MockTransport on ``travel_impact._transport`` (test_travel_impact.py)."""

@@ -109,7 +109,7 @@ class WeatherAgent(BaseAgent):
                 "and nothing else. Do NOT return a day-by-day forecast."
             )
 
-        result = await self.execute(prompt, **locale_kw(request))
+        result = await self.execute_cached(prompt, **locale_kw(request))
         if not isinstance(result, dict) or result.get("error"):
             return None
 
