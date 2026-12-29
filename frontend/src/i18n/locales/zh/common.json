@@ -32,7 +32,8 @@
     "madeWith": "用 <heart></heart> 在柏林制作",
     "heartAlt": "爱",
     "attribution": "地点数据 © <geonames>GeoNames</geonames>（<licence>CC BY 4.0</licence>）· 机场数据：<ourairports>OurAirports</ourairports>",
-    "aiDisclaimer": "部分结果由 AI 生成，可能存在错误。"
+    "aiDisclaimer": "部分结果由 AI 生成，可能存在错误。",
+    "flagCredit": "旗帜图形来自 <twemoji>Twemoji</twemoji>（<licence>CC BY 4.0</licence>）"
   },
   "enum": {
     "level": {

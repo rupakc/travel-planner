@@ -34,7 +34,8 @@
     "madeWith": "बर्लिन में <heart></heart> से बनाया गया",
     "heartAlt": "प्यार",
     "attribution": "जगह डेटा © <geonames>GeoNames</geonames> (<licence>CC BY 4.0</licence>) · हवाई अड्डा डेटा: <ourairports>OurAirports</ourairports>",
-    "aiDisclaimer": "कुछ परिणाम AI द्वारा बनाए गए हैं और उनमें गलतियाँ हो सकती हैं।"
+    "aiDisclaimer": "कुछ परिणाम AI द्वारा बनाए गए हैं और उनमें गलतियाँ हो सकती हैं।",
+    "flagCredit": "झंडा कलाकृति <twemoji>Twemoji</twemoji> द्वारा (<licence>CC BY 4.0</licence>)"
   },
   "enum": {
     "level": {

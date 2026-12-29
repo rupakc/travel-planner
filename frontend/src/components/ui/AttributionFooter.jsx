@@ -47,6 +47,15 @@ export default function AttributionFooter() {
         }}
       />
       <span aria-hidden="true"> · </span>
+      <Trans
+        ns="common"
+        i18nKey="footer.flagCredit"
+        components={{
+          twemoji: <ExternalLink href="https://twemoji.twitter.com/" tid="footer.twemoji" />,
+          licence: <ExternalLink href="https://creativecommons.org/licenses/by/4.0/" tid="footer.flagLicence" />,
+        }}
+      />
+      <span aria-hidden="true"> · </span>
       <button type="button" onClick={openPrivacyChoices} className={linkClass} data-tid="privacy.choices">
         {t('choices')}
       </button>

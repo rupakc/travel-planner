@@ -67,7 +67,7 @@ export default function QuizRunner({ token, session, onDone }) {
           style={{ width: `${reveal ? 0 : (left / QUESTION_SECONDS) * 100}%` }} />
       </div>
       {q.prompt?.template === 'flag' && (
-        <p className="text-center text-7xl" data-tid="play.quiz.flag" role="img" aria-label={t('quiz.flagAlt')}>{q.prompt.flag}</p>
+        <p className="flag-emoji text-center text-7xl leading-none" data-tid="play.quiz.flag" role="img" aria-label={t('quiz.flagAlt')}>{q.prompt.flag}</p>
       )}
       <h2 id="quiz-q" className="my-4 text-center text-xl font-semibold text-slate-800" data-tid="play.quiz.prompt">{label}</h2>
       <ul className="grid gap-3">

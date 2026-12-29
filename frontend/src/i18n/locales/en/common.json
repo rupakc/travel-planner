@@ -34,7 +34,8 @@
     "madeWith": "Made with <heart></heart> in Berlin",
     "heartAlt": "love",
     "attribution": "Place data © <geonames>GeoNames</geonames> (<licence>CC BY 4.0</licence>) · Airport data: <ourairports>OurAirports</ourairports>",
-    "aiDisclaimer": "Some results are AI generated and may contain mistakes."
+    "aiDisclaimer": "Some results are AI generated and may contain mistakes.",
+    "flagCredit": "Flag art by <twemoji>Twemoji</twemoji> (<licence>CC BY 4.0</licence>)"
   },
   "enum": {
     "level": {

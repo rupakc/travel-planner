@@ -36,7 +36,8 @@
     "madeWith": "Hecho con <heart></heart> en Berlín",
     "heartAlt": "amor",
     "attribution": "Datos de lugares © <geonames>GeoNames</geonames> (<licence>CC BY 4.0</licence>) · Datos de aeropuertos: <ourairports>OurAirports</ourairports>",
-    "aiDisclaimer": "Algunos resultados se generan con IA y pueden contener errores."
+    "aiDisclaimer": "Algunos resultados se generan con IA y pueden contener errores.",
+    "flagCredit": "Arte de banderas de <twemoji>Twemoji</twemoji> (<licence>CC BY 4.0</licence>)"
   },
   "enum": {
     "level": {
