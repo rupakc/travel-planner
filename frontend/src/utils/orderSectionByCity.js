@@ -4,7 +4,7 @@
 //
 // Kept as a pure util (no component imports) so nothing here can ever be
 // shadowed by an icon import — `new Map` below must be the global Map.
-const CITY_LIST_FIELDS = ['results', 'hotels', 'places', 'events', 'options', 'plans']
+const CITY_LIST_FIELDS = ['results', 'hotels', 'places', 'events', 'options', 'plans', 'street_food_markets']
 
 export function orderSectionByCity(data, destinations) {
   if (!destinations || destinations.length < 2 || !data || typeof data !== 'object' || Array.isArray(data)) return data

@@ -64,6 +64,46 @@ class TestShoppingPrompt:
         assert "MANDATORY COVERAGE" in prompt
         assert "Paris, France" in prompt and "Rome, Italy" in prompt
 
+    @pytest.mark.anyio
+    async def test_multi_city_mandate_is_strong_per_city(self):
+        """Regression (sibling of the gastronomy stopover bug): the coverage
+        mandate must name a per-city minimum, explicitly demand the
+        intermediate stopover(s), and ask for trip-order grouping."""
+        agent = _agent({"results": []})
+        await agent.run(TravelSearchRequest(**MULTI))
+        prompt = agent.execute.call_args[0][0].lower()
+        assert "at least 3" in prompt
+        assert "stopover" in prompt
+        assert "trip order" in prompt
+
+    @pytest.mark.anyio
+    async def test_single_city_prompt_has_no_multi_city_mandate(self):
+        agent = _agent({"results": []})
+        await agent.run(TravelSearchRequest(**BASE))
+        prompt = agent.execute.call_args[0][0].lower()
+        assert "mandatory coverage" not in prompt
+        assert "stopover" not in prompt
+
+    @pytest.mark.anyio
+    async def test_multi_city_links_use_each_items_own_city(self):
+        """An intermediate-stopover spot must link to its own city, not the
+        final destination."""
+        agent = _agent(
+            {
+                "results": [
+                    {
+                        "name": "Marche aux Puces",
+                        "kind": "spot",
+                        "city": "Paris, France",
+                    }
+                ]
+            }
+        )
+        out = await agent.run(TravelSearchRequest(**MULTI))
+        item = out["results"][0]
+        assert "Paris" in item["info_url"] and "Rome" not in item["info_url"]
+        assert "Paris" in item["maps_url"]
+
 
 class TestNeverInvent:
     @pytest.mark.anyio

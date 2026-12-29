@@ -113,7 +113,12 @@ async def resolve_top_places(
         if len(name) < 4:
             return idx, None
         place["link_checked"] = True
-        hit = await resolver.resolve(name, destination)
+        # Multi-city: resolve each item against ITS OWN city when tagged, so a
+        # stopover item is looked up in the right place (not the final
+        # destination); falls back to the destination when untagged.
+        city = place.get("city")
+        where = city if isinstance(city, str) and city.strip() else destination
+        hit = await resolver.resolve(name, where)
         return idx, (tuple(hit) if hit else None)
 
     resolved = await asyncio.gather(*(resolve_one(i, p) for i, p in enumerate(top)))

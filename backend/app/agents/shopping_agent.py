@@ -65,10 +65,17 @@ class ShoppingAgent(ToolAgent):
             "with a positive local-community impact. JSON only."
         )
         if request.multi_city_context:
+            # Scale the per-city minimum down for long itineraries so the JSON
+            # stays within the model's output-token cap (truncation would drop a
+            # whole city).
+            min_each = 3 if len(cities) <= 3 else 2
             prompt += (
                 f"\n{request.multi_city_context}\n"
-                f"MANDATORY COVERAGE: include shopping for EACH of the {len(cities)} "
-                f"cities ({', '.join(cities)}) — never skip a city."
+                f"MANDATORY COVERAGE: give at least {min_each} recommendations for "
+                f"EACH of the {len(cities)} cities ({', '.join(cities)}) — never "
+                "skip a city, and DO cover the intermediate stopover(s), not only "
+                "the final destination. Tag every item with its own 'city' and "
+                "list them city by city in trip order."
             )
         if request.serendipity_context:
             prompt += f"\n{request.serendipity_context}"
@@ -96,7 +103,7 @@ class ShoppingAgent(ToolAgent):
             if item.get("kind") == "spot" and name:
                 where = item.get("city") or item.get("neighbourhood") or destination
                 item["maps_url"] = _maps_search_url(name, where)
-                item["info_url"] = _learn_more_url(name, destination)
+                item["info_url"] = _learn_more_url(name, where)
             else:
                 item["maps_url"] = None
                 item["info_url"] = None

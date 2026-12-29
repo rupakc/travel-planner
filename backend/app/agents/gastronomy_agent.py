@@ -101,10 +101,20 @@ class GastronomyAgent(ToolAgent):
             "delivery_apps), most compelling first. JSON only."
         )
         if request.multi_city_context:
+            # Scale the per-city minimum down for long itineraries so a 4-5 city
+            # trip can't push the JSON past the model's output-token cap (which
+            # would truncate and drop a whole city); short trips get the fuller
+            # mandate.
+            min_each = 4 if len(cities) <= 3 else 2
             prompt += (
                 f"\n{request.multi_city_context}\n"
-                f"MANDATORY COVERAGE: include dining for EACH of the {len(cities)} "
-                f"cities ({', '.join(cities)}) — never skip a city."
+                f"MANDATORY COVERAGE: give at least {min_each} eateries (the "
+                f"`results` list) for EACH of the {len(cities)} cities "
+                f"({', '.join(cities)}) — never skip a city, and DO cover the "
+                "intermediate stopover(s), not only the final destination. "
+                "Also give street food / markets and must-try dishes for EACH "
+                "city, and delivery apps for each city's country. Tag every item "
+                "with its own 'city' and list them city by city in trip order."
             )
         if request.serendipity_context:
             prompt += f"\n{request.serendipity_context}"
@@ -151,7 +161,7 @@ class GastronomyAgent(ToolAgent):
             if name:
                 where = item.get("city") or item.get("neighbourhood") or destination
                 item["maps_url"] = _maps_search_url(name, where)
-                item["info_url"] = _learn_more_url(name, destination)
+                item["info_url"] = _learn_more_url(name, where)
                 item["reservation_url"] = _reservation_url(name, where)
             else:
                 item["maps_url"] = None
@@ -168,7 +178,7 @@ class GastronomyAgent(ToolAgent):
             if name:
                 where = market.get("city") or market.get("location") or destination
                 market["maps_url"] = _maps_search_url(name, where)
-                market["info_url"] = _learn_more_url(name, destination)
+                market["info_url"] = _learn_more_url(name, where)
             else:
                 market["maps_url"] = None
                 market["info_url"] = None

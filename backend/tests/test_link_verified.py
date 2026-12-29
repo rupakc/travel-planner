@@ -77,6 +77,25 @@ class TestPlaceLinkVerified:
         assert "link_verified" not in out["results"][1]
 
 
+class TestPerCityResolution:
+    @pytest.mark.asyncio
+    async def test_item_resolved_against_its_own_city_not_destination(self):
+        """Multi-city enrichment must look each item up in ITS OWN city so a
+        stopover item is not resolved against the final destination."""
+        resolver = AsyncMock()
+        resolver.resolve = AsyncMock(return_value=None)
+        data = {
+            "results": [
+                {"name": "Tiong Bahru Market", "city": "Singapore"},
+                {"name": "Governors Restaurant"},  # untagged → falls back
+            ]
+        }
+        await resolve_top_places(resolver, data, "Fiji")
+        wheres = [c.args[1] for c in resolver.resolve.await_args_list]
+        assert "Singapore" in wheres  # tagged item uses its own city
+        assert "Fiji" in wheres  # untagged item falls back to destination
+
+
 class TestModelSuppliedFlagStripped:
     @pytest.mark.asyncio
     async def test_hotels_run_strips_flag_incl_nameless_and_beyond_cap(self):
