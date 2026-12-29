@@ -45,6 +45,11 @@ def client_config(response: Response) -> dict:
             "alerts_api": 2,
             "price_alerts_v2": bool(settings.price_alerts_v2_enabled),
             "sharing": 1 if settings.sharing_v2_enabled else 0,
+            # Collaborative plan editing: live sync + presence (SSE) and group
+            # voting. Clients feature-detect; absent/0 ⇒ the client keeps the
+            # async invite-and-save behaviour with no live stream or vote pills.
+            "collab_live": 1 if settings.collab_live_enabled else 0,
+            "collab_voting": 1 if settings.collab_voting_enabled else 0,
             "social": 1 if settings.social_enabled else 0,
             "notifications_api": 1,
             "notifications_v2": bool(settings.notifications_v2_enabled),

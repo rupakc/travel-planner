@@ -4,6 +4,19 @@ Changes since the project started on 2026-05-17. From 2026-08-30 on, every chang
 
 ---
 
+## 2026-12-29: Live collaborative plan editing — backend (conflict-safe merge, live sync, presence, voting, notifications)
+
+The shared-plan collaboration backend grows from an async, last-write-wins share into a genuinely collaborative, production-ready base — all additive and feature-detected, so an older SPA and this backend keep working together.
+
+- **No more silent clobbering.** A plan now carries a monotonic `version`. `PUT /api/plans/{id}` accepts a `sections` patch (a shallow top-level merge, so two people editing different sections never collide) and an optional `base_version`; a stale base writes nothing and answers `409` with the current plan so the client rebases and retries. The legacy whole-`selections` write still works.
+- **Attribution.** Every edit records `last_edited_by`/`last_edited_at` and per-section `section_meta` (`{by, at, version}`).
+- **Live sync + presence.** `GET /api/plans/{id}/events` streams `hello` → `plan_updated` / `presence` / `votes_updated` over SSE (in-process pub/sub, single worker); `POST /api/plans/{id}/presence` is the editing heartbeat.
+- **Group voting.** `GET`/`PUT /api/plans/{id}/votes` — anyone with access up/down-votes items to reach consensus; a vote never changes the plan.
+- **Notifications.** An invite pushes (via `notify_center`); a change pings absent collaborators in-app, coalesced and never the editor or anyone watching live.
+- **Flags.** `features.collab_live` / `features.collab_voting` (`COLLAB_LIVE_ENABLED` / `COLLAB_VOTING_ENABLED`); off ⇒ the new routes 404 and editing stays byte-compatible. Web and Android clients follow.
+
+---
+
 ## 2026-12-27: Near me revamp — pills, rich detail modal, Personalise/Serendipity switches (web + Android parity)
 
 A ground-up redesign of **Near me** so it leads with the most popular and trending places around you, shows real structured facts per card, and lets you tune the list — at full web↔Android parity, with the mobile web matching the Android look and feel.

@@ -141,6 +141,9 @@ async def lifespan(app: FastAPI):
     create_plans_table()
     create_plan_collaborators_table()
     create_plan_invites_table()
+    from .db.plan_votes_db import create_plan_votes_table
+
+    create_plan_votes_table()
     create_preferences_table()
     create_recent_searches_table()
     from .db.accounts_schema import create_account_tables
@@ -206,6 +209,10 @@ async def lifespan(app: FastAPI):
         else None
     )
     account_task = asyncio.create_task(account_maintenance())
+    # Let the live-collaboration layer publish from the sync route threadpool.
+    from .services import plan_live
+
+    plan_live.set_loop(asyncio.get_running_loop())
     if vm_mode:
         backup_task = vm_backup.start(
             _settings.backup_bucket,

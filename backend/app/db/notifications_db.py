@@ -92,6 +92,20 @@ def mark_emailed(notification_id: int, *, now: datetime) -> None:
         )
 
 
+def exists_recent_for_plan(
+    user_id: str, kind: str, plan_id: int, *, since: datetime
+) -> bool:
+    """Whether a notification of ``kind`` about ``plan_id`` was written for the
+    user at or after ``since`` — used to coalesce plan-change pings."""
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT 1 FROM notifications WHERE user_id = ? AND kind = ?"
+            " AND created_at >= ? AND json_extract(data, '$.plan_id') = ? LIMIT 1",
+            (user_id, kind, since.isoformat(), plan_id),
+        ).fetchone()
+    return row is not None
+
+
 def delete_older_than(cutoff: datetime) -> int:
     """Retention: drop notifications created before ``cutoff``."""
     with get_connection() as conn:
