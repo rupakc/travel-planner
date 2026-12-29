@@ -7,6 +7,7 @@ from ..schemas.request import MAX_TRIP_DAYS, TravelSearchRequest
 from ..services import (
     budget_fit,
     carbon_daily,
+    coverage,
     emergency_verification,
     item_images,
     item_verification,
@@ -46,6 +47,19 @@ logger = logging.getLogger(__name__)
 
 # Sections whose first AI yield is followed by a URL-enrichment re-yield
 _ENRICH_PENDING = {"hotels", "activities", "places_to_see", "shopping", "gastronomy"}
+# Per-city list sections: on a multi-city trip each should cover every stop, so
+# the coverage safety net (services/coverage.py) flags any stop that came back
+# empty by attaching an additive `missing_cities` list. NOT insurance (one
+# whole-trip policy, no per-city list) nor any non-list section.
+_MULTI_CITY_LIST_SECTIONS = {
+    "hotels",
+    "activities",
+    "places_to_see",
+    "shopping",
+    "gastronomy",
+    "events",
+    "walking_tours",
+}
 # Queue marker of the place-facts crawler step (Phase 0 of the facts section)
 _FACTS_PHASE0 = "__facts_crawler__"
 
@@ -309,6 +323,10 @@ class TravelOrchestrator:
         }
         if facts is not None:
             out["facts"] = safe(facts, {"places": []})
+        # Coverage safety net (parity with the streaming path): flag multi-city
+        # stops that came back empty on each per-city list section.
+        for _sec in _MULTI_CITY_LIST_SECTIONS:
+            coverage.attach_missing_cities(request, out.get(_sec), section=_sec)
         return out
 
     async def _run_facts(self, request: TravelSearchRequest):
@@ -715,6 +733,11 @@ class TravelOrchestrator:
                     retained.add("facts")
                 continue
             results[name] = result
+            # Coverage safety net: flag any multi-city stop that came back with
+            # no items (attached before first paint so the enrichment deep-copy
+            # carries it to the re-yield too).
+            if name in _MULTI_CITY_LIST_SECTIONS:
+                coverage.attach_missing_cities(request, result, section=name)
 
             if (name in _STATIC_BACKED or name in retained) and result.get("error"):
                 logger.info(f"Agent {name} errored, retaining Phase 0 static data")

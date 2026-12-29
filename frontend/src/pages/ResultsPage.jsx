@@ -37,6 +37,7 @@ import ItemDetailModal from '../components/ItemDetailModal'
 import ItemHero from '../components/items/ItemHero'
 import ItemPhotoProvider from '../components/items/ItemPhotoProvider'
 import SectionFooter from '../components/SectionFooter'
+import MissingCitiesNote from '../components/MissingCitiesNote'
 import { useAirportCities } from '../hooks/useAirportCities'
 import { mergeSlots, removeSlotsByKey } from '../utils/itineraryPlan'
 import { layoverBucket, pickPrefetchedLayover, layoverPlanSelection } from '../utils/layover'
@@ -1168,6 +1169,7 @@ export function HotelsSection({ data, selections, onSelect, budget = null, searc
         isSelected={!!detail && isHotelSelected(detail)}
         onAddToPlan={() => { if (detail) onSelect('hotel', isHotelSelected(detail) ? null : detail) }}
         onClose={() => setDetail(null)} />
+      <MissingCitiesNote cities={data.missing_cities} className="md:col-span-2" />
       {shown.map(({ item: h, i, over, dim }) => {
         const isSelected = isHotelSelected(h)
         return (
@@ -1402,6 +1404,7 @@ export function ActivitiesSection({ data, selections, onSelect, weatherData, bud
         isSelected={!!detail && isActivitySelected(detail)}
         onAddToPlan={() => { if (detail) onSelect('activities', detail) }}
         onClose={() => setDetail(null)} />
+      <MissingCitiesNote cities={data.missing_cities} className="md:col-span-2" />
       {shown.map(({ item: a, i, over, dim }) => {
         const isSelected = isActivitySelected(a)
         const isOutdoor = OUTDOOR_CATS.some(c => (a.category || '').toLowerCase().includes(c))
@@ -1475,6 +1478,7 @@ export function PlacesToSeeSection({ data, selections, onSelect, weatherData, de
         isSelected={!!detail && isPlaceSelected(detail)}
         onAddToPlan={() => { if (detail) onSelect('places_to_see', detail) }}
         onClose={() => setDetail(null)} />
+      <MissingCitiesNote cities={data.missing_cities} className="md:col-span-2" />
       {data.results.map((place, i) => {
         const isSelected = isPlaceSelected(place)
         return (
@@ -1573,6 +1577,7 @@ export function ShoppingSection({ data, selections, onSelect, destination }) {
         isSelected={!!detail && isShopSelected(detail)}
         onAddToPlan={() => { if (detail) onSelect('shopping', detail) }}
         onClose={() => setDetail(null)} />
+      <MissingCitiesNote cities={data.missing_cities} className="md:col-span-2" />
       {data.results.map((item, i) => {
         const isSelected = isShopSelected(item)
         const buys = item.kind === 'item' ? item.where_to_buy : item.things_to_buy
@@ -1843,6 +1848,8 @@ export function GastronomySection({ data, selections, onSelect, destination }) {
         isSelected={!!detail && isSelected(detail)}
         onAddToPlan={() => { if (detail) onSelect('gastronomy', detail) }}
         onClose={() => setDetail(null)} />
+
+      <MissingCitiesNote cities={data.missing_cities} />
 
       {michelin.length > 0 && (
         <div data-tid="results.gastronomy.michelin">
@@ -2123,6 +2130,7 @@ export function EventsSection({ data, selections, onSelect, destination }) {
         isSelected={!!detail && isSelected(detail)}
         onAddToPlan={() => { if (detail) onSelect?.('events', detail) }}
         onClose={() => setDetail(null)} />
+      <MissingCitiesNote cities={data.missing_cities} />
       <HolidayNotice holidays={data.public_holidays} />
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {highlights.map((ev, i) => {

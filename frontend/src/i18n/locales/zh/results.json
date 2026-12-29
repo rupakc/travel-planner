@@ -1,4 +1,5 @@
 {
+  "missingCities": "未找到 {{cities}} 的结果",
   "detailAbout": {
     "summary": "我们为何推荐",
     "aiNote": "由 AI 根据以上信息撰写；请以提供方页面为准。",

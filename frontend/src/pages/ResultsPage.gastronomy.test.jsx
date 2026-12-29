@@ -158,6 +158,27 @@ describe('Gastronomy section', () => {
   })
 })
 
+// The missing-cities "suspenders": on a multi-city trip, when a stopover
+// returned zero gastronomy items the backend attaches `missing_cities`. The
+// section must surface it at the top of its body so the gap is never silent;
+// it must stay absent for a single-city / older-backend payload.
+describe('Gastronomy section — missing-cities note', () => {
+  const note = () => container.querySelector('[data-testid="missing-cities-note"]')
+
+  it('shows the note when data.missing_cities is non-empty', () => {
+    render(<GastronomySection data={{ results: [EATERY], missing_cities: ['Singapore'] }} {...base()} />)
+    expect(note()).not.toBeNull()
+    expect(note().textContent).toContain('No results found for Singapore')
+    // the present city's card still renders alongside the note
+    expect(container.textContent).toContain('Tonkatsu Maisen')
+  })
+
+  it('does not show the note when missing_cities is absent', () => {
+    render(<GastronomySection data={{ results: [EATERY] }} {...base()} />)
+    expect(note()).toBeNull()
+  })
+})
+
 // Regression: the model can emit a list-typed field (dietary, must_try,
 // specialties, highlights) as a bare string instead of an array. The old
 // guard `x?.length > 0` passed for a non-empty string, so `.join` / `.map`
