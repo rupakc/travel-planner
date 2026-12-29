@@ -1692,6 +1692,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#main-rulesyml" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        main-rules.yml
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#prod-scanyml" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1995,6 +2006,9 @@ build-caddy ────┘
 <p>Building before CI has passed is safe: the image stays unsigned under its <code>sha-</code> tag, the VM refuses unsigned images, and it only ever deploys the digest the <code>prod</code> tag points at. <code>deploy.sh</code> compares each image's <code>io.voyager.build</code> only with its own predecessor (the running app; the live SPA release), so promoting one image while the other keeps an older run number is not a downgrade.</p>
 <p><strong>Not in the inputs id:</strong> what a <code>RUN</code> step fetches at build time, i.e. apt packages (pip and npm install exactly their locks). The weekly <strong>refresh</strong> picks up those and any new base image: forced builds run with <code>no-cache</code>, and their new digests also end a hold on the VM. It restarts the app once a week (after draining open streams). Each image carries <code>io.voyager.fresh-at</code> (the time of its last refresh, carried forward by cached builds), and <code>build-decision.sh</code> refreshes an image on <em>any</em> run when <code>prod</code>'s value is missing or over 8 days old, so a dropped scheduled run (replaced by a queued push) or a schedule GitHub disabled after 60 days of repository inactivity (<code>gh workflow enable deploy.yml</code> / <code>prod-scan.yml</code> re-enables them) doesn't stop refreshes.</p>
 <p>Every action in every workflow is pinned to a full commit SHA, with a version comment, because the promote jobs can sign as the identity the VM trusts. Images carry the label <code>io.voyager.build</code> (the workflow run number), and the VM refuses an image from an older run than the one it is running.</p>
+<h3 id="main-rulesyml">main-rules.yml</h3>
+<p><code>main</code> in this repository and in <code>travel-planner-android</code> can only be changed through a pull request whose checks pass (a GitHub ruleset; no approval needed, no bypass). Required here: every job of <code>ci.yml</code>; on Android: <code>build</code>. Only results from GitHub Actions count. Daily (06:23 UTC) and by hand, this workflow reads the rules in force and fails when one is missing (<code>deploy/ci/check_main_rules.py</code>).</p>
+<p>Adding or renaming a CI job: change the lists in <code>main-rules.yml</code> (a test compares them with <code>ci.yml</code>) and the ruleset in Settings → Rules → Rulesets. A required check that no longer runs blocks every merge.</p>
 <h3 id="prod-scanyml">prod-scan.yml</h3>
 <p>Daily (05:41 UTC) and by hand: <code>deploy/ci/trivy-scan.sh</code> on <code>ghcr.io/rupakc/travel-planner-app:prod</code> and <code>…-caddy:prod</code>, with the same policy. A second job audits the locked Python packages for known vulnerabilities. A finding makes the run fail (a GitHub notification); it never signs or moves anything. Ship the fix by merging it or by running Deploy by hand.</p>
 <p>It has no GCP or VM credentials: the VM pulls and verifies by itself (see <a href="../Deployment-GCP/#6-day-to-day-deploys-and-rollback">Deployment on GCP</a>).</p>
