@@ -14,7 +14,8 @@
       "saved": "已保存 ✓",
       "saveFailed": "保存失败",
       "shared": "分享链接已复制 ✓",
-      "shareFailed": "分享失败"
+      "shareFailed": "分享失败",
+      "merged": "已合并他人的更改 ✓"
     },
     "section": {
       "flight": "航班",
@@ -268,7 +269,15 @@
       "viewer": "可查看"
     },
     "roleFailed": "无法更改，请重试。",
-    "linkReplaced": "此行程的公开链接已更换，旧链接不再有效。"
+    "linkReplaced": "此行程的公开链接已更换，旧链接不再有效。",
+    "live": "实时",
+    "someone": "有人",
+    "refresh": "刷新",
+    "hereNow_other": "另有 {{count}} 人在线",
+    "updatedBy": "{{name}} 刚刚更新了此内容",
+    "lastEditedBy": "最后由 {{name}} 编辑",
+    "voteUp": "赞成",
+    "voteDown": "反对"
   },
   "trust": {
     "heading": "信任与验证",

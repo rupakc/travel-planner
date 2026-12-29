@@ -284,6 +284,83 @@ export async function declinePlanInvite(planId, token) {
   await api.delete(`/plan-invites/${encodeURIComponent(planId)}`, authHeaders(token))
 }
 
+// ── Live collaborative editing (features.collab_live / collab_voting) ────────
+
+/**
+ * Conflict-safe plan write. Pass `sections` (a partial, top-level-merged on the
+ * server so two editors never clobber each other) or `selections` (the whole
+ * blob, legacy), plus optional `name` and `base_version`. Resolves to
+ * `{ ok, status, plan }`; on `409` `ok` is false and `plan` is the server's
+ * current plan so the caller can rebase its local edits and retry.
+ */
+export async function savePlanCollab(token, planId, body) {
+  const res = await api.put(`/plans/${encodeURIComponent(planId)}`, body, {
+    ...authHeaders(token),
+    validateStatus: (s) => (s >= 200 && s < 300) || s === 409,
+  })
+  if (res.status === 409) {
+    const d = res.data?.detail || res.data
+    return { ok: false, status: 409, plan: d?.plan || null }
+  }
+  return { ok: true, status: res.status, plan: res.data }
+}
+
+/** Keep the caller present on a shared plan (heartbeat) → `{ viewers: [...] }`. */
+export async function sendPlanPresence(token, planId, editing = false) {
+  const res = await api.post(`/plans/${encodeURIComponent(planId)}/presence`, { editing }, authHeaders(token))
+  return res.data
+}
+
+/** Group-vote tallies + the caller's own votes → `{ tallies, mine }`. */
+export async function getPlanVotes(token, planId) {
+  const res = await api.get(`/plans/${encodeURIComponent(planId)}/votes`, authHeaders(token))
+  return res.data
+}
+
+/** Cast (`vote` +1/-1) or clear (`0`) one vote on an item. */
+export async function setPlanVote(token, planId, body) {
+  const res = await api.put(`/plans/${encodeURIComponent(planId)}/votes`, body, authHeaders(token))
+  return res.data
+}
+
+/**
+ * Open a shared plan's live SSE stream. Calls `onEvent(obj)` for each event
+ * (`hello`, `plan_updated`, `presence`, `votes_updated`). Uses fetch streaming
+ * (not EventSource) so the auth header can be sent. Returns `stop()`.
+ */
+export function openPlanEvents(token, planId, { onEvent, onError } = {}) {
+  const ctrl = new AbortController()
+  ;(async () => {
+    try {
+      const res = await fetch(`/api/plans/${encodeURIComponent(planId)}/events`, {
+        headers: { Authorization: `Bearer ${token}`, Accept: 'text/event-stream' },
+        signal: ctrl.signal,
+      })
+      if (!res.ok || !res.body) { onError?.(new Error(`events ${res.status}`)); return }
+      const reader = res.body.getReader()
+      const dec = new TextDecoder()
+      let buf = ''
+      for (;;) {
+        const { value, done } = await reader.read()
+        if (done) break
+        buf += dec.decode(value, { stream: true })
+        let idx
+        while ((idx = buf.indexOf('\n\n')) >= 0) {
+          const chunk = buf.slice(0, idx); buf = buf.slice(idx + 2)
+          const line = chunk.split('\n').find((l) => l.startsWith('data:'))
+          if (!line) continue
+          const json = line.slice(5).trim()
+          if (!json) continue
+          try { onEvent?.(JSON.parse(json)) } catch { /* keepalive comment */ }
+        }
+      }
+    } catch (e) {
+      if (!ctrl.signal.aborted) onError?.(e)
+    }
+  })()
+  return () => ctrl.abort()
+}
+
 /** Stop a legacy plan share: DELETE /plans/{id}/share (204). */
 export async function unsharePlan(token, planId) {
   await api.delete(`/plans/${encodeURIComponent(planId)}/share`, authHeaders(token))

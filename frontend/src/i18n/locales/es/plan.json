@@ -16,7 +16,8 @@
       "saved": "Guardado ✓",
       "saveFailed": "No se pudo guardar",
       "shared": "Enlace copiado ✓",
-      "shareFailed": "No se pudo compartir"
+      "shareFailed": "No se pudo compartir",
+      "merged": "Cambios de otros combinados ✓"
     },
     "section": {
       "flight": "Vuelo",
@@ -300,7 +301,17 @@
       "viewer": "Puede ver"
     },
     "roleFailed": "No se pudo cambiar. Inténtalo de nuevo.",
-    "linkReplaced": "El enlace público de este plan se ha sustituido. El enlace anterior ya no funciona."
+    "linkReplaced": "El enlace público de este plan se ha sustituido. El enlace anterior ya no funciona.",
+    "live": "En vivo",
+    "someone": "Alguien",
+    "refresh": "Actualizar",
+    "hereNow_one": "{{count}} persona más aquí ahora",
+    "hereNow_other": "{{count}} personas más aquí ahora",
+    "updatedBy": "{{name}} acaba de actualizar esto",
+    "lastEditedBy": "Última edición de {{name}}",
+    "voteUp": "Votar a favor",
+    "voteDown": "Votar en contra",
+    "hereNow_many": "{{count}} personas más aquí ahora"
   },
   "trust": {
     "heading": "Confianza y verificación",

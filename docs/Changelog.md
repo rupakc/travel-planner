@@ -4,9 +4,11 @@ Changes since the project started on 2026-05-17. From 2026-08-30 on, every chang
 
 ---
 
-## 2026-12-29: Live collaborative plan editing — backend (conflict-safe merge, live sync, presence, voting, notifications)
+## 2026-12-29: Live collaborative plan editing — backend + web (conflict-safe merge, live sync, presence, voting, notifications)
 
-The shared-plan collaboration backend grows from an async, last-write-wins share into a genuinely collaborative, production-ready base — all additive and feature-detected, so an older SPA and this backend keep working together.
+The shared-plan collaboration feature grows from an async, last-write-wins share into a genuinely collaborative, production-ready one — all additive and feature-detected, so an older SPA and this backend keep working together.
+
+**Web.** The plan editor (`PlanViewModal`) gains a live-collaboration strip (`CollabBar`): who is viewing now, a banner when a collaborator saves, and who last edited. Saving a shared plan now sends only the sections you changed with the version you based them on, and silently rebases your edits on a `409` instead of clobbering anyone (`utils/collab.js`, `hooks/useCollab.js`). Group **vote pills** (`VotePills`) sit on each activity, place, event and walking tour so the group can converge. All gated on `features.collab_live` / `collab_voting`, so a new SPA against an older backend falls back to the whole-plan save and shows nothing new.
 
 - **No more silent clobbering.** A plan now carries a monotonic `version`. `PUT /api/plans/{id}` accepts a `sections` patch (a shallow top-level merge, so two people editing different sections never collide) and an optional `base_version`; a stale base writes nothing and answers `409` with the current plan so the client rebases and retries. The legacy whole-`selections` write still works.
 - **Attribution.** Every edit records `last_edited_by`/`last_edited_at` and per-section `section_meta` (`{by, at, version}`).
