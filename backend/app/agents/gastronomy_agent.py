@@ -25,6 +25,33 @@ from .loader import load_agent_definition
 logger = logging.getLogger(__name__)
 
 
+def _as_str_list(value: object) -> list[str]:
+    """Coerce an untrusted model value into a list of non-empty strings.
+
+    The model sometimes emits a list-typed field (dietary, must_try,
+    highlights, specialties) as a bare string, a number or null. Clients
+    assume a list (web rendered it with ``.join`` / ``.map``), so normalise
+    here — never invent data, only reshape it.
+    """
+    if isinstance(value, list):
+        items = value
+    elif value is None:
+        return []
+    else:
+        items = [value]
+    out: list[str] = []
+    for v in items:
+        if isinstance(v, str):
+            s = v.strip()
+        elif isinstance(v, (int, float)) and not isinstance(v, bool):
+            s = str(v)
+        else:
+            s = ""
+        if s:
+            out.append(s)
+    return out
+
+
 def _maps_search_url(name: str, where: str) -> str:
     """A real Google Maps search (never a fabricated place listing)."""
     q = urllib.parse.quote_plus(f"{name}, {where}" if where else name)
@@ -117,6 +144,10 @@ class GastronomyAgent(ToolAgent):
             item["rating"] = None
             item["review_count"] = None
             item["source"] = None
+            # Coerce untrusted list fields so no client crashes rendering them.
+            item["dietary"] = _as_str_list(item.get("dietary"))
+            item["must_try"] = _as_str_list(item.get("must_try"))
+            item["highlights"] = _as_str_list(item.get("highlights"))
             if name:
                 where = item.get("city") or item.get("neighbourhood") or destination
                 item["maps_url"] = _maps_search_url(name, where)
@@ -132,6 +163,8 @@ class GastronomyAgent(ToolAgent):
                 continue
             name = market.get("name", "") or ""
             market["source"] = None
+            market["specialties"] = _as_str_list(market.get("specialties"))
+            market["highlights"] = _as_str_list(market.get("highlights"))
             if name:
                 where = market.get("city") or market.get("location") or destination
                 market["maps_url"] = _maps_search_url(name, where)
@@ -139,6 +172,10 @@ class GastronomyAgent(ToolAgent):
             else:
                 market["maps_url"] = None
                 market["info_url"] = None
+
+        for dish in result.get("must_try_dishes", []):
+            if isinstance(dish, dict):
+                dish["dietary"] = _as_str_list(dish.get("dietary"))
 
         # Delivery-app links are attached from the curated server registry.
         if isinstance(result.get("delivery_apps"), list):

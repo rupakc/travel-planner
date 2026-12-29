@@ -170,3 +170,51 @@ class TestVerification:
         req = TravelSearchRequest(**BASE)
         out = attach_verification("gastronomy", {"results": []}, req)
         assert out["verification"]["level"]
+
+
+class TestListNormalization:
+    """The model may emit a list-typed field (dietary, must_try, highlights,
+    specialties) as a bare string or null. The server coerces them to lists of
+    strings so no client crashes rendering them (web did: `.join`/`.map`)."""
+
+    @pytest.mark.anyio
+    async def test_scalar_and_null_list_fields_become_string_lists(self):
+        agent = _agent(
+            {
+                "results": [
+                    {
+                        "kind": "restaurant",
+                        "name": "Street Ramen",
+                        "dietary": "Vegan",  # bare string
+                        "must_try": "Shoyu ramen",  # bare string
+                        "highlights": None,  # null
+                    }
+                ],
+                "street_food_markets": [
+                    {"name": "Night Market", "specialties": "Takoyaki"}
+                ],
+                "must_try_dishes": [{"name": "Takoyaki", "dietary": "Pescatarian"}],
+            }
+        )
+        out = await agent.run(TravelSearchRequest(**BASE))
+        eatery = out["results"][0]
+        assert eatery["dietary"] == ["Vegan"]
+        assert eatery["must_try"] == ["Shoyu ramen"]
+        assert eatery["highlights"] == []
+        assert out["street_food_markets"][0]["specialties"] == ["Takoyaki"]
+        assert out["must_try_dishes"][0]["dietary"] == ["Pescatarian"]
+
+    @pytest.mark.anyio
+    async def test_clean_lists_are_preserved_and_trimmed(self):
+        agent = _agent(
+            {
+                "results": [
+                    {
+                        "name": "Sushi Bar",
+                        "dietary": ["Pescatarian", " Gluten-free ", "", None],
+                    }
+                ]
+            }
+        )
+        out = await agent.run(TravelSearchRequest(**BASE))
+        assert out["results"][0]["dietary"] == ["Pescatarian", "Gluten-free"]
