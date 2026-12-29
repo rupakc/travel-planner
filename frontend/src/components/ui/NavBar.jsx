@@ -5,7 +5,6 @@ import { useAuth } from '../../context/AuthContext'
 import { useAlerts } from '../../context/AlertsContext'
 import { useAccountSettings } from '../account/SettingsSync'
 import { useJourney } from '../../hooks/useJourney'
-import { useHasTrips } from '../../hooks/useHasTrips'
 import { useSocialEnabled } from '../../hooks/useSocial'
 import BottomTabs from './BottomTabs'
 import NotificationBell from '../alerts/NotificationBell'
@@ -47,7 +46,6 @@ export default function NavBar() {
   const { t } = useTranslation(['common', 'journey'])
   const { settings } = useAccountSettings()
   const { enabled: journey } = useJourney()
-  const { hasTrips } = useHasTrips()
   const { enabled: social } = useSocialEnabled()
   const path = location.pathname
 
@@ -60,12 +58,13 @@ export default function NavBar() {
     label: journey && tab.key !== 'admin' && tab.key !== 'feed' ? t(`journey:tabs.${tab.key}`) : t(`nav.${tab.key}`),
   }))
 
-  // Journey: `/` is the Trips hub for users with a trip, else Explore.
+  // Journey: `/` is Explore (the default landing) for everyone; Trips lives at
+  // /trips and its sub-routes.
   const isActive = (tabPath) => {
     if (tabPath === '/feed') return path === '/feed' || path.startsWith('/feed/') || path.startsWith('/u/')
     if (!journey) return path === tabPath
-    if (tabPath === '/trips') return path === '/trips' || path.startsWith('/trips/') || (path === '/' && hasTrips === true)
-    if (tabPath === '/explore') return path === '/explore' || (path === '/' && hasTrips === false)
+    if (tabPath === '/trips') return path === '/trips' || path.startsWith('/trips/')
+    if (tabPath === '/explore') return path === '/explore' || path === '/'
     return path === tabPath
   }
   const inactiveText = journey ? 'text-slate-500' : 'text-slate-400'
