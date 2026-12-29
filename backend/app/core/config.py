@@ -36,7 +36,7 @@ class Settings(BaseSettings):
     # AGENTS_DIR env var overrides this; falls back to project-root .agents/ for local dev
     agents_dir: str = str(_PROJECT_ROOT / ".agents")
     cache_ttl_seconds: int = 1800
-    cache_maxsize: int = 500
+    cache_maxsize: int = 1000
 
     # Security
     jwt_secret_key: str = ""
