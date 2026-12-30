@@ -93,7 +93,9 @@ python3 -I backend/scripts/build_place_data.py \
 `-I` runs Python isolated, so nothing is imported from the current or data directories. The script adds `backend/` to its own path to import `fold_place` and the curated list. It uses only the standard library, takes about a minute (most of it two streaming passes over allCountries), and produces byte-identical output for the same inputs: rows are sorted, and the gzip mtime is 0. Then:
 
 1. Run `pytest tests/test_build_place_data.py` from `backend/` to spot-check the data.
-2. Commit the six files. The total must stay ≤ 9 MB (`features.csv.gz` ≤ 3 MB, `stations.csv.gz` ≤ 1.5 MB). The current snapshot is about 7.2 MB.
+2. Commit the six files. The total must stay ≤ 10 MB (`features.csv.gz` ≤ 3 MB, `stations.csv.gz` ≤ 1.5 MB). The current snapshot is about 9.5 MB.
+
+   To refresh only the station layer (reusing the committed `places.csv.gz` for the reach filter, leaving the rest of the dataset byte-identical), download GeoNames `allCountries.zip` and run `build_stations_only(all_path, places_csv_gz)` → `write_stations_file(stations, out_dir)` from `build_place_data.py`; only `download.geonames.org` is needed.
 
 ## Conflict report (2026-10-29 / 2026-10-30 snapshot)
 

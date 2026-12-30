@@ -776,6 +776,53 @@ def read_geonames_all(path, place_ids=frozenset()):
     return countries, notable, districts, sections, stations
 
 
+@dataclass(frozen=True)
+class _StationPlace:
+    """Minimal place point for the station reach filter (GeoIndex needs only
+    lat/lng and a key)."""
+
+    geonameid: int
+    lat: float
+    lng: float
+
+
+def _build_stations(raw_stations, place_index) -> list[dict]:
+    """Reach-filtered station dicts, sorted by id for deterministic output:
+    kept only within STATION_REACH_KM of a populated place in place_index."""
+    return [
+        {
+            "station_id": sid,
+            "source": "geonames",
+            "kind": kind,
+            "name": name,
+            "ascii": ascii_name,
+            "country_code": cc,
+            "admin1": admin1,
+            "lat": lat,
+            "lng": lng,
+        }
+        for sid, kind, name, ascii_name, cc, admin1, lat, lng in sorted(
+            raw_stations, key=lambda s: _int(s[0])
+        )
+        if place_index.within(lat, lng, STATION_REACH_KM)
+    ]
+
+
+def build_stations_only(all_path, places_csv_gz) -> list[dict]:
+    """Regenerate only the station layer from allCountries, reusing an
+    existing places.csv.gz for the reach filter so the rest of the committed
+    dataset is untouched. Returns the station dicts build() stores."""
+    points = []
+    with gzip.open(Path(places_csv_gz), "rt", newline="", encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            points.append(
+                _StationPlace(int(r["geonameid"]), float(r["lat"]), float(r["lng"]))
+            )
+    place_index = GeoIndex(points, key=lambda p: p.geonameid)
+    *_, raw_stations = read_geonames_all(all_path)
+    return _build_stations(raw_stations, place_index)
+
+
 def district_keeps_name(k: int, b: int, t: int) -> bool:
     """A district keeps a bare name with k namesakes whose best notability
     is b, its own being t (calibrated in the final blind check)."""
@@ -1169,23 +1216,7 @@ def build(
     )
     # Keep only stations within reach of a populated place (fast grid lookup
     # via place_index); sorted by id for deterministic output.
-    result.stations = [
-        {
-            "station_id": sid,
-            "source": "geonames",
-            "kind": kind,
-            "name": name,
-            "ascii": ascii_name,
-            "country_code": cc,
-            "admin1": admin1,
-            "lat": lat,
-            "lng": lng,
-        }
-        for sid, kind, name, ascii_name, cc, admin1, lat, lng in sorted(
-            raw_stations, key=lambda s: _int(s[0])
-        )
-        if place_index.within(lat, lng, STATION_REACH_KM)
-    ]
+    result.stations = _build_stations(raw_stations, place_index)
     contested = contested_names(districts, sections)
     official = {fold_place(n): c for c, n in oa_countries.items()}
     official.update(
@@ -1512,24 +1543,36 @@ def write_outputs(result: BuildResult, out_dir: Path) -> None:
         ((c, n, "|".join(names), "|".join(q)) for c, n, names, q in result.countries),
     )
     (out_dir / "countries.csv").write_bytes(countries.encode("utf-8"))
-    stations = _csv_text(
-        STATION_COLUMNS,
-        (
-            [
-                s["station_id"],
-                s["source"],
-                s["kind"],
-                s["name"],
-                s["ascii"],
-                s["country_code"],
-                s["admin1"],
-                _coord(s["lat"]),
-                _coord(s["lng"]),
-            ]
-            for s in result.stations
-        ),
+    _write_gzip(
+        out_dir / "stations.csv.gz",
+        _csv_text(STATION_COLUMNS, _station_rows(result.stations)),
     )
-    _write_gzip(out_dir / "stations.csv.gz", stations)
+
+
+def _station_rows(stations):
+    for s in stations:
+        yield [
+            s["station_id"],
+            s["source"],
+            s["kind"],
+            s["name"],
+            s["ascii"],
+            s["country_code"],
+            s["admin1"],
+            _coord(s["lat"]),
+            _coord(s["lng"]),
+        ]
+
+
+def write_stations_file(stations, out_dir) -> None:
+    """Write only stations.csv.gz (the stations-only refresh keeps the rest of
+    the committed dataset untouched)."""
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    _write_gzip(
+        out_dir / "stations.csv.gz",
+        _csv_text(STATION_COLUMNS, _station_rows(stations)),
+    )
 
 
 def _summary(result: BuildResult, seconds: float) -> list[str]:
