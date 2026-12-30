@@ -9,8 +9,10 @@ import hashlib
 import io
 import json
 import logging
+from collections.abc import AsyncIterator
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import StreamingResponse
 
 from ...agents.booking_import_agent import BookingImportAgent
 from ...agents.link_import_agent import LinkImportAgent
@@ -18,6 +20,8 @@ from ...core import llm
 from ...core.auth import get_current_user
 from ...core.cache import get_cache
 from ...core.config import settings
+from ...core.rate_limit import caller_key, too_many, try_consume
+from ...core.sse import guarded_stream
 from ...schemas.booking_import import BookingPreview
 from ...schemas.link_import import (
     MAX_IMAGES,
@@ -27,7 +31,13 @@ from ...schemas.link_import import (
     ResolvePlaceRequest,
 )
 from ...services.avatar import DECODE_SLOT, MAX_PIXELS
-from ...services.link_fetch import LinkFetchError, read_link
+from ...services.link_fetch import (
+    LinkFetchError,
+    clip_bounds,
+    read_link,
+    video_platform,
+    youtube_video_ref,
+)
 from ...services.link_import import build_preview, resolve_one_place
 
 logger = logging.getLogger(__name__)
@@ -238,6 +248,252 @@ async def extract_trip(
         )
     cache[key] = preview
     return preview
+
+
+# ── SSE streaming import (full YouTube video understanding lives here) ────
+#
+# The ONLY place full video understanding runs (M1): the plain POST endpoint
+# above stays caption/metadata-only for YouTube so an old SPA's 90s axios
+# timeout can't abort a ~240s video call. Same request body; frames are
+# `data: {json}\n\n` with types stage/preview/done/error. Error codes are the
+# same as _fail(...) above plus video_unsupported/video_live/video_private, so
+# both clients reuse their existing error cards.
+
+
+def _sse(payload: dict) -> str:
+    return f"data: {json.dumps(payload)}\n\n"
+
+
+def _stage(name: str) -> str:
+    return _sse({"type": "stage", "stage": name})
+
+
+def _error_frame(code: str, message: str) -> str:
+    return _sse({"type": "error", "error": message, "error_code": code})
+
+
+def _stream_cache_key(body: ImportRequest, content_read: str, clip: int) -> str:
+    """``importvideo:`` namespace incl. content_read + clip, so the caption
+    preview and the video preview for one URL never poison each other, and a
+    dropped-then-retried stream hits the cache (no double Gemini bill)."""
+    raw = json.dumps(
+        {"body": body.model_dump(), "content_read": content_read, "clip": clip},
+        sort_keys=True,
+    ).encode()
+    return "importvideo:" + hashlib.sha256(raw).hexdigest()
+
+
+def _result_error(result: dict) -> tuple[str, str] | None:
+    """(code, message) for a failed extraction, mirroring the non-stream
+    _fail(...) codes, or None when the result is usable."""
+    if paused := llm.user_error(result):
+        return paused["error_code"], paused["error"]
+    if result.get("error"):
+        return (
+            "extract_failed",
+            "Our trip reader is busy right now. Give it a few seconds and try again.",
+        )
+    return None
+
+
+def _video_block(
+    platform: str, kind: str, content_read: str, duration: int | None,
+    clipped: bool, clip: int,
+) -> dict:
+    return {
+        "platform": platform,
+        "kind": kind,
+        "content_read": content_read,
+        "duration_seconds": duration,
+        "clipped": clipped,
+        "clip_seconds": clip,
+    }
+
+
+async def _finish_preview(
+    result: dict, source: dict, video_info: dict | None, ckey: str, cache
+) -> AsyncIterator[str]:
+    """finding → mapping → preview → done (or a single no_places error)."""
+    yield _stage("finding")
+    full_source = {**source, "video": video_info} if video_info else source
+    preview = await build_preview(result, full_source)
+    yield _stage("mapping")
+    if not preview["places"] and not preview["unresolved"]:
+        yield _error_frame(
+            "no_places",
+            "We couldn't spot any places — try pasting the part of the article "
+            "with the list.",
+        )
+        return
+    cache[ckey] = preview
+    yield _sse({"type": "preview", "data": preview})
+    yield _sse({"type": "done"})
+
+
+async def _replay(preview: dict, watched: bool) -> AsyncIterator[str]:
+    """Re-emit a cached preview with the same stage story (no model call)."""
+    yield _stage("watching" if watched else "understanding")
+    yield _stage("finding")
+    yield _stage("mapping")
+    yield _sse({"type": "preview", "data": preview})
+    yield _sse({"type": "done"})
+
+
+async def _extract_stream(body: ImportRequest, images: list[dict] | None) -> AsyncIterator[str]:
+    kind = body.kind
+    cache = get_cache()
+    agent = get_import_agent()
+    source: dict = {"kind": kind}
+    try:
+        yield _stage("reading")
+
+        if kind == "url":
+            vp = video_platform(body.url)
+            do_video = (
+                vp is not None
+                and vp[0] == "youtube"
+                and llm.supports_video()
+                and settings.import_video_enabled
+            )
+            if do_video:
+                ref = None
+                try:
+                    ref = await youtube_video_ref(body.url)
+                except LinkFetchError as exc:
+                    # A playlist/channel/search or a live stream is not a video
+                    # we can watch: surface it. Private/unavailable → caption.
+                    if exc.code in ("video_unsupported", "video_live"):
+                        yield _error_frame(exc.code, exc.message)
+                        return
+                if ref is not None:
+                    end, clipped = clip_bounds(
+                        ref.duration_s, settings.import_video_clip_seconds
+                    )
+                    ckey = _stream_cache_key(body, "video", end)
+                    if (cached := cache.get(ckey)) is not None:
+                        async for f in _replay(cached, watched=True):
+                            yield f
+                        return
+                    yield _stage("watching")
+                    result = await agent.run(video_url=ref.watch_url, clip_seconds=end)
+                    err = _result_error(result)
+                    if err and err[0] in llm.USER_ERROR_CODES:
+                        yield _error_frame(*err)  # spend cap / billing mid-run
+                        return
+                    if err is None:
+                        source.update(
+                            url=body.url.strip(),
+                            site_name="YouTube",
+                            favicon_url="https://www.youtube.com/favicon.ico",
+                        )
+                        video_info = _video_block(
+                            "youtube", ref.kind, "video", ref.duration_s, clipped, end
+                        )
+                        async for f in _finish_preview(
+                            result, source, video_info, ckey, cache
+                        ):
+                            yield f
+                        return
+                    # Any other video failure → honest fallback to caption text.
+
+            # Caption / normal URL path (also the YouTube video fallback).
+            try:
+                content = await read_link(body.url)
+            except LinkFetchError as exc:
+                yield _error_frame(exc.code, exc.message)
+                return
+            source.update(
+                url=body.url.strip(),
+                title=content.title or None,
+                site_name=content.site_name or None,
+                favicon_url=content.favicon_url or None,
+                author=content.author or None,
+            )
+            text = content.as_source_text()
+            if len(content.text.strip()) + len(content.description) < _MIN_SOURCE_CHARS:
+                yield _error_frame(
+                    "empty_page",
+                    "We couldn't read any text on that page. Paste the part of "
+                    "the article with the places, or drop a screenshot instead.",
+                )
+                return
+            video_info = (
+                _video_block(
+                    vp[0], vp[1], "caption", None, False,
+                    settings.import_video_clip_seconds,
+                )
+                if vp is not None
+                else None
+            )
+            content_read = "caption" if vp is not None else "page"
+            ckey = _stream_cache_key(body, content_read, 0)
+            if (cached := cache.get(ckey)) is not None:
+                async for f in _replay(cached, watched=False):
+                    yield f
+                return
+            yield _stage("understanding")
+            result = await agent.run(text=text, source_kind="url")
+        elif kind == "text":
+            video_info = None
+            ckey = _stream_cache_key(body, "text", 0)
+            if (cached := cache.get(ckey)) is not None:
+                async for f in _replay(cached, watched=False):
+                    yield f
+                return
+            yield _stage("understanding")
+            result = await agent.run(text=body.text.strip(), source_kind="text")
+        else:  # images
+            video_info = None
+            ckey = _stream_cache_key(body, "images", 0)
+            if (cached := cache.get(ckey)) is not None:
+                async for f in _replay(cached, watched=False):
+                    yield f
+                return
+            yield _stage("understanding")
+            result = await agent.run(images=images, source_kind="images")
+
+        if (err := _result_error(result)) is not None:
+            if err[0] == "extract_failed":
+                logger.warning("Link import stream extraction failed: %s", result)
+            yield _error_frame(*err)
+            return
+        async for f in _finish_preview(result, source, video_info, ckey, cache):
+            yield f
+    except Exception:  # noqa: BLE001 — never leak a stack trace into the stream
+        logger.exception("Link import stream crashed")
+        yield _error_frame(
+            "extract_failed",
+            "Our trip reader is busy right now. Give it a few seconds and try again.",
+        )
+
+
+@router.post("/import/extract/stream")
+async def extract_trip_stream(
+    body: ImportRequest, request: Request, user: dict = Depends(get_current_user)
+):
+    """Streaming sibling of /import/extract (SSE). The only endpoint that reads
+    a YouTube video in full. Additive: same request body, old endpoint
+    unchanged. The video sub-budget and spend cap are checked synchronously
+    here, before the StreamingResponse opens, so an over-limit caller or a
+    paused AI service gets a clean 429/503 instead of a one-frame error."""
+    kind = body.kind
+    images = (
+        await asyncio.to_thread(_checked_images, body) if kind == "images" else None
+    )
+    wait = try_consume("import_video", caller_key(request, user))
+    if wait is not None:
+        raise too_many(wait)
+    if llm.spend_cap_active():
+        err = llm.pause_error()
+        raise _fail(503, err.user_code, str(err))
+
+    return StreamingResponse(
+        guarded_stream(
+            _extract_stream(body, images), keepalive=settings.sse_keepalive_seconds
+        ),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @router.post("/import/booking", response_model=BookingPreview)

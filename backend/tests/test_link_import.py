@@ -4,6 +4,7 @@ POST /api/import/extract endpoint. Anthropic, Serper and the web are mocked."""
 import asyncio
 import base64
 import io
+import json
 import re
 import time
 from unittest.mock import AsyncMock, patch
@@ -14,7 +15,7 @@ from app.agents.link_import_agent import LinkImportAgent, clean_extraction
 from app.core.cache import get_cache
 from app.core.config import settings
 from app.services import link_import
-from app.services.link_fetch import LinkContent, LinkFetchError
+from app.services.link_fetch import LinkContent, LinkFetchError, YouTubeVideoRef
 from app.services.link_import import build_preview
 
 
@@ -886,3 +887,412 @@ def test_streamed_bodies_without_a_length_are_capped_too(client, admin_headers):
         headers={**admin_headers, "content-type": "application/json"},
     )
     assert r.status_code == 413
+
+
+# ── Video extraction (agent + clean_extraction) ──────────────────────────
+
+
+VIDEO_EXTRACTION = {
+    "title": "3 perfect days in Tokyo",
+    "summary": "A food-and-neighbourhoods tour of Tokyo.",
+    "places": [
+        _place(
+            "Senso-ji", "Tokyo", country="Japan", kind="sight",
+            timestamp=84, quote="we loved Senso-ji at dawn",
+        ),
+        _place("Shibuya Crossing", "Tokyo", country="Japan", timestamp=900),
+    ],
+    "destinations_mentioned": ["Tokyo"],
+    "interests": ["food", "city"],
+}
+
+
+async def test_run_video_sends_a_video_block_with_the_canonical_url():
+    agent = LinkImportAgent(settings.agents_dir)
+    seen = {}
+
+    async def fake_execute(prompt, **kwargs):
+        seen["blocks"] = prompt
+        seen["kwargs"] = kwargs
+        return {"title": "t", "places": [{"name": "Senso-ji", "city": "Tokyo",
+                "country": "Japan", "timestamp": 84, "quote": "spoken only"}]}
+
+    agent.execute = fake_execute
+    out = await agent.run(
+        video_url="https://www.youtube.com/watch?v=abcDEF12345", clip_seconds=300
+    )
+    blocks = seen["blocks"]
+    assert blocks[0]["type"] == "video"
+    assert blocks[0]["source"]["file_uri"] == (
+        "https://www.youtube.com/watch?v=abcDEF12345"
+    )
+    assert blocks[0]["source"]["clip_seconds"] == 300
+    assert blocks[1]["type"] == "text" and "watch" in blocks[1]["text"].lower()
+    # Video path: 1 attempt, its own gate, the video timeout.
+    assert seen["kwargs"]["max_attempts"] == 1
+    assert seen["kwargs"]["timeout"] == settings.import_video_timeout_s
+    assert seen["kwargs"]["gate"] is not None
+    # never-invent-data: spoken quote cannot be verified → dropped; timestamp kept
+    place = out["places"][0]
+    assert place["quote"] is None and place["timestamp"] == 84
+
+
+def test_clean_extraction_video_drops_quotes_and_clamps_timestamp():
+    out = clean_extraction(VIDEO_EXTRACTION, source_text=None, clip_seconds=300)
+    first, second = out["places"]
+    assert first["quote"] is None  # audio quote unverifiable → dropped
+    assert first["timestamp"] == 84
+    assert second["timestamp"] == 300  # 900 clamped to the 300s clip
+
+
+def test_timestamp_is_video_only_for_text_and_image_sources():
+    out = clean_extraction(VIDEO_EXTRACTION, source_text=None)  # no clip ⇒ not video
+    assert all(p["timestamp"] is None for p in out["places"])
+    # ...and MustIncludePlace (the saved-trip contract) has no timestamp field
+    from app.schemas.request import MustIncludePlace
+
+    assert "timestamp" not in MustIncludePlace.model_fields
+
+
+async def test_video_preview_carries_timestamp_and_resolves_non_english():
+    preview = await build_preview(
+        clean_extraction(VIDEO_EXTRACTION, source_text=None, clip_seconds=300),
+        source={"kind": "url"},
+    )
+    assert preview["destinations"][0]["name"] == "Tokyo, Japan"
+    senso = next(p for p in preview["places"] if p["name"] == "Senso-ji")
+    assert senso["timestamp"] == 84 and senso["city"] == "Tokyo"
+
+
+# ── SSE streaming endpoint ───────────────────────────────────────────────
+
+
+def _frames(resp) -> list[dict]:
+    out = []
+    for block in resp.text.split("\n\n"):
+        block = block.strip()
+        if block.startswith("data: "):
+            out.append(json.loads(block[len("data: ") :]))
+    return out
+
+
+def _stages(frames) -> list[str]:
+    return [f["stage"] for f in frames if f.get("type") == "stage"]
+
+
+@pytest.fixture
+def gemini_video(monkeypatch):
+    """Gemini provider (supports_video) with video understanding switched on."""
+    monkeypatch.setattr(settings, "llm_provider", "gemini")
+    monkeypatch.setattr(settings, "import_video_enabled", True)
+
+
+def test_stream_requires_auth(client):
+    r = client.post("/api/import/extract/stream", json={"text": "Lisbon"})
+    assert r.status_code == 401
+
+
+def test_stream_text_import_frame_order(client, admin_headers, agent):
+    r = client.post(
+        "/api/import/extract/stream",
+        json={"text": "48 hours in Lisbon: Time Out Market, Belém Tower"},
+        headers=admin_headers,
+    )
+    assert r.status_code == 200, r.text
+    frames = _frames(r)
+    assert _stages(frames) == ["reading", "understanding", "finding", "mapping"]
+    assert "watching" not in _stages(frames)  # caption/text path never "watches"
+    preview = next(f for f in frames if f["type"] == "preview")["data"]
+    assert preview["destinations"][0]["name"] == "Lisbon, Portugal"
+    assert frames[-1] == {"type": "done"}
+
+
+def test_stream_video_path_full_understanding(
+    client, admin_headers, agent, gemini_video
+):
+    agent.run.return_value = clean_extraction(
+        VIDEO_EXTRACTION, source_text=None, clip_seconds=300
+    )
+    ref = YouTubeVideoRef(
+        video_id="abcDEF12345",
+        watch_url="https://www.youtube.com/watch?v=abcDEF12345",
+        kind="video",
+        duration_s=720,
+        available=True,
+        live=False,
+    )
+    with patch(
+        "app.api.routes.link_import.youtube_video_ref", AsyncMock(return_value=ref)
+    ):
+        r = client.post(
+            "/api/import/extract/stream",
+            json={"url": "https://www.youtube.com/watch?v=abcDEF12345"},
+            headers=admin_headers,
+        )
+    assert r.status_code == 200, r.text
+    frames = _frames(r)
+    assert _stages(frames) == ["reading", "watching", "finding", "mapping"]
+    preview = next(f for f in frames if f["type"] == "preview")["data"]
+    video = preview["source"]["video"]
+    assert video["platform"] == "youtube" and video["content_read"] == "video"
+    assert video["clipped"] is True and video["clip_seconds"] == 300
+    assert video["duration_seconds"] == 720
+    senso = next(p for p in preview["places"] if p["name"] == "Senso-ji")
+    assert senso["timestamp"] == 84
+    # Gemini received the canonical watch URL, never the raw string
+    assert (
+        agent.run.await_args.kwargs["video_url"]
+        == "https://www.youtube.com/watch?v=abcDEF12345"
+    )
+
+
+def test_stream_video_off_uses_caption_path(client, admin_headers, agent):
+    # import_video ships false → YouTube on the stream stays caption-only.
+    content = LinkContent(
+        url="https://youtu.be/abcDEF12345",
+        final_url="https://youtu.be/abcDEF12345",
+        title="Tokyo in 3 days",
+        site_name="YouTube",
+        description="Shibuya, Senso-ji, teamLab in Tokyo, Japan",
+        author="Cam",
+        favicon_url="https://www.youtube.com/favicon.ico",
+        text="Tokyo in 3 days\nShibuya, Senso-ji, teamLab in Tokyo, Japan",
+    )
+    agent.run.return_value = clean_extraction(
+        {"places": [_place("Senso-ji", "Tokyo", country="Japan")]}, source_text=None
+    )
+    with patch(
+        "app.api.routes.link_import.read_link", AsyncMock(return_value=content)
+    ):
+        r = client.post(
+            "/api/import/extract/stream",
+            json={"url": "https://youtu.be/abcDEF12345"},
+            headers=admin_headers,
+        )
+    assert r.status_code == 200, r.text
+    frames = _frames(r)
+    assert "watching" not in _stages(frames)
+    assert "understanding" in _stages(frames)
+    preview = next(f for f in frames if f["type"] == "preview")["data"]
+    assert preview["source"]["video"]["content_read"] == "caption"
+    assert preview["source"]["video"]["platform"] == "youtube"
+
+
+def test_stream_video_fails_falls_back_to_caption(
+    client, admin_headers, gemini_video
+):
+    # The video call errors (overloaded) → honest fallback to caption text,
+    # not an error frame.
+    runs = []
+
+    async def run(**kwargs):
+        runs.append(kwargs)
+        if "video_url" in kwargs:
+            return {"error": "overloaded"}
+        return clean_extraction(
+            {"places": [_place("Senso-ji", "Tokyo", country="Japan")]},
+            source_text=None,
+        )
+
+    content = LinkContent(
+        url="https://www.youtube.com/watch?v=abcDEF12345",
+        final_url="https://www.youtube.com/watch?v=abcDEF12345",
+        title="Tokyo",
+        site_name="YouTube",
+        description="Senso-ji and Shibuya in Tokyo, Japan",
+        author="",
+        favicon_url="",
+        text="Senso-ji and Shibuya in Tokyo, Japan",
+    )
+    ref = YouTubeVideoRef(
+        "abcDEF12345", "https://www.youtube.com/watch?v=abcDEF12345",
+        "video", 720, True, False,
+    )
+    with (
+        patch("app.api.routes.link_import.get_import_agent") as factory,
+        patch(
+            "app.api.routes.link_import.youtube_video_ref", AsyncMock(return_value=ref)
+        ),
+        patch("app.api.routes.link_import.read_link", AsyncMock(return_value=content)),
+    ):
+        factory.return_value.run = run
+        r = client.post(
+            "/api/import/extract/stream",
+            json={"url": "https://www.youtube.com/watch?v=abcDEF12345"},
+            headers=admin_headers,
+        )
+    assert r.status_code == 200, r.text
+    frames = _frames(r)
+    stages = _stages(frames)
+    assert "watching" in stages and "understanding" in stages  # tried, then fell back
+    preview = next(f for f in frames if f["type"] == "preview")["data"]
+    assert preview["source"]["video"]["content_read"] == "caption"
+    assert any(p["name"] == "Senso-ji" for p in preview["places"])
+
+
+def test_stream_video_rejects_playlist_with_a_single_error(
+    client, admin_headers, agent, gemini_video
+):
+    with patch(
+        "app.api.routes.link_import.youtube_video_ref",
+        AsyncMock(side_effect=LinkFetchError("video_unsupported", "not a video")),
+    ):
+        r = client.post(
+            "/api/import/extract/stream",
+            json={"url": "https://www.youtube.com/playlist?list=PL1"},
+            headers=admin_headers,
+        )
+    assert r.status_code == 200, r.text
+    frames = _frames(r)
+    errors = [f for f in frames if f["type"] == "error"]
+    assert len(errors) == 1 and errors[0]["error_code"] == "video_unsupported"
+    assert not any(f["type"] == "preview" for f in frames)
+    agent.run.assert_not_awaited()
+
+
+def test_stream_blocked_source_is_an_error_frame(client, admin_headers, agent):
+    r = client.post(
+        "/api/import/extract/stream",
+        json={"url": "https://www.instagram.com/reel/abc/"},
+        headers=admin_headers,
+    )
+    assert r.status_code == 200, r.text
+    errors = [f for f in _frames(r) if f["type"] == "error"]
+    assert len(errors) == 1 and errors[0]["error_code"] == "blocked_source"
+    agent.run.assert_not_awaited()
+
+
+def test_stream_agent_error_is_a_single_error_frame(client, admin_headers, agent):
+    agent.run.return_value = {"error": "overloaded"}
+    r = client.post(
+        "/api/import/extract/stream", json={"text": "Lisbon"}, headers=admin_headers
+    )
+    frames = _frames(r)
+    errors = [f for f in frames if f["type"] == "error"]
+    assert len(errors) == 1 and errors[0]["error_code"] == "extract_failed"
+    assert not any(f["type"] == "preview" for f in frames)
+
+
+def test_stream_no_places_is_an_error_frame(client, admin_headers, agent):
+    agent.run.return_value = clean_extraction({"places": []}, source_text=None)
+    r = client.post(
+        "/api/import/extract/stream",
+        json={"text": "I love travelling"},
+        headers=admin_headers,
+    )
+    errors = [f for f in _frames(r) if f["type"] == "error"]
+    assert len(errors) == 1 and errors[0]["error_code"] == "no_places"
+
+
+def test_stream_spend_cap_is_503_before_the_stream(client, admin_headers, agent):
+    with patch("app.core.llm.spend_cap_active", return_value=True):
+        r = client.post(
+            "/api/import/extract/stream",
+            json={"text": "Lisbon"},
+            headers=admin_headers,
+        )
+    assert r.status_code == 503
+    assert r.json()["detail"]["code"] == "ai_limit"
+    agent.run.assert_not_awaited()
+
+
+def test_stream_video_budget_429_before_the_stream(client, admin_headers, agent, monkeypatch):
+    monkeypatch.setattr(settings, "rate_limit_enabled", True)
+    monkeypatch.setattr(settings, "rate_limit_import_video", 1)
+    try:
+        body = {"text": "Lisbon: Belém Tower"}
+        r1 = client.post("/api/import/extract/stream", json=body, headers=admin_headers)
+        assert r1.status_code == 200
+        r2 = client.post(
+            "/api/import/extract/stream",
+            json={"text": "Porto: Livraria Lello"},
+            headers=admin_headers,
+        )
+        assert r2.status_code == 429
+        assert "Retry-After" in r2.headers
+    finally:
+        from app.core.rate_limit import limiter
+
+        limiter._hits.clear()
+
+
+def test_stream_video_cache_prevents_a_second_gemini_bill(
+    client, admin_headers, agent, gemini_video
+):
+    agent.run.return_value = clean_extraction(
+        VIDEO_EXTRACTION, source_text=None, clip_seconds=300
+    )
+    ref = YouTubeVideoRef(
+        "abcDEF12345", "https://www.youtube.com/watch?v=abcDEF12345",
+        "video", 720, True, False,
+    )
+    body = {"url": "https://www.youtube.com/watch?v=abcDEF12345"}
+    with patch(
+        "app.api.routes.link_import.youtube_video_ref", AsyncMock(return_value=ref)
+    ):
+        r1 = client.post("/api/import/extract/stream", json=body, headers=admin_headers)
+        r2 = client.post("/api/import/extract/stream", json=body, headers=admin_headers)
+    assert r1.status_code == r2.status_code == 200
+    # Second request replayed from the importvideo: cache: only one model call.
+    assert agent.run.await_count == 1
+    for r in (r1, r2):
+        preview = next(f for f in _frames(r) if f["type"] == "preview")["data"]
+        assert any(p["name"] == "Senso-ji" for p in preview["places"])
+
+
+# ── Config flags + provider guards ───────────────────────────────────────
+
+
+def test_config_publishes_import_flags(client):
+    features = client.get("/api/config").json()["features"]
+    assert features["import_stream"] is True
+    assert features["import_video"] is False  # ships off
+    assert features["import_low_confidence_threshold"] == 0.35
+
+
+def test_supports_video_is_gemini_only(monkeypatch):
+    from app.core import llm
+
+    monkeypatch.setattr(settings, "llm_provider", "gemini")
+    llm._resolved = None
+    assert llm.supports_video() is True
+    monkeypatch.setattr(settings, "llm_provider", "anthropic")
+    llm._resolved = None
+    assert llm.supports_video() is False
+
+
+def test_gemini_contents_builds_a_video_part():
+    from app.core import llm
+
+    contents = llm._gemini_contents(
+        [
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "video",
+                        "source": {
+                            "file_uri": "https://www.youtube.com/watch?v=abcDEF12345",
+                            "mime_type": "video/mp4",
+                            "clip_seconds": 300,
+                        },
+                    },
+                    {"type": "text", "text": "watch it"},
+                ],
+            }
+        ]
+    )
+    part = contents[0].parts[0]
+    assert part.file_data.file_uri == "https://www.youtube.com/watch?v=abcDEF12345"
+    assert part.video_metadata.end_offset == "300s"
+
+
+async def test_anthropic_provider_refuses_a_video_block(monkeypatch):
+    from app.core import llm
+
+    monkeypatch.setattr(settings, "llm_provider", "anthropic")
+    llm._resolved = None
+    with pytest.raises(llm.LLMError):
+        await llm.generate(
+            [{"role": "user", "content": [{"type": "video", "source": {}}]}]
+        )

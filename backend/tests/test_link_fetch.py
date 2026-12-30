@@ -12,10 +12,13 @@ import pytest
 from app.services import link_fetch
 from app.services.link_fetch import (
     LinkFetchError,
+    clip_bounds,
     extract_page,
     fetch_url,
     is_public_ip,
     read_link,
+    video_platform,
+    youtube_video_ref,
 )
 
 PUBLIC_IP = "93.184.216.34"
@@ -758,3 +761,113 @@ async def test_a_custom_port_gets_a_message_that_fits():
     assert (
         "port" in err.value.message.lower() or "normal web" in err.value.message.lower()
     )
+
+
+# ── YouTube video reference (video understanding: M4/M5) ─────────────────
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://www.youtube.com/playlist?list=PL123",
+        "https://www.youtube.com/@creator",
+        "https://www.youtube.com/channel/UCabcdefgh",
+        "https://www.youtube.com/results?search_query=tokyo",
+        "https://www.youtube.com/watch?v=short",  # id not 11 chars
+        "https://www.youtube.com/",
+    ],
+)
+async def test_youtube_video_ref_rejects_non_video_urls(url):
+    with pytest.raises(LinkFetchError) as err:
+        await youtube_video_ref(url, resolver=_resolver({}))
+    assert err.value.code == "video_unsupported"
+
+
+async def test_youtube_video_ref_rejects_live_streams():
+    with pytest.raises(LinkFetchError) as err:
+        await youtube_video_ref(
+            "https://www.youtube.com/live/abcDEF12345", resolver=_resolver({})
+        )
+    assert err.value.code == "video_live"
+
+
+async def test_youtube_video_ref_canonical_url_and_reads_duration():
+    seen = []
+
+    def handler(request):
+        seen.append(str(request.url))
+        html = _html("", '<meta property="og:title" content="Tokyo">')
+        html = html.replace("</body>", '<script>"lengthSeconds":"720"</script></body>')
+        return httpx.Response(200, headers={"content-type": "text/html"}, text=html)
+
+    resolver = _resolver({"www.youtube.com": [PUBLIC_IP]})
+    # A /shorts/ URL and a raw youtu.be URL both normalise to the canonical
+    # watch URL built from the id ALONE (SSRF guard).
+    ref = await youtube_video_ref(
+        "https://youtube.com/shorts/abcDEF12345?feature=share",
+        client=_client(handler),
+        resolver=resolver,
+    )
+    assert ref.watch_url == "https://www.youtube.com/watch?v=abcDEF12345"
+    assert ref.video_id == "abcDEF12345" and ref.kind == "shorts"
+    assert ref.duration_s == 720 and ref.available and not ref.live
+    assert all(u.startswith("https://93.184") for u in seen)  # pinned IP
+
+
+async def test_youtube_video_ref_private_video_is_video_private():
+    def handler(request):
+        html = _html("").replace(
+            "</body>", '<script>"status":"LOGIN_REQUIRED"</script></body>'
+        )
+        return httpx.Response(200, headers={"content-type": "text/html"}, text=html)
+
+    with pytest.raises(LinkFetchError) as err:
+        await youtube_video_ref(
+            "https://youtu.be/abcDEF12345",
+            client=_client(handler),
+            resolver=_resolver({"www.youtube.com": [PUBLIC_IP]}),
+        )
+    assert err.value.code == "video_private"
+
+
+async def test_youtube_video_ref_survives_a_page_read_failure():
+    # Even when the watch page can't be read, Gemini still gets the canonical
+    # watch_url; duration is simply unknown.
+    def handler(request):
+        return httpx.Response(404, headers={"content-type": "text/html"}, text="no")
+
+    ref = await youtube_video_ref(
+        "https://www.youtube.com/watch?v=abcDEF12345",
+        client=_client(handler),
+        resolver=_resolver({"www.youtube.com": [PUBLIC_IP]}),
+    )
+    assert ref.watch_url == "https://www.youtube.com/watch?v=abcDEF12345"
+    assert ref.duration_s is None and ref.available
+
+
+@pytest.mark.parametrize(
+    ("duration", "clip", "expected"),
+    [
+        (720, 300, (300, True)),  # 12-min video → clipped to 5 min
+        (120, 300, (120, False)),  # short video → its own length
+        (None, 300, (300, False)),  # unknown duration → caps at 5 min, not "long"
+        (300, 300, (300, False)),  # exactly the cap → not clipped
+    ],
+)
+def test_clip_bounds(duration, clip, expected):
+    assert clip_bounds(duration, clip) == expected
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        ("https://www.youtube.com/watch?v=abcDEF12345", ("youtube", "video")),
+        ("https://youtube.com/shorts/abcDEF12345", ("youtube", "shorts")),
+        ("https://youtu.be/abcDEF12345", ("youtube", "video")),
+        ("https://www.tiktok.com/@a/video/1", ("tiktok", "video")),
+        ("https://www.instagram.com/reel/x/", ("instagram", "reel")),
+        ("https://wander.example/lisbon", None),
+    ],
+)
+def test_video_platform_classifies(url, expected):
+    assert video_platform(url) == expected
