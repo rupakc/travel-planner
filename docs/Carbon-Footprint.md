@@ -197,14 +197,14 @@ Post `target_kg` (0 – 1,000,000) to also get `suggested_appetite`: the search 
 
 ## Daily footprint on the itinerary
 
-`backend/app/services/carbon_daily.py` `attach_daily_carbon(itinerary, request, flights=None)` adds an "Estimated daily carbon footprint" to every itinerary day, the way the daily spend is shown:
+`backend/app/services/carbon_daily.py` `attach_daily_carbon(itinerary, request, flights=None, transport=None)` adds an "Estimated daily carbon footprint" to every itinerary day, the way the daily spend is shown:
 
 ```json
 "carbon": {"kg": 41.3, "breakdown": {"transport": 1.2, "activities": 0.7, "stay": 13.4, "flights": 26.0},
            "method": "estimate", "basis": "Flight LHR–CDG · hotel night (FR, 1 room) · 11.1 km local trips · 2 travellers · meals not included"}
 ```
 
-plus `carbon_total_kg` on the itinerary (the sum of the days; each day's `kg` is the sum of its rounded parts). Same rules and factors as the trip card, per day: straight-line km between the day's located slots (hops over 150 km are not local) by the mode a slot states ("take the metro", "by taxi", "walk to", or a `transport` field), else the default 40/40/20 mix; 10 km a day when the day has fewer than two located slots; the move to the next city by train unless a flight leg covers it; the transport-heavy activity rules only (anything else counts 0); one hotel night per day before the trip end; flights on the travel days (outbound on the first day, the return on the trip end, multi-city legs on the day the city changes, matched by `date` when the days have one; one-way trips have no return), from the cheapest result of the flights section, TIM when present. Meals are left to the trip card. Pure, no network, never raises.
+plus `carbon_total_kg` on the itinerary (the sum of the days; each day's `kg` is the sum of its rounded parts). Same rules and factors as the trip card, per day: straight-line km between the day's located slots (hops over 150 km are not local) by the mode a slot states ("take the metro", "by taxi", "walk to", or a `transport` field), else the default 40/40/20 mix; 10 km a day when the day has fewer than two located slots; the move to the next city by train unless a flight leg covers it; the transport-heavy activity rules only (anything else counts 0); one hotel night per day before the trip end; flights on the travel days (outbound on the first day, the return on the trip end, multi-city legs on the day the city changes, matched by `date` when the days have one; one-way trips have no return), from the cheapest result of the flights section, TIM when present. Meals are left to the trip card. When flights are **deselected** (only ground `transport_modes`), the daily figure has no flight leg; instead the chosen ground mode's own CO₂e (the cheapest option per leg of the `transport` section, a party-total estimate) lands on the travel day in the `transport` bucket, and that inter-city move is not also estimated by train. The trip card (`services/carbon.py`) mirrors this: a `transport_leg` line under the `ground` category from the same cheapest option, counted only when no flight is counted, and treated as its own floor in the planner levers. Pure, no network, never raises.
 
 ## Known limits
 
