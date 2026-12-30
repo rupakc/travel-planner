@@ -45,6 +45,8 @@ nav:
       - Sharing and Plans: Sharing-and-Plans.md
       - Privacy: Privacy.md
       - Feature Parity: Feature-Parity.md
+  - Roadmap:
+      - Companion Roadmap: Companion-Roadmap.md
   - Internals:
       - Architecture: Architecture.md
       - Agent System: Agent-System.md
