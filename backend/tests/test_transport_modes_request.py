@@ -58,3 +58,30 @@ def test_default_transport_modes_excluded_from_cache_key():
     assert cache.request_digest(base) != cache.request_digest(
         TravelSearchRequest(**_TRIP, transport_modes=["train"])
     )
+
+
+def test_wants_flights_default_and_flight_sets():
+    from app.schemas.request import wants_flights
+
+    assert wants_flights(TravelSearchRequest(**_TRIP)) is True
+    assert (
+        wants_flights(TravelSearchRequest(**_TRIP, transport_modes=["flight"])) is True
+    )
+    assert (
+        wants_flights(TravelSearchRequest(**_TRIP, transport_modes=["flight", "train"]))
+        is True
+    )
+
+
+def test_wants_flights_ground_only_is_false():
+    from app.schemas.request import wants_flights
+
+    assert (
+        wants_flights(TravelSearchRequest(**_TRIP, transport_modes=["train"])) is False
+    )
+    assert (
+        wants_flights(
+            TravelSearchRequest(**_TRIP, transport_modes=["train", "bus", "car"])
+        )
+        is False
+    )
