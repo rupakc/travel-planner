@@ -883,7 +883,6 @@
     "estimated": "Estimated",
     "live": "Live",
     "direct": "Direct",
-    "transfers": "transfers",
     "transferCount_one": "{{count}} transfer",
     "transferCount_other": "{{count}} transfers",
     "carbon": "Carbon footprint",

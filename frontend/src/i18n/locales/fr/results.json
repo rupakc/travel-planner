@@ -903,7 +903,6 @@
     "estimated": "Estimé",
     "live": "En direct",
     "direct": "Direct",
-    "transfers": "correspondances",
     "carbonUnit": "kg CO₂e",
     "nearestStation": "Gare la plus proche",
     "transferCount_many": "{{count}} correspondances",

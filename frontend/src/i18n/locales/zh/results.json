@@ -863,7 +863,6 @@
     "estimated": "估算",
     "live": "实时",
     "direct": "直达",
-    "transfers": "换乘",
     "carbonUnit": "千克 CO₂e",
     "nearestStation": "最近车站",
     "transferCount_other": "{{count}} 次换乘",

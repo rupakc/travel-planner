@@ -883,7 +883,6 @@
     "estimated": "Geschätzt",
     "live": "Live",
     "direct": "Direkt",
-    "transfers": "Umstiege",
     "carbonUnit": "kg CO₂e",
     "nearestStation": "Nächster Bahnhof",
     "transferCount_one": "{{count}} Umstieg",
