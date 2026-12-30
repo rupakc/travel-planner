@@ -827,6 +827,46 @@ class _Run:
                 travellers=n,
             )
 
+    def transport(self, entries: list, n: int, covered: set) -> None:
+        """Ground CO2e for the chosen ground mode when flights are deselected.
+
+        ``entries`` is either the transport section's legs (each with
+        ``options``) or a plan's list of already-chosen option items. Each
+        entry's own ``carbon_kg`` (a party total from transport_carbon) is
+        emitted as a ``transport_leg`` ground line; leg indices >= 1 are added
+        to ``covered`` so ``intercity`` does not also estimate a rail move for
+        the same hop. A None/<=0 carbon (e.g. a ``mixed`` option) is skipped."""
+        from .transport_carbon import cheapest_option
+
+        factor_of = {"train": "rail_national", "bus": "coach", "car": "car_average"}
+        for idx, entry in enumerate((entries or [])[:20]):
+            if not isinstance(entry, dict):
+                continue
+            opt = cheapest_option(entry) if "options" in entry else entry
+            if not isinstance(opt, dict):
+                continue
+            kg = opt.get("carbon_kg")
+            if not isinstance(kg, (int, float)) or isinstance(kg, bool) or kg <= 0:
+                continue
+            if idx >= 1:
+                covered.add(idx)
+            mode = str(opt.get("mode") or "ground")
+            route = f"{entry.get('from') or '?'} – {entry.get('to') or '?'}"
+            fac = self.f["ground"].get(factor_of.get(mode, "rail_national"))
+            self.line(
+                "ground",
+                "transport_leg",
+                f"{route} by {mode} (chosen ground option)",
+                float(kg),
+                "factor",
+                self.src(fac)
+                if fac
+                else next(iter(self.f["ground"].values()))["source"],
+                route=route,
+                mode=mode,
+                travellers=n,
+            )
+
     # ── food
     def food(self, days: int, n: int) -> None:
         diet = self.req.get("diet")
@@ -1090,6 +1130,10 @@ def _targets_hint(run: _Run, n: int) -> dict:
         if ln["kind"] == "intercity":
             km = ln["params"].get("km") or 0
             inter_floor += min(ln["kg"], km * g["rail_national"]["value"] * n)
+        elif ln["kind"] == "transport_leg":
+            # A chosen ground option is already the floor (we don't hold its km
+            # to estimate a rail-equivalent), so never claim a further saving.
+            inter_floor += ln["kg"]
     transit = min(local_kg, local_km * g["metro"]["value"] * n)
     levers = []
     if local_kg > transit:
@@ -1275,6 +1319,16 @@ def compute(
         run.stays(nights, n, hotel)
 
     covered = {_int(x.get("leg_index"), 0, 50) for x in flights if "leg_index" in x}
+    # Ground transport feeds the total only when no flight is counted (flights
+    # deselected); a flight-bearing trip is byte-for-byte unchanged.
+    if not flights:
+        transport_section = None
+        if sel is not None and isinstance(sel.get("transport"), list):
+            transport_section = sel["transport"]
+        elif res is not None and isinstance(res.get("transport"), dict):
+            transport_section = res["transport"].get("legs")
+        if transport_section:
+            run.transport(transport_section, n, covered)
     run.ground(itinerary, options, nights, n, covered)
 
     days = itinerary.get("days") if isinstance(itinerary, dict) else None
