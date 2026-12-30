@@ -55,6 +55,9 @@ export const ROW_RULES = {
   // Per person in every column: a live fare is the party's total (backend
   // `per_person_usd`; an older backend sends only price_usd, as before)
   flight: [(s) => num(s?.flight?.per_person_usd) ?? num(s?.flight?.price_usd), 'min'],
+  // Ground "getting there" cost when flights are deselected (one column shape
+  // per compare run, so flight and transport are never both populated)
+  transport: [(s) => num(s?.transport?.price_usd), 'min'],
   hotel: [(s) => num(s?.hotel?.typical_nightly_usd), 'min'],
   weather: [(s) => num(s?.weather?.poor_days), 'min'],
   ease: [(s) => num(s?.ease?.total), 'max'],

@@ -27,16 +27,20 @@ const Best = ({ t }) => <Badge tone="emerald">{t('compare.best')}</Badge>
 const num = (v) => typeof v === 'number' && Number.isFinite(v)
 
 // Which parts the cost estimate of one column adds up (services/compare.py
-// _estimate): the flight when one was priced, then either our reference daily
+// _estimate): the "getting there" cost (a flight, or ground transport when
+// flights are deselected) when one was priced, then either our reference daily
 // spend, which includes the stay, or (for a place outside that table) the
 // hotel agent's typical rate alone. null when nothing can be said.
 export function madeOf(e) {
   const flight = num(e?.flight_usd)
-  if (e?.included_in_daily === true) return flight ? 'flightDaily' : 'daily'
+  const transport = num(e?.transport_usd)
+  // The driver and its wording prefix: flight by default, transport when ground
+  const prefix = flight ? 'flight' : transport ? 'transport' : null
+  if (e?.included_in_daily === true) return prefix ? `${prefix}Daily` : 'daily'
   if (e?.included_in_daily === false) {
     const stay = num(e?.stay_usd)
-    if (flight && stay) return 'flightStay'
-    if (flight) return 'flight'
+    if (prefix && stay) return `${prefix}Stay`
+    if (prefix) return prefix
     if (stay) return 'stay'
   }
   return null
@@ -88,6 +92,24 @@ const ROWS = [
           {f.source === 'estimate' && <Badge tone="amber">{t('compare.estimate')}</Badge>}
           {/* A live fare is for all travellers together; the estimate below is per traveller */}
           <div className="text-xs text-slate-500">{[stops, dur, f.airline, f.price_covers === 'party' ? i18n.t('plan:cost.how.flightParty') : null].filter(Boolean).join(' · ')}</div>
+        </>
+      )
+    },
+  },
+  {
+    key: 'transport',
+    render: (s, t) => {
+      const tr = s.transport
+      if (!tr) return null
+      // One-way per person; the estimate uses the round-trip figure. Show the
+      // mode and duration, and that the price is an estimate (never a quote).
+      const mode = tr.mode ? i18n.t(`misc:compare.mode.${tr.mode}`, { defaultValue: tr.mode }) : null
+      const dur = fmtDuration(tr.duration_minutes)
+      return (
+        <>
+          <span className="font-semibold">{num(tr.price_usd) ? fmtUsd(tr.price_usd) : DASH}</span>
+          <Badge tone="amber">{t('compare.estimate')}</Badge>
+          <div className="text-xs text-slate-500">{[mode, dur, num(tr.price_usd) ? t('compare.eachWay') : null].filter(Boolean).join(' · ')}</div>
         </>
       )
     },

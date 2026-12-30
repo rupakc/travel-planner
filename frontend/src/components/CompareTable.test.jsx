@@ -129,6 +129,34 @@ describe('CompareTable', () => {
     expect(madeOf(null)).toBeNull()
   })
 
+  it('madeOf uses the ground transport driver when flights are deselected', () => {
+    expect(madeOf({ transport_usd: 1, included_in_daily: true })).toBe('transportDaily')
+    expect(madeOf({ transport_usd: 1, stay_usd: 2, included_in_daily: false })).toBe('transportStay')
+    expect(madeOf({ transport_usd: 1, stay_usd: null, included_in_daily: false })).toBe('transport')
+    // A flight, when present, still leads over any transport figure
+    expect(madeOf({ flight_usd: 1, transport_usd: 9, included_in_daily: true })).toBe('flightDaily')
+  })
+
+  it('renders the transport row only when flights are deselected', () => {
+    const ground = summary({
+      flight: null,
+      transport: { mode: 'train', price_usd: 60, duration_minutes: 180, per_person_usd: 120, basis: 'estimate', currency: 'USD' },
+      estimate: { total_usd: 1000, transport_usd: 120, flight_usd: null, partial: false, budget_status: 'under', included_in_daily: true },
+    })
+    render([{ destination: 'Interlaken', status: 'done', summary: ground }])
+    const rows = [...table().querySelectorAll('tbody tr')]
+    const transportRow = rows.find((r) => r.textContent.includes('Cheapest transport / person'))
+    expect(transportRow).toBeTruthy()
+    expect(transportRow.textContent).toContain('Train')
+    expect(transportRow.textContent).toContain('each way')
+    // A default (flights) column shows no transport row
+    render([{ destination: 'Tokyo', status: 'done', summary: summary() }])
+    const noTransport = [...table().querySelectorAll('tbody tr')]
+      .find((r) => r.textContent.includes('Cheapest transport / person'))
+    const cell = noTransport.querySelectorAll('td')[0]
+    expect(cell.textContent).toBe('—')
+  })
+
   it('the note under the table makes no claim about what a column adds up', () => {
     render([{ destination: 'A', status: 'done', summary: summary() }])
     const note = container.querySelector('[data-testid="compare-estimate-note"]').textContent

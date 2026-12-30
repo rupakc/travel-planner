@@ -129,7 +129,8 @@
       "ease": "Facilité de voyage",
       "safety": "Sécurité",
       "english": "Anglais",
-      "daily": "Dépense quotidienne type / pers. (hébergement inclus)"
+      "daily": "Dépense quotidienne type / pers. (hébergement inclus)",
+      "transport": "Transport le moins cher / personne"
     },
     "grade": {
       "green": "Facile",
@@ -171,11 +172,21 @@
       "daily": "Uniquement notre dépense quotidienne de référence (hébergement compris) pour chaque jour. Aucun prix de vol n’a été trouvé : le vol n’y figure pas.",
       "flightStay": "Additionne le prix du vol indiqué ci-dessous et un tarif d’hôtel type pour le séjour. Repas, transports locaux et activités n’y figurent pas.",
       "flight": "Uniquement le prix du vol indiqué ci-dessous. Ni l’hébergement ni les dépenses quotidiennes n’y figurent.",
-      "stay": "Uniquement un tarif d’hôtel type pour le séjour. Aucun prix de vol n’a été trouvé ; repas, transports locaux et activités n’y figurent pas non plus."
+      "stay": "Uniquement un tarif d’hôtel type pour le séjour. Aucun prix de vol n’a été trouvé ; repas, transports locaux et activités n’y figurent pas non plus.",
+      "transportDaily": "Ajoute le prix du transport indiqué ci-dessous et notre dépense quotidienne de référence (hébergement inclus) pour chaque jour.",
+      "transport": "Uniquement le prix du transport indiqué ci-dessous. Ni hébergement ni dépenses quotidiennes ne sont inclus.",
+      "transportStay": "Ajoute le prix du transport indiqué ci-dessous et un tarif d'hôtel typique pour le séjour. Repas, transport local et activités ne sont pas inclus."
     },
     "byEstimateParty_one": "Budget comparé d’après cette estimation, pas un fait établi. Environ {{amount}} pour {{count}} voyageur.",
     "byEstimateParty_many": "Budget comparé d’après cette estimation, pas un fait établi. Environ {{amount}} pour les {{count}} voyageurs.",
-    "byEstimateParty_other": "Budget comparé d’après cette estimation, pas un fait établi. Environ {{amount}} pour les {{count}} voyageurs."
+    "byEstimateParty_other": "Budget comparé d’après cette estimation, pas un fait établi. Environ {{amount}} pour les {{count}} voyageurs.",
+    "mode": {
+      "train": "Train",
+      "bus": "Bus",
+      "car": "Voiture",
+      "mixed": "Combiné"
+    },
+    "eachWay": "par personne, par trajet"
   },
   "nearby": {
     "title": "Près de moi",

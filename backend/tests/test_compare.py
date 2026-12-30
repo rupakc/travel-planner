@@ -716,9 +716,7 @@ def test_ground_only_transport_spend_cap_is_503(client, admin_headers, ground_ag
 
 def test_ground_only_all_failing_is_502(client, admin_headers, ground_agents):
     for name in ("transport", "hotels", "weather", "visa"):
-        ground_agents[name].return_value.run = AsyncMock(
-            side_effect=RuntimeError("x")
-        )
+        ground_agents[name].return_value.run = AsyncMock(side_effect=RuntimeError("x"))
     with patch("app.api.routes.compare.get_static_visa", return_value=None):
         r = _post(client, admin_headers, transport_modes=["car"])
     assert r.status_code == 502

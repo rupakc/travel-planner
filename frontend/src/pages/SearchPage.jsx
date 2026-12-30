@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useSearchData } from '../context/SearchDataContext'
 import { track } from '../utils/analytics'
-import { Calendar, Users, DollarSign, Globe, Search, Plane, MapPin, Plus, X, Link2, ImagePlus } from 'lucide-react'
+import { Calendar, Users, DollarSign, Globe, Search, Plane, MapPin, Plus, X, Link2, ImagePlus, Route } from 'lucide-react'
 import ImportPanel from '../components/import/ImportPanel'
 import ImportPreview from '../components/import/ImportPreview'
 import { importLinkFromQuery } from '../utils/linkImport'
@@ -77,6 +77,11 @@ export function DestinationCard({ dest, onSelect, travellers = null }) {
       {/* Flight duration */}
       {dest.flight_duration_label && (
         <p className="text-xs text-gray-500 flex items-center gap-1"><Plane size={11} />{dest.flight_duration_label}</p>
+      )}
+
+      {/* Overland journey (ground-only searches; backend nulls the flight label) */}
+      {dest.transport_label && (
+        <p className="text-xs text-gray-500 flex items-center gap-1"><Route size={11} />{dest.transport_label}</p>
       )}
 
       {/* Cost estimate */}
@@ -172,6 +177,7 @@ export default function SearchPage() {
     budget_usd: '',
     interests: [],
     adults: 1, children: 0, seniors: 0, infants: 0,
+    transport_modes: [],
   })
   const [discovering, setDiscovering] = useState(false)
   const [destinations, setDestinations] = useState(null)
@@ -414,6 +420,7 @@ export default function SearchPage() {
       adults: form.adults, children: form.children, seniors: form.seniors, infants: form.infants,
       accessibility_needs: form.accessibility_needs, serendipity: form.serendipity,
       trip_type: form.trip_type, carbon_appetite: form.carbon_appetite,
+      transport_modes: form.transport_modes || [],
     })
   }
 
@@ -526,6 +533,8 @@ export default function SearchPage() {
         children: discoverForm.children,
         seniors: discoverForm.seniors,
         infants: discoverForm.infants,
+        // Only when some are picked; empty/absent = flights (today's behaviour)
+        ...(discoverForm.transport_modes?.length ? { transport_modes: discoverForm.transport_modes } : {}),
       }, token)
       setDiscoveredFor(discoverForm.adults + discoverForm.children + discoverForm.seniors + discoverForm.infants)
       setDestinations(result.destinations || [])
@@ -896,6 +905,13 @@ export default function SearchPage() {
                 </div>
               </div>
 
+              {featureOn(config, 'multimodal_transport') && (
+                <TransportModePicker
+                  value={discoverForm.transport_modes || []}
+                  onChange={modes => setDiscoverForm(f => ({ ...f, transport_modes: modes }))}
+                />
+              )}
+
               {/* Submit button */}
               <button type="button" data-tid="search.discover-submit"
                 disabled={discovering || !discoverForm.origin || !discoverForm.nationality}
@@ -1036,6 +1052,13 @@ export default function SearchPage() {
                     ))}
                   </div>
                 </div>
+
+                {featureOn(config, 'multimodal_transport') && (
+                  <TransportModePicker
+                    value={compareForm.transport_modes || []}
+                    onChange={modes => setCompareForm(c => ({ ...c, transport_modes: modes }))}
+                  />
+                )}
 
                 {compareError && <p role="alert" className="text-center text-red-500 text-sm">{compareError}</p>}
 
