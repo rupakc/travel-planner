@@ -441,5 +441,12 @@
       "section": "Options de voyage par défaut",
       "hint": "Pré-remplissent le formulaire de recherche. Les modifier dans Rechercher les met à jour ici."
     }
+  },
+  "transport": {
+    "label": "Comment s'y rendre",
+    "flight": "Vols",
+    "train": "Trains",
+    "bus": "Bus",
+    "car": "Voiture"
   }
 }

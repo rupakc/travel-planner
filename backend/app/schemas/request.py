@@ -119,6 +119,8 @@ CARBON_TARGET_KEYS = ("flights", "stays", "transport", "activities", "food")
 # Upper bound on any carbon target: far above any real trip, keeps junk out
 _CARBON_KG_MAX = 1_000_000.0
 MAX_OPTIMIZATIONS = 12
+# Transport modes a trip may consider; "mixed" is an agent behaviour, not a mode.
+TRANSPORT_MODES = ("flight", "train", "bus", "car")
 
 
 class TripOptimization(BaseModel):
@@ -338,6 +340,29 @@ class TravelSearchRequest(BaseModel):
                 seen.add(key)
                 unique.append(opt)
         return unique
+
+    transport_modes: list[Literal["flight", "train", "bus", "car"]] | None = Field(
+        None,
+        description="Transport modes to consider (flight/train/bus/car). "
+        "None/empty = flights (today's behaviour). Deduped, first-seen order; "
+        "unknown values dropped. 'mixed' is never a stored mode.",
+    )
+
+    @field_validator("transport_modes", mode="before")
+    @classmethod
+    def _clean_transport_modes(cls, v):
+        """Keep only the known modes, first-seen order, deduped; empty → None.
+        A non-list is an error (same posture as ``optimizations``)."""
+        if v is None:
+            return None
+        if not isinstance(v, list):
+            raise ValueError("transport_modes must be a list")
+        seen, clean = set(), []
+        for item in v:
+            if item in TRANSPORT_MODES and item not in seen:
+                seen.add(item)
+                clean.append(item)
+        return clean or None
 
     must_include: list[MustIncludePlace] | None = Field(
         None,

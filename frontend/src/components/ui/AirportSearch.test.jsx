@@ -60,4 +60,28 @@ describe('AirportSearch', () => {
     expect(value).toBe('LIS')
     expect(input().value).toBe('LIS — Lisbon, Portugal')
   })
+
+  it('shows a mode icon only for ground kinds (rail/bus), not for airports or kind-less rows', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      json: async () => [
+        { iata_code: 'LIS', city: 'Lisbon', country: 'Portugal', name: 'Humberto Delgado', kind: 'airport' },
+        { iata_code: 'GARE', city: 'Lisbon', country: 'Portugal', name: 'Santa Apolónia', kind: 'rail' },
+        { iata_code: 'OPO', city: 'Porto', country: 'Portugal', name: 'Francisco Sá Carneiro' },
+      ],
+    })))
+    render({ value: '', onChange: () => {} })
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
+    act(() => {
+      setter.call(input(), 'Por')
+      input().dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await act(async () => { await vi.advanceTimersByTimeAsync(300) })
+
+    const options = [...container.querySelectorAll('li button')]
+    expect(options).toHaveLength(3)
+    expect(options[0].querySelector('svg')).toBeNull() // airport → no icon (unchanged from today)
+    expect(options[1].querySelector('svg')).not.toBeNull() // rail → mode icon
+    expect(options[2].querySelector('svg')).toBeNull() // no kind → unchanged
+  })
 })

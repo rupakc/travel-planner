@@ -1,6 +1,12 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
-import { Search, X, Loader2 } from 'lucide-react'
+import { Search, X, Loader2, TrainFront, Bus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+
+// A leading icon for ground-transport result kinds, to set them apart from
+// airports once stations appear in the dropdown. Airports (the IATA badge
+// already names them) and kind-less rows from an older backend show no icon,
+// so an airport-only dropdown looks exactly as it does today.
+const KIND_ICON = { rail: TrainFront, bus: Bus }
 
 export default function AirportSearch({ label, value, onChange, placeholder, required = false }) {
   const { t } = useTranslation('search')
@@ -110,13 +116,16 @@ export default function AirportSearch({ label, value, onChange, placeholder, req
 
       {isOpen && results.length > 0 && (
         <ul className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-xl shadow-2xl overflow-hidden max-h-72 overflow-y-auto divide-y divide-gray-50">
-          {results.map((airport, idx) => (
+          {results.map((airport, idx) => {
+            const KindIcon = KIND_ICON[airport.kind]
+            return (
             <li key={airport.iata_code}>
               <button
                 type="button" data-tid="search.airport-option"
                 onMouseDown={(e) => { e.preventDefault(); handleSelect(airport) }}
                 className={`w-full flex items-center gap-3 px-4 py-2.5 text-left transition-colors ${idx === highlightIdx ? 'bg-teal-50' : 'hover:bg-gray-50'}`}
               >
+                {KindIcon && <KindIcon className="w-4 h-4 shrink-0 text-gray-400" aria-hidden="true" />}
                 <span className="w-11 shrink-0 text-xs font-bold text-teal-700 bg-teal-50 border border-teal-200 rounded-md px-1.5 py-0.5 text-center">
                   {airport.iata_code}
                 </span>
@@ -126,7 +135,8 @@ export default function AirportSearch({ label, value, onChange, placeholder, req
                 </div>
               </button>
             </li>
-          ))}
+            )
+          })}
         </ul>
       )}
     </div>

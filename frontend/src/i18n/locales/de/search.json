@@ -431,5 +431,12 @@
       "section": "Standard-Reiseoptionen",
       "hint": "Füllen das Suchformular vor. Änderungen in der Suche werden hier übernommen."
     }
+  },
+  "transport": {
+    "label": "Anreise",
+    "flight": "Flüge",
+    "train": "Züge",
+    "bus": "Busse",
+    "car": "Auto"
   }
 }
