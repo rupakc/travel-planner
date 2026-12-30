@@ -100,6 +100,29 @@ describe('TransportSection', () => {
     )
   })
 
+  it('shows the Phase-0 station skeleton even when a leg has no options yet', () => {
+    const seed = {
+      modes: ['train'],
+      legs: [{
+        from: 'London',
+        to: 'Paris',
+        options: [],
+        access_points: { train: { from: [{ name: 'St Pancras' }], to: [{ name: 'Gare du Nord' }] } },
+      }],
+      notes: '',
+    }
+    render(<TransportSection data={seed} selections={{}} onSelect={() => {}} />)
+    expect(container.textContent).toContain('St Pancras')
+    expect(container.textContent).toContain('Gare du Nord')
+  })
+
+  it('renders each leg\'s stations once, not once per option', () => {
+    render(<TransportSection data={DATA} selections={{}} onSelect={() => {}} />)
+    // DATA's single leg has 2 options; stations must appear once, not twice.
+    const matches = container.textContent.split('St Pancras').length - 1
+    expect(matches).toBe(1)
+  })
+
   it('hasTransport is true only with legs', () => {
     expect(hasTransport(DATA)).toBe(true)
     expect(hasTransport({ legs: [] })).toBe(false)

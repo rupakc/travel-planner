@@ -23,8 +23,13 @@ from .transport_legs import leg_points
 
 logger = logging.getLogger(__name__)
 
-# SerpAPI google_maps_directions travel_mode numerics (validate in the spike).
-_TRAVEL_MODE = {"train": 3, "bus": 3, "car": 0}  # 3 = transit, 0 = driving/best
+# SerpAPI google_maps_directions travel_mode numerics.
+# NOTE: google_maps_directions cannot faithfully tell train from bus — both are
+# the generic transit mode (3) — so labelling a returned transit route as one
+# specific mode would invent data. Until the transit numerics are validated
+# against a real key in staging, the live overlay is restricted to the
+# unambiguous driving mode (car = 0); train/bus keep labelled AI estimates.
+_TRAVEL_MODE = {"car": 0}
 
 
 async def _reserve(n: int) -> None:

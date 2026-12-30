@@ -122,11 +122,14 @@ export default function TransportSection({ data, selections, onSelect }) {
                   {Array.isArray(opt.operators) && opt.operators.length > 0 && (
                     <p className="text-[11px] text-gray-500 mt-1 truncate">{opt.operators.join(' · ')}</p>
                   )}
-                  <AccessPoints ap={leg.access_points} t={t} />
                 </div>
               )
             })}
           </div>
+          {/* Nearest-station skeleton: once per leg (shows during the Phase-0
+              static phase when the leg has no options yet, and never duplicated
+              across option cards). */}
+          <AccessPoints ap={leg.access_points} t={t} />
         </div>
       ))}
       {data.notes && <p className="text-xs text-gray-500 italic">{data.notes}</p>}
