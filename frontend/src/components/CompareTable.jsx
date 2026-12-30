@@ -227,10 +227,23 @@ function Header({ col, index, onRetry }) {
   )
 }
 
+// Flight and transport are the two mutually-exclusive "getting there" drivers:
+// flights run for every column, or ground transport does (one request's modes
+// cover all destinations). Show exactly one row so a flights comparison never
+// grows an empty transport row, nor a ground one an empty flight row. Default to
+// flight when nothing is done yet — byte-identical to the pre-transport table.
+function visibleRows(columns) {
+  const done = columns.filter((c) => c.status === 'done').map((c) => c.summary)
+  const gettingThere = done.some((s) => s?.flight) || !done.some((s) => s?.transport) ? 'flight' : 'transport'
+  const inactive = gettingThere === 'flight' ? 'transport' : 'flight'
+  return ROWS.filter((r) => r.key !== inactive)
+}
+
 export default function CompareTable({ columns, onPlan, onRetry }) {
   const { t } = useTranslation('misc')
   const best = bestByRow(columns.map((c) => (c.status === 'done' ? c.summary : null)))
   const isBest = (row, i) => best[row.key]?.has(i)
+  const rows = visibleRows(columns)
 
   return (
     <div>
@@ -246,7 +259,7 @@ export default function CompareTable({ columns, onPlan, onRetry }) {
             </tr>
           </thead>
           <tbody>
-            {ROWS.map((row) => (
+            {rows.map((row) => (
               <tr key={row.key} className="border-t border-slate-100">
                 <th scope="row" className="p-3 text-xs font-semibold text-slate-500 align-top">{t(`compare.row.${row.key}`)}</th>
                 {columns.map((c, i) => (
@@ -267,7 +280,7 @@ export default function CompareTable({ columns, onPlan, onRetry }) {
         {columns.map((c, i) => (
           <div key={i} className="rounded-xl border border-slate-200 bg-white p-4 space-y-2">
             <Header col={c} index={i} onRetry={onRetry} />
-            {ROWS.map((row) => (
+            {rows.map((row) => (
               <div key={row.key} className="flex justify-between gap-3 text-sm border-t border-slate-50 pt-1.5">
                 <span className="text-xs font-semibold text-slate-500 shrink-0">{t(`compare.row.${row.key}`)}</span>
                 <span className="text-right min-w-0"><Cell col={c} row={row} best={isBest(row, i)} /></span>
