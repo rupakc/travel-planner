@@ -115,7 +115,7 @@ function AccessPoints({ ap, t }) {
       const list = Array.isArray(ends[side]) ? ends[side] : []
       if (list.length) {
         rows.push(
-          <span key={`${mode}-${side}`} className="inline-flex items-center gap-1 text-[11px] text-gray-500">
+          <span key={`${mode}-${side}`} className="inline-flex items-center gap-1 text-[11px] text-gray-500 dark:text-gray-400">
             <MapPin size={10} className="text-cyan-500" />
             {t('howToGetThere.nearestStation')}: {list[0].name}
           </span>,
@@ -128,9 +128,9 @@ function AccessPoints({ ap, t }) {
 }
 
 const PILL_TONES = {
-  gray: 'bg-gray-100 text-gray-600',
-  green: 'bg-green-100 text-green-700',
-  amber: 'bg-amber-100 text-amber-700',
+  gray: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300',
+  green: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300',
+  amber: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300',
 }
 
 // A small rounded chip — the app's standard pill language, used for every
@@ -178,8 +178,8 @@ export default function TransportSection({ data, selections, onSelect }) {
       />
       {data.legs.map((leg, li) => (
         <div key={li} className="space-y-3">
-          <h3 className="text-sm font-bold text-gray-700 flex items-center gap-1.5">
-            <Route size={14} className="text-cyan-600" />
+          <h3 className="text-sm font-bold text-gray-700 dark:text-gray-200 flex items-center gap-1.5">
+            <Route size={14} className="text-cyan-600 dark:text-cyan-400" />
             {leg.from} → {leg.to}
           </h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -192,16 +192,18 @@ export default function TransportSection({ data, selections, onSelect }) {
                 <div
                   key={oi}
                   className={`border rounded-xl p-4 transition-all ${
-                    sel ? 'border-cyan-400 ring-2 ring-cyan-300 bg-cyan-50' : 'border-gray-200 hover:shadow-md'
+                    sel
+                      ? 'border-cyan-400 dark:border-cyan-500 ring-2 ring-cyan-300 dark:ring-cyan-700 bg-cyan-50 dark:bg-cyan-900/20'
+                      : 'border-gray-200 dark:border-gray-700 hover:shadow-md'
                   }`}
                 >
                   <div className="flex items-start justify-between mb-2">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="w-9 h-9 rounded-lg bg-cyan-100 text-cyan-700 flex items-center justify-center shrink-0">
+                      <span className="w-9 h-9 rounded-lg bg-cyan-100 text-cyan-700 dark:bg-cyan-900/40 dark:text-cyan-200 flex items-center justify-center shrink-0">
                         <Icon size={16} />
                       </span>
                       <div className="min-w-0">
-                        <h4 className="font-semibold text-gray-900 text-sm truncate">{opt.summary || modeName(opt.mode, t)}</h4>
+                        <h4 className="font-semibold text-gray-900 dark:text-gray-100 text-sm truncate">{opt.summary || modeName(opt.mode, t)}</h4>
                       </div>
                     </div>
                     {onSelect && (
@@ -211,7 +213,9 @@ export default function TransportSection({ data, selections, onSelect }) {
                         aria-pressed={sel}
                         onClick={() => onSelect('transport', payload)}
                         className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold transition-all shrink-0 ${
-                          sel ? 'bg-cyan-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-cyan-100 hover:text-cyan-700'
+                          sel
+                            ? 'bg-cyan-600 text-white'
+                            : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300 hover:bg-cyan-100 hover:text-cyan-700 dark:hover:bg-cyan-900/40 dark:hover:text-cyan-200'
                         }`}
                       >
                         {sel ? <><Check size={11} /> {t('plan.added')}</> : <><Plus size={11} /> {t('plan.add')}</>}
@@ -234,7 +238,7 @@ export default function TransportSection({ data, selections, onSelect }) {
                   </div>
 
                   {Array.isArray(opt.operators) && opt.operators.length > 0 && (
-                    <p className="text-[11px] text-gray-500 mt-1.5 truncate">{opt.operators.join(' · ')}</p>
+                    <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1.5 truncate">{opt.operators.join(' · ')}</p>
                   )}
 
                   {/* Actions: View details (shared modal) + source link */}
@@ -243,7 +247,7 @@ export default function TransportSection({ data, selections, onSelect }) {
                       type="button"
                       data-tid="results.transport.option.details"
                       onClick={() => setDetail({ payload, leg })}
-                      className="flex items-center gap-1 text-xs text-gray-500 hover:text-gray-800 font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 rounded"
+                      className="flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-100 font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 rounded"
                     >
                       <Info size={11} /> {t('detail.view')}
                     </button>
@@ -252,7 +256,7 @@ export default function TransportSection({ data, selections, onSelect }) {
                       href={src.href}
                       target="_blank"
                       rel={LINK_REL}
-                      className="flex items-center gap-1 text-xs text-cyan-600 hover:text-cyan-800 font-medium"
+                      className="flex items-center gap-1 text-xs text-cyan-600 dark:text-cyan-300 hover:text-cyan-800 dark:hover:text-cyan-200 font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 rounded"
                     >
                       <ExternalLink size={11} /> {t(src.labelKey)}
                     </a>
@@ -267,7 +271,7 @@ export default function TransportSection({ data, selections, onSelect }) {
           <AccessPoints ap={leg.access_points} t={t} />
         </div>
       ))}
-      {data.notes && <p className="text-xs text-gray-500 italic">{data.notes}</p>}
+      {data.notes && <p className="text-xs text-gray-500 dark:text-gray-400 italic">{data.notes}</p>}
     </div>
   )
 }

@@ -260,5 +260,8 @@ describe('TransportSection — pills, detail modal & source', () => {
     const hrefs = [...links].map((a) => a.getAttribute('href'))
     expect(hrefs).toContain('https://eurostar.example/book')
     expect(hrefs.filter((h) => h && h.includes('google.com/search')).length).toBe(2)
+    // a11y: the source link carries a visible keyboard-focus ring like its
+    // sibling "View details" button.
+    expect(links[0].className).toContain('focus-visible:ring')
   })
 })
