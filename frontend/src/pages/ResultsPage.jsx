@@ -12,7 +12,7 @@ import {
   Bus, Map as MapIcon, SlidersHorizontal, Wifi, Bath, Cloud, Car,
   ShoppingBag, TrendingUp, CalendarDays, HeartPulse,
   Wand2, ArrowDown, ArrowUp, PartyPopper, Share2, Footprints, Link2, BookOpen,
-  Package, Wallet, Leaf, Satellite, Router, Phone, Mail, Utensils
+  Package, Wallet, Leaf, Satellite, Router, Phone, Mail, Utensils, TrainFront
 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { streamSearch, searchFlightsFiltered, searchHotelsFiltered, searchActivitiesFiltered, saveRecentSearch, recheckStressTest, getSerpapiConfigured, generatePlanNameRemote, fetchLayoverDetails, fetchLayover } from '../services/api'
@@ -33,6 +33,7 @@ import { cleanReplanPatch, mergeReplanPatch } from '../utils/replan'
 import { buildEmergencyCardHtml } from '../utils/emergencyCardPrint'
 import WalkingToursSection, { WalkingTourPlanRow } from '../components/WalkingToursSection'
 import PlaceFactsSection, { hasPlaceFacts, SelectedFact } from '../components/PlaceFactsSection'
+import TransportSection, { hasTransport } from '../components/TransportSection'
 import ItemDetailModal from '../components/ItemDetailModal'
 import ItemHero from '../components/items/ItemHero'
 import ItemPhotoProvider from '../components/items/ItemPhotoProvider'
@@ -131,6 +132,10 @@ const AGENT_CONFIG = {
   packing_list:   { icon: ShoppingBag, color: 'teal'    },
   // Place facts: rendered only when the backend sends the section (not in AGENT_ORDER)
   facts:          { icon: BookOpen,    color: 'orange'  },
+  // Transport ("how to get there"): optional, like facts — only when a ground
+  // mode was selected and the backend sends it (NOT in AGENT_ORDER, so it never
+  // changes the default-search progress count).
+  transport:      { icon: TrainFront,  color: 'cyan'    },
 }
 export const AGENT_ORDER = ['flights', 'weather', 'hotels', 'activities', 'places_to_see', 'shopping', 'gastronomy', 'walking_tours', 'events', 'visa', 'sim', 'tips', 'emergency_card', 'getting_around', 'forex', 'insurance', 'itinerary', 'stress_test', 'packing_list']
 
@@ -4389,6 +4394,27 @@ export function MyPlanDrawer({ isOpen, onClose, selections, planName, onPlanName
             </div>
           )}
 
+          {/* Selected intercity transport (how to get there) */}
+          {selections.transport?.length > 0 && (
+            <div className="border border-cyan-200 bg-cyan-50 rounded-xl p-3">
+              <div className="text-xs font-semibold text-cyan-700 uppercase tracking-wide mb-2 flex items-center gap-1.5"><TrainFront size={11}/> {t('drawer.transport', { count: selections.transport.length })}</div>
+              <div className="space-y-2">
+                {selections.transport.map((opt, i) => (
+                  <div key={i} className="flex items-start justify-between border-b border-cyan-100 last:border-0 pb-1.5 last:pb-0">
+                    <div className="flex-1 min-w-0 mr-2">
+                      <p className="text-xs font-medium text-gray-800">{opt.summary || opt.mode}</p>
+                      <div className="flex items-center gap-2 mt-0.5 text-xs text-gray-500">
+                        <span>{opt.from} → {opt.to}</span>
+                        {opt.duration && <span>{opt.duration}</span>}
+                      </div>
+                    </div>
+                    <button data-tid="drawer.remove.transport" onClick={() => onRemoveSelection('transport', opt)} className="text-gray-400 hover:text-red-500 shrink-0 mt-0.5"><X size={12}/></button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Selected travel insurance */}
           {selections.insurance?.length > 0 && (
             <div className="border border-emerald-200 bg-emerald-50 rounded-xl p-3" data-testid="drawer-insurance">
@@ -5361,6 +5387,7 @@ export default function ResultsPage() {
   const [results,    setResults]    = useState({})
   // Place facts status: null until the (optional) section arrives
   const [factsStatus, setFactsStatus] = useState(null)
+  const [transportStatus, setTransportStatus] = useState(null)
   const [isDone,     setIsDone]     = useState(false)
   // "Your travel plan is ready" shows as a toast that auto-dismisses ~3s after all
   // results have loaded (or when the user dismisses it), rather than staying forever.
@@ -5385,7 +5412,7 @@ export default function ResultsPage() {
   const toggleSection = (agent) => setCollapsedSections(prev => ({ ...prev, [agent]: prev[agent] === false }))
   const [planName,   setPlanName]   = useState(() => i18n.t('sections:drawer.defaultPlanName'))
   const [selections, setSelections] = useState({
-    flight: null, flights: [], hotel: null, activities: [], places_to_see: [], shopping: [], gastronomy: [], walking_tours: [], sim: null, tips: [], getting_around: [], events: [], insurance: [], layovers: [],
+    flight: null, flights: [], hotel: null, activities: [], places_to_see: [], shopping: [], gastronomy: [], walking_tours: [], sim: null, tips: [], getting_around: [], transport: [], events: [], insurance: [], layovers: [],
     itinerary_notes: {}, itinerary_edits: {}, itinerary_slots: [], itinerary_layout: null,
   })
   // Selections as they were just before "Add all to My Plan" (for Undo)
@@ -5713,6 +5740,7 @@ export default function ResultsPage() {
     setStressPreview(null)
     setResults({})
     setFactsStatus(null)
+    setTransportStatus(null)
     setIsDone(false)
     setError(null)
     setLoadedPlanId(null)
@@ -5735,7 +5763,7 @@ export default function ResultsPage() {
     if (preloadSelections) {
       setSelections(preloadSelections)
     } else {
-      setSelections({ flight: null, flights: [], hotel: null, activities: [], places_to_see: [], shopping: [], gastronomy: [], walking_tours: [], sim: null, tips: [], getting_around: [], events: [], insurance: [], layovers: [], itinerary_notes: {}, itinerary_edits: {}, itinerary_slots: [], itinerary_layout: null })
+      setSelections({ flight: null, flights: [], hotel: null, activities: [], places_to_see: [], shopping: [], gastronomy: [], walking_tours: [], sim: null, tips: [], getting_around: [], transport: [], events: [], insurance: [], layovers: [], itinerary_notes: {}, itinerary_edits: {}, itinerary_slots: [], itinerary_layout: null })
     }
 
     // Small delay so state resets before the effect re-fires
@@ -5924,6 +5952,16 @@ export default function ResultsPage() {
           setFactsStatus(prev => (source === 'crawler' && prev !== 'done') ? 'enhancing' : 'done')
           return
         }
+        if (type === 'transport') {
+          // Optional section (older backends never send it): a Phase-0 station
+          // skeleton first (source: static), then the AI/live options. An AI
+          // error never replaces options already shown.
+          startTransition(() => {
+            setResults(r => (data?.error && hasTransport(r.transport)) ? r : { ...r, transport: data })
+          })
+          setTransportStatus(prev => (source === 'static' && prev !== 'done') ? 'enhancing' : 'done')
+          return
+        }
         if (type === 'layover_details') {
           // Pre-fetched during the search so opening the modal is instant (no
           // network). `data.airports` = [{airport_code, city, country, buckets:
@@ -5975,6 +6013,7 @@ export default function ResultsPage() {
         setIsDone(true)
         setReviewProgress(null)
         setFactsStatus(prev => (prev ? 'done' : prev))
+        setTransportStatus(prev => (prev ? 'done' : prev))
         // If itinerary never arrived, generate client-side fallback so section always renders
         setResults(prev => {
           // A section still awaiting link enrichment must not show "Checking…" forever
@@ -6027,7 +6066,7 @@ export default function ResultsPage() {
   if (!searchData) return null
 
   const completedCount = Object.values(statuses).filter(s => s === 'done' || s === 'enhancing').length
-  const selectedCount  = (selections.flight ? 1 : 0) + (selections.flights?.length || 0) + (selections.hotel ? 1 : 0) + selections.activities.length + (selections.places_to_see?.length || 0) + (selections.shopping?.length || 0) + (selections.walking_tours?.length || 0) + (selections.sim ? 1 : 0) + (selections.getting_around?.length || 0) + (selections.events?.length || 0) + (selections.insurance?.length || 0) + (selections.itinerary_slots?.length || 0) + (selections.place_facts?.length || 0) + (selections.layovers?.length || 0)
+  const selectedCount  = (selections.flight ? 1 : 0) + (selections.flights?.length || 0) + (selections.hotel ? 1 : 0) + selections.activities.length + (selections.places_to_see?.length || 0) + (selections.shopping?.length || 0) + (selections.walking_tours?.length || 0) + (selections.sim ? 1 : 0) + (selections.getting_around?.length || 0) + (selections.transport?.length || 0) + (selections.events?.length || 0) + (selections.insurance?.length || 0) + (selections.itinerary_slots?.length || 0) + (selections.place_facts?.length || 0) + (selections.layovers?.length || 0)
 
   const handleSelect = (type, value) => {
     if (type === 'activities') {
@@ -6057,6 +6096,13 @@ export default function ResultsPage() {
       setSelections(s => {
         const already = s.getting_around.some(a => a.name === value.name)
         return { ...s, getting_around: already ? s.getting_around.filter(a => a.name !== value.name) : [...s.getting_around, value] }
+      })
+    } else if (type === 'transport') {
+      const k = (x) => `${x.from}|${x.to}|${x.mode}|${x.summary}`
+      setSelections(s => {
+        const list = s.transport || []
+        const already = list.some(a => k(a) === k(value))
+        return { ...s, transport: already ? list.filter(a => k(a) !== k(value)) : [...list, value] }
       })
     } else if (type === 'insurance') {
       const key = (x) => `${x.provider || ''}|${x.name || ''}`
@@ -6128,6 +6174,9 @@ export default function ResultsPage() {
       setSelections(s => ({ ...s, tips: s.tips.filter(t => t.title !== value.title) }))
     } else if (type === 'place_facts') {
       setSelections(s => ({ ...s, place_facts: (s.place_facts || []).filter(f => f.id !== value.id) }))
+    } else if (type === 'transport') {
+      const k = (x) => `${x.from}|${x.to}|${x.mode}|${x.summary}`
+      setSelections(s => ({ ...s, transport: (s.transport || []).filter(a => k(a) !== k(value)) }))
     } else if (type === 'layovers') {
       setSelections(s => ({ ...s, layovers: (s.layovers || []).filter(l => layoverKey(l) !== layoverKey(value)) }))
     } else if (type === 'places_to_see') {
@@ -6395,6 +6444,28 @@ export default function ResultsPage() {
     )
   }
 
+  // Transport ("how to get there"): its own card next to flights, only when the
+  // multimodal flag is on AND the backend sent a transport section (a ground
+  // mode was selected). Additive — absent on a default search.
+  const renderTransportCard = () => {
+    if (!featureOn(pageConfig, 'multimodal_transport')) return null
+    if (!transportStatus || !hasTransport(results.transport)) return null
+    const isOpen = collapsedSections.transport === false
+    return (
+      <div key="transport" id="section-transport" className="bg-white rounded-xl shadow-md border border-gray-100 ring-1 ring-black/5 overflow-hidden transition-all duration-500" style={{ animation: 'fadeSlideIn 0.5s ease-out forwards', scrollMarginTop: '12rem' }}>
+        <SectionHeader agent="transport" status={transportStatus} isOpen={isOpen} onToggle={() => toggleSection('transport')} />
+        {isOpen && (
+          <div id={sectionBodyId('transport')}>
+            <TransportSection data={results.transport} {...sectionProps} />
+            <div className="px-4 pb-4">
+              <SectionFooter onCollapse={() => toggleSection('transport')} onScrollTop={() => scrollSectionToTop('transport')} tidPrefix="section.transport" />
+            </div>
+          </div>
+        )}
+      </div>
+    )
+  }
+
   // Workspace v2: render one tab's section cards, reusing renderSectionCard so
   // all state/handlers are shared with the classic layout. Keeps the same
   // special case (place-facts after tips).
@@ -6477,6 +6548,7 @@ export default function ResultsPage() {
     const cards = (WORKSPACE_GROUPS[tabId] || []).flatMap((agent) => {
       const card = renderSectionCard(agent)
       if (agent === 'tips') return [card, renderFactsCard()]
+      if (agent === 'flights') return [card, renderTransportCard()]
       return [card]
     })
     // Discover: the trip-level Travel Ease score and Remix controls lead the tab.
