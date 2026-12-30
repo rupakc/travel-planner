@@ -460,3 +460,61 @@ def test_api_targets_hint_and_suggested_appetite(client):
         client.post("/api/carbon/trip", json={**PLAN, "target_kg": -1}).status_code
         == 422
     )
+
+
+# ── Phase 4b: ground transport on travel days (flights deselected) ──────────
+
+
+def _transport(*options_per_leg, frm="London", to="Paris"):
+    return {
+        "legs": [
+            {"from": frm, "to": to, "options": list(opts)} for opts in options_per_leg
+        ]
+    }
+
+
+def test_ground_only_leg_carbon_lands_on_arrival_day():
+    base = itin([], [], [], [])
+    attach_daily_carbon(base, TRIP, flights={"results": []})
+    base_day0 = bd(base["days"][0])["transport"]
+
+    it = itin([], [], [], [])
+    transport = _transport(
+        [{"mode": "train", "price": {"amount": 90}, "carbon_kg": 12.0}]
+    )
+    attach_daily_carbon(it, TRIP, flights={"results": []}, transport=transport)
+    # the train leg's 12.0 kg is added on top of day 0's local trips
+    assert bd(it["days"][0])["transport"] == pytest.approx(base_day0 + 12.0)
+    assert all(bd(d)["flights"] == 0.0 for d in it["days"])
+    assert "London–Paris by train" in it["days"][0]["carbon"]["basis"]
+    # the four buckets still sum to the shown day kg
+    d0 = it["days"][0]["carbon"]
+    assert d0["kg"] == pytest.approx(round(sum(d0["breakdown"].values()), 1))
+
+
+def test_ground_transport_ignored_when_a_flight_is_counted():
+    result = {"outbound": leg("LHR", "CDG"), "return": leg("CDG", "LHR")}
+    transport = _transport(
+        [{"mode": "train", "price": {"amount": 90}, "carbon_kg": 999.0}]
+    )
+    flights_only = itin([], [], [], [])
+    attach_daily_carbon(flights_only, TRIP, flights={"results": [result]})
+    with_transport = itin([], [], [], [])
+    attach_daily_carbon(
+        with_transport, TRIP, flights={"results": [result]}, transport=transport
+    )
+    assert with_transport["carbon_total_kg"] == flights_only["carbon_total_kg"]
+    assert [bd(d) for d in with_transport["days"]] == [
+        bd(d) for d in flights_only["days"]
+    ]
+
+
+def test_ground_leg_with_none_carbon_is_skipped():
+    base = itin([], [], [], [])
+    attach_daily_carbon(base, TRIP, flights={"results": []})
+    it = itin([], [], [], [])
+    transport = _transport(
+        [{"mode": "mixed", "price": {"amount": 90}, "carbon_kg": None}]
+    )
+    attach_daily_carbon(it, TRIP, flights={"results": []}, transport=transport)
+    assert it["carbon_total_kg"] == base["carbon_total_kg"]
