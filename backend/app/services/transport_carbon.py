@@ -38,3 +38,27 @@ def option_carbon_kg(
         return None, None
     multiplier = 1 if mode in _VEHICLE_MODES else max(1, int(travelers or 1))
     return round(distance_km * factor["value"] * multiplier, 1), "factor"
+
+
+def cheapest_option(leg: dict) -> dict | None:
+    """The leg's option with the smallest usable ``price["amount"]``.
+
+    None/≤0 prices sort last (treated as +inf); ties and all-unpriced legs
+    keep the first option's position (stable). Returns None when the leg has
+    no options.
+    """
+    options = (leg or {}).get("options") or []
+    if not options:
+        return None
+
+    def _key(indexed):
+        i, opt = indexed
+        amount = ((opt or {}).get("price") or {}).get("amount")
+        try:
+            amount = float(amount)
+        except (TypeError, ValueError):
+            amount = None
+        rank = amount if (amount is not None and amount > 0) else float("inf")
+        return (rank, i)
+
+    return min(enumerate(options), key=_key)[1]
