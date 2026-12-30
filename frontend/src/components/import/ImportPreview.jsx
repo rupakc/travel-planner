@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   Plane, Calendar, Globe, DollarSign, Pencil, Minus, Plus, X, BadgeCheck, MapPin, Sparkles,
-  ImageIcon, ScanText, AlertTriangle,
+  ImageIcon, ScanText, AlertTriangle, Film, PlayCircle, HelpCircle, ClipboardPaste, Link2, PencilLine,
 } from 'lucide-react'
 import AirportSearch from '../ui/AirportSearch'
 import NationalitySearch from '../ui/NationalitySearch'
@@ -11,9 +11,13 @@ import ImportMap from './ImportMap'
 import { kindOf } from './kinds'
 import { safeUrl } from '../../utils/planPrint'
 import { resolveImportPlace } from '../../services/api'
-import { importErrorView } from '../../utils/linkImport'
+import { useClientConfig } from '../../hooks/useClientConfig'
+import { importErrorView, lowConfidenceThreshold, videoTimestampLink, formatTimestamp } from '../../utils/linkImport'
 import { MAX_MUST_INCLUDE, buildImportSearch, defaultImportDates, previewToDraft } from '../../utils/linkImport'
 import { fmtDate as formatDate } from '../../i18n/format'
+
+// Brand names are not translated.
+const PLATFORM_LABEL = { youtube: 'YouTube', tiktok: 'TikTok', instagram: 'Instagram' }
 
 const shortCity = (name) => (name || '').split(',')[0]
 const fmtDate = (iso) => {
@@ -25,19 +29,40 @@ const addDays = (iso, n) => {
   return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10)
 }
 
+// Honest "how we read it" subline for a video source (spec §1 source.video).
+function videoReadLabel(t, contentRead) {
+  if (contentRead === 'video') return t('preview.video.readVideo')
+  if (contentRead === 'screenshot') return t('preview.video.readScreenshot')
+  return t('preview.video.readCaption')
+}
+
+// Empty-state body: say exactly how we read the source — "watched the video"
+// only when we really watched it, else "read the caption/screenshot/it" —
+// mirroring videoReadLabel so we never over-claim (spec §1 honesty).
+function emptyBodyKey(source) {
+  if (!source.video) return 'preview.empty.body'
+  const read = source.video.content_read
+  if (read === 'video') return 'preview.empty.bodyVideo'
+  if (read === 'screenshot') return 'preview.empty.bodyScreenshot'
+  return 'preview.empty.bodyCaption'
+}
+
 function SourceCard({ source, placeCount }) {
   const { t } = useTranslation('search')
   const href = safeUrl(source.url)
   const [iconOk, setIconOk] = useState(true)
   const icon = safeUrl(source.favicon_url)
-  const Fallback = source.kind === 'images' ? ImageIcon : ScanText
+  const video = source.video || null
+  const Fallback = video ? Film : source.kind === 'images' ? ImageIcon : ScanText
   const heading = source.kind === 'url'
     ? source.title || source.site_name || t('preview.pageShared')
     : source.kind === 'images' ? t('preview.yourShots') : t('preview.yourText')
+  const durationMin = video && Number.isFinite(video.duration_seconds) ? Math.max(1, Math.round(video.duration_seconds / 60)) : null
+  const clipMin = video?.clipped && Number.isFinite(video.clip_seconds) ? Math.max(1, Math.round(video.clip_seconds / 60)) : null
   return (
     <div className="flex items-start gap-3 rounded-xl bg-white/80 p-3 ring-1 ring-amber-200/80">
       <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-amber-50 ring-1 ring-amber-200">
-        {icon && iconOk
+        {icon && iconOk && !video
           ? <img src={icon} alt="" className="h-5 w-5" onError={() => setIconOk(false)} />
           : <Fallback size={18} className="text-amber-700" />}
       </span>
@@ -47,23 +72,42 @@ function SourceCard({ source, placeCount }) {
             ? <a data-tid="search.import-place-link" href={href} target="_blank" rel="noopener noreferrer" className="hover:underline decoration-amber-400 decoration-2 underline-offset-2">{heading}</a>
             : heading}
         </p>
-        <p className="truncate text-xs text-gray-500">
-          {t('preview.sourceFound', {
-            meta: [source.site_name, source.author && t('preview.by', { author: source.author })].filter(Boolean).join(', ') || t('preview.readJustNow'),
-            count: placeCount,
-          })}
-        </p>
+        {video ? (
+          <>
+            <p className="truncate text-xs text-gray-500">
+              {[PLATFORM_LABEL[video.platform] || source.site_name, durationMin ? t('preview.video.duration', { count: durationMin }) : null]
+                .filter(Boolean).join(' · ')}
+              {' · '}{t('preview.sourceFound', { meta: t('preview.readJustNow'), count: placeCount })}
+            </p>
+            <p className="mt-0.5 text-xs text-amber-800">
+              {videoReadLabel(t, video.content_read)}
+              {clipMin ? ` · ${t('preview.video.clipped', { count: clipMin })}` : ''}
+            </p>
+          </>
+        ) : (
+          <p className="truncate text-xs text-gray-500">
+            {t('preview.sourceFound', {
+              meta: [source.site_name, source.author && t('preview.by', { author: source.author })].filter(Boolean).join(', ') || t('preview.readJustNow'),
+              count: placeCount,
+            })}
+          </p>
+        )}
       </div>
     </div>
   )
 }
 
-function PlaceRow({ place, number, stops, onChange }) {
+function PlaceRow({ place, number, stops, onChange, videoUrl = null, contentRead = null }) {
   const { t } = useTranslation('search')
   const [editing, setEditing] = useState(false)
   const [draftName, setDraftName] = useState(place.name)
   const { icon: Icon, color, labelKey } = kindOf(place.kind)
   const label = t(labelKey)
+  // A real seek link (standard YouTube only) → "Watch at m:ss". When the
+  // platform can't seek (Shorts, TikTok, Instagram) fall back to a plain
+  // "Watch" link so the time is never shown for a link that won't seek.
+  const seekHref = place.timestamp != null && videoUrl ? videoTimestampLink(videoUrl, place.timestamp) : null
+  const watchHref = seekHref || (place.timestamp != null ? videoUrl : null)
   const save = () => {
     const name = draftName.trim()
     if (name) onChange({ name })
@@ -105,13 +149,32 @@ function PlaceRow({ place, number, stops, onChange }) {
           {place.verified
             ? <span className="inline-flex items-center gap-0.5 text-[11px] text-emerald-700" title={place.address || t('preview.foundOnGoogle')}><BadgeCheck size={12} />{t('preview.onMap')}{place.rating ? t('preview.rating', { rating: place.rating }) : ''}</span>
             : <span className="text-[11px] text-gray-400" title={t('preview.approximateTitle')}>{t('preview.approximate')}</span>}
+          {watchHref && (
+            <a data-tid="search.import-watch" href={watchHref} target="_blank" rel="noopener noreferrer"
+              aria-label={seekHref
+                ? t('preview.watchAtAria', { name: place.name, time: formatTimestamp(place.timestamp) })
+                : t('preview.watchAria', { name: place.name })}
+              className="inline-flex items-center gap-0.5 text-[11px] font-medium text-teal-700 hover:underline">
+              <PlayCircle size={12} /> {seekHref ? t('preview.watchAt', { time: formatTimestamp(place.timestamp) }) : t('preview.watch')}
+            </a>
+          )}
         </div>
         {place.quote && (
           <p className="mt-1 text-sm italic text-stone-700">
             <span className="bg-gradient-to-t from-amber-200/80 from-45% to-transparent to-45% px-0.5">“{place.quote}”</span>
+            {contentRead && (
+              <span className="ml-1.5 align-middle text-[10px] not-italic uppercase tracking-wide text-gray-400">
+                {contentRead === 'video' ? t('preview.quoteSpoken') : t('preview.quoteCaption')}
+              </span>
+            )}
           </p>
         )}
         {place.note && <p className="mt-0.5 text-xs text-gray-500">{place.note}</p>}
+        {place.lowConfidence && (
+          <p className="mt-0.5 flex items-center gap-1 text-xs text-gray-400">
+            <HelpCircle size={11} className="shrink-0" aria-hidden="true" />{t('preview.lowConfidenceHint')}
+          </p>
+        )}
         {stops.length > 1 && (
           <label className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-gray-500">
             <MapPin size={11} aria-hidden="true" />
@@ -185,13 +248,23 @@ function UnresolvedRow({ place, stops, token, onPick, onPlaced }) {
  * nights per stop, and the usual trip fields. onPlan({form, stops,
  * placeCount}) hands the result to the Search page's normal search.
  */
-export default function ImportPreview({ preview, form, today, token, onPlan, onStartOver }) {
+export default function ImportPreview({ preview, form, today, token, onPlan, onStartOver, onManual = null, onPasteText = null }) {
   const { t } = useTranslation('search')
-  const [draft, setDraft] = useState(() => previewToDraft(preview))
+  const { config } = useClientConfig()
+  // Confidence auto-untick: the live threshold from /config, or null (older
+  // backend sends no flag) ⇒ no auto-untick, today's behaviour preserved.
+  const lowConfidence = lowConfidenceThreshold(config)
+  const [draft, setDraft] = useState(() => previewToDraft(preview, { lowConfidence }))
   const [trip, setTrip] = useState(() => ({
     ...form,
     departure_date: defaultImportDates(today, preview.suggested_days).departure_date,
   }))
+  const source = preview.source || {}
+  const videoUrl = source.video ? safeUrl(source.url) : null
+  const contentRead = source.video?.content_read || null
+  // Gentle "unsure about N" summary — only the low-confidence places still
+  // unticked, so it counts down as the traveller ticks them back in (→ 0 hides).
+  const unsureCount = draft.places.filter((p) => p.lowConfidence && !p.selected).length
 
   const includedStops = draft.stops.filter((s) => s.included)
   const nights = includedStops.reduce((n, s) => n + Math.max(1, s.nights || 1), 0)
@@ -243,6 +316,47 @@ export default function ImportPreview({ preview, form, today, token, onPlan, onS
   const inputClass = 'w-full px-3 py-2.5 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-400 focus:border-teal-400 text-sm bg-white'
   const labelClass = 'block text-sm font-medium text-gray-700 mb-1'
   const sourcePlaceCount = draft.places.length + draft.unresolved.length
+
+  // Designed empty/low-result state — never a long wait ending in a bare
+  // "0 places". Honest reason + real next actions (spec §3.5).
+  if (sourcePlaceCount === 0) {
+    const emptyBtn = 'inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium ring-1 transition-colors focus:outline-none focus-visible:ring-2'
+    return (
+      <div className="space-y-5" aria-labelledby="import-empty-title">
+        <div className="rounded-2xl bg-gradient-to-br from-amber-50 via-orange-50/60 to-white p-5 ring-1 ring-amber-200/70 sm:p-6">
+          <div className="flex items-start gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-700"><HelpCircle size={20} aria-hidden="true" /></span>
+            <div className="min-w-0">
+              <h2 id="import-empty-title" className="font-display text-xl font-bold text-gray-900 sm:text-2xl">{t('preview.empty.title')}</h2>
+              <p className="mt-1 text-sm text-gray-600">{t(emptyBodyKey(source))}</p>
+            </div>
+          </div>
+          <div className="mt-4"><SourceCard source={source} placeCount={0} /></div>
+        </div>
+        <ul className="space-y-2 text-sm text-gray-600">
+          <li className="flex items-start gap-2"><ClipboardPaste size={15} className="mt-0.5 shrink-0 text-amber-600" />{t('preview.empty.tipPaste')}</li>
+          <li className="flex items-start gap-2"><ImageIcon size={15} className="mt-0.5 shrink-0 text-amber-600" />{t('preview.empty.tipShot')}</li>
+          <li className="flex items-start gap-2"><PencilLine size={15} className="mt-0.5 shrink-0 text-amber-600" />{t('preview.empty.tipManual')}</li>
+        </ul>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <button type="button" onClick={onPasteText || onStartOver} data-tid="search.import-empty-paste"
+            className={`${emptyBtn} flex-1 bg-gradient-to-r from-teal-600 to-teal-700 text-white ring-teal-700 hover:from-teal-700 hover:to-teal-800 focus-visible:ring-teal-400`}>
+            <ClipboardPaste size={16} /> {t('preview.empty.paste')}
+          </button>
+          <button type="button" onClick={onStartOver} data-tid="search.import-empty-another"
+            className={`${emptyBtn} bg-white text-gray-700 ring-gray-200 hover:bg-gray-50 focus-visible:ring-teal-400`}>
+            <Link2 size={16} /> {t('preview.empty.another')}
+          </button>
+          {onManual && (
+            <button type="button" onClick={onManual} data-tid="search.import-empty-manual"
+              className={`${emptyBtn} bg-white text-gray-700 ring-gray-200 hover:bg-gray-50 focus-visible:ring-teal-400`}>
+              <PencilLine size={16} /> {t('preview.empty.manual')}
+            </button>
+          )}
+        </div>
+      </div>
+    )
+  }
 
   return (
     <form onSubmit={plan} className="space-y-6" aria-labelledby="import-preview-title">
@@ -297,6 +411,12 @@ export default function ImportPreview({ preview, form, today, token, onPlan, onS
 
       {/* Places by stop */}
       <div className="space-y-5">
+        {unsureCount > 0 && (
+          <p data-tid="search.import-unsure" className="flex items-center gap-1.5 rounded-xl bg-gray-50 px-3 py-2 text-xs text-gray-500 ring-1 ring-gray-100">
+            <HelpCircle size={13} className="shrink-0 text-gray-400" aria-hidden="true" />
+            {t('preview.unsure', { count: unsureCount })}
+          </p>
+        )}
         {draft.stops.filter((s) => s.included).map((stop) => {
           const rows = numbered.filter((p) => p.destination === stop.name)
           if (!rows.length) return null
@@ -313,7 +433,9 @@ export default function ImportPreview({ preview, form, today, token, onPlan, onS
               </div>
               <ul className="divide-y divide-gray-50">
                 {rows.map((p) => (
-                  <PlaceRow key={p.id} place={p} number={p.number} stops={includedStops} onChange={(patch) => updatePlace(p.id, patch)} />
+                  <PlaceRow key={p.id} place={p} number={p.number} stops={includedStops}
+                    videoUrl={videoUrl} contentRead={contentRead}
+                    onChange={(patch) => updatePlace(p.id, patch)} />
                 ))}
               </ul>
             </section>
@@ -381,7 +503,7 @@ export default function ImportPreview({ preview, form, today, token, onPlan, onS
           </button>
           <button type="submit" disabled={!canPlan} data-tid="search.import-plan"
             className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-teal-600 to-teal-700 px-6 py-3.5 text-base font-semibold text-white shadow-lg transition-all hover:from-teal-700 hover:to-teal-800 hover:shadow-xl active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none">
-            <Sparkles size={18} /> {t('preview.plan', { count: placeCount })}
+            <Sparkles size={18} /> {selectedTotal === 0 ? t('preview.planEmpty') : t('preview.plan', { count: placeCount })}
           </button>
         </div>
       </div>

@@ -191,11 +191,15 @@ describe('ImportPreview review fixes', () => {
     expect(container.textContent).toContain("Couldn't place")
   })
 
-  it('cannot plan with nothing ticked', () => {
+  it('cannot plan with nothing ticked, and the button reads reassuringly', () => {
     render()
     act(() => container.querySelector('[aria-label="Select none in Lisbon"]').click())
     act(() => container.querySelector('[aria-label="Select none in Porto"]').click())
-    expect(btn('Plan this trip').disabled).toBe(true)
+    const planBtn = container.querySelector('button[type="submit"]')
+    expect(planBtn.disabled).toBe(true)
+    // Gentle label instead of "Plan this trip (0 places)" (review item 3)
+    expect(planBtn.textContent).toContain('Tick a place to start')
+    expect(planBtn.textContent).not.toContain('0 place')
     expect(container.textContent).toContain('Tick at least one place')
   })
 

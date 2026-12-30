@@ -80,7 +80,8 @@
     "typical": {
       "url": "通常需要 10–30 秒",
       "text": "通常需要 5–10 秒",
-      "images": "通常需要 10–30 秒"
+      "images": "通常需要 10–30 秒",
+      "stream": "这可能需要一两分钟"
     },
     "elapsed": " · 已用 {{seconds}} 秒",
     "cancel": "取消",
@@ -129,7 +130,13 @@
     "err": {
       "network": "无法连接到 Argonaut。请检查网络后重试。",
       "unknown": "读取时出了问题，请稍后再试。",
-      "tooLarge": "上传内容太大——最多使用 4 张、每张不超过 5 MB 的截图。"
+      "tooLarge": "上传内容太大——最多使用 4 张、每张不超过 5 MB 的截图。",
+      "videoUnsupported": "我们无法观看此视频。请粘贴其文字说明，或添加截图。",
+      "videoLive": "我们无法读取直播视频。请在结束后重试，或粘贴文字说明。",
+      "videoPrivate": "此视频为私密视频，我们无法读取。请粘贴其文字说明，或添加截图。",
+      "aiLimit": "本月的 AI 用量已达上限。请稍后再试。",
+      "interrupted": "读取时连接中断。请重试。",
+      "rateLimited": "你的请求太多了，请稍等片刻后再试。"
     },
     "file": {
       "heic": "暂不支持读取 iPhone 的 HEIC 照片——请改用截图（截图是 PNG 格式），或导出为 JPEG。",
@@ -138,6 +145,22 @@
       "thatImage": "该图片",
       "tooBigSource": "{{name}} 太大，无法在此读取（超过 40 MB）。请裁剪或另存为更小的文件。",
       "over5": "{{name}} 超过 5 MB。请裁剪或另存为更小的 PNG 或 JPEG。"
+    },
+    "stage": {
+      "reading": "正在读取页面",
+      "watching": "正在观看视频",
+      "understanding": "正在阅读文字",
+      "finding": "正在查找地点",
+      "mapping": "正在标注到地图上",
+      "working": "处理中…"
+    },
+    "video": {
+      "captionOnly": "我们无法观看此视频，因此会读取其文字说明。添加截图可获得最佳效果。",
+      "addScreenshot": "添加截图",
+      "cap": "正在读取前 5 分钟…",
+      "youtube": "我们会观看此视频。若较长，则读取前 5 分钟。",
+      "youtubeCaption": "我们会读取此视频的字幕和说明。",
+      "privacy": "我们将视频发送给 Google 的 AI 来读取——不会存储它。"
     }
   },
   "form": {
@@ -327,7 +350,36 @@
     "tickOne": "请至少勾选一个地点来围绕规划。",
     "capNote": "我们会规划前 {{max}} 个已勾选的地点，取消部分勾选即可自行选择。",
     "startOver": "重新开始",
-    "plan_other": "规划这趟旅行（{{count}} 个地点）"
+    "plan_other": "规划这趟旅行（{{count}} 个地点）",
+    "watchAt": "在 {{time}} 观看",
+    "watchAtAria": "在 {{time}} 观看 {{name}}（打开视频）",
+    "watch": "观看",
+    "watchAria": "观看 {{name}}（打开视频）",
+    "planEmpty": "勾选一个地点开始",
+    "quoteSpoken": "口述",
+    "quoteCaption": "文字说明",
+    "unsure": "有 {{count}} 处不确定——点按以加入",
+    "lowConfidenceHint": "这一处不太确定——勾选以加入",
+    "video": {
+      "duration": "{{count}} 分钟",
+      "clipped": "已读取前 {{count}} 分钟",
+      "readVideo": "已观看视频",
+      "readCaption": "读取自文字说明",
+      "readScreenshot": "读取自截图"
+    },
+    "empty": {
+      "title": "这次没有找到地点",
+      "body": "我们读取了内容，但未能找出可用来规划的具体地点。",
+      "bodyVideo": "我们观看了视频，但未能找出可用来规划的具体地点。",
+      "bodyCaption": "我们读取了文字说明，但未能找出可用来规划的具体地点。",
+      "bodyScreenshot": "我们读取了你的截图，但未能找出可用来规划的具体地点。",
+      "paste": "粘贴文字说明或文本",
+      "another": "试试其他链接",
+      "manual": "自己来规划",
+      "tipPaste": "将文字说明或地点清单作为文本粘贴。",
+      "tipShot": "添加帖子的截图。",
+      "tipManual": "或者自己规划行程，边走边添加地点。"
+    }
   },
   "pace": {
     "label": "行程节奏",

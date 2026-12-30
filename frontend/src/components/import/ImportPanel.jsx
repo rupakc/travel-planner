@@ -1,16 +1,19 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link2, ImagePlus, X, Check, Loader2, AlertCircle, RotateCcw, ClipboardPaste, ScanText, Sparkles } from 'lucide-react'
-import { extractImport } from '../../services/api'
+import { Link2, ImagePlus, X, Check, Loader2, AlertCircle, RotateCcw, ClipboardPaste, ScanText, Sparkles, Film } from 'lucide-react'
+import { extractImport, streamImport } from '../../services/api'
 import { track } from '../../utils/analytics'
 import { fmtNumber } from '../../i18n/format'
+import { useClientConfig, featureOn } from '../../hooks/useClientConfig'
 import {
   IMPORT_EXAMPLES, MAX_IMAGES, MAX_UPLOAD_BASE64, detectImportInput, importErrorView, checkImageFile, prepareScreenshot,
+  detectVideoPlatform, VIDEO_CAPTION_FALLBACK,
 } from '../../utils/linkImport'
 
 const MAX_TEXT = 20000
-// When each step of the story starts (ms). The request is one call, so the
-// steps follow its typical timing; the last one holds until it returns.
+// When each faked step of the story starts (ms), for the NON-stream fallback
+// only. The request is one call, so the steps follow its typical timing; the
+// last one holds until it returns. The stream path uses the real `stage` events.
 const STEP_AT = [0, 2500, 7000]
 // Measured: pasted text ~5–10 s; a long article or screenshots ~15–35 s (copy: import.typical.*)
 
@@ -25,13 +28,21 @@ const revoke = (url) => { if (url && URL.revokeObjectURL) URL.revokeObjectURL(ur
  * `seed` ({url, files, autoStart, nonce}) prefills it from a deep link or a
  * screenshot dropped anywhere on the page.
  */
-export default function ImportPanel({ token, onPreview, seed = null, extractor = extractImport, examples = IMPORT_EXAMPLES }) {
+export default function ImportPanel({ token, onPreview, seed = null, extractor = extractImport, streamer = streamImport, examples = IMPORT_EXAMPLES }) {
   const { t } = useTranslation('search')
+  const { config } = useClientConfig()
+  // Feature-detect: with the SSE endpoint we get the real staged story (and the
+  // only full-video path); without the flag (old backend) we fall back to the
+  // single POST `extractImport`, no streaming. `import_video` only tunes the
+  // honest up-front copy for YouTube.
+  const streamOn = featureOn(config, 'import_stream')
+  const videoOn = featureOn(config, 'import_video')
   const [text, setText] = useState('')
   const [shots, setShots] = useState([])
   const [shotErrors, setShotErrors] = useState([])
-  const [busy, setBusy] = useState(null) // { kind, startedAt }
-  const [step, setStep] = useState(0)
+  const [busy, setBusy] = useState(null) // { kind, mode: 'stream' | 'post' }
+  const [step, setStep] = useState(0)        // faked step index (post mode)
+  const [stages, setStages] = useState([])   // real SSE stages, in order (stream mode)
   const [elapsed, setElapsed] = useState(0)
   const [error, setError] = useState(null)
   const failedKind = useRef(null)
@@ -39,11 +50,13 @@ export default function ImportPanel({ token, onPreview, seed = null, extractor =
   const textRef = useRef(null)
   const fileRef = useRef(null)
   const abortRef = useRef(null)
+  const stopRef = useRef(null)               // terminates the stream worker
   const shotsRef = useRef(shots)
   shotsRef.current = shots
 
   useEffect(() => () => {
     abortRef.current?.abort()
+    stopRef.current?.()
     shotsRef.current.forEach((s) => revoke(s.previewUrl))
   }, [])
 
@@ -88,34 +101,62 @@ export default function ImportPanel({ token, onPreview, seed = null, extractor =
   const detected = detectImportInput(text)
   const kind = shots.length ? 'images' : detected.kind === 'empty' ? null : detected.kind
   const tooLong = !shots.length && text.length > MAX_TEXT
+  // Platform-aware, honest up-front copy for a video link (no screenshots yet):
+  // TikTok/IG = caption only; YouTube = full video (import_video on) or captions.
+  const videoPlatform = !shots.length && detected.kind === 'url' ? detectVideoPlatform(detected.url) : null
+  const captionOnly = videoPlatform && VIDEO_CAPTION_FALLBACK.has(videoPlatform.platform)
 
   const start = useCallback(async (body, sourceKind) => {
     abortRef.current?.abort()
+    stopRef.current?.()
+    stopRef.current = null
     const controller = new AbortController()
     abortRef.current = controller
     setError(null)
     setStep(0)
+    setStages([])
     setElapsed(0)
-    setBusy({ kind: sourceKind })
+    const mode = streamOn ? 'stream' : 'post'
+    setBusy({ kind: sourceKind, mode })
     track('import_started', 'search', { kind: sourceKind })
+    const settle = () => { if (abortRef.current === controller) { abortRef.current = null; stopRef.current = null; setBusy(null) } }
+    const failWith = (view) => {
+      if (!view || controller.signal.aborted) return
+      failedKind.current = sourceKind
+      setError(view)
+      track('import_failed', 'search', { code: view.code })
+    }
+
+    if (mode === 'stream') {
+      // Real staged story over the SSE worker; the only full-video path.
+      stopRef.current = streamer(body, {
+        token,
+        signal: controller.signal,
+        onStage: (stage) => {
+          if (controller.signal.aborted || !stage) return
+          setStages((s) => (s.includes(stage) ? s : [...s, stage]))
+        },
+        onPreview: (preview) => {
+          if (controller.signal.aborted) return
+          settle()
+          onPreview(preview)
+        },
+        onError: (view) => { failWith(view); settle() },
+      })
+      return
+    }
+
+    // Non-stream fallback (older backend): one POST, faked story, 90s timeout.
     try {
       const preview = await extractor(body, token, controller.signal)
       if (controller.signal.aborted) return
       onPreview(preview)
     } catch (err) {
-      const view = importErrorView(err)
-      if (view && !controller.signal.aborted) {
-        failedKind.current = sourceKind
-        setError(view)
-        track('import_failed', 'search', { code: view.code })
-      }
+      failWith(importErrorView(err))
     } finally {
-      if (abortRef.current === controller) {
-        abortRef.current = null
-        setBusy(null)
-      }
+      settle()
     }
-  }, [token, onPreview, extractor])
+  }, [token, onPreview, extractor, streamer, streamOn])
 
   const submit = (e) => {
     e?.preventDefault()
@@ -128,15 +169,20 @@ export default function ImportPanel({ token, onPreview, seed = null, extractor =
   const cancel = useCallback(() => {
     abortRef.current?.abort()
     abortRef.current = null
+    stopRef.current?.()
+    stopRef.current = null
     setBusy(null)
     setTimeout(() => textRef.current?.focus(), 0)
   }, [])
 
-  // The story: step through as time passes, and tick the elapsed seconds
+  // Tick the elapsed seconds and (post mode only) step through the faked story.
+  // The stream path's progress comes from real `stage` events, not a timer.
   useEffect(() => {
     if (!busy) return undefined
     const began = Date.now()
-    const timers = STEP_AT.slice(1).map((at, i) => setTimeout(() => setStep(i + 1), at))
+    const timers = busy.mode === 'post'
+      ? STEP_AT.slice(1).map((at, i) => setTimeout(() => setStep(i + 1), at))
+      : []
     const tick = setInterval(() => setElapsed(Math.round((Date.now() - began) / 1000)), 1000)
     const onKey = (e) => { if (e.key === 'Escape') cancel() }
     document.addEventListener('keydown', onKey)
@@ -147,7 +193,7 @@ export default function ImportPanel({ token, onPreview, seed = null, extractor =
     }
   }, [busy, cancel])
 
-  // Deep link / page-level drop
+  // Deep link / page-level drop / paste-ready request from the empty state
   useEffect(() => {
     if (!seed) return
     if (seed.files?.length) addFiles(seed.files)
@@ -155,6 +201,9 @@ export default function ImportPanel({ token, onPreview, seed = null, extractor =
       setText(seed.url)
       if (seed.autoStart) start({ url: seed.url }, 'url')
     }
+    // Land the traveller in a paste-ready state (empty state's "Paste the
+    // caption or text") — focus the textarea, distinct from "Try another link".
+    if (seed.focus) setTimeout(() => textRef.current?.focus(), 0)
   }, [seed?.nonce])
 
   const runAction = (action) => {
@@ -180,16 +229,29 @@ export default function ImportPanel({ token, onPreview, seed = null, extractor =
   }
 
   if (busy) {
-    const steps = [t(`import.steps.${busy.kind}`), t('import.steps.find'), t('import.steps.map')]
+    const streaming = busy.mode === 'stream'
+    // Stream: the real stages we've seen, in order, the last one in progress.
+    // Unknown stages fall back to a generic "Working…" label (spec §1). Before
+    // the first stage arrives we show one working row.
+    const seen = streaming ? (stages.length ? stages : ['working']) : null
+    const steps = streaming
+      ? seen.map((s) => t(`import.stage.${s}`, { defaultValue: t('import.stage.working') }))
+      : [t(`import.steps.${busy.kind}`), t('import.steps.find'), t('import.steps.map')]
+    const activeIndex = streaming ? steps.length - 1 : step
+    // Only a URL/video import can take the long streaming time; a text/image
+    // paste is fast, so keep its per-kind "Usually 5–10 seconds" copy (spec §3).
+    const typicalKey = streaming && busy.kind === 'url' ? 'import.typical.stream' : `import.typical.${busy.kind}`
+    // Remind about the 5-min cap only while streaming a YouTube video we'll watch.
+    const youtubeVideo = streaming && videoOn && busy.kind === 'url' && videoPlatform?.platform === 'youtube'
     return (
       <div className="space-y-5">
         <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-5 sm:p-6">
           <ol className="space-y-3" aria-hidden="true">
             {steps.map((label, i) => {
-              const done = i < step
-              const active = i === step
+              const done = i < activeIndex
+              const active = i === activeIndex
               return (
-                <li key={label} className="flex items-center gap-3">
+                <li key={`${i}-${label}`} className="flex items-center gap-3">
                   <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-colors ${
                     done ? 'bg-teal-700 text-white' : active ? 'bg-amber-400 text-amber-950 import-step-active' : 'bg-white text-gray-400 ring-1 ring-gray-200'
                   }`}>
@@ -202,9 +264,12 @@ export default function ImportPanel({ token, onPreview, seed = null, extractor =
               )
             })}
           </ol>
-          <p className="sr-only" aria-live="polite">{steps[step]}…</p>
+          <p className="sr-only" aria-live="polite">{steps[activeIndex]}…</p>
+          {youtubeVideo && (
+            <p data-tid="search.import-video-cap" className="mt-3 text-xs text-amber-900/70">{t('import.video.cap')}</p>
+          )}
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-amber-200/70 pt-4">
-            <p className="text-xs text-amber-900/80 tabular-nums">{t(`import.typical.${busy.kind}`)}{elapsed > 0 ? t('import.elapsed', { seconds: elapsed }) : ''}</p>
+            <p className="text-xs text-amber-900/80 tabular-nums">{t(typicalKey)}{elapsed > 0 ? t('import.elapsed', { seconds: elapsed }) : ''}</p>
             <button type="button" onClick={cancel} data-tid="search.import-cancel"
               className="rounded-lg px-3 py-1.5 text-sm font-medium text-amber-900 hover:bg-amber-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500">
               {t('import.cancel')} <span className="text-amber-900/50 text-xs">{t('import.escKey')}</span>
@@ -263,6 +328,31 @@ export default function ImportPanel({ token, onPreview, seed = null, extractor =
           )}
         </div>
       </div>
+
+      {/* Honest, platform-aware up-front copy for a video link */}
+      {videoPlatform && (
+        <div data-tid="search.import-video-note" className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-900">
+          <Film size={14} className="mt-0.5 shrink-0 text-amber-600" aria-hidden="true" />
+          <div className="space-y-1">
+            {captionOnly ? (
+              <>
+                <p>{t('import.video.captionOnly')}</p>
+                <button type="button" data-tid="search.import-video-screenshot" onClick={() => fileRef.current?.click()}
+                  className="font-semibold underline underline-offset-2 hover:text-amber-950">
+                  {t('import.video.addScreenshot')}
+                </button>
+              </>
+            ) : videoOn ? (
+              <>
+                <p>{t('import.video.youtube')}</p>
+                <p className="text-amber-900/70">{t('import.video.privacy')}</p>
+              </>
+            ) : (
+              <p>{t('import.video.youtubeCaption')}</p>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Screenshot drop zone */}
       <div
