@@ -3,7 +3,7 @@ import logging
 from datetime import timedelta
 
 from ..core.config import settings
-from ..schemas.request import MAX_TRIP_DAYS, TravelSearchRequest
+from ..schemas.request import MAX_TRIP_DAYS, TravelSearchRequest, wants_flights
 from ..services import (
     budget_fit,
     carbon_daily,
@@ -48,6 +48,12 @@ logger = logging.getLogger(__name__)
 
 # Sections whose first AI yield is followed by a URL-enrichment re-yield
 _ENRICH_PENDING = {"hotels", "activities", "places_to_see", "shopping", "gastronomy"}
+
+
+async def _empty_flights() -> dict:
+    """The already-supported "no flights" result, used to skip the flights
+    agent on a ground-only search without changing the wire contract."""
+    return {"results": []}
 
 
 def _wants_transport(request: TravelSearchRequest) -> bool:
@@ -246,9 +252,14 @@ class TravelOrchestrator:
             f"Starting travel planning for {request.origin} -> {request.destination}"
         )
 
+        # Flights deselected (ground-only): skip the costly flights agent and
+        # substitute the already-supported empty result; the flight-dependent
+        # flows behave exactly as for a flightless search.
+        wants_flights_ = wants_flights(request)
+
         # Phase 1: Run all independent agents in parallel
         phase1_results = await asyncio.gather(
-            self.flights.run(request),
+            self.flights.run(request) if wants_flights_ else _empty_flights(),
             self.hotels.run(request),
             self.activities.run(request),
             self.visa.run(request),
@@ -557,6 +568,7 @@ class TravelOrchestrator:
         )
 
         wants_transport = _wants_transport(request)
+        wants_flights_ = wants_flights(request)
 
         # ── Phase 0: Instant static results ──────────────────────────────
         static_visa = get_static_visa(request)
@@ -670,8 +682,19 @@ class TravelOrchestrator:
         if wants_transport:
             phase1_agents["transport"] = self.transport
 
+        # Flights deselected (ground-only): skip the costly flights agent but
+        # keep the wire contract identical — an empty flights result streams as
+        # the `flights` section, exactly the already-supported "no flights"
+        # state (so an older SPA that still shows a flights card is unaffected).
+        # The flight-dependent flows (pricing-advisor ≥3 gate, layover, daily
+        # carbon, trip cost, stress-test) see the empty result as today.
+        def _coro_for(name, agent):
+            if name == "flights" and not wants_flights_:
+                return _empty_flights()
+            return agent.run(request)
+
         phase1_tasks = [
-            asyncio.create_task(run_agent(name, agent.run(request)))
+            asyncio.create_task(run_agent(name, _coro_for(name, agent)))
             for name, agent in phase1_agents.items()
         ]
 

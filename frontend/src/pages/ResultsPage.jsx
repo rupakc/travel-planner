@@ -30,6 +30,7 @@ import WithinBudget from '../components/WithinBudget'
 import { resultsWithinBudget } from '../utils/budgetFit'
 import { defaultAllocation, reallocate, withTotal, fitResults, capsFromFit, flightKey } from '../utils/budgetPlanner'
 import { cleanReplanPatch, mergeReplanPatch } from '../utils/replan'
+import { wantsFlights } from '../utils/transportModes'
 import { buildEmergencyCardHtml } from '../utils/emergencyCardPrint'
 import WalkingToursSection, { WalkingTourPlanRow } from '../components/WalkingToursSection'
 import PlaceFactsSection, { hasPlaceFacts, SelectedFact } from '../components/PlaceFactsSection'
@@ -6066,6 +6067,10 @@ export default function ResultsPage() {
   if (!searchData) return null
 
   const completedCount = Object.values(statuses).filter(s => s === 'done' || s === 'enhancing').length
+  // Ground-only searches still receive an (empty) flights section from the
+  // backend — so the progress count is unchanged — but the empty flights card
+  // is hidden in favour of the transport card (see renderWorkspaceGroup).
+  const flightsWanted = wantsFlights(searchData?.transport_modes)
   const selectedCount  = (selections.flight ? 1 : 0) + (selections.flights?.length || 0) + (selections.hotel ? 1 : 0) + selections.activities.length + (selections.places_to_see?.length || 0) + (selections.shopping?.length || 0) + (selections.walking_tours?.length || 0) + (selections.sim ? 1 : 0) + (selections.getting_around?.length || 0) + (selections.transport?.length || 0) + (selections.events?.length || 0) + (selections.insurance?.length || 0) + (selections.itinerary_slots?.length || 0) + (selections.place_facts?.length || 0) + (selections.layovers?.length || 0)
 
   const handleSelect = (type, value) => {
@@ -6293,7 +6298,7 @@ export default function ResultsPage() {
 
   const sectionProps = { selections, onSelect: handleSelect }
   // Single-city trips, signed in (the endpoint needs auth), live fares configured
-  const canShowFareCalendar = serpapiConfigured && !!token && !(searchData?.destinations?.length > 1)
+  const canShowFareCalendar = serpapiConfigured && !!token && !(searchData?.destinations?.length > 1) && flightsWanted
 
   const renderSectionCard = (agent, extraStyle = {}) => {
     const status = statuses[agent]
@@ -6546,6 +6551,9 @@ export default function ResultsPage() {
       ]
     }
     const cards = (WORKSPACE_GROUPS[tabId] || []).flatMap((agent) => {
+      // Ground-only search: no flights card (the agent was skipped), but the
+      // transport card still leads the Discover tab in its place.
+      if (agent === 'flights' && !flightsWanted) return [renderTransportCard()]
       const card = renderSectionCard(agent)
       if (agent === 'tips') return [card, renderFactsCard()]
       if (agent === 'flights') return [card, renderTransportCard()]

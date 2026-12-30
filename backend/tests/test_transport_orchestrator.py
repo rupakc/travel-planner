@@ -124,3 +124,81 @@ async def test_sync_run_includes_transport_only_when_wanted(monkeypatch):
     out_ground = await orch.run(_req(transport_modes=["flight", "train"]))
     assert "transport" in out_ground
     assert out_ground["transport"]["legs"][0]["to"] == "Tokyo"
+
+
+# ── Phase 4a: skip the flights agent when flights are deselected ──────────────
+
+
+async def _collect(orch, request):
+    """Return (sections, announced_agents) from a full stream."""
+    sections, announced = [], set()
+    async for chunk in orch.stream_run(request):
+        if not chunk.startswith("data: "):
+            continue
+        e = json.loads(chunk[6:])
+        if e.get("type") == "agent_status":
+            announced.add(e.get("agent"))
+        elif e.get("type") not in {"done", "confidence"}:
+            sections.append(e)
+    return sections, announced
+
+
+async def test_ground_only_emits_empty_flights_without_running_agent():
+    # Wire contract is UNCHANGED for older SPAs: flights is still announced and
+    # a flights section still streams — but the costly agent is bypassed, so the
+    # section is the empty "no flights" result (not the wired agent's data).
+    orch = TravelOrchestrator.__new__(TravelOrchestrator)
+    _wire_core(orch)  # orch.flights returns a NON-empty result
+    orch.transport = _FakeAgent(_TRANSPORT)
+    sections, announced = await _collect(orch, _req(transport_modes=["train"]))
+    assert "flights" in announced
+    flights = [e for e in sections if e["type"] == "flights"]
+    assert flights, "flights section still streams (older-SPA compatibility)"
+    # proves the real agent was skipped: its canned result never appears
+    assert flights[-1]["data"].get("results") == []
+    assert [e for e in sections if e["type"] == "transport"]
+
+
+async def test_flight_included_streams_flights():
+    orch = TravelOrchestrator.__new__(TravelOrchestrator)
+    _wire_core(orch)
+    orch.transport = _FakeAgent(_TRANSPORT)
+    sections, announced = await _collect(
+        orch, _req(transport_modes=["flight", "train"])
+    )
+    assert "flights" in announced
+    assert [e for e in sections if e["type"] == "flights"]
+    assert [e for e in sections if e["type"] == "transport"]
+
+
+async def test_default_streams_flights_and_pricing_advisor():
+    orch = TravelOrchestrator.__new__(TravelOrchestrator)
+    _wire_core(orch)
+    orch.transport = _FakeAgent(_TRANSPORT)
+    sections, announced = await _collect(orch, _req())
+    assert "flights" in announced
+    assert "pricing_advisor" in announced
+    assert [e for e in sections if e["type"] == "flights"]
+
+
+async def test_sync_run_ground_only_empty_flights(monkeypatch):
+    class _Outcome:
+        itinerary = {"days": []}
+        stress = {"overall": "ok"}
+
+    async def _none():
+        return None
+
+    async def _outcome():
+        return _Outcome()
+
+    orch = TravelOrchestrator.__new__(TravelOrchestrator)
+    _wire_core(orch)  # orch.flights returns a NON-empty result
+    orch.transport = _FakeAgent(_TRANSPORT)
+    orch._run_facts = lambda req: _none()
+    orch._optimize_plan = lambda *a, **k: _outcome()
+    out = await orch.run(_req(transport_modes=["train"]))
+    # flights key is still present (older-SPA compatibility) but empty — the
+    # agent was bypassed, so its canned non-empty result never appears.
+    assert out["flights"] == {"results": []}
+    assert "transport" in out

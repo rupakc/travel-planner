@@ -123,6 +123,19 @@ MAX_OPTIMIZATIONS = 12
 TRANSPORT_MODES = ("flight", "train", "bus", "car")
 
 
+def wants_flights(request) -> bool:
+    """Whether a search should run the flights agent.
+
+    True for today's default (``transport_modes`` unset/empty) and for any set
+    that includes ``"flight"`` (e.g. a flight+train mix) — so the flight path is
+    byte-for-byte unchanged unless the traveller deselects flights. False only
+    for a non-empty list of ground modes with no ``"flight"``. The validator
+    normalises ``[]``/unknowns away, so a plain membership test is enough.
+    """
+    modes = getattr(request, "transport_modes", None)
+    return not modes or "flight" in modes
+
+
 class TripOptimization(BaseModel):
     """A Trip Optimization suggestion the traveller selected for a re-plan.
 
