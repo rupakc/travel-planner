@@ -1,0 +1,2135 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="AI-powered travel planning with multi-agent orchestration — flights, hotels, activities, visa, SIM, itineraries, destination discovery, and more">
+      
+      
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Multi-Modal Transport (Trains, Buses & Mixed Routes) — Design - Travel Planner — Developer Docs</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/_mkdocstrings.css">
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#multi-modal-transport-trains-buses-mixed-routes-design" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="Travel Planner — Developer Docs" class="md-header__button md-logo" aria-label="Travel Planner — Developer Docs" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Travel Planner — Developer Docs
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Multi-Modal Transport (Trains, Buses &amp; Mixed Routes) — Design
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal"  aria-hidden="true"  type="radio" name="__palette" id="__palette_0">
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/rupakc/travel-planner" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../Home/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../Setup-and-Installation/" class="md-tabs__link">
+          
+  
+  
+  Getting started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../Trip-Planning-Features/" class="md-tabs__link">
+          
+  
+  
+  Using the app
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../Architecture/" class="md-tabs__link">
+          
+  
+  
+  Internals
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../Testing-and-CI/" class="md-tabs__link">
+          
+  
+  
+  Operations
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+  
+
+<nav class="md-nav md-nav--primary md-nav--lifted md-nav--integrated" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="Travel Planner — Developer Docs" class="md-nav__button md-logo" aria-label="Travel Planner — Developer Docs" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Travel Planner — Developer Docs
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/rupakc/travel-planner" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Home/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Getting started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Setup-and-Installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Setup and Installation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using the app
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Using the app
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Trip-Planning-Features/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Trip Planning Features
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Tripadvisor/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tripadvisor Ratings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Travel-Impact-Model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flight Emissions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Carbon-Footprint/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Carbon Footprint
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Crawler-Data/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Crawler Data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Verification-Badges/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Verification Badges
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Place-Facts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Place Facts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Layover-Details/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Layover Details
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Map-Tiles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Map Tiles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Multi-City-Trips/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-City Trips
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Chat-Assistant/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Chat Assistant
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Copilot-Tools/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Trip Co-pilot Tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Personalization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Personalization
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Sharing-and-Plans/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sharing and Plans
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Privacy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Privacy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Feature-Parity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Feature Parity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Internals
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Internals
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Agent-System/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent System
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Verification-Architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Verification Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Place-and-Airport-Data/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Place and Airport Data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Frontend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Frontend
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Theming/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Theming
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Internationalization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Internationalization
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Telemetry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Telemetry
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../API-Reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Accounts-API/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Accounts API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Trips-API/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Trips API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Alerts-API/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Alerts API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Sharing-API/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sharing API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Social-API/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Social and Play API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Notifications-API/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Notifications API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Operations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Testing-and-CI/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing and CI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Deployment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deployment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Deployment-GCP/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deployment on GCP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="multi-modal-transport-trains-buses-mixed-routes-design">Multi-Modal Transport (Trains, Buses &amp; Mixed Routes) — Design</h1>
+<p><strong>Status:</strong> APPROVED (owner, 2026-12-30) · <strong>Date:</strong> 2026-12-30 · <strong>Owner:</strong> Rupak
+<strong>Author process:</strong> superpowers brainstorming → (this doc) → writing-plans</p>
+<hr />
+<h2 id="1-intent-the-why">1. Intent &amp; the "why"</h2>
+<p>Today the Explore search form is <strong>airport-centric</strong>: origin, destination and
+every intermediate stop resolve to IATA airport codes, and the only "how do I
+get there" answer the app produces is <strong>flights</strong>. Many real places have no
+airport and are reached by <strong>train or bus</strong> (Interlaken, Cinque Terre, Hampi,
+Siena, most of intra-Europe and intra-India travel). A best-in-class, world's-
+best travel planner (our North Star) must answer <em>"what's the best way to get
+there — fly, train, bus, or a mix?"</em> the way Rome2Rio does, and must let the
+traveller <strong>choose which modes they want</strong>.</p>
+<p>This feature makes the Explore form and the trip results <strong>multi-modal</strong>:</p>
+<ol>
+<li>Every place also maps to its <strong>nearest train station and bus station/stop</strong>,
+   not just its nearest airport.</li>
+<li>The search form gains a <strong>multi-select mode picker</strong> — the traveller can
+   choose any combination of <strong>flights, trains, buses, and mixed</strong> routes.</li>
+<li>Results gain a <strong>"How to get there"</strong> comparison for the main route <strong>and
+   each stopover leg</strong>: flight vs train vs bus vs mixed, with duration, price
+   (real where we can, labelled estimate otherwise), and CO₂e.</li>
+</ol>
+<p><strong>Who it's for:</strong> every traveller, but it is transformational for travellers in
+rail-dense regions (Europe, Japan, India) and for anyone whose destination has
+no airport. It raises the app from "flight planner" to "journey planner."</p>
+<hr />
+<h2 id="2-goals-non-goals-anti-goals">2. Goals / Non-goals / Anti-goals</h2>
+<h3 id="goals">Goals</h3>
+<ul>
+<li>G1. Resolve any place to its nearest <strong>airport, train station, and bus
+  station/stop</strong> (within sensible distance), reusing the existing
+  distance/<code>nearest_place</code> machinery.</li>
+<li>G2. A <strong>multi-select transport-mode picker</strong> in the Explore form (known-trip
+  mode first; compare/discover later), threaded additively through the request.</li>
+<li>G3. A new <strong>Transport ("How to get there") section</strong> in <code>/search</code> results and
+  a standalone single-agent route, that compares the selected modes for the main
+  route and each stopover leg, and proposes <strong>mixed-mode</strong> routes.</li>
+<li>G4. <strong>Real-first hybrid</strong> data: real transit options from <strong>SerpAPI</strong>
+  (<code>google_maps_directions</code>, transit mode) when available; otherwise a <strong>clearly
+  labelled AI estimate</strong>. Never an unlabelled guess.</li>
+<li>G5. <strong>Honest money &amp; CO₂</strong>: every price labelled live/estimate per the money
+  ledger; CO₂e from the existing <code>carbon_factors.json</code> rail/coach/bus factors.</li>
+<li>G6. <strong>Absolute parity</strong>: web + Android + iOS, all 7 locales, in the same body
+  of work (or explicitly phased with parity tracked).</li>
+<li>G7. Fully <strong>additive &amp; backward-compatible</strong> contract (older SPA/app/backend
+  keep working; <code>/search</code> without <code>transport_modes</code> behaves exactly as today).</li>
+</ul>
+<h3 id="non-goals-this-project">Non-goals (this project)</h3>
+<ul>
+<li>NG1. In-app <strong>ticket booking / payment</strong> for trains or buses (we link out, as
+  with flights — never collect credentials/payment).</li>
+<li>NG2. <strong>Live seat availability / real-time delays</strong> (GTFS-RT, platform numbers).</li>
+<li>NG3. Replacing the airport-centric flights flow with a unified journey graph
+  (Approach ②) — deliberately deferred; this design leaves a clean path to it.</li>
+<li>NG4. Full <strong>GTFS ingestion / OpenTripPlanner</strong> self-hosted routing.</li>
+</ul>
+<h3 id="anti-goals-would-make-this-a-failure-even-if-it-works">Anti-goals (would make this a failure even if it "works")</h3>
+<ul>
+<li>AG1. <strong>Inventing</strong> a train/bus route, time, or price and presenting it as real.
+  (Constitution principle 3.) An estimate that isn't visibly an estimate is a
+  defect, not a feature.</li>
+<li>AG2. <strong>Licence contamination</strong>: mixing ODbL data into the dataset without
+  attribution / share-alike compliance, or shipping it as if public-domain.</li>
+<li>AG3. <strong>Platform drift</strong>: landing this on web only and leaving Android/iOS
+  behind (violates constitution principles 4 &amp; 9).</li>
+<li>AG4. A mode the user <strong>deselected</strong> still driving results, or selecting "train
+  only" still leading with flights.</li>
+</ul>
+<hr />
+<h2 id="3-constraints-project-wide-every-task-inherits-these">3. Constraints (project-wide — every task inherits these)</h2>
+<ul>
+<li>C1. <strong>Never invent data</strong> (prices/links/facts from a source or labelled
+  estimate; booking opens a real <code>http(s)</code> URL; no credentials/payment).</li>
+<li>C2. <strong>Tri-platform parity</strong> (web <code>travel-planner</code>, Android
+  <code>travel-planner-android</code>, iOS <code>travel-planner-ios</code>) and <strong>7-locale i18n</strong>
+  (en es de fr hi zh bn) for every user-visible string. New strings in all 7.</li>
+<li>C3. <strong>Additive, backward-compatible contracts</strong> only. <code>TravelSearchRequest</code>
+  gains optional fields with today's behaviour as the default; new stream
+  section is additive; <code>/api/config</code> feature-flags it; older clients ignore it.</li>
+<li>C4. <strong>Independent SPA/backend deploy</strong>: frontend must tolerate an older backend
+  (feature-detect the flag / section) and backend must keep serving the older
+  SPA (no removed/renamed fields).</li>
+<li>C5. <strong>Network</strong>: the real routing path uses <strong>SerpAPI</strong> (<code>serpapi.com</code>,
+  already allowlisted — no new host). Station data is <strong>built offline</strong> and
+  committed (no runtime host). No GCP/VM access from this environment.</li>
+<li>C6. <strong>Paid-API discipline</strong>: reuse the SerpAPI pattern — shared client, 1-hour
+  cache, graceful fallback on error/no-key, kill switch, and a <strong>budget guard</strong>
+  consistent with the existing paid-API caps.</li>
+<li>C7. <strong>Google licensing</strong>: do <strong>not</strong> use Google Routes/Directions API directly
+  (its terms forbid showing results beside our non-Google Leaflet/OSM map and
+  bar storing steps). SerpAPI is our sanctioned Google-data pattern already.</li>
+<li>C8. <strong>Place data is generated</strong> — never hand-edit <code>backend/app/db/data/*</code>;
+  extend <code>backend/scripts/build_place_data.py</code> (and keep attributions in
+  <code>data/README.md</code>).</li>
+<li>C9. <strong>Static-first / AI-enhanced</strong> and <strong>verification labels</strong> patterns reused;
+  derived/estimated sections carry no "Verified" badge.</li>
+</ul>
+<hr />
+<h2 id="4-approaches-considered">4. Approaches considered</h2>
+<p><strong>① Additive Transport section + mode multi-select (CHOSEN).</strong> Leave the flight
+flow untouched. Add a new intercity transport agent + section and a mode picker;
+stations/stops enrich resolution + autocomplete; carbon/budget consume the new
+section. Phased, additive, parity-friendly; evolvable into ②.</p>
+<p><strong>② Unified modal journey engine.</strong> Generalize <code>flight_legs</code> into a modal graph;
+flights become one mode among several feeding one journey into
+itinerary/budget/carbon. Best long-term end-state, but a deep, high-risk refactor
+across the request model, flights agent, orchestrator, My Plan, budget ledger,
+carbon — on three platforms at once. <strong>Rejected for v1</strong> (risk/size); this design
+keeps the door open to it.</p>
+<p><strong>③ Mapping + mode filter only.</strong> Stations/stops + a mode multi-select that only
+filters which sections show; defer routing. <strong>Rejected alone</strong> (under-delivers),
+but its mapping + filter behaviour is <strong>folded into ①</strong>.</p>
+<p><strong>Chosen:</strong> ① as the frame, with ③'s mapping + mode-filter inside it, SerpAPI
+transit as the real source, and a tiered GeoNames-first station data layer.
+(Owner decision, 2026-12-30.)</p>
+<h3 id="data-source-sub-decision-owner-take-the-best-of-all-three">Data-source sub-decision (owner: "take the best of all three")</h3>
+<p>A <strong>tiered, provenance-tagged station layer</strong>:
+- <strong>Tier A — GeoNames <code>RSTN</code>/<code>BUSTN</code> (CC-BY)</strong>: universal global base. Same
+  licence we already ship; drops into the existing offline pipeline. Good global
+  rail; thin bus.
+- <strong>Tier B — trainline-eu/stations (ODbL)</strong>: enrich <strong>European rail</strong> —
+  better coverage + <strong>UIC</strong> codes (ties a station to carriers). ODbL
+  share-alike handled (below).
+- <strong>Tier C — OSM / OpenRailwayMap (ODbL)</strong>: fill gaps (bus stations, non-EU rail)
+  where Tiers A/B are thin. Heaviest; added where coverage demands.</p>
+<p>Each station row records a <strong><code>source</code></strong> (<code>geonames</code> | <code>trainline</code> | <code>osm</code>) and
+each ODbL-derived layer is generated by a <strong>committed build script</strong> and credited
+in <code>data/README.md</code>. <strong>ODbL compliance (corrected per builder-check #5):</strong> repo
+openness + a published generator is <strong>not</strong> sufficient — ODbL's share-alike
+attaches to the <em>derived database itself</em>, which must be offered under
+<strong>ODbL/DbCL</strong>, not the repo's MIT licence. So any trainline-eu/OSM-derived data
+artifact (e.g. a separate <code>stations_odbl.csv.gz</code>) must be <strong>dual-licensed
+ODbL/DbCL with an explicit NOTICE/attribution file</strong>, kept distinct from the
+CC-BY GeoNames base, to avoid the licence-contamination anti-goal (AG2). Whether
+we take on these ODbL obligations at all, or ship <strong>GeoNames CC-BY only</strong>, is an
+owner decision (§8). Tier precedence on conflict/dedup: a station present in multiple tiers
+keeps GeoNames identity + coordinates where present, enriched with UIC from
+trainline where it matches by proximity/name. (Dedup rule specified in the plan.)</p>
+<hr />
+<h2 id="5-the-design-decided-how">5. The design (decided "how")</h2>
+<h3 id="51-data-layer-a-new-stations-table-mirrors-airportsfeatures">5.1 Data layer — a new <code>stations</code> table (mirrors <code>airports</code>/<code>features</code>)</h3>
+<ul>
+<li>New tables <code>stations</code> (<code>id, source, kind, name, city, country_code, admin1,
+  lat, lng, uic, osm_id, ...</code>) and <code>station_names</code> (folded name → station id,
+  tier), mirroring <code>places</code>/<code>place_names</code> and <code>features</code>/<code>feature_names</code>.
+  <code>kind ∈ {rail, bus}</code>.</li>
+<li>Generated <strong>offline</strong> by extending <code>backend/scripts/build_place_data.py</code>
+  (new <code>build_stations.py</code> helper + committed <code>data/stations.csv.gz</code>), from:
+  GeoNames <code>RSTN</code>/<code>BUSTN</code>, trainline-eu (EU rail + UIC), optional OSM extract.
+  Attributions added to <code>data/README.md</code>.</li>
+<li>Seeded at startup like airports/places (<code>seed_*</code>), warmed like the airport-name
+  index. Indexed on <code>(lat,lng)</code> and folded name.</li>
+</ul>
+<h3 id="52-resolution-nearest-access-point-per-mode">5.2 Resolution — "nearest access point per mode"</h3>
+<ul>
+<li>New <code>nearest_stations(place_or_point, kind, max_km) -&gt; [Station]</code> in
+  <code>places_db.py</code>, reusing <code>_km</code> / bounding-box logic (as <code>nearest_place</code>).</li>
+<li>A place resolves (as today) to airports <strong>and</strong> now to nearest rail/bus
+  stations. A place <strong>without</strong> an airport still resolves for ground modes.</li>
+<li><code>TravelSearchRequest</code> gains computed access points per leg (airport codes
+  unchanged for flights; station refs for rail/bus), used to build the transport
+  agent's prompt and (for SerpAPI) the origin/destination for the directions
+  query (city/coords, not IATA).</li>
+</ul>
+<h3 id="53-autocomplete-stations-in-the-dropdown">5.3 Autocomplete — stations in the dropdown</h3>
+<ul>
+<li><code>search_airports</code> generalized (or a sibling <code>search_places</code>) to also return
+  station rows, each tagged <code>kind</code> (<code>airport</code>/<code>rail</code>/<code>bus</code>) so the UI shows an
+  icon. Airports still lead for air-served cities; stations appear for places
+  without airports or when relevant. <code>/api/airports/search</code> response gains an
+  additive <code>kind</code> field (older clients ignore it). Endpoint kept, superset
+  behaviour.</li>
+</ul>
+<h3 id="54-request-schema-additive">5.4 Request schema (additive)</h3>
+<ul>
+<li><code>transport_modes: list[Literal["flight","train","bus","car"]] | None</code> on
+  <code>TravelSearchRequest</code> (None/empty = today's behaviour = flights). <strong>Car/driving
+  is a first-class mode</strong> (owner, 2026-12-30): it rides the same SerpAPI
+  directions <code>travel_mode</code> and <code>carbon_factors.json</code> <code>car_average</code>/<code>car_seats</code>
+  factors, and feeds the dependent workflows when flights are off. "Mixed" is
+  not a stored mode — it's the agent combining ≥2 selected modes. Validator
+  dedups/clamps; unknown values dropped (same posture as other tag fields).</li>
+<li>Reaches agents via the existing <code>agents/trip_context.py</code> mechanism so default
+  values keep prompts &amp; cache keys unchanged.</li>
+</ul>
+<h3 id="55-new-transport-agent-section-static-first-real-first-ai-enhanced">5.5 New Transport agent + section (static-first / real-first / AI-enhanced)</h3>
+<blockquote>
+<p><strong>Boundary vs the existing <code>getting_around</code> agent (resolves builder-check #2).</strong>
+<code>.agents/getting-around.md</code> today carries both <code>intra_city</code> and <code>inter_city</code>
+scope. To avoid two overlapping/contradicting sections, the new <strong>Transport
+("How to get there")</strong> section owns <strong>intercity journeys</strong> (origin →
+destination and between every stop), and <code>getting_around</code> is <strong>narrowed to
+on-the-ground local transport at the destination</strong> (metro, taxi, ride-hail,
+how to get around <em>within</em> a city) — its <code>inter_city</code> scope is removed and its
+prompt/section/My-Plan updated accordingly, on all three platforms. This is the
+Rome2Rio-vs-"once you're there" split users expect.</p>
+</blockquote>
+<ul>
+<li>New <code>.agents/transport.md</code> (config-only system prompt) + <code>TransportAgent</code>
+  (subclass of <code>ToolAgent</code>), loaded by <code>loader.py</code>, wired into the orchestrator
+  exactly like <code>getting_around</code>.</li>
+<li><strong>Phase 0 (instant, open data):</strong> from the station layer, emit a <code>transport</code>
+  section seed: nearest access points per selected mode for the main route +
+  each stopover leg, with <code>source: 'static'</code> ("Enhancing…"), so the user sees
+  the honest "how you'd get there" skeleton immediately.</li>
+<li><strong>Phase 1 (real-first):</strong> <code>services/serp_transit.py</code> calls SerpAPI
+  <code>google_maps_directions</code> (<code>travel_mode=3</code>, <code>prefer=</code> the selected modes) per
+  leg; maps real options (legs, duration, transfers, operators, <code>live_*</code> price
+  where present) → the section, <code>source: 'ai'</code>/live. On no key / no coverage /
+  error, <strong>AI fallback</strong> produces <strong>labelled-estimate</strong> routes (durations,
+  indicative prices) — mirroring the flights SerpAPI→AI pattern. Mixed-mode
+  routes (e.g. train + bus) are expressed as multi-leg options.</li>
+<li>Per-leg <strong>CO₂e</strong> from <code>carbon_factors.json</code> (<code>rail_national</code>/<code>rail_international</code>
+  /<code>bus_local</code>/<code>coach</code>/<code>ferry_foot</code>), feeding the existing carbon card + the
+  "train hint".</li>
+<li><strong>Verification/labels:</strong> section follows the honest-label rules (estimates
+  labelled; no "Verified" badge on estimated/derived data; a real SerpAPI option
+  may show the usual evidence).</li>
+</ul>
+<h3 id="56-api-surface-additive">5.6 API surface (additive)</h3>
+<ul>
+<li><code>/api/search</code> stream gains a <code>transport</code> section (type <code>transport</code>), streamed
+  like <code>getting_around</code> (static → enhanced re-yield).</li>
+<li>New <code>POST /api/transport</code> single-agent route (light_ai bucket), mirroring
+  <code>/api/getting-around</code>, for the Results-page panel / re-fetch and mobile.</li>
+<li><code>GET /api/config</code> <code>features.multimodal_transport</code> (+ <code>features.live_transit</code>
+  when SerpAPI key present), for feature-detection.</li>
+<li><code>GET /api/airports/search</code> response: additive <code>kind</code>. Optionally
+  <code>GET /api/stations/search</code> if cleaner; decided in the plan.</li>
+</ul>
+<h3 id="57-ui-the-multi-select-mode-picker-how-to-get-there">5.7 UI — the multi-select mode picker + "How to get there"</h3>
+<ul>
+<li><strong>Web:</strong> a <code>TransportModePicker</code> (multi-select chips: Flights / Trains / Buses,
+  "mixed" implied when ≥2) in the Explore known-trip form (and later
+  compare/discover), wired into <code>form.transport_modes</code>; <code>AirportSearch</code>
+  dropdown shows a mode icon per <code>kind</code>; a <code>TransportSection</code> on Results renders
+  the per-leg comparison (flight/train/bus/mixed) with duration, price
+  (live/estimate chip), CO₂, and deep links; deselecting flights suppresses the
+  flights section and leads with transport. My Plan can select a transport
+  option per leg (phase 2). All strings in 7 locales.</li>
+<li><strong>Android &amp; iOS:</strong> mirror the picker, the dropdown icons, and the section,
+  per the frozen cross-platform contract and <code>docs/Feature-Parity.md</code>.</li>
+</ul>
+<h3 id="58-carbon-budget-my-plan-integration-phased">5.8 Carbon / Budget / My Plan integration (phased)</h3>
+<ul>
+<li>Carbon: ground-mode legs feed <code>services/carbon_*</code> (factors already present);
+  the "train hint" becomes actionable ("take the train, save X kg").</li>
+<li>Budget/money ledger: a chosen transport option's price enters <code>trip_cost.py</code>
+  with correct per-party/per-person semantics and live/estimate basis.</li>
+<li>My Plan: a transport option per leg becomes a selectable plan item (parity).</li>
+</ul>
+<hr />
+<h2 id="6-phasing-each-phase-ships-working-tested-parity-complete">6. Phasing (each phase ships working, tested, parity-complete)</h2>
+<ul>
+<li><strong>Phase 1 — Data &amp; resolution (backend):</strong> stations table + offline generator
+  (Tier A GeoNames first; B/C added), <code>nearest_stations</code>, autocomplete <code>kind</code>.
+  <em>Shippable:</em> non-airport places resolve to stations; dropdown shows them.</li>
+<li><strong>Phase 2 — Mode picker + request plumbing:</strong> <code>transport_modes</code> additive field;
+  web + Android + iOS pickers; <code>/api/config</code> flag. <em>Shippable:</em> users choose
+  modes (no routing yet; flights still answer).</li>
+<li><strong>Phase 3 — Transport agent + section (hybrid):</strong> <code>.agents/transport.md</code>,
+  <code>TransportAgent</code>, <code>serp_transit.py</code> (SerpAPI→AI fallback), Phase-0 static seed,
+  orchestrator wiring, <code>/api/transport</code>, web + mobile section. <em>Shippable:</em> the
+  full "How to get there" comparison incl. mixed routes.</li>
+<li><strong>Entry gate — SerpAPI transit spike (resolves builder-check #4).</strong> Before
+    committing the SerpAPI mapping as the primary source, spike
+    <code>google_maps_directions</code> (<code>travel_mode=3</code>) with a <strong>real key</strong> on
+    representative intercity pairs (e.g. Zürich→Interlaken, Paris→Lyon,
+    Delhi→Agra, Rome→Florence) to confirm it returns usable rail/bus itineraries
+    <strong>and</strong> whether it ever carries fares. Google Maps transit is known to be
+    weak/empty for some intercity journeys and rarely returns ticket prices, so
+    the realistic expectation is that <strong>labelled AI estimates carry much of the
+    load</strong> — which the hybrid posture (G4) already permits. The spike's result
+    tunes how much to invest in the SerpAPI path vs. the estimate path, and the
+    honesty copy ("estimated" dominates where live data is absent). Never an
+    unlabelled guess (AG1).</li>
+<li><strong>Phase 4 — Carbon / budget / My Plan integration + stopover coverage polish.</strong></li>
+<li><strong>Phase 5 — trainline-eu + OSM enrichment</strong> (Tiers B/C) and compare/discover
+  mode support.</li>
+</ul>
+<p>(Each phase is a candidate PR; later phases can be re-scoped once Phase 1–3 land.)</p>
+<h3 id="review-model-standing-per-owner-elephant-goldfish">Review model (standing, per owner) — elephant-goldfish</h3>
+<p>Every phase branch gets a <strong>fresh-eyes whole-branch review</strong> before its PR/merge,
+run as <strong>two passes</strong>:
+- <strong>🐘 Elephant (full-context):</strong> does it fit the architecture, honour the
+  constitution (never-invent-data, tri-platform parity, additive/backward-compat
+  contracts), and fix the <em>whole class</em> of the problem (robust, future-proof)?
+- <strong>🐠 Goldfish (zero-context fresh eyes):</strong> read each change cold — would someone
+  with no memory of why it was written understand it, spot a hidden assumption,
+  a missing guard, a diff that doesn't explain itself?
+Both passes, on every phase, web + Android + iOS, before merge.</p>
+<hr />
+<h2 id="7-whats-left-to-the-builder-plan-will-pin-these">7. What's left to the builder (plan will pin these)</h2>
+<ul>
+<li>Exact <code>stations</code>/<code>station_names</code> schema, dedup/precedence rules across tiers,
+  and the offline generator's source URLs + licence notes.</li>
+<li><code>nearest_stations</code> thresholds (max km per mode; when a place "has no station").</li>
+<li>SerpAPI <code>google_maps_directions</code> request/response mapping for transit legs
+  (field names, operator/price extraction, how origin/dest are expressed).</li>
+<li>The AI fallback prompt + JSON schema for estimated routes (+ estimate labels).</li>
+<li>Budget guard parameters for the new SerpAPI usage.</li>
+<li>UI component specifics, icons, and the 7-locale keys.</li>
+<li>Android/iOS contract additions (kept frozen/additive).</li>
+</ul>
+<hr />
+<h2 id="8-open-decisions-for-the-owner">8. Open decisions for the owner</h2>
+<p>Raised in one round after the elephant (builder-check) + goldfish review. The
+builder-check's other findings (#2 getting_around boundary, #4 SerpAPI spike
+gate) were settled in §5.5 / §6.</p>
+<ul>
+<li><strong>D1 — Flights-deselected = a genuinely flightless trip? (builder-check #1)</strong>
+  When the traveller deselects flights (e.g. "train only" to a no-airport place),
+  flights weave through pricing_advisor (needs ≥3 flights), <code>carbon_daily</code>,
+  layover details, fare calendar, stress-test, My Plan, budget ledger, and the
+  itinerary's hardcoded "Arrive/Departure flight" slots. <strong>Recommendation:</strong> the
+  flights agent is <strong>skipped</strong> and those flows gain "no-flights" paths (the
+  honest, AG4-correct behaviour — bigger, but the headline no-airport case
+  works). Alternative: keep flights always computed, just hidden when deselected
+  (smaller, but a deselected mode still drives results — violates AG4's spirit).</li>
+<li><strong>D2 — City-level selection, or pin a specific station? (builder-check #3)</strong>
+  <strong>Recommendation (v1):</strong> the traveller selects the <strong>city</strong>; the backend
+  resolves nearest stations server-side (works today — <code>resolve_place</code> already
+  returns coordinates for airport-less places; no new client field, no change to
+  the IATA-code-based <code>AirportSearch</code> value model). Station-level pinning ("depart
+  Zürich HB") becomes a later enhancement (new origin/destination value model +
+  contract). Alternative: station-level pinning in v1 (richer control, but
+  reworks the request contract + autocomplete now).</li>
+<li><strong>D3 — ODbL posture for Tiers B/C (builder-check #5).</strong> Take on ODbL/DbCL
+  dual-licensing of the derived station artifact to gain trainline-eu (EU rail +
+  UIC) and OSM coverage (Phase 5) — or stay <strong>GeoNames CC-BY only</strong> and drop the
+  ODbL tiers (simpler, cleaner licence story, thinner EU-rail/bus coverage)?
+  <strong>Recommendation:</strong> proceed GeoNames-first for Phases 1–4; decide B/C at Phase 5
+  once we see coverage gaps. (Not a Phase 1–3 blocker.)</li>
+</ul>
+<h3 id="owner-resolutions-2026-12-30-approved-design-is-final">Owner resolutions (2026-12-30) — APPROVED, design is final</h3>
+<ul>
+<li><strong>D1 → Skip flights entirely</strong> when deselected. The flight-dependent flows
+  (pricing advisor, per-day carbon, layover, fare calendar, stress-test, My Plan,
+  budget ledger, itinerary arrival/departure slots) are fed the chosen <strong>ground
+  mode(s)</strong> — train/bus/<strong>car (driving)</strong> — instead. <strong>Hard rule: zero
+  regressions, zero breaking changes</strong> — when <code>transport_modes</code> is unset/default,
+  every one of these flows behaves byte-for-byte as today; the ground-fed paths
+  activate only when flights are deselected.</li>
+<li><strong>D2 → City-level, server-side resolution.</strong> Must be <strong>efficient, optimal,
+  accurate and blazingly fast</strong>: indexed SQLite lookups over the committed
+  offline station layer + bounding-box pre-filter (as <code>nearest_place</code>), cached;
+  no network on the resolution path.</li>
+<li><strong>D3 → GeoNames-first (CC-BY) for Phases 1–4</strong>, and <strong>start the ODbL legal
+  housekeeping in parallel now</strong> (dual-license the derived artifact ODbL/DbCL +
+  NOTICE, attribution plumbing) so the richer <strong>trainline-eu/OSM</strong> tiers can be
+  incorporated at <strong>Phase 5</strong> without a late scramble.</li>
+<li><strong>Execution mandate:</strong> incremental commits + merges (each green PR
+  auto-deploys to prod); drive the full feature to production; per-phase
+  elephant-goldfish review before each merge; tri-platform parity throughout.
+  <em>Note: the standing merge authorization covers <code>travel-planner</code> and
+  <code>travel-planner-android</code>; <strong>iOS merges need explicit owner permission</strong> and
+  will be surfaced at that point.</em></li>
+</ul>
+<hr />
+<h2 id="9-calls-i-made-for-review">9. Calls I made (for review)</h2>
+<ul>
+<li>SerpAPI (not Google Routes API) as the real transit source — Google's terms
+  forbid use beside our non-Google map (C7).</li>
+<li>GeoNames-first tiered data (Tier A default), ODbL tiers isolated + attributed
+  (and, per builder-check #5, dual-licensed ODbL/DbCL when adopted).</li>
+<li>"Mixed" is an agent behaviour, not a stored mode.</li>
+<li><code>transport_modes</code> empty/None = today's flights-only behaviour (backward compat).</li>
+<li>Deliver in phases (above); full unified journey engine (②) deferred.</li>
+<li><strong>Transport section owns intercity; <code>getting_around</code> narrowed to destination-
+  local transport</strong> (builder-check #2) — removes the overlap.</li>
+<li><strong>Phase 3 opens with a SerpAPI-transit spike</strong> on a real key; estimates may
+  dominate and that's acceptable under the labelled-estimate rule (builder-check
+  #4).</li>
+</ul>
+<h2 id="10-review-log">10. Review log</h2>
+<ul>
+<li><strong>🐘 Elephant pass</strong> (fresh-context builder-check subagent, 2026-12-30): 5
+  findings — #2/#4 settled in-doc, #1/#3/#5 raised as owner decisions D1–D3.</li>
+<li><strong>🐠 Goldfish pass</strong> (zero-context fresh read): confirmed the main stand-alone
+  gap was the city-vs-station inconsistency (now D2); no further blocking issues.
+  Per-phase elephant-goldfish whole-branch reviews (web + Android + iOS) remain
+  the merge gate (§6).</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.tabs", "navigation.sections", "toc.integrate"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

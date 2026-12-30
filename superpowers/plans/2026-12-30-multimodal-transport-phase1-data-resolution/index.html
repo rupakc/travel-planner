@@ -1,0 +1,1860 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="AI-powered travel planning with multi-agent orchestration — flights, hotels, activities, visa, SIM, itineraries, destination discovery, and more">
+      
+      
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Multi-Modal Transport — Phase 1: Station Data & Resolution Implementation Plan - Travel Planner — Developer Docs</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/_mkdocstrings.css">
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#multi-modal-transport-phase-1-station-data-resolution-implementation-plan" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="Travel Planner — Developer Docs" class="md-header__button md-logo" aria-label="Travel Planner — Developer Docs" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Travel Planner — Developer Docs
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Multi-Modal Transport — Phase 1: Station Data &amp; Resolution Implementation Plan
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal"  aria-hidden="true"  type="radio" name="__palette" id="__palette_0">
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/rupakc/travel-planner" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../Home/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../Setup-and-Installation/" class="md-tabs__link">
+          
+  
+  
+  Getting started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../Trip-Planning-Features/" class="md-tabs__link">
+          
+  
+  
+  Using the app
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../Architecture/" class="md-tabs__link">
+          
+  
+  
+  Internals
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../Testing-and-CI/" class="md-tabs__link">
+          
+  
+  
+  Operations
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+  
+
+<nav class="md-nav md-nav--primary md-nav--lifted md-nav--integrated" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="Travel Planner — Developer Docs" class="md-nav__button md-logo" aria-label="Travel Planner — Developer Docs" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Travel Planner — Developer Docs
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/rupakc/travel-planner" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Home/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Getting started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Setup-and-Installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Setup and Installation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using the app
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Using the app
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Trip-Planning-Features/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Trip Planning Features
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Tripadvisor/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tripadvisor Ratings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Travel-Impact-Model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flight Emissions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Carbon-Footprint/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Carbon Footprint
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Crawler-Data/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Crawler Data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Verification-Badges/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Verification Badges
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Place-Facts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Place Facts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Layover-Details/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Layover Details
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Map-Tiles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Map Tiles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Multi-City-Trips/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-City Trips
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Chat-Assistant/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Chat Assistant
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Copilot-Tools/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Trip Co-pilot Tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Personalization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Personalization
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Sharing-and-Plans/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sharing and Plans
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Privacy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Privacy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Feature-Parity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Feature Parity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Internals
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Internals
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Agent-System/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent System
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Verification-Architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Verification Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Place-and-Airport-Data/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Place and Airport Data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Frontend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Frontend
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Theming/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Theming
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Internationalization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Internationalization
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Telemetry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Telemetry
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../API-Reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Accounts-API/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Accounts API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Trips-API/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Trips API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Alerts-API/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Alerts API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Sharing-API/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sharing API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Social-API/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Social and Play API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Notifications-API/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Notifications API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Operations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Testing-and-CI/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing and CI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Deployment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deployment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Deployment-GCP/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deployment on GCP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="multi-modal-transport-phase-1-station-data-resolution-implementation-plan">Multi-Modal Transport — Phase 1: Station Data &amp; Resolution Implementation Plan</h1>
+<blockquote>
+<p><strong>For agentic workers:</strong> REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (<code>- [ ]</code>) syntax for tracking.</p>
+</blockquote>
+<p><strong>Goal:</strong> Give the backend an open, committed <strong>station layer</strong> (rail + bus) and a <strong>blazingly-fast, server-side "nearest station per mode"</strong> resolver, with <strong>zero user-visible change and zero regressions</strong> — the foundation every later phase builds on.</p>
+<p><strong>Architecture:</strong> Extend the existing offline place-data generator to emit a new <code>stations.csv.gz</code> from GeoNames <code>allCountries</code> (<code>RSTN</code>/<code>BUSTN</code>), seed it into two new SQLite tables mirroring <code>places</code>/<code>place_names</code>, and add a <code>nearest_stations()</code> resolver reusing the existing bounding-box + great-circle machinery. Autocomplete gains only an additive <code>kind:"airport"</code> field; <strong>no station rows enter any existing response in Phase 1.</strong></p>
+<p><strong>Tech Stack:</strong> Python 3.12, FastAPI, SQLite, pytest. Offline generator = stdlib only.</p>
+<p><strong>Spec:</strong> <code>docs/superpowers/specs/2026-12-30-multimodal-transport-design.md</code> (APPROVED 2026-12-30). This plan implements its Phase 1 (§6) and the data-layer design (§5.1–5.3).</p>
+<h2 id="global-constraints">Global Constraints</h2>
+<ul>
+<li><strong>Never invent data</strong> (CONSTITUTION §3): station rows come only from GeoNames; attribution preserved (CC BY 4.0).</li>
+<li><strong>Zero regressions / zero breaking changes</strong> (owner, D1): with <code>transport_modes</code> unset and no new client, every existing endpoint returns byte-compatible results. The only change to an existing response is an <strong>additive</strong> <code>kind</code> field.</li>
+<li><strong>Blazingly fast</strong> (owner, D2): resolution is local SQLite only (no network), bounding-box pre-filter + <code>(lat,lng)</code> index, same pattern as <code>nearest_place</code>.</li>
+<li><strong>Committed data budget:</strong> total <code>backend/app/db/data/</code> must stay <strong>≤ 10 MB</strong> (raised from 9 MB during execution: the five pre-existing files already sum to ~8.02 MB, so a ≤ 9 MB total is infeasible once the ≤ 1.5 MB station layer lands; actual snapshot is ~9.5 MB and stays lean — owner-acked deviation); <code>stations.csv.gz</code> gets a <strong>≤ 1.5 MB</strong> sub-budget (enforced by a test). Stations are filtered to those within reach of a populated place and carry minimal columns.</li>
+<li><strong>Generator determinism:</strong> byte-identical output for identical inputs (sorted rows, gzip mtime 0), stdlib only, runs under <code>python3 -I</code>.</li>
+<li><strong>Place data is generated</strong> (CONSTITUTION): never hand-edit <code>data/*</code>; only the generator writes <code>stations.csv.gz</code>. README attribution updated.</li>
+<li><strong>Licence:</strong> GeoNames CC BY 4.0 only in Phase 1 (owner D3: GeoNames-first). No ODbL data in this phase.</li>
+</ul>
+<h2 id="review-focus">Review Focus</h2>
+<p>Inputs/failure modes the tests below must exercise deliberately (most-likely-to-bite first):</p>
+<ol>
+<li><strong>Unseeded / old DB</strong> — a DB seeded before <code>stations</code> exists must gain the tables + rows on reseed (loader-format bump), and <code>nearest_stations</code> on a missing table must return <code>[]</code>, never raise. <em>(Task 2, Task 3)</em></li>
+<li><strong>Antimeridian / polar bounding box</strong> — <code>nearest_stations</code> near ±180° lng or high latitude must wrap correctly (mirror <code>nearest_place</code>). <em>(Task 3)</em></li>
+<li><strong>A place with no station in range</strong> (remote town) → <code>nearest_stations</code> returns <code>[]</code>, and callers treat "no station" as honest absence, never a guess. <em>(Task 3)</em></li>
+<li><strong>Size blow-up</strong> — a naïve global station dump exceeds budget; the generator's reach-filter + column minimisation must keep <code>stations.csv.gz</code> ≤ 1.5 MB. <em>(Task 1)</em></li>
+<li><strong>Existing autocomplete unchanged</strong> — <code>/api/airports/search</code> returns the same airports in the same order as before, only with an added <code>kind:"airport"</code>; no station row appears. <em>(Task 4)</em></li>
+</ol>
+<hr />
+<h3 id="task-1-generate-stationscsvgz-offline-generator">Task 1: Generate <code>stations.csv.gz</code> (offline generator)</h3>
+<p><strong>Files:</strong>
+- Modify: <code>backend/scripts/build_place_data.py</code>
+- Modify: <code>backend/app/db/data/README.md</code> (new file row + attribution + regenerate note)
+- Create (committed artifact): <code>backend/app/db/data/stations.csv.gz</code>
+- Test: <code>backend/tests/test_build_place_data.py</code> (add station cases)</p>
+<p><strong>Interfaces:</strong>
+- Produces: committed <code>stations.csv.gz</code> with columns
+  <code>station_id, source, kind, name, ascii, country_code, admin1, lat, lng</code>
+  where <code>kind ∈ {"rail","bus"}</code>, <code>source="geonames"</code>, <code>station_id</code> = GeoNames geonameid.
+- Consumes: the existing <code>stream_all_countries</code> pass and <code>GeoIndex</code> of populated places.</p>
+<ul>
+<li>[ ] <strong>Step 1: Write the failing test</strong> <code>test_stations_within_reach_and_budget</code> in <code>backend/tests/test_build_place_data.py</code>: run the generator on the test fixture inputs; assert <code>stations.csv.gz</code> exists, every row's <code>kind</code> ∈ {rail,bus}, every station is within <code>STATION_REACH_KM</code> of some populated place in the fixture, columns match the header above, and the gzipped size is ≤ the test fixture's proportional budget.</li>
+<li>[ ] <strong>Step 2: Run it, verify it fails</strong> — <code>cd backend &amp;&amp; python3 -m pytest tests/test_build_place_data.py::test_stations_within_reach_and_budget -v</code> → FAIL (no station output yet).</li>
+<li>[ ] <strong>Step 3: Implement</strong> — add <code>STATION_CODES = frozenset({"RSTN","BUSTN"})</code> and <code>STATION_REACH_KM = 30.0</code>; include <code>STATION_CODES</code> in the <code>wanted</code> set in <code>stream_all_countries</code>; collect station rows (id, kind from code, name, ascii, cc, admin1, lat, lng); after places are indexed, <strong>drop any station farther than <code>STATION_REACH_KM</code> from the nearest populated place</strong> (reuse <code>GeoIndex</code>); sort deterministically; write <code>stations.csv.gz</code> via <code>_write_gzip</code>. <code>RSTN</code>→<code>rail</code>, <code>BUSTN</code>→<code>bus</code>.</li>
+<li>[ ] <strong>Step 4: Run it, verify it passes</strong> — same command → PASS.</li>
+<li>[ ] <strong>Step 5: Regenerate the real artifact</strong> against the committed snapshot inputs; confirm <code>stations.csv.gz</code> ≤ 1.5 MB and total <code>data/</code> ≤ 10 MB (print sizes). Update <code>README.md</code> (file row, the GeoNames attribution already covers it — add <code>stations.csv.gz</code> to the modified-data list and the <code>_DATA_FILES</code>/regenerate section) and the conflict-report totals line.</li>
+<li>[ ] <strong>Step 6: Commit</strong> — <code>git add backend/scripts/build_place_data.py backend/app/db/data/stations.csv.gz backend/app/db/data/README.md backend/tests/test_build_place_data.py &amp;&amp; git commit</code>.</li>
+</ul>
+<h3 id="task-2-stations-station_names-tables-seeding">Task 2: <code>stations</code> + <code>station_names</code> tables &amp; seeding</h3>
+<p><strong>Files:</strong>
+- Modify: <code>backend/app/db/database.py</code> (DDL in <code>create_tables</code>)
+- Modify: <code>backend/app/db/seed_airports.py</code> (load <code>stations.csv.gz</code>; bump loader format)
+- Test: <code>backend/tests/test_seed_stations.py</code> (new)</p>
+<p><strong>Interfaces:</strong>
+- Consumes: <code>stations.csv.gz</code> (Task 1).
+- Produces: tables <code>stations(station_id PK, source, kind, name, ascii, country_code, admin1, lat, lng)</code> and <code>station_names(name_folded, station_id, tier)</code> with indexes <code>idx_stations_lat_lng ON stations(lat,lng)</code> and <code>idx_station_names_folded ON station_names(name_folded)</code>; <code>PLACE_TABLES</code> and <code>_DATA_FILES</code> include stations; <code>_LOADER_FORMAT</code> bumped to <code>place-data-loader:6</code>.</p>
+<ul>
+<li>[ ] <strong>Step 1: Write the failing test</strong> <code>test_stations_seeded_and_reseed_on_version_bump</code> in <code>backend/tests/test_seed_stations.py</code>: seed a temp DB from a small fixture; assert <code>stations</code> row count &gt; 0, <code>station_names</code> has folded tier-0 rows, the <code>(lat,lng)</code> index exists; then simulate an older DB (drop <code>stations</code>) and reseed → tables return.</li>
+<li>[ ] <strong>Step 2: Run it, verify it fails</strong> — <code>cd backend &amp;&amp; python3 -m pytest tests/test_seed_stations.py -v</code> → FAIL.</li>
+<li>[ ] <strong>Step 3: Implement</strong> — add the two <code>CREATE TABLE IF NOT EXISTS</code> + indexes to <code>create_tables</code>; add a <code>_seed_stations(conn)</code> loader in <code>seed_airports.py</code> (stream <code>stations.csv.gz</code>, upsert by <code>station_id</code>, fold <code>name</code>+<code>ascii</code> into <code>station_names</code> tier 0); add <code>"stations.csv.gz"</code> to <code>_DATA_FILES</code>, <code>("stations","station_names")</code> to <code>PLACE_TABLES</code>, bump <code>_LOADER_FORMAT</code> to <code>place-data-loader:6</code>.</li>
+<li>[ ] <strong>Step 4: Run it, verify it passes</strong> → PASS.</li>
+<li>[ ] <strong>Step 5: Full suite</strong> — <code>cd backend &amp;&amp; python3 -m pytest -q</code> (no regression in seeding/backup tests; <code>PLACE_TABLES</code> change must not break <code>vm_backup</code>/<code>backup</code> exclusion lists — check those tests).</li>
+<li>[ ] <strong>Step 6: Commit</strong> — stage the three files by path; commit.</li>
+</ul>
+<h3 id="task-3-nearest_stations-resolver">Task 3: <code>nearest_stations()</code> resolver</h3>
+<p><strong>Files:</strong>
+- Modify: <code>backend/app/db/places_db.py</code>
+- Test: <code>backend/tests/test_nearest_stations.py</code> (new)</p>
+<p><strong>Interfaces:</strong>
+- Produces: <code>nearest_stations(lat: float, lng: float, kind: str | None = None, max_km: float = STATION_MAX_KM, limit: int = 3) -&gt; list[dict]</code> returning <code>[{station_id, kind, name, country, country_code, lat, lng, distance_km}]</code> nearest-first; <code>kind=None</code> = any; reuses <code>_km</code> + the antimeridian-safe bounding box from <code>nearest_place</code>. Missing table → <code>[]</code>.
+- Consumes: the <code>stations</code> table (Task 2).</p>
+<ul>
+<li>[ ] <strong>Step 1: Write the failing tests</strong> in <code>backend/tests/test_nearest_stations.py</code>: (a) returns the nearest rail station to a known point within <code>max_km</code>, nearest-first; (b) <code>kind="bus"</code> filters to bus; (c) a point with no station in range → <code>[]</code>; (d) a point near +180° lng wraps and still finds a station across the antimeridian; (e) an unseeded DB (no table) → <code>[]</code>, no raise.</li>
+<li>[ ] <strong>Step 2: Run them, verify they fail</strong> — <code>cd backend &amp;&amp; python3 -m pytest tests/test_nearest_stations.py -v</code> → FAIL (function undefined).</li>
+<li>[ ] <strong>Step 3: Implement</strong> <code>nearest_stations(...)</code> in <code>places_db.py</code> modelled on <code>nearest_place</code> (same <code>dlat</code>/<code>dlng</code>/antimeridian SQL, <code>(lat,lng)</code> index, great-circle sort, <code>sqlite3.Error → []</code>). Add <code>STATION_MAX_KM = 50.0</code>.</li>
+<li>[ ] <strong>Step 4: Run them, verify they pass</strong> → PASS.</li>
+<li>[ ] <strong>Step 5: Micro-benchmark</strong> (in the test, assert a resolution completes well under a generous bound, e.g. &lt; 50 ms on the fixture) to lock the "blazingly fast" requirement against accidental full-table scans.</li>
+<li>[ ] <strong>Step 6: Commit</strong> — stage <code>places_db.py</code> + the test; commit.</li>
+</ul>
+<h3 id="task-4-additive-kind-on-airport-autocomplete-non-regressive">Task 4: Additive <code>kind</code> on airport autocomplete (non-regressive)</h3>
+<p><strong>Files:</strong>
+- Modify: <code>backend/app/db/database.py</code> (<code>search_airports</code> adds <code>"kind":"airport"</code> to each row)
+- Modify: <code>backend/app/api/routes/airports.py</code> (docstring note only)
+- Test: <code>backend/tests/test_airport_search.py</code> (extend; create if absent)</p>
+<p><strong>Interfaces:</strong>
+- Produces: every <code>/api/airports/search</code> row gains <code>kind:"airport"</code>. <strong>No station rows added in Phase 1.</strong> Response otherwise identical (same rows, same order).</p>
+<ul>
+<li>[ ] <strong>Step 1: Write the failing test</strong> <code>test_airport_search_rows_carry_kind_airport</code>: a known query (e.g. "Tokyo") returns the same leading IATA codes as before <strong>and</strong> every row has <code>kind == "airport"</code>; assert no row lacks <code>iata_code</code> (no stations leaked).</li>
+<li>[ ] <strong>Step 2: Run it, verify it fails</strong> — <code>cd backend &amp;&amp; python3 -m pytest tests/test_airport_search.py -v</code> → FAIL (no <code>kind</code>).</li>
+<li>[ ] <strong>Step 3: Implement</strong> — add <code>"kind": "airport"</code> in the final row dict of <code>search_airports</code> (the <code>keys</code> projection). Nothing else changes.</li>
+<li>[ ] <strong>Step 4: Run it, verify it passes</strong> → PASS.</li>
+<li>[ ] <strong>Step 5: Regression check</strong> — run the existing airport-search/resolve tests to confirm identical rows/order (only the new key added).</li>
+<li>[ ] <strong>Step 6: Commit</strong> — stage by path; commit.</li>
+</ul>
+<hr />
+<h2 id="final-verification-whole-phase-before-pr">Final verification (whole-phase, before PR)</h2>
+<ul>
+<li>[ ] <code>cd backend &amp;&amp; python3 -m pytest -q</code> — full suite green.</li>
+<li>[ ] <code>ruff check backend/</code> — clean.</li>
+<li>[ ] <code>du -sh backend/app/db/data &amp;&amp; ls -la backend/app/db/data/stations.csv.gz</code> — total ≤ 10 MB, stations ≤ 1.5 MB.</li>
+<li>[ ] Manual smoke: seed a fresh DB, call <code>nearest_stations()</code> for Interlaken (no airport) → returns its rail station; <code>/api/airports/search?q=tokyo</code> → airports only, each with <code>kind:"airport"</code>.</li>
+<li>[ ] <strong>Elephant 🐘 + Goldfish 🐠 whole-branch review</strong> (fresh reviewer) per the spec's standing gate, then PR → merge (auto-deploys; backend-only, no SPA change).</li>
+</ul>
+<h2 id="self-review-notes-author">Self-review notes (author)</h2>
+<ul>
+<li>Spec coverage: implements §5.1 (stations table), §5.2 (<code>nearest_stations</code>), §5.3 (additive <code>kind</code>), Phase 1 of §6. No UI, no request field, no new section — those are Phase 2+.</li>
+<li>Non-regression: the only existing-response change is an additive <code>kind</code>; <code>PLACE_TABLES</code> addition must be reflected in backup-exclusion tests (called out in Task 2 Step 5).</li>
+<li>Deferred to later phases: <code>transport_modes</code> field, station rows in autocomplete + frontend icons (Phase 2); transport agent/section + SerpAPI (Phase 3); carbon/budget/My Plan (Phase 4); ODbL tiers (Phase 5).</li>
+<li>ODbL legal housekeeping (owner D3, in parallel): tracked separately; not in this backend code phase.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.tabs", "navigation.sections", "toc.integrate"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
