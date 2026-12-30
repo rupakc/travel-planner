@@ -30,6 +30,7 @@ import WithinBudget from '../components/WithinBudget'
 import { resultsWithinBudget } from '../utils/budgetFit'
 import { defaultAllocation, reallocate, withTotal, fitResults, capsFromFit, flightKey } from '../utils/budgetPlanner'
 import { cleanReplanPatch, mergeReplanPatch } from '../utils/replan'
+import { wantsFlights } from '../utils/transportModes'
 import { buildEmergencyCardHtml } from '../utils/emergencyCardPrint'
 import WalkingToursSection, { WalkingTourPlanRow } from '../components/WalkingToursSection'
 import PlaceFactsSection, { hasPlaceFacts, SelectedFact } from '../components/PlaceFactsSection'
@@ -6066,6 +6067,11 @@ export default function ResultsPage() {
   if (!searchData) return null
 
   const completedCount = Object.values(statuses).filter(s => s === 'done' || s === 'enhancing').length
+  // Ground-only searches skip the flights agent, so it never completes — drop
+  // it from the progress denominator (it is not announced or streamed). Default
+  // and flight-included searches keep the full count.
+  const flightsWanted = wantsFlights(searchData?.transport_modes)
+  const expectedTotal = flightsWanted ? AGENT_ORDER.length : AGENT_ORDER.length - 1
   const selectedCount  = (selections.flight ? 1 : 0) + (selections.flights?.length || 0) + (selections.hotel ? 1 : 0) + selections.activities.length + (selections.places_to_see?.length || 0) + (selections.shopping?.length || 0) + (selections.walking_tours?.length || 0) + (selections.sim ? 1 : 0) + (selections.getting_around?.length || 0) + (selections.transport?.length || 0) + (selections.events?.length || 0) + (selections.insurance?.length || 0) + (selections.itinerary_slots?.length || 0) + (selections.place_facts?.length || 0) + (selections.layovers?.length || 0)
 
   const handleSelect = (type, value) => {
@@ -6293,7 +6299,7 @@ export default function ResultsPage() {
 
   const sectionProps = { selections, onSelect: handleSelect }
   // Single-city trips, signed in (the endpoint needs auth), live fares configured
-  const canShowFareCalendar = serpapiConfigured && !!token && !(searchData?.destinations?.length > 1)
+  const canShowFareCalendar = serpapiConfigured && !!token && !(searchData?.destinations?.length > 1) && flightsWanted
 
   const renderSectionCard = (agent, extraStyle = {}) => {
     const status = statuses[agent]
@@ -6546,6 +6552,9 @@ export default function ResultsPage() {
       ]
     }
     const cards = (WORKSPACE_GROUPS[tabId] || []).flatMap((agent) => {
+      // Ground-only search: no flights card (the agent was skipped), but the
+      // transport card still leads the Discover tab in its place.
+      if (agent === 'flights' && !flightsWanted) return [renderTransportCard()]
       const card = renderSectionCard(agent)
       if (agent === 'tips') return [card, renderFactsCard()]
       if (agent === 'flights') return [card, renderTransportCard()]
@@ -6624,7 +6633,7 @@ export default function ResultsPage() {
                 )}
               </div>
               <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-                {isDone ? <span className="flex items-center gap-1 text-green-300 text-xs sm:text-sm"><CheckCircle2 size={13}/><span className="hidden sm:inline"> {t('page.done')}</span></span> : <span className="text-blue-200 text-xs sm:text-sm">{completedCount}/{AGENT_ORDER.length}</span>}
+                {isDone ? <span className="flex items-center gap-1 text-green-300 text-xs sm:text-sm"><CheckCircle2 size={13}/><span className="hidden sm:inline"> {t('page.done')}</span></span> : <span className="text-blue-200 text-xs sm:text-sm">{completedCount}/{expectedTotal}</span>}
               </div>
             </div>
           </div>
@@ -6639,7 +6648,7 @@ export default function ResultsPage() {
       </div>
 
       {/* Animated destination summary */}
-      {!isDone && completedCount < AGENT_ORDER.length && (
+      {!isDone && completedCount < expectedTotal && (
         <div className="bg-gradient-to-r from-teal-50 via-sky-50 to-violet-50 border-b border-gray-100">
           <div className="max-w-6xl mx-auto px-4 py-4 flex items-center gap-4">
             <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-teal-500 to-sky-500 flex items-center justify-center shadow-md">
@@ -6650,7 +6659,7 @@ export default function ResultsPage() {
               <p className="text-sm text-gray-500">
                 {completedCount === 0 ? t('page.gettingReady')
                  : completedCount < 4 ? t('page.foundSoFar', { count: completedCount })
-                 : t('page.almostThere', { done: completedCount, total: AGENT_ORDER.length })}
+                 : t('page.almostThere', { done: completedCount, total: expectedTotal })}
               </p>
             </div>
           </div>
