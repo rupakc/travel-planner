@@ -1800,7 +1800,7 @@
 
 
 <h1 id="argonaut-uiux-overhaul-the-answer-first-everything-else-one-tap-away-program-design">Argonaut UI/UX overhaul: the answer first, everything else one tap away (program design)</h1>
-<p>Status: <strong>draft 6 for owner review, 2026-12-30.</strong> Nothing here is built. Earlier drafts went through four
+<p>Status: <strong>draft 7 for owner review, 2026-12-30.</strong> Nothing here is built. Earlier drafts went through four
 independent reviews (a task walkthrough, a buildability check against the code, a sceptic, and a second
 fresh-eyes pass on the revision); §12 records what they changed. Draft 4 adds the owner's direction that our
 own design system, <strong>juggernaut-design</strong>, is the prerequisite and first step (§5.7, Phase 0). Draft 5 applies the owner's feedback on the clickable prototype: the plan is browsed one section at a time with a rail instead of one long scroll, the search form keeps multiple stops, the look follows the food-delivery pattern in orange, and mobile and web are designed as two layouts (§5.2, §5.3, §5.7). Each phase in §9 gets its own implementation plan (<code>docs/superpowers/plans/</code>) and its own PRs.
@@ -2267,6 +2267,36 @@ dead sheet.</p>
 <li><strong>Polish.</strong> Illustrated cards and thumbnails where no real photo exists (drawn, never passed off as a
   photo of the place), lift on hover, a pop on ADD, shimmer while loading, and the save celebration.</li>
 </ul>
+<h3 id="56b-draft-7-refinements-nothing-floats-a-quiet-co-pilot-a-visual-brief">5.6b Draft 7 refinements: nothing floats, a quiet co-pilot, a visual Brief</h3>
+<p>Owner feedback on the third prototype (2026-12-30). These win over §5.6a where they differ.</p>
+<ul>
+<li><strong>Nothing floats over content.</strong> No floating buttons anywhere. On phone and tablet the plan screen has
+  one docked bottom bar that owns its space: the My Plan bar and, beside it, a small co-pilot icon.
+  Content ends above it. The floating Sections button is gone: the section's "3 of 26" line opens the
+  full list, alongside the rail and Previous / Next. Confirmations ("Added · Undo") appear in the bar's
+  own place for a moment, never over a button the user needs.</li>
+<li><strong>The co-pilot is present, never loud.</strong> One small purple spark means co-pilot everywhere. It sits at
+  the end of the search field on every screen ("Search, or ask anything"), beside the plan bar, and as a
+  single quiet link at the end of each section with a question written for that section. Desktop keeps
+  the Co-pilot tab beside My Plan. Removed: the Home banner, the gradient buttons, the Co-pilot tile and
+  the question row at the top of sections.</li>
+<li><strong>The Trip Brief is visual.</strong> A destination hero with dates, travellers and nights; a route line
+  (home → each stop with its nights → home); a status ring while the plan builds and a tick when it is
+  ready; numbered "needs you" cards; then <strong>At a glance</strong>, a grid of tappable cards, each one figure and
+  one small graphic: budget ring, flights, stay, weather bars, a dot per day (the overfull day marked),
+  visa, carbon, travel ease. A row of small fact chips (eSIM, airport transfer, exchange rate, emergency
+  number) follows. Every card opens its section. Rules are unchanged: a figure appears only when we have
+  it, estimates are labelled, and an unknown price shows as "cannot tell yet", never as a guess.</li>
+<li><strong>Home, simplified.</strong> Logo, one heading, one search field, then the four ways to start (Plan a trip,
+  Surprise me, Compare, From a link) as chips directly on the form. Trending, Travel reads, Near me,
+  Price watches and Play sit in one Explore row below. On wide screens Popular sits beside the form.</li>
+<li><strong>Look.</strong> Colour carries meaning, not decoration: orange for Discover and the brand, purple for
+  Itinerary Studio and the co-pilot, teal for Logistics &amp; Wallet, green only for add-to-plan and done.
+  Fully rounded buttons, hairline card edges, generous spacing, frosted header and bars.</li>
+<li><strong>Logo.</strong> A rounded orange tile holding a white "A" whose crossbar is a dotted route ending in a
+  destination dot, next to the wordmark "argonaut" with "naut" in orange. This is a direction for the
+  owner to react to; the final mark is a brand decision.</li>
+</ul>
 <h3 id="57-juggernaut-design-our-own-design-system-prerequisite-phase-0">5.7 juggernaut-design: our own design system (prerequisite, Phase 0)</h3>
 <p><strong>Owner direction (2026-12-30):</strong> Argonaut gets its own design system, named <strong>juggernaut-design</strong>, so that UI
 elements and behaviour are the same on web, mobile web, Android, iOS and other screen sizes. Its components
@@ -2655,6 +2685,10 @@ names (existing ones are kept).</p>
 <tr>
 <td>Owner feedback on the second prototype: co-pilot hard to find; features should be easier to find; add trending destinations and curated blog excerpts; three layouts</td>
 <td>§5.6a</td>
+</tr>
+<tr>
+<td>Owner feedback on the third prototype: remove the co-pilot banner; no floating buttons; co-pilot too prominent; Brief too text-heavy; refine the whole look and the logo</td>
+<td>§5.6b</td>
 </tr>
 <tr>
 <td>Owner direction after draft 3: build our own design system, juggernaut-design, with Storybook, as the prerequisite</td>
