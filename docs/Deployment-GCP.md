@@ -84,7 +84,7 @@ There is no Anthropic key in production: Gemini on Vertex AI uses the VM's servi
 - `jwt-secret-key` is required: the app refuses to start without it.
 - The app runs as uid 10001 and Caddy as uid 10002. Both drop all capabilities, have a read-only file system (only `/data` and `/tmp` are writable; for Caddy also `/config`) and may run at most 256 processes. Only the app container can reach the metadata server, and neither can open connections to private addresses except the crawler API named in `app.env`: the governor's `VOYAGER-GUARD` chain blocks the rest.
 - A secret with no version is simply skipped.
-- After changing a secret, restart the app: `sudo docker compose -f /opt/voyager/compose.yaml --project-directory /opt/voyager restart app` (or wait for the next deploy).
+- After changing a secret, restart the app so the entrypoint re-reads it (or wait for the next deploy). Pass the VM's env files, or compose can't interpolate the image/host variables and fails: `sudo docker compose --project-directory /opt/voyager --env-file /opt/voyager/site.env --env-file /opt/voyager/images.env -f /opt/voyager/compose.yaml restart app`.
 
 ### Replacing the secrets
 
@@ -327,7 +327,13 @@ The staged clips are ephemeral: the app deletes each object as soon as Gemini ha
    printf 'IMPORT_VIDEO_DOWNLOAD_ENABLED=true\nIMPORT_VIDEO_BUCKET=voyager-import-video-staging\n' | sudo tee -a /opt/voyager/app.env
    ```
 
-5. **Restart the app** to pick up the new env (or wait for the next deploy): `sudo docker compose -f /opt/voyager/compose.yaml --project-directory /opt/voyager restart app`.
+5. **Recreate the app container** to pick up the new env (or wait for the next deploy). `compose restart` won't do it — it reuses the old env; `up -d` recreates because `app.env` changed. Pass the VM's env files (`site.env`, `images.env`) or compose can't interpolate the image/host variables:
+
+   ```bash
+   sudo docker compose --project-directory /opt/voyager \
+     --env-file /opt/voyager/site.env --env-file /opt/voyager/images.env \
+     -f /opt/voyager/compose.yaml up -d --no-deps app
+   ```
 
 **Verify.** The flag isn't published to `/api/config`; confirm it functionally. Import a public TikTok link in "Plan from a link" — when the download path worked, the result screen reports it **read the video** (not the caption). To watch the path in the app logs: `sudo docker compose -f /opt/voyager/compose.yaml --project-directory /opt/voyager logs app | grep -iE "import.?video|tiktok"`. If TikTok rate-limits the VM's datacenter IP (common), imports keep working via the caption fallback — that's expected, not a failure.
 
