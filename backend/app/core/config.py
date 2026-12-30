@@ -231,6 +231,19 @@ class Settings(BaseSettings):
     # still succeed on a later import.
     serper_lookup_timeout_s: float = 6.0
 
+    # Plan-from-a-link VIDEO understanding (POST /import/extract/stream, SSE
+    # only). Ships OFF: flip import_video_enabled on in prod only after the
+    # cost spike (clip-audio billing + Vertex pricing) confirms viability.
+    # When off, YouTube on the stream stays caption/metadata-only, exactly as
+    # the non-stream endpoint. clip_seconds caps how much of a long video the
+    # model watches; timeout_s bounds the one Gemini video call.
+    import_video_enabled: bool = False
+    import_video_clip_seconds: int = 300
+    import_video_timeout_s: float = 240.0
+    # Below this extracted-place confidence, clients auto-untick a place in the
+    # import review (never drop it). Published in /api/config features.*.
+    import_low_confidence_threshold: float = 0.35
+
     # Product telemetry (POST /api/telemetry): raw events kept in
     # $DATA_DIR/telemetry.db for this many days; TELEMETRY_ENABLED=false makes
     # the endpoint 404 (clients then switch themselves off).
@@ -257,6 +270,10 @@ class Settings(BaseSettings):
     rate_limit_light_ai: int = 60  # single-agent routes, /stress-test, /*/filtered
     rate_limit_images: int = 40  # /item-images (photos for cards without one)
     rate_limit_import: int = 20  # /import/extract (plan from a link)
+    # /import/extract/stream VIDEO sub-budget, same 10-min window as `import`.
+    # Tighter because a video read is far more expensive than a caption read;
+    # over it the stream route answers 429 before opening the SSE response.
+    rate_limit_import_video: int = 5
     rate_limit_share_public: int = 120  # public share page, JSON and card (per IP)
     rate_limit_share_manage: int = 30  # /shares create, list, revoke (per user)
     rate_limit_play: int = 60  # /play/* (per user)
