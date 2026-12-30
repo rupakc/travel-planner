@@ -955,6 +955,9 @@ def _autocomplete_places(
     return linked, name_score
 
 
+_MAX_CITY_ROWS = 5  # most city rows in an include=places response
+
+
 def _autocomplete_city_rows(
     conn: sqlite3.Connection, folded: str, limit: int
 ) -> list[dict]:
@@ -971,9 +974,10 @@ def _autocomplete_city_rows(
         return []
     end = folded + "\uffff"
     rows = conn.execute(
-        "SELECT p.geonameid, p.name, p.country_code, p.admin1, p.airports,"
-        " p.score, MAX(n.name_folded = :q) AS exact "
+        "SELECT p.geonameid, p.name, p.country_code, a.name AS region,"  # nosec B608
+        " p.airports, p.score, MAX(n.name_folded = :q) AS exact "
         "FROM place_names n JOIN places p ON p.geonameid = n.geonameid "
+        "LEFT JOIN admin1 a ON a.code = p.country_code || '.' || p.admin1 "
         "WHERE p.population > 0 AND p.airports != '' AND n.tier = 0 "
         "AND n.name_folded >= :q AND n.name_folded < :end "
         "GROUP BY p.geonameid "
@@ -989,10 +993,13 @@ def _autocomplete_city_rows(
         out.append(
             {
                 "kind": "city",
+                "id": r["geonameid"],  # stable key; same-named towns never collide
                 "name": r["name"],
                 "country": country_display_name(r["country_code"]),
                 "country_code": r["country_code"],
-                "admin1": r["admin1"],
+                # the region as a human name (state/province), or None — never
+                # the raw GeoNames admin1 code
+                "admin1": r["region"],
                 "airports": codes,
             }
         )
@@ -1120,7 +1127,9 @@ def search_airports(
     # (Hoi An) is pickable; the typed city then searches content, its mapped
     # airport only feeds flights/transport.
     with get_connection() as conn:
-        city_rows = _autocomplete_city_rows(conn, folded, limit)
+        # Cap city rows so a broad prefix ("san") can't fill every slot and
+        # hide the airport rows a user may want to pick by code.
+        city_rows = _autocomplete_city_rows(conn, folded, min(limit, _MAX_CITY_ROWS))
     return (city_rows + airport_rows)[:limit]
 
 

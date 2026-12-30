@@ -65,7 +65,7 @@ describe('AirportSearch', () => {
     vi.useFakeTimers()
     vi.stubGlobal('fetch', vi.fn(async () => ({
       json: async () => [
-        { kind: 'city', name: 'Hoi An', country: 'Vietnam', country_code: 'VN', admin1: 'Quảng Nam', airports: ['DAD'] },
+        { kind: 'city', id: 1583992, name: 'Hoi An', country: 'Vietnam', country_code: 'VN', admin1: 'Quảng Nam', airports: ['DAD'] },
         { iata_code: 'DAD', city: 'Da Nang', country: 'Vietnam', name: 'Da Nang Intl', kind: 'airport' },
       ],
     })))

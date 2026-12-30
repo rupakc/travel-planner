@@ -248,3 +248,32 @@ def test_airport_search_include_places_param(client):
     without = client.get("/api/airports/search", params={"q": "Hoi An"})
     assert without.status_code == 200
     assert not any(r.get("kind") == "city" for r in without.json())
+
+
+def test_city_row_region_is_a_name_never_a_raw_code():
+    """A city row's region must be a human name (e.g. "Quảng Nam"), never the
+    raw GeoNames admin1 code ("48")."""
+    rows = search_airports("Hoi An", include_places=True)
+    hoi_an = next(
+        r for r in rows if r.get("kind") == "city" and "hoi an" in r["name"].lower()
+    )
+    region = hoi_an.get("admin1")
+    assert region is None or not region.replace(" ", "").isdigit()
+
+
+def test_city_row_has_a_stable_id():
+    """A city row carries its geonameid so the client can key on it (two
+    same-named towns never collide)."""
+    rows = search_airports("Hoi An", include_places=True)
+    hoi_an = next(
+        r for r in rows if r.get("kind") == "city" and "hoi an" in r["name"].lower()
+    )
+    assert isinstance(hoi_an.get("id"), int)
+
+
+def test_city_rows_do_not_crowd_out_airport_rows():
+    """A broad prefix must not fill all 10 slots with cities — airport rows
+    stay visible so a specific airport is still pickable."""
+    rows = search_airports("san", limit=10, include_places=True)
+    assert sum(1 for r in rows if r.get("kind") == "city") <= 5
+    assert any(r.get("kind") == "airport" for r in rows)

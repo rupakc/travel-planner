@@ -14,7 +14,9 @@ const KIND_ICON = { rail: TrainFront, bus: Bus }
 // airport/station is derived server-side for flights/transport only.
 const cityValue = (row) => (row.country ? `${row.name}, ${row.country}` : row.name)
 const rowKey = (row) =>
-  row.kind === 'city' ? `city:${row.name}:${row.country_code || ''}` : row.iata_code
+  row.kind === 'city'
+    ? `city:${row.id ?? `${row.name}:${row.country_code || ''}`}` // geonameid; same-named towns never collide
+    : row.iata_code
 
 export default function AirportSearch({ label, value, onChange, placeholder, required = false }) {
   const { t } = useTranslation('search')
