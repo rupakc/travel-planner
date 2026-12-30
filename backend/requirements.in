@@ -18,6 +18,10 @@ anthropic>=0.40.0,<1.0.0
 google-genai==2.34.0
 # Converts GIF screenshots to PNG for Gemini (link import)
 Pillow==13.0.0
+# Downloads a public TikTok video for Gemini video understanding (link import,
+# IMPORT_VIDEO_DOWNLOAD_ENABLED, OFF by default). Tracks platform changes, so it
+# is intentionally unpinned within a floor and should be refreshed regularly.
+yt-dlp>=2025.1.1
 # multipart/form-data uploads (avatar upload)
 python-multipart==0.0.32
 # Fernet secrets box (Apple refresh token) + RS256/ES256 JWT verification (PyJWT crypto)

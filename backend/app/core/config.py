@@ -259,6 +259,30 @@ class Settings(BaseSettings):
     # Below this extracted-place confidence, clients auto-untick a place in the
     # import review (never drop it). Published in /api/config features.*.
     import_low_confidence_threshold: float = 0.35
+    # Plan-from-a-link TikTok VIDEO download (SSE stream only). OFF by default.
+    # When ON *and* import_video_bucket is set *and* the provider is
+    # video-capable, a TikTok URL's public video is downloaded (yt-dlp), staged
+    # briefly in GCS and read by Gemini — the same understanding as a YouTube
+    # link, just from a downloaded file. ANY failure (blocked / rate-limited /
+    # too big / timeout / staging) falls back to the oEmbed caption path, so the
+    # feature is safe to leave off or flip on. Instagram is intentionally NOT
+    # downloaded here: there is no reliable cookieless way to fetch a public
+    # reel and an IG app/Graph API cannot return a stranger's video file, so IG
+    # keeps the honest screenshot/caption fallback. (Backup approach — logged-in
+    # cookies + a residential proxy from a non-datacenter IP — is recorded in
+    # the backlog if this proves insufficient.) Cleared by Legal for internal,
+    # non-commercial testing with admin-provisioned, Legal-reviewed accounts;
+    # re-evaluate before any commercial use. Enable with
+    # IMPORT_VIDEO_DOWNLOAD_ENABLED=true + IMPORT_VIDEO_BUCKET=<gcs-bucket>.
+    import_video_download_enabled: bool = False
+    # GCS bucket that briefly stages a downloaded clip so Vertex reads it by
+    # gs:// URI (the object is deleted right after the single read). Empty string
+    # disables the download path even when the flag is on.
+    import_video_bucket: str = ""
+    # Bounds on the single yt-dlp download: wall-clock seconds and max file size
+    # (MiB). A video that can't be fetched inside these falls back to caption.
+    import_video_download_timeout_s: float = 60.0
+    import_video_max_mb: int = 100
 
     # Product telemetry (POST /api/telemetry): raw events kept in
     # $DATA_DIR/telemetry.db for this many days; TELEMETRY_ENABLED=false makes

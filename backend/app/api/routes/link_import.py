@@ -41,6 +41,7 @@ from ...services.link_fetch import (
     youtube_video_ref,
 )
 from ...services.link_import import build_preview, resolve_one_place
+from ...services.video_download import staged_tiktok_video
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -411,6 +412,31 @@ async def _extract_stream(
                     yield f
                 return
 
+            # TikTok VIDEO download path (OFF by default). Vertex can't fetch a
+            # TikTok URL itself, so we download the public clip and hand Gemini
+            # the bytes via GCS — same understanding as YouTube. Keyed on the
+            # canonical URL (there is no cheap pre-fetch id); the key uses the
+            # clip SETTING so the caption fallback shares it and a retry never
+            # re-downloads.
+            do_download = (
+                vp is not None
+                and vp[0] == "tiktok"
+                and llm.supports_video()
+                and settings.import_video_download_enabled
+                and bool(settings.import_video_bucket)
+            )
+            dlkey = (
+                _stream_cache_key(
+                    body.url.strip(), "video", settings.import_video_clip_seconds
+                )
+                if do_download
+                else None
+            )
+            if dlkey is not None and (cached := cache.get(dlkey)) is not None:
+                async for f in _replay(cached):
+                    yield f
+                return
+
             if do_video:
                 ref = None
                 try:
@@ -459,6 +485,46 @@ async def _extract_stream(
                     # under the video id (vkey) too, so a retry of this URL
                     # replays from cache instead of re-billing the video read.
 
+            if do_download:
+                clip = settings.import_video_clip_seconds
+                yield _stage("watching")
+                dl_result = None
+                # Download + stage the public clip for the one Gemini read; the
+                # gs:// object and temp file are cleaned up on block exit.
+                async with staged_tiktok_video(
+                    body.url, settings.import_video_bucket
+                ) as gs_uri:
+                    if gs_uri is not None:
+                        dl_result = await agent.run(video_url=gs_uri, clip_seconds=clip)
+                if dl_result is not None:
+                    err = _result_error(dl_result)
+                    if err and err[0] in llm.USER_ERROR_CODES:
+                        yield _error_frame(*err)  # spend cap / billing mid-run
+                        return
+                    if err is None:
+                        source.update(
+                            url=body.url.strip(),
+                            site_name="TikTok",
+                            favicon_url="https://www.tiktok.com/favicon.ico",
+                        )
+                        video_info = _video_block(
+                            "tiktok", vp[1], "video", None, False, clip
+                        )
+                        async for f in _finish_preview(
+                            dl_result,
+                            source,
+                            video_info,
+                            dlkey,
+                            cache,
+                            watched=True,
+                        ):
+                            yield f
+                        return
+                # Download blocked/rate-limited/too big, staging failed, or the
+                # read errored → honest fallback to the TikTok oEmbed caption.
+                # The caption outcome caches under dlkey so a retry of this URL
+                # doesn't re-download.
+
             # Caption / normal URL path (primary, or the YouTube video fallback).
             try:
                 content = await read_link(body.url)
@@ -493,10 +559,11 @@ async def _extract_stream(
                 else None
             )
             content_read = "caption" if vp is not None else "page"
-            # A video fallback caches under the video id (vkey) so a retry
-            # doesn't re-read the video; a primary caption/page import caches
-            # under its own canonical URL key.
-            ckey = vkey or _stream_cache_key(body.url.strip(), content_read, 0)
+            # A video fallback caches under the video key (YouTube id vkey, or
+            # TikTok url dlkey) so a retry doesn't re-read/re-download the video;
+            # a primary caption/page import caches under its own canonical URL
+            # key.
+            ckey = vkey or dlkey or _stream_cache_key(body.url.strip(), content_read, 0)
             if (cached := cache.get(ckey)) is not None:
                 async for f in _replay(cached):
                     yield f
@@ -569,9 +636,19 @@ async def extract_trip_stream(
         and llm.supports_video()
         and settings.import_video_enabled
     )
+    # A TikTok download+read is at least as costly as a YouTube read, so it draws
+    # on the same tighter video bucket (mirror the EXACT do_download condition
+    # from _extract_stream).
+    do_download = (
+        vp is not None
+        and vp[0] == "tiktok"
+        and llm.supports_video()
+        and settings.import_video_download_enabled
+        and bool(settings.import_video_bucket)
+    )
     # Admins are exempt from rate_limit() everywhere (mirrors the daily-quota
     # exemption); the hand-rolled consume must honor that too.
-    if do_video and not (user and user.get("is_admin")):
+    if (do_video or do_download) and not (user and user.get("is_admin")):
         wait = try_consume("import_video", caller_key(request, user))
         if wait is not None:
             raise too_many(wait)
