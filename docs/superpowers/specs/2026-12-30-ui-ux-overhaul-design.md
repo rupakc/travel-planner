@@ -1,6 +1,6 @@
 # Argonaut UI/UX overhaul: the answer first, everything else one tap away (program design)
 
-Status: **draft 6 for owner review, 2026-12-30.** Nothing here is built. Earlier drafts went through four
+Status: **draft 7 for owner review, 2026-12-30.** Nothing here is built. Earlier drafts went through four
 independent reviews (a task walkthrough, a buildability check against the code, a sceptic, and a second
 fresh-eyes pass on the revision); §12 records what they changed. Draft 4 adds the owner's direction that our
 own design system, **juggernaut-design**, is the prerequisite and first step (§5.7, Phase 0). Draft 5 applies the owner's feedback on the clickable prototype: the plan is browsed one section at a time with a rail instead of one long scroll, the search form keeps multiple stops, the look follows the food-delivery pattern in orange, and mobile and web are designed as two layouts (§5.2, §5.3, §5.7). Each phase in §9 gets its own implementation plan (`docs/superpowers/plans/`) and its own PRs.
@@ -300,6 +300,37 @@ Owner feedback on the second prototype (2026-12-30). These add to §5.1 to §5.6
 - **Polish.** Illustrated cards and thumbnails where no real photo exists (drawn, never passed off as a
   photo of the place), lift on hover, a pop on ADD, shimmer while loading, and the save celebration.
 
+### 5.6b Draft 7 refinements: nothing floats, a quiet co-pilot, a visual Brief
+
+Owner feedback on the third prototype (2026-12-30). These win over §5.6a where they differ.
+
+- **Nothing floats over content.** No floating buttons anywhere. On phone and tablet the plan screen has
+  one docked bottom bar that owns its space: the My Plan bar and, beside it, a small co-pilot icon.
+  Content ends above it. The floating Sections button is gone: the section's "3 of 26" line opens the
+  full list, alongside the rail and Previous / Next. Confirmations ("Added · Undo") appear in the bar's
+  own place for a moment, never over a button the user needs.
+- **The co-pilot is present, never loud.** One small purple spark means co-pilot everywhere. It sits at
+  the end of the search field on every screen ("Search, or ask anything"), beside the plan bar, and as a
+  single quiet link at the end of each section with a question written for that section. Desktop keeps
+  the Co-pilot tab beside My Plan. Removed: the Home banner, the gradient buttons, the Co-pilot tile and
+  the question row at the top of sections.
+- **The Trip Brief is visual.** A destination hero with dates, travellers and nights; a route line
+  (home → each stop with its nights → home); a status ring while the plan builds and a tick when it is
+  ready; numbered "needs you" cards; then **At a glance**, a grid of tappable cards, each one figure and
+  one small graphic: budget ring, flights, stay, weather bars, a dot per day (the overfull day marked),
+  visa, carbon, travel ease. A row of small fact chips (eSIM, airport transfer, exchange rate, emergency
+  number) follows. Every card opens its section. Rules are unchanged: a figure appears only when we have
+  it, estimates are labelled, and an unknown price shows as "cannot tell yet", never as a guess.
+- **Home, simplified.** Logo, one heading, one search field, then the four ways to start (Plan a trip,
+  Surprise me, Compare, From a link) as chips directly on the form. Trending, Travel reads, Near me,
+  Price watches and Play sit in one Explore row below. On wide screens Popular sits beside the form.
+- **Look.** Colour carries meaning, not decoration: orange for Discover and the brand, purple for
+  Itinerary Studio and the co-pilot, teal for Logistics & Wallet, green only for add-to-plan and done.
+  Fully rounded buttons, hairline card edges, generous spacing, frosted header and bars.
+- **Logo.** A rounded orange tile holding a white "A" whose crossbar is a dotted route ending in a
+  destination dot, next to the wordmark "argonaut" with "naut" in orange. This is a direction for the
+  owner to react to; the final mark is a brand decision.
+
 ### 5.7 juggernaut-design: our own design system (prerequisite, Phase 0)
 
 **Owner direction (2026-12-30):** Argonaut gets its own design system, named **juggernaut-design**, so that UI
@@ -536,6 +567,7 @@ names (existing ones are kept).
 | "Same three groups" was untrue; the title over-promised; the performance budget had no number | Labels kept as they are; tests in §1 restated; numbers set in Phase 1 |
 | Owner feedback on the prototype: the one-page plan scrolls far too long and is hard to move around; multiple stops were missing from the form; the look should follow Swiggy and Instamart; web needs its own design | Plan browsed one section at a time with a rail, Previous and Next, and a Sections menu; Add a stop in the form; orange food-delivery look; three-column web plan (§5.2, §5.3, §5.7) |
 | Owner feedback on the second prototype: co-pilot hard to find; features should be easier to find; add trending destinations and curated blog excerpts; three layouts | §5.6a |
+| Owner feedback on the third prototype: remove the co-pilot banner; no floating buttons; co-pilot too prominent; Brief too text-heavy; refine the whole look and the logo | §5.6b |
 | Owner direction after draft 3: build our own design system, juggernaut-design, with Storybook, as the prerequisite | §5.7 rewritten as the design system; it is now Phase 0 and every later phase builds only from it. An earlier review had advised growing components alongside the phases; the two are reconciled by scoping Phase 0 to foundations plus a version 1 set, with clear exit criteria |
 | Review of the design-system section: Playwright is not in CI today, Android has no screenshot tool, a package outside `frontend/` would break the production build, the token path is pinned by both native repos, and the proof screen needed the switch before it existed | §5.7 corrected on each point; the package sits inside `frontend/`, the token path stays, the switch moves to Phase 0, user sessions come before approval |
 | Research was thinner than "deep" | Limits stated; device teardown (Phase 1) and user sessions (Phase 0) added |
