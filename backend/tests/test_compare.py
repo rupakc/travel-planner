@@ -645,3 +645,80 @@ def test_ai_spend_cap_keeps_the_friendly_message(client, admin_headers, agents):
     r = _post(client, admin_headers)
     assert r.status_code == 503
     assert r.json()["detail"] == llm.SPEND_CAP_MESSAGE
+
+
+# ── Ground transport (flights deselected) ─────────────────────────────────────
+
+
+@pytest.fixture
+def ground_agents():
+    """Like `agents`, plus a fake TransportAgent factory."""
+    from app.core.cache import get_cache
+
+    get_cache().clear()
+    with (
+        patch("app.api.routes.compare.get_flights_agent") as f,
+        patch("app.api.routes.compare.get_transport_agent") as tr,
+        patch("app.api.routes.compare.get_hotels_agent") as h,
+        patch("app.api.routes.compare.get_weather_agent") as w,
+        patch("app.api.routes.compare.get_visa_agent") as v,
+    ):
+        f.return_value.run = AsyncMock(return_value=_FLIGHTS)
+        tr.return_value.run = AsyncMock(return_value=_transport())
+        h.return_value.run = AsyncMock(return_value=_HOTELS)
+        w.return_value.run = AsyncMock(return_value=_WEATHER)
+        v.return_value.run = AsyncMock(return_value=_VISA)
+        yield {"flights": f, "transport": tr, "hotels": h, "weather": w, "visa": v}
+    get_cache().clear()
+
+
+def test_ground_only_runs_transport_not_flights(client, admin_headers, ground_agents):
+    r = _post(client, admin_headers, transport_modes=["train"])
+    assert r.status_code == 200
+    body = r.json()
+    assert body["flight"] is None
+    assert body["transport"]["mode"] == "train"
+    assert body["estimate"]["transport_usd"] is not None
+    assert "flights" not in body["missing"]
+    ground_agents["flights"].return_value.run.assert_not_called()
+    ground_agents["transport"].return_value.run.assert_called_once()
+
+
+def test_default_still_runs_flights_not_transport(client, admin_headers, ground_agents):
+    r = _post(client, admin_headers)  # no transport_modes
+    assert r.status_code == 200
+    assert r.json()["flight"]["price_usd"] == 900
+    assert r.json()["transport"] is None
+    ground_agents["transport"].return_value.run.assert_not_called()
+    ground_agents["flights"].return_value.run.assert_called_once()
+
+
+def test_flight_plus_train_mix_keeps_flights(client, admin_headers, ground_agents):
+    # A mix that still includes flights keeps the flights path (transport stays
+    # a /search-only section); only a flightless set swaps the cost driver.
+    r = _post(client, admin_headers, transport_modes=["flight", "train"])
+    assert r.status_code == 200
+    assert r.json()["flight"]["price_usd"] == 900
+    ground_agents["transport"].return_value.run.assert_not_called()
+    ground_agents["flights"].return_value.run.assert_called_once()
+
+
+def test_ground_only_transport_spend_cap_is_503(client, admin_headers, ground_agents):
+    from app.core import llm
+
+    ground_agents["transport"].return_value.run = AsyncMock(
+        return_value=llm.spend_cap_error()
+    )
+    r = _post(client, admin_headers, transport_modes=["bus"])
+    assert r.status_code == 503
+    assert r.json()["detail"] == llm.SPEND_CAP_MESSAGE
+
+
+def test_ground_only_all_failing_is_502(client, admin_headers, ground_agents):
+    for name in ("transport", "hotels", "weather", "visa"):
+        ground_agents[name].return_value.run = AsyncMock(
+            side_effect=RuntimeError("x")
+        )
+    with patch("app.api.routes.compare.get_static_visa", return_value=None):
+        r = _post(client, admin_headers, transport_modes=["car"])
+    assert r.status_code == 502
