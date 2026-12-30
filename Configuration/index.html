@@ -2237,6 +2237,11 @@
 <td>Model for chat conversational answers and the planning narrative.</td>
 </tr>
 <tr>
+<td><code>GEMINI_MODEL_VIDEO</code></td>
+<td><code>""</code></td>
+<td>Model for the link-import video read (one Gemini call with a YouTube <code>file_data</code> part). Empty = the agent model (<code>gemini-3.5-flash-lite</code>). Set a stronger tier (e.g. <code>gemini-3.8-flash</code>) if recall on travel vlogs is too low — no code change; the video read automatically uses <code>low</code> thinking for a tier that rejects <code>minimal</code>.</td>
+</tr>
+<tr>
 <td><code>GEMINI_THINKING_AGENT</code></td>
 <td><code>minimal</code></td>
 <td>Thinking level of the agent model: <code>minimal</code>, <code>low</code>, <code>medium</code> or <code>high</code>.</td>
@@ -3159,6 +3164,36 @@
 <td><code>RATE_LIMIT_IMPORT</code></td>
 <td><code>20</code></td>
 <td><code>/api/import/extract</code> (plan from a link, text or screenshots)</td>
+</tr>
+<tr>
+<td><code>RATE_LIMIT_IMPORT_VIDEO</code></td>
+<td><code>5</code></td>
+<td><code>/api/import/extract/stream</code> video reads (same 10-min window as <code>RATE_LIMIT_IMPORT</code>; tighter because a video read is far more expensive). Over it, the stream answers <code>429</code> before opening.</td>
+</tr>
+<tr>
+<td><code>IMPORT_VIDEO_ENABLED</code></td>
+<td><code>true</code></td>
+<td>Link-import reads a public YouTube video with Gemini (SSE stream only). On a video-capable provider (Vertex Gemini); <code>false</code> keeps YouTube caption/metadata-only. Any video-read failure falls back to captions. Published to clients as <code>features.import_video</code>.</td>
+</tr>
+<tr>
+<td><code>IMPORT_VIDEO_CLIP_SECONDS</code></td>
+<td><code>300</code></td>
+<td>How much of a long video the model watches (clipped from the start, 1 fps, LOW media resolution).</td>
+</tr>
+<tr>
+<td><code>IMPORT_VIDEO_TIMEOUT_S</code></td>
+<td><code>240</code></td>
+<td>Ceiling on the one Gemini video call.</td>
+</tr>
+<tr>
+<td><code>IMPORT_VIDEO_GATE_WAIT_S</code></td>
+<td><code>10</code></td>
+<td>Longest a video import waits for a free slot on the 2-slot video gate before falling back to captions.</td>
+</tr>
+<tr>
+<td><code>IMPORT_LOW_CONFIDENCE_THRESHOLD</code></td>
+<td><code>0.35</code></td>
+<td>Below this extracted-place confidence, clients auto-untick a place in the import review (never drop it). Published as <code>features.import_low_confidence_threshold</code>.</td>
 </tr>
 <tr>
 <td><code>RATE_LIMIT_TELEMETRY</code></td>
