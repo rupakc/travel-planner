@@ -1,10 +1,12 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
-import { Search, X, Loader2, Plane, TrainFront, Bus } from 'lucide-react'
+import { Search, X, Loader2, TrainFront, Bus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-// A leading icon per result `kind` (additive; older backends send no `kind`,
-// so no icon shows and the row renders exactly as before).
-const KIND_ICON = { airport: Plane, rail: TrainFront, bus: Bus }
+// A leading icon for ground-transport result kinds, to set them apart from
+// airports once stations appear in the dropdown. Airports (the IATA badge
+// already names them) and kind-less rows from an older backend show no icon,
+// so an airport-only dropdown looks exactly as it does today.
+const KIND_ICON = { rail: TrainFront, bus: Bus }
 
 export default function AirportSearch({ label, value, onChange, placeholder, required = false }) {
   const { t } = useTranslation('search')
