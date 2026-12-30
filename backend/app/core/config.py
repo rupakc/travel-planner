@@ -30,6 +30,13 @@ class Settings(BaseSettings):
     # conversational chat answers and narrative → the stronger one
     gemini_model_agent: str = "gemini-3.5-flash-lite"
     gemini_model_chat: str = "gemini-3.8-flash"
+    # Model for the link-import VIDEO read (one Gemini call with a YouTube
+    # file_data part). Empty = use the agent model (flash-lite, cheapest). Set
+    # GEMINI_MODEL_VIDEO to a stronger tier (e.g. gemini-3.8-flash) if the cost
+    # spike shows flash-lite's recall on travel vlogs is too low — no code
+    # change. The video read automatically uses `low` thinking for a tier that
+    # rejects `minimal` (3.7/3.8 Flash), so such a tier works out of the box.
+    gemini_model_video: str = ""
     # Thinking level (minimal | low | medium | high); 3.8 Flash rejects minimal
     gemini_thinking_agent: str = "minimal"
     gemini_thinking_chat: str = "low"
@@ -235,12 +242,14 @@ class Settings(BaseSettings):
     serper_lookup_timeout_s: float = 6.0
 
     # Plan-from-a-link VIDEO understanding (POST /import/extract/stream, SSE
-    # only). Ships OFF: flip import_video_enabled on in prod only after the
-    # cost spike (clip-audio billing + Vertex pricing) confirms viability.
-    # When off, YouTube on the stream stays caption/metadata-only, exactly as
-    # the non-stream endpoint. clip_seconds caps how much of a long video the
-    # model watches; timeout_s bounds the one Gemini video call.
-    import_video_enabled: bool = False
+    # only). ON in prod (owner-enabled 2026-12-30). Safe to run: any video-read
+    # failure (Vertex rejects the file_data part, timeout, private/live) falls
+    # back to the caption/metadata path, and AI spend stays hard-capped by the
+    # GCP budget, so the worst case is today's caption behaviour, never a hard
+    # break. Set IMPORT_VIDEO_ENABLED=false to revert to caption-only.
+    # clip_seconds caps how much of a long video the model watches; timeout_s
+    # bounds the one Gemini video call.
+    import_video_enabled: bool = True
     import_video_clip_seconds: int = 300
     import_video_timeout_s: float = 240.0
     # Longest a video import waits for a free slot on the 2-slot video gate

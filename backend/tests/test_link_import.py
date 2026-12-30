@@ -1060,8 +1060,11 @@ def test_stream_video_path_full_understanding(
     )
 
 
-def test_stream_video_off_uses_caption_path(client, admin_headers, agent):
-    # import_video ships false → YouTube on the stream stays caption-only.
+def test_stream_video_off_uses_caption_path(client, admin_headers, agent, monkeypatch):
+    # import_video_enabled=False → YouTube on the stream stays caption-only even
+    # on a video-capable provider (the kill switch, independent of provider).
+    monkeypatch.setattr(settings, "llm_provider", "gemini")
+    monkeypatch.setattr(settings, "import_video_enabled", False)
     content = LinkContent(
         url="https://youtu.be/abcDEF12345",
         final_url="https://youtu.be/abcDEF12345",
@@ -1502,8 +1505,16 @@ async def test_run_video_falls_back_when_the_gate_is_busy(monkeypatch):
 def test_config_publishes_import_flags(client):
     features = client.get("/api/config").json()["features"]
     assert features["import_stream"] is True
-    assert features["import_video"] is False  # ships off
+    assert features["import_video"] is True  # on by default (owner-enabled)
     assert features["import_low_confidence_threshold"] == 0.35
+
+
+def test_config_import_video_off_when_disabled(client, monkeypatch):
+    # The kill switch is honest end-to-end: disabling it flips the published flag
+    # so every client falls back to caption-only.
+    monkeypatch.setattr(settings, "import_video_enabled", False)
+    features = client.get("/api/config").json()["features"]
+    assert features["import_video"] is False
 
 
 def test_supports_video_is_gemini_only(monkeypatch):
