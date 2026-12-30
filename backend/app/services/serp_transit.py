@@ -18,6 +18,7 @@ import httpx
 from ..core import paid_usage
 from ..schemas.request import TravelSearchRequest
 from .serp_flights import SERP_URL, SerpAPIError, get_serp_client
+from .transport_legs import leg_points
 
 logger = logging.getLogger(__name__)
 
@@ -95,15 +96,6 @@ def _map_directions(data: dict, mode: str, leg: tuple[str, str]) -> list[dict]:
     return out
 
 
-def _legs(request: TravelSearchRequest) -> list[tuple[str, str]]:
-    if getattr(request, "is_multi_city", False) and request.destinations:
-        points = [request.origin, *request.destinations]
-    else:
-        points = [request.origin, request.destination]
-    points = [p for p in points if p]
-    return [(points[i], points[i + 1]) for i in range(len(points) - 1)]
-
-
 async def search(
     api_key: str, request: TravelSearchRequest, modes: list[str]
 ) -> list[dict]:
@@ -111,7 +103,7 @@ async def search(
     {"from","to","option"} entries, or [] when nothing usable is found.
 
     Raises SerpAPIError on API/budget failure — the caller keeps estimates."""
-    legs = _legs(request)
+    legs = leg_points(request)
     ground = [m for m in modes if m in _TRAVEL_MODE]
     if not legs or not ground:
         return []

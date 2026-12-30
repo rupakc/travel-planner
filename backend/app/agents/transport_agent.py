@@ -5,6 +5,7 @@ from ..schemas.request import TravelSearchRequest
 from ..services import serp_transit
 from ..services.party import budget_line
 from ..services.serp_flights import SerpAPIError
+from ..services.transport_legs import leg_points
 from .base_agent import ToolAgent, _URLSearchMixin, locale_kw
 from .loader import load_agent_definition
 
@@ -31,19 +32,9 @@ class TransportAgent(ToolAgent, _URLSearchMixin):
     def __init__(self, agents_dir: str):
         super().__init__(load_agent_definition(agents_dir, "transport"))
 
-    @staticmethod
-    def _legs(request: TravelSearchRequest) -> list[tuple[str, str]]:
-        """Consecutive (from, to) hops over [origin, *stops, destination]."""
-        if getattr(request, "is_multi_city", False) and request.destinations:
-            points = [request.origin, *request.destinations]
-        else:
-            points = [request.origin, request.destination]
-        points = [p for p in points if p]
-        return [(points[i], points[i + 1]) for i in range(len(points) - 1)]
-
     async def run(self, request: TravelSearchRequest) -> dict:
         modes = ground_modes(request)
-        legs = self._legs(request)
+        legs = leg_points(request)
         legs_desc = "; ".join(f"{a} -> {b}" for a, b in legs) or (
             f"{request.origin} -> {request.destination}"
         )

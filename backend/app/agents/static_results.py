@@ -19,8 +19,10 @@ from ..core.places import (
     fold_place,
     saint_variants,
 )
+from ..db import places_db
 from ..schemas.request import TravelSearchRequest
 from ..services.rental_links import rental_search_url
+from ..services.transport_legs import leg_points
 
 # ── Visa static lookup ────────────────────────────────────────────────────────
 
@@ -5382,3 +5384,41 @@ def get_static_forex(request: TravelSearchRequest) -> dict | None:
 
     result["source_urls"] = []
     return result
+
+
+# ── Transport (Phase-0 static seed) ───────────────────────────────────────────
+
+_TRANSPORT_MODE_KIND = {"train": "rail", "bus": "bus"}  # car/driving needs none
+
+
+def _nearest_access(place_text: str, kind: str) -> list:
+    """Nearest stations of ``kind`` to a place, or [] — never raises, no network."""
+    try:
+        place = places_db.resolve_place(place_text)
+        if not place or place.lat is None or place.lng is None:
+            return []
+        return places_db.nearest_stations(place.lat, place.lng, kind=kind, limit=2)
+    except Exception:  # noqa: BLE001 — the static seed must never break the stream
+        return []
+
+
+def get_static_transport(request: TravelSearchRequest) -> dict:
+    """Phase-0 "how to get there" seed: nearest access points per ground mode
+    per leg, from the committed station layer. Pure (local place data only,
+    no network, never raises). Options are left empty — the AI/live pass fills
+    them. ``source: 'static'`` so the frontend shows an honest skeleton at once.
+    """
+    modes = [m for m in (request.transport_modes or []) if m != "flight"]
+    legs_out = []
+    for frm, to in leg_points(request):
+        access: dict = {}
+        for mode in modes:
+            kind = _TRANSPORT_MODE_KIND.get(mode)
+            if not kind:
+                continue  # car/driving: no station access point
+            access[mode] = {
+                "from": _nearest_access(frm, kind),
+                "to": _nearest_access(to, kind),
+            }
+        legs_out.append({"from": frm, "to": to, "options": [], "access_points": access})
+    return {"modes": modes, "legs": legs_out, "notes": "", "source": "static"}
