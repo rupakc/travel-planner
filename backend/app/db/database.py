@@ -955,7 +955,60 @@ def _autocomplete_places(
     return linked, name_score
 
 
-def search_airports(query: str, limit: int = 10) -> list[dict]:
+_MAX_CITY_ROWS = 5  # most city rows in an include=places response
+
+
+def _autocomplete_city_rows(
+    conn: sqlite3.Connection, folded: str, limit: int
+) -> list[dict]:
+    """Selectable destination **places** (towns/cities) whose folded own name
+    starts with the query and that have at least one linked airport, best (by
+    place score) first, exact name before prefix. Each row is a place the
+    traveller can pick directly: content sections search this city, while its
+    ``airports`` (mapped codes, best-first) are used only by flights/transport.
+    ``kind="city"`` and no ``iata_code`` (so a client that keys on iata_code
+    ignores these rows; they are opt-in via ``include_places``)."""
+    from .places_db import country_display_name
+
+    if len(folded) < 2:
+        return []
+    end = folded + "\uffff"
+    rows = conn.execute(
+        "SELECT p.geonameid, p.name, p.country_code, a.name AS region,"  # nosec B608
+        " p.airports, p.score, MAX(n.name_folded = :q) AS exact "
+        "FROM place_names n JOIN places p ON p.geonameid = n.geonameid "
+        "LEFT JOIN admin1 a ON a.code = p.country_code || '.' || p.admin1 "
+        "WHERE p.population > 0 AND p.airports != '' AND n.tier = 0 "
+        "AND n.name_folded >= :q AND n.name_folded < :end "
+        "GROUP BY p.geonameid "
+        "ORDER BY exact DESC, p.score DESC "
+        "LIMIT :n",
+        {"q": folded, "end": end, "n": limit},
+    ).fetchall()
+    out = []
+    for r in rows:
+        codes = (r["airports"] or "").split()
+        if not codes:
+            continue
+        out.append(
+            {
+                "kind": "city",
+                "id": r["geonameid"],  # stable key; same-named towns never collide
+                "name": r["name"],
+                "country": country_display_name(r["country_code"]),
+                "country_code": r["country_code"],
+                # the region as a human name (state/province), or None — never
+                # the raw GeoNames admin1 code
+                "admin1": r["region"],
+                "airports": codes,
+            }
+        )
+    return out
+
+
+def search_airports(
+    query: str, limit: int = 10, include_places: bool = False
+) -> list[dict]:
     """Autocomplete: airports by IATA code, city, airport name or country,
     plus the airports linked to GeoNames places (and curated islands /
     destinations) whose folded name starts with the query ("kyoto" → KIX,
@@ -1067,7 +1120,17 @@ def search_airports(query: str, limit: int = 10) -> list[dict]:
     keys = ("iata_code", "name", "city", "country", "country_code")
     # `kind` is additive and always "airport" here: stations never enter this
     # response (older clients key on iata_code); station search is separate.
-    return [{**{k: r[k] for k in keys}, "kind": "airport"} for r in rows_out[:limit]]
+    airport_rows = [{**{k: r[k] for k in keys}, "kind": "airport"} for r in rows_out]
+    if not include_places:
+        return airport_rows[:limit]
+    # Opt-in: lead with selectable city/town rows so an airport-less town
+    # (Hoi An) is pickable; the typed city then searches content, its mapped
+    # airport only feeds flights/transport.
+    with get_connection() as conn:
+        # Cap city rows so a broad prefix ("san") can't fill every slot and
+        # hide the airport rows a user may want to pick by code.
+        city_rows = _autocomplete_city_rows(conn, folded, min(limit, _MAX_CITY_ROWS))
+    return (city_rows + airport_rows)[:limit]
 
 
 def _resolved_answer(query: str) -> list[str]:

@@ -218,3 +218,62 @@ def test_a_district_prefix_beats_a_country_alternate_name_prefix():
     # "Jordaan" is Jordan's Afrikaans name and Amsterdam's district
     assert _codes("jordaa")[0] == "AMS"
     assert _codes("deuts")[0] == "BER"  # a curated native name still leads
+
+
+# ── Destination city rows (typed town selectable; content searches the town) ──
+def test_search_airports_unchanged_without_include_places():
+    """Default output stays airport-only (old SPA keys on iata_code)."""
+    rows = search_airports("Hoi An")
+    assert all(r["kind"] == "airport" and r.get("iata_code") for r in rows)
+    assert not any(r.get("kind") == "city" for r in rows)
+
+
+def test_search_airports_surfaces_the_typed_town_as_a_city_row():
+    rows = search_airports("Hoi An", include_places=True)
+    cities = [r for r in rows if r.get("kind") == "city"]
+    assert cities, "expected a selectable city row for an airport-less town"
+    hoi_an = next(r for r in cities if "hoi an" in r["name"].lower())
+    assert hoi_an["country_code"] == "VN"
+    assert "iata_code" not in hoi_an
+    assert "DAD" in hoi_an["airports"]
+    assert set(hoi_an) >= {"kind", "name", "country", "country_code", "airports"}
+
+
+def test_airport_search_include_places_param(client):
+    with_places = client.get(
+        "/api/airports/search", params={"q": "Hoi An", "include": "places"}
+    )
+    assert with_places.status_code == 200
+    assert any(r.get("kind") == "city" for r in with_places.json())
+    without = client.get("/api/airports/search", params={"q": "Hoi An"})
+    assert without.status_code == 200
+    assert not any(r.get("kind") == "city" for r in without.json())
+
+
+def test_city_row_region_is_a_name_never_a_raw_code():
+    """A city row's region must be a human name (e.g. "Quảng Nam"), never the
+    raw GeoNames admin1 code ("48")."""
+    rows = search_airports("Hoi An", include_places=True)
+    hoi_an = next(
+        r for r in rows if r.get("kind") == "city" and "hoi an" in r["name"].lower()
+    )
+    region = hoi_an.get("admin1")
+    assert region is None or not region.replace(" ", "").isdigit()
+
+
+def test_city_row_has_a_stable_id():
+    """A city row carries its geonameid so the client can key on it (two
+    same-named towns never collide)."""
+    rows = search_airports("Hoi An", include_places=True)
+    hoi_an = next(
+        r for r in rows if r.get("kind") == "city" and "hoi an" in r["name"].lower()
+    )
+    assert isinstance(hoi_an.get("id"), int)
+
+
+def test_city_rows_do_not_crowd_out_airport_rows():
+    """A broad prefix must not fill all 10 slots with cities — airport rows
+    stay visible so a specific airport is still pickable."""
+    rows = search_airports("san", limit=10, include_places=True)
+    assert sum(1 for r in rows if r.get("kind") == "city") <= 5
+    assert any(r.get("kind") == "airport" for r in rows)
