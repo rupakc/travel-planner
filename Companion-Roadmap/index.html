@@ -1,0 +1,2597 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="AI-powered travel planning with multi-agent orchestration — flights, hotels, activities, visa, SIM, itineraries, destination discovery, and more">
+      
+      
+      
+      
+        <link rel="prev" href="../Feature-Parity/">
+      
+      
+        <link rel="next" href="../Architecture/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Companion Roadmap - Travel Planner — Developer Docs</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/_mkdocstrings.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#argonaut-the-companion-at-every-phase" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="Travel Planner — Developer Docs" class="md-header__button md-logo" aria-label="Travel Planner — Developer Docs" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Travel Planner — Developer Docs
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Companion Roadmap
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal"  aria-hidden="true"  type="radio" name="__palette" id="__palette_0">
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/rupakc/travel-planner" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../Home/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../Setup-and-Installation/" class="md-tabs__link">
+          
+  
+  
+  Getting started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../Trip-Planning-Features/" class="md-tabs__link">
+          
+  
+  
+  Using the app
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="./" class="md-tabs__link">
+          
+  
+  
+  Roadmap
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../Architecture/" class="md-tabs__link">
+          
+  
+  
+  Internals
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../Testing-and-CI/" class="md-tabs__link">
+          
+  
+  
+  Operations
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+  
+
+<nav class="md-nav md-nav--primary md-nav--lifted md-nav--integrated" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Travel Planner — Developer Docs" class="md-nav__button md-logo" aria-label="Travel Planner — Developer Docs" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Travel Planner — Developer Docs
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/rupakc/travel-planner" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Home/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Getting started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Setup-and-Installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Setup and Installation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using the app
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Using the app
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Trip-Planning-Features/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Trip Planning Features
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Tripadvisor/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tripadvisor Ratings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Travel-Impact-Model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flight Emissions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Carbon-Footprint/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Carbon Footprint
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Crawler-Data/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Crawler Data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Verification-Badges/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Verification Badges
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Place-Facts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Place Facts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Layover-Details/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Layover Details
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Map-Tiles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Map Tiles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Multi-City-Trips/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-City Trips
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Chat-Assistant/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Chat Assistant
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Copilot-Tools/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Trip Co-pilot Tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Personalization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Personalization
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Sharing-and-Plans/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sharing and Plans
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Privacy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Privacy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Feature-Parity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Feature Parity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roadmap
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Roadmap
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Companion Roadmap
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Companion Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#0-why-this-document-exists" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0. Why this document exists
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1-where-we-are-today-honest-inventory" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Where we are today (honest inventory)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. Where we are today (honest inventory)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#strong-live" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Strong, live
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#built-but-thin-or-invisible" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Built but thin or invisible
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#absent-the-during-trip-whitespace" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Absent (the during-trip whitespace)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-the-market-compressed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. The market, compressed
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. The market, compressed">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#table-stakes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Table stakes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-delight-bar" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The delight bar
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#business-travel-duty-of-care-incumbents-a-defended-segment-not-an-open-field" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Business travel (duty-of-care incumbents — a defended segment, not an open field)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-decisive-ux-finding" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The decisive UX finding
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#market-gaps-worth-owning" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Market gaps worth owning
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-design-principles-for-the-companion-layer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Design principles for the companion layer
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-personas-what-each-needs-on-the-ground-and-whether-the-plan-serves-them" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Personas (what each needs on the ground, and whether the plan serves them)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-feature-catalogue-the-full-option-space-by-phase" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Feature catalogue (the full option space, by phase)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="5. Feature catalogue (the full option space, by phase)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#5a-discovery-keep-the-lead" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5A. Discovery — keep the lead
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#5b-planning-companion-ready-plans" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5B. Planning — companion-ready plans
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#5c-during-the-trip-the-hero-track" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5C. During the trip — the hero track
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#5d-post-trip-win-the-abandoned-phase" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5D. Post-trip — win the abandoned phase
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#5e-track-b-argonaut-for-teams-customer-pulled-teams" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5E. Track B — "Argonaut for Teams" (customer-pulled) [Teams]
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-signature-wow-moments-design-these-as-showcases-not-bullets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Signature "wow" moments (design these as showcases, not bullets)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-phased-roadmap-sequenced-dependency-aware" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Phased roadmap (sequenced, dependency-aware)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="7. Phased roadmap (sequenced, dependency-aware)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#phase-0-foundations-de-risking-make-what-we-have-visible" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Phase 0 — Foundations, de-risking &amp; "make what we have visible"
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#phase-1-the-live-trip-core-incl-the-safety-floor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Phase 1 — The Live Trip core (incl. the safety floor)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#phase-2-intelligence-assistance-remediation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Phase 2 — Intelligence, assistance &amp; remediation
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#phase-3-memory-offline-depth-the-post-trip-win" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Phase 3 — Memory, offline depth &amp; the post-trip win
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#track-b-customer-pulled-starts-when-a-paying-partner-privacy-spec-exist" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Track B — customer-pulled (starts when a paying partner + privacy spec exist)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dependency-spine" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dependency spine
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-how-it-fits-the-existing-architecture-with-the-reviews-corrections" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. How it fits the existing architecture (with the review's corrections)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-risks-ethics-honesty-guardrails" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Risks, ethics &amp; honesty guardrails
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-success-metrics-with-teeth" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. Success metrics (with teeth)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-the-handful-of-bets-if-we-could-only-do-a-few" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11. The handful of bets, if we could only do a few
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12-open-questions-for-the-owner" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        12. Open questions for the owner
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#13-what-the-review-changed-elephant-goldfish-record" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        13. What the review changed (Elephant-Goldfish record)
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Internals
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Internals
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Agent-System/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent System
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Verification-Architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Verification Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Place-and-Airport-Data/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Place and Airport Data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Frontend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Frontend
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Theming/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Theming
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Internationalization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Internationalization
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Telemetry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Telemetry
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../API-Reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Accounts-API/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Accounts API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Trips-API/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Trips API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Alerts-API/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Alerts API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Sharing-API/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sharing API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Social-API/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Social and Play API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Notifications-API/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Notifications API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Operations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Testing-and-CI/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing and CI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Deployment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deployment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Deployment-GCP/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deployment on GCP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="argonaut-the-companion-at-every-phase">Argonaut — The Companion at Every Phase</h1>
+<p><strong>A roadmap for being by the traveller's side before, during, and after the trip — with a consumer "Travel Buddy" track and a customer-pulled SMB/Enterprise "Argonaut for Teams" track.</strong></p>
+<blockquote>
+<p>Status: <strong>living roadmap (v3).</strong> Measured against <code>CONSTITUTION.md</code> (North Star: the world's best travel planner <em>and</em> travel-journey app; user-first; delight; never-invent-data; web↔Android parity; rigour). This is a direction-setting document, not a committed implementation; each item still goes through brainstorming → design → plan → build → verify before it ships.</p>
+<p>v1 → v2 was hardened by three independent fresh-eyes reviews (product-strategy, technical-feasibility-against-the-code, constitution/honesty/UX). v2 → v3 incorporated two owner directions: <strong>infrastructure is not a constraint</strong> (a dedicated GCP platform is planned — see §0/§8), and <strong>crisis/SOS handling must go beyond notification to full trip remediation</strong> (see §5C "Crisis companion"). <strong>§13 "What the review changed"</strong> records the corrections, including two overclaims that were walked back.</p>
+</blockquote>
+<hr />
+<h2 id="0-why-this-document-exists">0. Why this document exists</h2>
+<p>Argonaut is already an excellent <em>planner</em>. The gap — and the whole industry's gap — is the <strong>planner → companion handoff</strong>: the moment the traveller lands, most apps go quiet, exactly when stress and need peak (a delay, a closure, a flood, "now what?"). Our constitution promises to be by the user's side at <strong>all</strong> phases. Today we keep that promise strongly for Discovery and Planning, weakly for During-trip, and partly for Post-trip.</p>
+<p>Two tracks, one engine:</p>
+<ul>
+<li><strong>Track A — "Travel Buddy"</strong> (consumer): a live, honest, offline-first companion for the trip itself. <strong>This is the hero and the priority.</strong></li>
+<li><strong>Track B — "Argonaut for Teams"</strong> (SMB + enterprise): duty-of-care, traveller safety, expense-on-the-go, manager visibility, Scope-3 carbon.</li>
+</ul>
+<p><strong>On "co-equal".</strong> The two tracks are co-equal in <em>product ambition</em> and share one engine (Track B is largely Track A's data + roles + visibility + reporting). They are <strong>not co-equal in sequencing.</strong> Track B's real cost is non-feature work invisible to a feature roadmap — multi-tenancy, SSO/SCIM, admin, audit, DPAs, works-council sign-off, SLAs, a security posture, a sales motion. On a small team that work silently starves the consumer hero. So Track B is <strong>customer-pulled</strong>: we ship the <em>consumer-facing</em> primitives that also serve business travellers (SOS/crisis remediation, expenses + export, itinerary-derived status, group mode), and we build org/admin/compliance packaging <strong>once a paying design partner is committing</strong>. Co-equal vision; consumer-first build.</p>
+<p><strong>Infrastructure is explicitly not a constraint on this roadmap.</strong> The app runs today on a single always-free GCP VM, but a <strong>dedicated, scaled-out GCP platform for the whole app is planned</strong>. So scale, multi-tenancy, status/crisis polling, and admin-dashboard load are <strong>not</strong> gating factors or preconditions anywhere below. Where v2 treated infra as a Track-B precondition, v3 removes it: the only real Track-B preconditions are a paying partner and the privacy/legal spec (§5E). <strong>Removing the infra limit does not relax the privacy, battery, and app-store-policy limits on location — continuous/background location still does not happen (§3.7, §9); those limits were never about infra capacity.</strong> We also keep the standing budget disciplines (the hard LLM/API spend cap, kill switches, graceful degradation) as honesty/cost guardrails — with one carve-out: <strong>crisis monitoring must never fail <em>silently</em> under them</strong> (§9).</p>
+<hr />
+<h2 id="1-where-we-are-today-honest-inventory">1. Where we are today (honest inventory)</h2>
+<blockquote>
+<p>⚠️ Re-audit this section against the live services immediately before any build — a roadmap that mis-states the baseline mis-sizes the work. The notes below were verified against the code during review, but flag states move.</p>
+</blockquote>
+<h3 id="strong-live">Strong, live</h3>
+<ul>
+<li><strong>Phases</strong>: <code>dreaming → planning → ready → on_the_road → memories</code> from dates (<code>services/trip_phase.py</code>), with day-index.</li>
+<li><strong>Trips hub + Today view</strong>: day heading, <strong>daily check-in + streak + passport stamp</strong>, <strong>next-up card</strong> (<code>NextUpCard</code>, clock re-reads every 60s), today's slots with <strong>Directions</strong> deep links + <strong>"Went here"</strong>, <strong>"Near me"</strong> (a navigation button, not an inline tile).</li>
+<li><strong>Offline pack</strong> (a genuine moat): emergency numbers, embassy, phrases, address card, currency rate, itinerary — in IndexedDB; pure snapshot build (<code>services/offline_pack.py</code>). Competitors mostly ship a PDF.</li>
+<li><strong><code>/nearby</code> v2</strong>: live Google-Maps-grounded see/eat/shop/stay with ratings/open-now.</li>
+<li><strong>Expenses / Journal / Place ratings / Recap</strong> (offline-queued via outbox); recap with scratch map, countries/continents, spend-vs-budget, "where next".</li>
+<li><strong>Alert pipeline</strong>: fare/price watches, quiet hours, per-kind caps, grouped pushes, savings tally.</li>
+<li><strong>Carbon</strong> engine (labelled estimates); <strong>FCM + APNs</strong> push.</li>
+<li><strong>Crawler official data</strong>: FCDO medical list + travel advisories, official entry rules, embassy, emergency numbers (<code>services/crawler_facts.py</code>) — a real, sourced foundation for crisis features.</li>
+</ul>
+<h3 id="built-but-thin-or-invisible">Built but thin or invisible</h3>
+<ul>
+<li><strong>A fuller push suite than you might remember</strong>, all behind <code>notifications_v2_enabled</code> and <strong>push-only (Android/iOS)</strong>: pre-trip <strong>T-30 visa, T-7 packing, T-1 check-in</strong>, the <strong>morning brief</strong> (once per trip-day, 8–11am destination-local), and <strong>weather-change</strong> pushes (rain/heat/cold for outdoor slots within 3h). <strong>The web client has no push at all</strong>, so a web traveller gets nothing proactive. Pushes also silently skip without a valid account timezone / stored weather snapshot.</li>
+<li><strong>Today view shows no weather and nothing live</strong> — weather lives only in a push and the stored snapshot.</li>
+<li><strong>On-device "near you" arrival</strong> text exists in the catalog but the server never sends it; no geofencing.</li>
+<li>A <strong>co-pilot</strong> surface exists (Swap / "Why here?" pills, <code>intent: itinerary_qa</code>) — a seed for in-trip chat.</li>
+</ul>
+<h3 id="absent-the-during-trip-whitespace">Absent (the during-trip whitespace)</h3>
+<ul>
+<li><strong>No live flight status</strong> (delay / gate / boarding / baggage / "time to leave"). <code>live-check</code> only re-prices an existing watch. <code>baggage_sources.py</code> is a curated map of airline homepage links for the packing list — <strong>not</strong> live status.</li>
+<li><strong>No crisis/disruption remediation or itinerary re-cascade</strong> from "now" mid-trip.</li>
+<li><strong>No traffic/ETA source</strong> of any kind.</li>
+<li>No live transit beyond Maps deep links; no in-trip chat <em>mode</em>; no real-time <strong>spend-vs-budget pulse</strong>; no <strong>receipt capture</strong>; no <strong>travel-document wallet</strong>; no <strong>real SOS</strong> beyond the static card; no <strong>consumer group mode</strong>; no <strong>photos</strong> in journal/places/recap; <strong>no SMB/enterprise capability at all</strong>; and no offline <strong>base map</strong>.</li>
+</ul>
+<hr />
+<h2 id="2-the-market-compressed">2. The market, compressed</h2>
+<h3 id="table-stakes">Table stakes</h3>
+<p>One consolidated timeline · real-time flight status (delay/gate/baggage) · offline itinerary + passes + maps · check-in &amp; "time to leave" nudges · in-trip support/messaging · local maps + nearby discovery.</p>
+<h3 id="the-delight-bar">The delight bar</h3>
+<ul>
+<li><strong>Flighty</strong> (iOS-only): predictive delay alerts <em>with the reason</em>, "we told you before the airline," "where's my plane" (25h inbound-aircraft tracking), baggage-carousel number, lock-screen Live Activities. Most-loved in-trip experience in the market — <strong>and it does not exist on Android.</strong></li>
+<li><strong>Mindtrip</strong>: "magic camera" landmark ID (now commoditised by Google Lens / on-device Gemini — see §13).</li>
+<li><strong>GuideGeek</strong> (Matador): lives in WhatsApp/Messenger/Instagram, zero install, any language, in-the-moment Q&A; monetised via DMO white-label.</li>
+<li><strong>Airline/airport apps</strong>: live bag tracking + AirTag, Virtual Gate, Wallet boarding pass.</li>
+</ul>
+<h3 id="business-travel-duty-of-care-incumbents-a-defended-segment-not-an-open-field">Business travel (duty-of-care incumbents — a defended segment, not an open field)</h3>
+<p><strong>Concur (Locate), Navan, Spotnana, TravelPerk, Amex GBT/Egencia</strong> all ship: "where are my travellers" maps, <strong>incident-proximity</strong> alerts (geo-targeted), 24/7 <em>human</em> support SLAs, <strong>disruption rebooking</strong>, expense-on-the-go, <strong>Scope 3 / ISO 14083</strong> carbon, approver dashboards. "No <em>AI-native</em> competitor" is true but irrelevant to buyers — they procure coverage, support SLAs, and integrations. Our honest, narrow wins for a <strong>self-serve SMB</strong> tier: honest labelled-estimate carbon, price, and no-TMC-complexity. We do not win enterprise on "AI-native".</p>
+<h3 id="the-decisive-ux-finding">The decisive UX finding</h3>
+<p>GBTA/Spotnana: <strong>89% want automated disruption rebooking; only ~57% are comfortable with it happening autonomously.</strong> The winning pattern is <strong>"AI prepares the fix, the human taps to confirm"</strong> — exactly our never-invent-data home. <strong>This applies doubly to a crisis:</strong> in an emergency we must act fast <em>and</em> keep the human in control and deferring to official authorities (§9).</p>
+<h3 id="market-gaps-worth-owning">Market gaps worth owning</h3>
+<ol>
+<li><strong>Companion for a trip we didn't plan</strong> (most trips are booked across airline/OTA sites).</li>
+<li>A <strong>single, honest, phase-aware "today"</strong> fusing flight + stay + activities + weather + money + local.</li>
+<li><strong>Real offline-first depth</strong> (a usable offline map + full pack, not a PDF).</li>
+<li><strong>Honest, source-cited live info</strong> — the market is full of unverified alerts and dark-pattern disruption upsells (Hopper's <strong>$35M FTC settlement</strong>, July 2026).</li>
+<li><strong>Android parity for best-in-class flight tracking.</strong></li>
+<li><strong>End-to-end crisis remediation for consumers</strong> — business tools do duty-of-care; <em>nobody</em> gives an individual traveller a one-tap "get me to safety and remake my plan." <strong>This is our signature opening.</strong></li>
+<li><strong>Post-trip</strong> is near-abandoned across the market.</li>
+</ol>
+<hr />
+<h2 id="3-design-principles-for-the-companion-layer">3. Design principles for the companion layer</h2>
+<ol>
+<li><strong>Phase-aware, not feature-dumping.</strong> Surface only what matters <em>now</em>.</li>
+<li><strong>AI prepares, human confirms.</strong> Never silently rebook, re-plan, or spend. One clear tap, with the reasoning and the diff shown. In a crisis, the same rule holds — speed comes from a ready-to-confirm plan, not from acting without consent.</li>
+<li><strong>Three honesty tiers on every live datum — enforced, not aspirational.</strong> <strong>Observed</strong> (real source + timestamp) · <strong>Predicted</strong> (labelled estimate, never stated as fact) · <strong>Unavailable</strong> ("we can't confirm this live right now" — never a guessed gate, delay, carousel, price, ETA, safe-route, or link). No live-fact tile ships without a real source behind its observed state.</li>
+<li><strong>Offline-first, specified per feature.</strong> A genuinely-critical layer — <strong>SOS/crisis numbers, embassy, emergency itinerary, documents, phrases, currency</strong> — is <strong>fully offline and tested</strong>. Live heroes are online-only and <strong>say so</strong>, with a visible connectivity state and an honest "last updated" stamp. The service worker never intercepts <code>/api</code>, so "degrade to the pack" is explicit IndexedDB reads per feature.</li>
+<li><strong>Capability tiering instead of a false parity promise (owner-signed interpretation of §9).</strong> Some hero features rely on sensors/OS surfaces with <strong>no web equivalent</strong> (camera, lock-screen live status, background/geofenced location; web push is iOS-only via an installed PWA). We define, <strong>per feature in <code>docs/Feature-Parity.md</code></strong>, a <strong>core experience</strong> genuinely at parity across web + Android, plus <strong>platform-enhanced layers</strong> that degrade honestly. (Terminology: iOS has <em>Live Activities</em>; Android gets <em>ongoing/foreground notifications</em>.)</li>
+<li><strong>Notification discipline with a hard ceiling.</strong> A <strong>single daily trip-digest budget</strong> per trip-day with a hard ceiling and user-chosen channels; <strong>Live "Today" is the pull surface</strong> so most lives in-app. <strong>Narrow safety exception:</strong> only a <strong>high-severity, high-proximity, authority-backed</strong> event may bypass the budget and quiet hours (an evacuation order for your area). Lower-severity or distant events (a minor advisory, an M4.5 quake 200 km away) use the normal in-app/digest path — blasting those trains users to ignore the one that matters. Even bypassing alerts are geo-scoped and de-duplicated, and are <strong>mirrored in-app so a user who muted push still sees them</strong>.</li>
+<li><strong>Privacy, battery, data frugality.</strong> Location is opt-in, coarse where possible, off by default, revocable, roaming-aware; prefer <strong>itinerary-derived</strong> location over GPS. Never send user PII to outside services. (Crisis live-location share is an explicit, time-boxed, auto-expiring exception the user triggers.) <strong>Crisis is the one place itinerary-derived location is not enough:</strong> a high-severity official advisory is never suppressed because the itinerary says the user is elsewhere (they may be off-plan or diverted) — widen the radius, and prefer actual location when crisis consent is given.</li>
+<li><strong>Honest i18n.</strong> Every new UI string ships in all 7 locales (ship gate). Machine-translation features are labelled as such.</li>
+<li><strong>Accessibility is a ship gate, not a persona.</strong> Every new live surface meets WCAG 2.1 AA + screen-reader + dynamic-type. Accessibility <em>data</em> is shown only where sourced, labelled, "unknown" otherwise — never invented. <strong>In a crisis, accessibility is load-bearing</strong> (step-free evacuation matters most to those who need it).</li>
+</ol>
+<hr />
+<h2 id="4-personas-what-each-needs-on-the-ground-and-whether-the-plan-serves-them">4. Personas (what each needs <em>on the ground</em>, and whether the plan serves them)</h2>
+<p><strong>Consumer</strong>
+- <strong>Maya, solo explorer (28).</strong> Safety + serendipity + local tips, offline-capable. → SOS/crisis remediation, serendipity gap-filler, offline pack, honest live info.
+- <strong>The Patels, family of four.</strong> "Leave by 1:20," kid-friendly nearby, one shared budget, <strong>"where is everyone,"</strong> and — if an earthquake hits — one plan that moves the whole family to safety. → Served <strong>only with consumer group mode + crisis remediation</strong>.
+- <strong>Jordan &amp; Sam, couple.</strong> Shared live plan, <strong>split expenses</strong>, a photo recap. → Group mode + photo journal.
+- <strong>Ravi, self-booked business traveller (SMB).</strong> Flight status before the airline, "time to leave," <strong>snap-a-receipt</strong> expense capture, Wallet boarding pass. → Flight companion + receipt capture; the consumer seed of Track B.
+- <strong>Lena, long-haul budget backpacker.</strong> Offline everything, money discipline, menu/phrase translation, low-data. → Offline map + pack + offline translator; honestly <em>not</em> the online-only heroes.
+- <strong>Dani, accessibility-focused traveller.</strong> → Sourced-or-"unknown" accessibility info + the WCAG ship gate + accessible crisis guidance. ("Reliable step-free routing" as a <em>guarantee</em> is cut — no data source.)</p>
+<p><strong>Business (customer-pulled)</strong>
+- <strong>Priya, SMB owner (12 staff).</strong> Light-touch "are they ok?", spend visibility, clean expense export. → Self-serve tier.
+- <strong>Marcus, enterprise travel manager.</strong> Duty-of-care, incident-proximity, <strong>crisis remediation + roster</strong>, compliance, auditor-ready Scope 3. → Enterprise tier, gated on the privacy/legal spec (§5E) and a paying partner.</p>
+<hr />
+<h2 id="5-feature-catalogue-the-full-option-space-by-phase">5. Feature catalogue (the full option space, by phase)</h2>
+<p>Each feature: <strong>what · why it delights · what we build on · honesty/parity note.</strong> Flagships ⭐. Track-B items <strong>[Teams]</strong>.</p>
+<h3 id="5a-discovery-keep-the-lead">5A. Discovery — keep the lead</h3>
+<ul>
+<li>Live "is it a good time?" context (season, events, holidays/closures) from crawler <code>public_holidays</code> + events agent — labelled, sourced.</li>
+<li>Watch-to-plan: discovered destination → fare/price watch in one tap.</li>
+</ul>
+<h3 id="5b-planning-companion-ready-plans">5B. Planning — companion-ready plans</h3>
+<ul>
+<li><strong>Inbound itinerary ingestion</strong> ⭐ (<strong>candidate flagship</strong>): forward confirmations to a <code>trips@</code> address or parse a connected inbox → build a trip Argonaut <strong>didn't plan</strong>. Turns the During layer (and crisis remediation) on for far more users; natural SMB wedge. Reuses the link-import agent. Honesty: parsed facts labelled; never fabricate a missing detail. Privacy: inbox access scoped, revocable, PII server-side only as needed.</li>
+<li><strong>"Companion-ready" plan check</strong>: every slot has address/coords + an offline fallback + emergency info before the trip.</li>
+<li><strong>Document wallet (device-only)</strong>: boarding passes, confirmations, passport/visa, insurance. <strong>Decision: device-only + hand-off to OS Wallet/Files — these do NOT enter the server snapshot.</strong> "Local-first + server snapshot" is a contradiction and a breach honeypot; even with scaled infra, passport scans stay off our servers unless a real envelope-encryption + retention + incident model is explicitly designed and approved first.</li>
+</ul>
+<h3 id="5c-during-the-trip-the-hero-track">5C. During the trip — the hero track</h3>
+<p><strong>Crisis companion &amp; SOS remediation</strong> ⭐⭐ — <strong>the signature safety bet; goes beyond notification to remediation.</strong> The hard rule throughout: <strong>Argonaut never labels anything "safe" and never decides what is safe</strong> — it surfaces official instructions and offers <em>options to consider</em>, always "verify with authorities." We have no live source of ground truth for what is safe in an unfolding disaster, and inventing one is the most dangerous data of all.
+- <strong>Detect &amp; alert (honestly sourced, and only online).</strong> Fuse (a) <strong>official travel advisories</strong> (crawler already provides FCDO + official entry/advisory data; extend with other national advisories) and (b) <strong>disaster/hazard feeds</strong> (earthquake/flood/wildfire/severe-weather/health; open feeds such as GDACS/USGS/weather-warning services, sourced + attributed) with the traveller's location, and push a <strong>geo-scoped</strong> alert with severity and the <strong>official instruction surfaced verbatim</strong> ("authorities advise evacuate / shelter in place") — never our paraphrase presented as fact. Only high-severity, high-proximity, authority-backed events bypass quiet hours (§3.6). <strong>Honest limit (ship-gate copy):</strong> detection and the alert itself are <strong>online-only</strong> — if the device is offline, Argonaut <em>cannot</em> detect or warn of a crisis; it can only show the pre-stored card when the user opens it. The product must say this plainly so no one relies on it as an always-watching net.
+- <strong>Remediate the remaining trip (one tap, human-confirmed) — gated on the official instruction.</strong> "Help me now" produces a <strong>remediation plan as options to consider, never imperatives</strong>, and <strong>branches on what authorities say</strong>:
+  - <em>Shelter-in-place / do-not-travel</em> → the plan is <strong>shelter + comms + the official source + embassy/emergency contacts only.</strong> It does <strong>not</strong> offer "move your hotel / route out" — doing so would oppose the order.
+  - <em>Evacuate / free to move</em> → options: <strong>accommodation outside the advisory's stated affected area</strong> (as of a timestamp, "verify it's outside the zone with authorities"), <strong>directions out via the user's maps app</strong> ("we can't confirm road conditions — follow official routes"), <strong>embassy/consulate + local emergency + nearest medical</strong>, notify trusted contacts (and [Teams] manager), surface the traveller's own insurance/assistance details, and <strong>re-cascade the rest of the itinerary</strong> (cancel/reschedule what's affected).
+  - Every option shown as a diff with reasoning; the user confirms. <strong>Rebook where real inventory/a partner exists; otherwise advise with the free/official path first</strong> — and say which is which.
+- <strong>Source-cited crisis follow-through</strong> (buildable honestly, high value): surface the <strong>visa/overstay/re-entry impact</strong> of a disrupted trip from the crawler's official entry data (a lost week can cause an overstay) — a sourced fact, not advice. <em>Scoped gaps to design later:</em> money-stranded (frozen cards, ATM access, embassy repatriation loan), comms-blackout fallback, and dependents/unaccompanied-minor/medical-needs cases (consumer group mode covers only "is everyone safe").
+- <strong>Triggered by the user too.</strong> A manual <strong>SOS</strong>: one-tap emergency call (correct local number), <strong>share live location to a trusted contact</strong> (explicit, time-boxed, auto-expiring — never continuous, with <strong>delivery confirmation</strong> so an unconfirmed/expired share is never shown as active), <strong>"I'm safe"</strong> check-in (also delivery-confirmed), embassy quick-dial, nearest hospital.
+- <strong>Offline-first &amp; tested.</strong> Destination emergency/embassy numbers, visa dates, and the critical card are <strong>resolved and stored at pack-build so the SOS card works with no signal</strong>; a live lookup is never the SOS primary. Live detection/remediation are online-only and labelled as such. The engine's crisis path has a <strong>lower-latency, options-first mode</strong> (not the ~300 s optimisation loop) and degrades to the pre-stored card offline.
+- <strong>Never fail silently under the spend cap.</strong> Crisis-feed polling + crisis-path calls are <strong>carved out of the spend-cap/kill-switch fail-fast</strong>; if they genuinely can't be carved out, the app must <strong>visibly tell the user "crisis monitoring is currently unavailable"</strong> rather than go dark unannounced (§9).
+- <strong>Honesty/liability (see §9).</strong> Always defer to and surface <strong>official authorities</strong>; never contradict them; never invent a route or an "all clear." A permanent, explicit disclaimer: <em>"Argonaut is not an emergency service — follow local authorities and call local emergency services directly."</em> Because actively directing a person in an emergency can create a <strong>duty of care</strong>, consumer crisis remediation carries a <strong>named legal/safety review as a ship gate</strong> (co-gating with the data-feed spike, §7), keeps every suggestion non-imperative, and retains a record of what was shown for incident review.
+- <strong>i18n honesty.</strong> Official instructions are shown <strong>in their original language + source link</strong>; any translation is labelled machine-generated with "verify with authorities." Crisis content <strong>cannot be guaranteed across all 7 locales</strong> (feeds are English/national-language) — say so rather than imply it.
+- Builds on: crawler official data (advisories, embassy, entry/visa dates), <code>/nearby</code>, hotels/getting-around/flights agents, the itinerary re-plan engine (see disruption bet), <code>trip_checkins</code>, the offline pack, the alert-delivery pipeline. New: the advisory/disaster feeds, the geo-scoped crisis trigger, the instruction-branched options-first remediation mode, the confirm/diff UI, delivery-confirmed shares.</p>
+<p><strong>Disruption advice (v1) &amp; rescue (vision)</strong> ⭐⭐ — the everyday sibling of crisis remediation. When a flight slips / an activity closes / weather clashes, re-sequence <strong>what the user controls</strong> forward from <em>now</em> (lock elapsed days, anchor to current city/time), show the diff + reasoning, user confirms. Reuses the audit→revise loop (<code>itinerary_optimization.optimize</code>) but adds: forward-only partial re-plan, new trigger inputs (<code>current_day</code>/<code>location</code>/<code>now</code>/<code>disruption</code> — none exist today), a diff/confirm UI, and the lower-latency mode shared with crisis remediation. <strong>v1 is <em>advice</em>; true <em>rescue</em> (actual rebooking) needs real inventory + a data/rebooking partner</strong> — flagged, not implied. (Reuse is ~40–50% of the engine, not the 80% an earlier draft claimed — §13.)</p>
+<p><strong>Live "Today"</strong> ⭐ — the living home screen of the trip and the notification <strong>pull surface</strong>. Fuses today's weather <em>now</em> + next-up slot + <strong>"time to leave"</strong> + open-now + a <strong>budget pulse</strong> + any active alert. Builds on <code>TodayView</code>/<code>NextUpCard</code>/<code>/nearby</code>/<code>carbon_daily</code>/expenses. New (honest sizing): a today-aggregation surface (<strong>no backend today endpoint exists</strong>), a client-facing weather read, and a <strong>traffic/ETA source that does not exist yet</strong> (and can't be Google grounding — §13). Budget pulse is small.</p>
+<p><strong>Flight &amp; journey status companion</strong> ⭐ — live delay/gate/boarding/<strong>baggage</strong>/"time to leave" + connection risk; Android <strong>ongoing notification</strong> (not a "Live Activity"). <strong>Closes the Android gap Flighty leaves open.</strong> Honesty tiers enforced. <strong>Hard dependency: a paid aviation data feed</strong> — de-risked in Phase 0 (§7).</p>
+<p><strong>Ask Argonaut — in-trip mode</strong> ⭐ — context-aware chat that knows your itinerary, location, today, preferences, offline pack. <strong>Honesty rule:</strong> real-time questions ("is it open now / is my train cancelled / is it delayed / is it safe here") are <strong>forced to live grounding</strong> (<code>/nearby</code>, live-check, advisories) or an explicit "I can't confirm this live right now" — <strong>never</strong> answered from stale model knowledge. Builds on existing chat + <code>intent</code> routing + co-pilot.</p>
+<p><strong>Spend pulse &amp; receipt capture</strong> ⭐ (shared with [Teams]) — real-time expenses vs. daily/trip budget, currency-aware; <strong>snap a receipt → on-device multimodal OCR → categorised</strong> expense (reuses the Vertex seam; no new vendor). OCR'd amounts are <strong>user-confirmed</strong>, labelled observed vs. estimated; the one-meaning money rules hold.</p>
+<p><strong>Consumer group / companion mode</strong> ⭐ — shared live trip among trip members: opt-in group check-in and (opt-in, coarse, time-boxed) <strong>"where is everyone,"</strong> shared running budget + <strong>split-expense settle-up</strong>, and <strong>group crisis status</strong> ("is everyone safe?"). Serves the Patels and Jordan &amp; Sam; the <strong>honest bridge primitive into Teams</strong> (same data, no surveillance framing).</p>
+<p><strong>Offline base map / area pack</strong> ⭐ — a usable downloadable map for the destination area (offline-first currently has no map behind it). Where offline-first becomes a moat; also the canvas on which to show the embassy, the advisory's stated affected area, and an offline route <em>to the user's maps app</em> in a crisis (we draw the map; we never assert a route is safe). Own spike (tile/licence approach).</p>
+<p><strong>In-trip connectivity / eSIM</strong> — "running low on roaming data → one-tap eSIM top-up." Reuses plan-time SIM data; honesty-friendly; <strong>affiliate-monetizable</strong>. (Connectivity also matters for crisis reachability.)</p>
+<p><strong>Serendipity &amp; gap-filler</strong> — "free afternoon" / "it's raining" → 3 options near you now, re-planned on confirm.</p>
+<p><strong>Offline menu/sign translator</strong> — camera menu/sign translation extending the offline phrase pack. <strong>Labelled machine translation</strong>, with an explicit <strong>"do not rely on this for allergies/medical/legal"</strong> warning. (The kept, honest slice of the old "Magic Lens"; landmark ID is cut — §13.)</p>
+<p><strong>Evening digest</strong> — "today you walked X, saw Y, spent Z; tomorrow starts with…" within the daily budget.</p>
+<p><strong>Transit companion</strong> — offline transit map + live getting-around where a real source exists; ticket/fare info.</p>
+<p><strong>Photo journal &amp; memory capture</strong> ⭐ — photos on journal entries, places, check-ins. Feeds the recap. Device-first; user owns.</p>
+<p><strong>Close the web-push gap</strong> (enabler, honestly a full build) — VAPID + a web-push sender (new dep) + a subscription store (endpoint + keys) + SW <code>push</code>/<code>notificationclick</code> handlers + subscribe UX + settings. Not a routing add; on the critical path for parity and for <strong>web users getting crisis alerts at all</strong>.</p>
+<h3 id="5d-post-trip-win-the-abandoned-phase">5D. Post-trip — win the abandoned phase</h3>
+<ul>
+<li><strong>Auto-recap "trip wrapped"</strong> ⭐ — cinematic shareable summary (route, stats, photos, spend, carbon, countries).</li>
+<li><strong>Expense reconciliation &amp; export</strong> (shared with [Teams]) — tidy spend, CSV/PDF. (The LTV lever — don't let "wrapped" out-prioritise it.)</li>
+<li><strong>"On this day" / relive + re-book</strong> — resurface memories; one-tap "plan a trip like this again." (The retention lever — §10.)</li>
+<li><strong>Smart review prompts</strong> — nudge ratings for places actually visited (<code>visited_at</code> known).</li>
+</ul>
+<h3 id="5e-track-b-argonaut-for-teams-customer-pulled-teams">5E. Track B — "Argonaut for Teams" (customer-pulled) <strong>[Teams]</strong></h3>
+<p>Built on the consumer primitives above + roles/visibility/reporting. <strong>Preconditions before any B-code:</strong> (a) a paying design partner; (b) the <strong>privacy/legal spec</strong> below. <em>(Infra is not a precondition — the dedicated GCP platform covers scale, tenancy, residency; §0.)</em></p>
+<ul>
+<li><strong>Duty-of-care + crisis dashboard</strong> ⭐⭐ — manager view of who's where and trip status, and in an incident a <strong>live roster</strong>: who is in the affected area, who has checked in safe, who has a remediated plan. <strong>Default to itinerary-derived location (no GPS).</strong> Live GPS is per-incident, time-boxed, auto-expiring — never continuous.</li>
+<li><strong>Privacy/legal gate (blocks B-1 code):</strong> per-trip opt-in; the traveller sees <strong>exactly</strong> what the manager sees; hard off-duty/off-hours invisibility; data minimisation + short retention; a named legal basis + DPA + works-council sign-off; <strong>regional gating that disables tracking where law forbids it.</strong> Duty-of-care is for the traveller's safety, not surveillance — designed and messaged that way.</li>
+<li><strong>Incident-proximity alerts + crisis remediation with manager visibility</strong> ⭐ — the consumer crisis flow, scoped to a team, with an approver and policy context. Needs the same advisory/disaster feeds (safety-critical correctness; cannot be built on Google grounding — §13).</li>
+<li><strong>Check-in-safe / "I'm OK"</strong> ⭐ — traveller taps safe after an incident; manager sees a roster. Extends consumer SOS + <code>trip_checkins</code>.</li>
+<li><strong>Expense-on-the-go + export</strong> ⭐ — receipt OCR, categories, per-trip budgets, CSV/GL export; virtual-card linking later.</li>
+<li><strong>Policy &amp; compliance nudges</strong>; approver dashboards.</li>
+<li><strong>Scope 3 / ISO 14083-aligned carbon export</strong> ⭐ — auditor-ready emissions for CSRD-reporting SMBs; explicit about method and uncertainty.</li>
+<li><strong>Team coordination</strong> — shared itinerary for an offsite/conference, group check-in, group spend.</li>
+<li><strong>Packaging</strong> — SMB self-serve first (light duty-of-care + expense + visibility, low price); Enterprise later (SSO/SCIM, admin, compliance exports, SLA).</li>
+</ul>
+<hr />
+<h2 id="6-signature-wow-moments-design-these-as-showcases-not-bullets">6. Signature "wow" moments (design these as showcases, not bullets)</h2>
+<p>"It works" is the floor (§1). Craft the emotional peaks — the reveal, the copy, the motion:</p>
+<ol>
+<li><strong>"Authorities say evacuate — here are your options."</strong> A flood/strike/quake hits; the official instruction appears verbatim, and one tap lays out options to consider — accommodation outside the stated zone, your embassy contact, directions via your maps app, and a re-cascaded rest-of-trip — each "verify with authorities," each confirmable by you. Honest, not heroic: the relief is that someone laid out the moves while deferring to the people who actually know. The moment no consumer app owns. (When the order is <em>shelter in place</em>, the same tap gives shelter guidance + comms + the official source — never "leave.")</li>
+<li><strong>"We told you before the airline did."</strong> The gate-change/delay push that beats the airline's own app — ours to own on Android.</li>
+<li><strong>"I fixed your whole day."</strong> The everyday disruption-advice reveal: a cancelled train, one tap re-sequences the rest of the day.</li>
+<li><strong>"I'm safe → family notified."</strong> The one-tap relief moment.</li>
+<li><strong>The cinematic "trip wrapped."</strong> The post-trip memory that gets shared.</li>
+</ol>
+<hr />
+<h2 id="7-phased-roadmap-sequenced-dependency-aware">7. Phased roadmap (sequenced, dependency-aware)</h2>
+<p>Sizing is relative effort, not calendar. Every phase ships web + Android together (capability-tiering §3.5), keeps CI green, and stays additive + feature-detected via <code>/api/config</code> so the independent SPA/backend deploy is safe.</p>
+<h3 id="phase-0-foundations-de-risking-make-what-we-have-visible">Phase 0 — Foundations, de-risking &amp; "make what we have visible"</h3>
+<ul>
+<li><strong>Flight-data-feed go/no-go spike</strong> (gates the flight flagships): licence terms, storage/scheduled-use rights, cost vs. the spend cap, coverage.</li>
+<li><strong>Crisis-data-feed spike</strong>: advisory + disaster/hazard sources (coverage, latency, licence/attribution, cost) — gates crisis <em>detection</em>. (Crisis <em>remediation</em> reuses owned agents + the re-plan engine, so it is less vendor-bound.)</li>
+<li><strong>Traffic/ETA source decision</strong> (a real directions/traffic API; Google grounding is barred from scheduled use).</li>
+<li><strong>Web Push</strong> build (enabler) + surface the existing morning-brief/weather on the <strong>web Today</strong>.</li>
+<li><strong>Live weather row + budget pulse</strong> on Today.</li>
+<li><strong>Evening digest</strong> + the <strong>single daily notification budget</strong> ceiling (with the safety-alert bypass).</li>
+</ul>
+<h3 id="phase-1-the-live-trip-core-incl-the-safety-floor">Phase 1 — The Live Trip core (incl. the safety floor)</h3>
+<ul>
+<li><strong>Crisis companion &amp; SOS remediation — detection + SOS + offline safety floor</strong> ⭐⭐ (remediation re-plan lands with Phase 2's engine work; the alert + SOS + offline card ship here).</li>
+<li><strong>Live "Today"</strong> full fusion ⭐.</li>
+<li><strong>Flight &amp; journey status companion</strong> ⭐ (if Phase-0 feed is a "go").</li>
+<li><strong>Receipt capture (OCR)</strong> → Spend pulse.</li>
+<li><strong>Inbound itinerary ingestion</strong> ⭐ (strong candidate to pull earlier for reach).</li>
+</ul>
+<h3 id="phase-2-intelligence-assistance-remediation">Phase 2 — Intelligence, assistance &amp; remediation</h3>
+<ul>
+<li><strong>Disruption advice v1</strong> ⭐⭐ and the <strong>shared re-plan engine</strong> that also powers <strong>crisis remediation</strong> ⭐⭐ (forward-only, safety-first mode, human-confirmed).</li>
+<li><strong>Ask Argonaut in-trip mode</strong> ⭐ (live-grounding honesty rule).</li>
+<li><strong>Consumer group / companion mode</strong> ⭐ (incl. group crisis status).</li>
+<li><strong>Serendipity gap-filler</strong>; <strong>offline menu/sign translator</strong>.</li>
+</ul>
+<h3 id="phase-3-memory-offline-depth-the-post-trip-win">Phase 3 — Memory, offline depth &amp; the post-trip win</h3>
+<ul>
+<li><strong>Photo journal / memory capture</strong>; <strong>Auto-recap "trip wrapped"</strong> ⭐; <strong>expense reconciliation &amp; export</strong>; <strong>"on this day" / re-book</strong>; <strong>smart review prompts</strong>.</li>
+<li><strong>Offline base map / area pack</strong> ⭐ (also the offline crisis-map canvas — embassy, affected area, route to the maps app; can move earlier if offline is prioritised).</li>
+<li><strong>In-trip eSIM</strong>.</li>
+</ul>
+<h3 id="track-b-customer-pulled-starts-when-a-paying-partner-privacy-spec-exist">Track B — customer-pulled (starts when a paying partner + privacy spec exist)</h3>
+<ul>
+<li><strong>B-1:</strong> Duty-of-care + crisis dashboard ⭐⭐ (itinerary-derived) + check-in-safe roster.</li>
+<li><strong>B-2:</strong> Incident-proximity + crisis remediation with manager visibility ⭐; disruption advice with approver.</li>
+<li><strong>B-3:</strong> Expense-on-the-go + GL/CSV export; policy nudges; approver dashboards.</li>
+<li><strong>B-4:</strong> Scope 3 / ISO 14083 export ⭐; SMB self-serve + Enterprise packaging.</li>
+</ul>
+<h3 id="dependency-spine">Dependency spine</h3>
+<p>Crisis/advisory feeds (Phase 0) → crisis detection → crisis remediation (on the Phase-2 re-plan engine). Flight feed (Phase 0 go/no-go) → status companion → disruption advice. Traffic source (Phase 0) → "time to leave". Web push (Phase 0) → everything proactive on web (incl. crisis alerts). Consumer SOS + group mode → duty-of-care/crisis dashboard → incident-proximity. Receipt OCR → expense-on-the-go. Carbon engine → Scope 3 export.</p>
+<hr />
+<h2 id="8-how-it-fits-the-existing-architecture-with-the-reviews-corrections">8. How it fits the existing architecture (with the review's corrections)</h2>
+<ul>
+<li><strong>Alert <em>delivery</em> reuses cleanly</strong> (<code>notifications_db</code>, <code>push.notify</code>, quiet-hours/caps in <code>alert_delivery</code>, a one-line category add in <code>notify_settings</code>) — plus a <strong>safety-alert class that bypasses caps/quiet-hours</strong>. But the <strong>watch/scheduler is price-semantic</strong> (<code>fare_watch.FareCheck</code>, <code>alert_schedule</code> keys off price + SerpAPI budget) — <strong>flight-status and crisis/incident monitoring are event-driven, non-price</strong> and need a <strong>parallel source + scheduler + trigger path</strong>, not a new <code>PriceSource</code>.</li>
+<li><strong>Crisis remediation + disruption advice reuse the audit→revise loop</strong> (<code>itinerary_optimization.optimize</code>) but add forward-only partial re-plan, new <code>current_*</code>/<code>disruption</code> request inputs, a diff/confirm UI, and a <strong>lower-latency safety-first mode</strong> (the current loop's ~300 s budget is the wrong shape for an emergency). ~40–50% reuse, not 80%.</li>
+<li><strong>Crisis detection</strong> adds advisory + disaster/hazard feeds (new sourced inputs, each with licence/attribution, a kill switch, cache, graceful degradation — like the crawler/SerpAPI integrations) and a geo-scoped trigger that, for high-severity events, <strong>prefers the traveller's actual location (with crisis consent) and widens the radius</strong> rather than trusting itinerary-derived position (which under-detects when the user is off-plan or diverted).</li>
+<li><strong>Live "Today"</strong> needs a new aggregation surface (<strong>no today endpoint exists</strong>) + a weather read + the new traffic source.</li>
+<li><strong>Web Push</strong> is a full transport build on both halves (VAPID, sender dep, subscription store, SW handlers, UX) — not a routing add.</li>
+<li><strong>Offline</strong>: extend <code>offline_pack.build_pack</code> cheaply for data (incl. the crisis card); <strong>documents/photos need a new binary-storage design</strong> (device-first per §5B); live features read IndexedDB explicitly.</li>
+<li><strong>New live vendors</strong> (flight status, traffic/ETA, advisory/disaster feeds) each need a licence/terms check (esp. storage/scheduled-use), cost under the <strong>spend cap</strong>, a kill switch, and honest degradation. <strong>Google Maps/Search grounding is contractually barred from scheduled/stored use</strong>, so it cannot back scheduled "time to leave", incident alerts, or crisis monitoring.</li>
+<li><strong>Infrastructure scale is not a design factor here</strong> (§0): the dedicated GCP platform covers tenancy, a location store with retention, status/crisis polling, and admin load. (The limiter on <em>continuous/background</em> location remains privacy + battery + app-store policy, not infra capacity — §3.7/§9 — so it still does not happen.) <strong>Track B is still a second product plane</strong> (org/membership/role tables, an org-scoped authz dimension over ownership-keyed endpoints, the location store, manager read-models, admin, SSO/SCIM, billing) — that complexity is real engineering and GTM work, just <strong>not an infra bottleneck</strong>.</li>
+</ul>
+<hr />
+<h2 id="9-risks-ethics-honesty-guardrails">9. Risks, ethics &amp; honesty guardrails</h2>
+<ul>
+<li><strong>Never invent live or safety data</strong> (three tiers, §3.3). A wrong gate/delay/ETA is bad; a wrong <strong>safe route or "all clear" is dangerous</strong>. Crisis guidance is <strong>surfaced from official authorities verbatim and attributed</strong>; Argonaut never contradicts authorities, never declares an area safe, and never invents an evacuation route. Where we don't know, we say so and point to the official source.</li>
+<li><strong>Crisis remediation is help, not authority — and is gated on the official instruction.</strong> When authorities say <em>shelter in place / do not travel</em>, the remediation offers shelter + comms + the official source only; it <strong>never</strong> offers "move / route out" (that would oppose the order). "Move" options appear only when the instruction permits movement. Every suggestion is a non-imperative, <strong>confirmable option</strong> with the free/official path (embassy, official evacuation guidance, airline rebooking) surfaced first. Because directing a person in an emergency can create a <strong>duty of care</strong>, consumer crisis remediation has a <strong>named legal/safety review ship gate</strong> and retains a record of what was shown for incident review. Permanent, prominent disclaimer: <em>"Argonaut is not an emergency service — follow local authorities and call local emergency services directly."</em></li>
+<li><strong>Reliability + the honest offline limit are ship gates.</strong> The offline safety floor (numbers, embassy, visa dates, pre-stored card) must pass no-signal tests every release — <strong>and the product must state plainly that detection/alerting cannot fire offline</strong> (it is online-only), so no one treats it as an always-watching net.</li>
+<li><strong>Crisis monitoring never fails silently.</strong> Crisis-feed polling + crisis-path calls are carved out of the spend-cap/kill-switch fail-fast; if they cannot be, the app shows "crisis monitoring is currently unavailable" rather than going dark unannounced.</li>
+<li><strong>Disruption/crisis-moment ethics — a mechanism, not a slogan.</strong> In any "AI prepares, human confirms" diff: rank options by <strong>user benefit only</strong> (never commission-ordered), disclose any affiliate inline, <strong>always surface the free/official path</strong> and a "do nothing" option, and <strong>ban countdown timers / fake-scarcity copy</strong> — most of all during a crisis, where exploitation is worst.</li>
+<li><strong>Location.</strong> Opt-in, coarse, off by default, revocable, roaming-aware; prefer itinerary-derived. Crisis live-location share is explicit, time-boxed, auto-expiring. <strong>[Teams]</strong> adds the §5E legal gate (DPA, works-council, regional disablement). Background location also triggers <strong>app-store review gates</strong> — a real shipping cost, budgeted.</li>
+<li><strong>AI hallucination in-trip</strong> — real-time/safety questions forced to live grounding or official sources; translator carries allergen/medical/legal warnings and a confidence/"AI guess" label.</li>
+<li><strong>Notification fatigue vs. safety</strong> — a hard daily budget for everyday nudges; <strong>safety/crisis alerts bypass it but are geo-scoped and de-duplicated</strong> so they never become spam. Opt-out of <em>non-safety</em> categories is a release-blocking health metric; safety alerts are not silently defeated by a global mute (surfaced in-app even if push is off).</li>
+<li><strong>Document/photo sensitivity</strong> — device-first; nothing sensitive in the server snapshot without a real, approved security model.</li>
+<li><strong>WhatsApp/SMS</strong> (if ever built) — reactive-first; proactive only within opt-in + policy windows/templates; provider cost + PII-egress reviewed before commit. (A crisis SMS fallback for no-data situations is attractive but carries the same constraints — scope deliberately.)</li>
+<li><strong>Scope/sequencing</strong> — Track B behind a paying partner + privacy spec; don't become a TMC. (Infra is not the limiter; focus and compliance are.)</li>
+</ul>
+<hr />
+<h2 id="10-success-metrics-with-teeth">10. Success metrics (with teeth)</h2>
+<ul>
+<li><strong>Safety (ship-blocking gates):</strong> crisis/SOS offline-path reliability (must pass no-signal tests every release); <strong>crisis-alert accuracy vs. the official source</strong> — false alarms and mis-scoped alerts (wrong severity/proximity bypassing quiet hours) are a bounded, release-blocking failure; <strong>does-not-contradict-authority</strong> on every remediation. Speed (time-from-incident-to-options-offered) is tracked but <strong>strictly subordinate to correctness</strong> — a fast wrong plan is worse than "here is the official source."</li>
+<li><strong>Honesty (ship-blocking gates):</strong> live-tile <strong>accuracy / correction rate</strong>; <strong>non-safety</strong> notification opt-out rate (target); per-session notification volume.</li>
+<li><strong>North-star:</strong> <strong>repeat-trip / re-plan rate</strong> and retention — During-trip is a cost centre unless it drives people back.</li>
+<li><strong>During-trip engagement:</strong> % of <code>on_the_road</code> trips with a daily open; disruption-advice + crisis-remediation confirmations; "time to leave" taps; SOS/"I'm safe" usage; in-trip chat sessions.</li>
+<li><strong>Parity:</strong> web vs. Android core-experience + usage parity (platform-enhanced layers tracked separately, honestly).</li>
+<li><strong>Post-trip:</strong> reconciliation adoption (LTV) alongside "trip wrapped" shares (virality); review-prompt conversion.</li>
+<li><strong>[Teams]:</strong> seats; duty-of-care coverage (% travellers trackable <strong>and</strong> opted-in); check-in-safe response rate; crisis-roster completeness; expense-export adoption; Scope 3 reports generated.</li>
+</ul>
+<hr />
+<h2 id="11-the-handful-of-bets-if-we-could-only-do-a-few">11. The handful of bets, if we could only do a few</h2>
+<p>Consumer track alone, done sharply, beats the market:
+1. <strong>Crisis companion &amp; SOS remediation</strong> — the signature safety bet no consumer app owns (and the heart of the duty-of-care story for Teams).
+2. <strong>Live "Today" + Web Push</strong> — the trip's home screen from owned data; pays down the parity-critical web gap.
+3. <strong>Flight &amp; journey status on Android</strong> — real, loved, differentiated because Flighty is iOS-only.
+4. <strong>Ask Argonaut in-trip + the honesty/source-labelling layer</strong> — the universal surface and the moat.</p>
+<p>(With a strong case to add <strong>inbound itinerary ingestion</strong> for reach.)</p>
+<hr />
+<h2 id="12-open-questions-for-the-owner">12. Open questions for the owner</h2>
+<ol>
+<li><strong>Crisis-data feeds</strong> — approve a Phase-0 spike on advisory + disaster/hazard sources (national advisories, GDACS/USGS/weather-warning-class), accepting licence/attribution and a small recurring cost? Crisis detection depends on them; remediation reuses owned agents.</li>
+<li><strong>Flight-data feed</strong> — approve a Phase-0 vendor spike (Cirium/FlightAware/AeroDataBox-class)? Two flagships depend on it.</li>
+<li><strong>Disruption vs. rescue</strong> — comfortable shipping <strong>advice/remediation</strong> (re-sequence + rebook where inventory exists, advise otherwise) and deferring guaranteed rebooking until a data/rebooking partner exists?</li>
+<li><strong>Track B gating</strong> — agree Track B is <strong>customer-pulled</strong> (no org/admin/compliance build until a paying design partner + the privacy spec)? (Infra is no longer a gate per your direction.)</li>
+<li><strong>Documents &amp; photos</strong> — accept <strong>device-only + OS-Wallet handoff</strong> (no passports/photos in the server snapshot) for now?</li>
+<li><strong>Reach lever</strong> — pull <strong>inbound itinerary ingestion</strong> early?</li>
+<li><strong>First body of work</strong> — commit <strong>Phase 0 + the safety floor + the three/four bets</strong> as the first implementation, keep the rest as approved vision?</li>
+</ol>
+<hr />
+<h2 id="13-what-the-review-changed-elephant-goldfish-record">13. What the review changed (Elephant-Goldfish record)</h2>
+<p>Three independent fresh-eyes reviews (product-strategy, technical-feasibility-against-the-code, constitution/honesty/UX) reshaped v1 → v2; two owner directions reshaped v2 → v3.</p>
+<p><strong>v1 → v2 (independent critique):</strong>
+- <strong>Walked back two overclaims.</strong> (a) "~80% of the disruption engine exists" → <strong>~40–50%</strong>; the reusable part is the <em>loop</em>, not the mid-trip forward-only re-plan, triggers, diff/confirm UI, or latency shape → bet re-scoped to "advice", with "rescue" partner-gated. (b) "Web push is a routing add" / "new watch kinds slot into the pipeline" → both <strong>full builds</strong> (the pipeline is price-semantic; the SW has no push support).
+- <strong>Surfaced hidden vendor risk</strong> (flight status, traffic/ETA, risk feeds all new paid feeds; Google grounding barred from scheduled use) → <strong>Phase-0 go/no-go spikes</strong> gate the flagships.
+- <strong>Fixed a false parity promise</strong> → <strong>capability-tiering doctrine</strong>, owner-signed, per-feature. Corrected "Android Live Activity" (iOS-only).
+- <strong>Hardened honesty</strong> (observed/predicted/unavailable tiers; real-time chat forced to live grounding; translator allergen warnings; disruption-upsell guardrail made testable).
+- <strong>De-risked the business track</strong> (co-equal as vision, consumer-first build; privacy/legal gate explicit; "open flank" framing dropped).
+- <strong>Resolved two liabilities</strong> (passport/photo → device-only; SOS → offline-first, pre-stored, tested, disclaimer).
+- <strong>De-decorated personas</strong> (added consumer group mode; cut "step-free routing" guarantee; accessibility as a ship gate).
+- <strong>Added three missing bets</strong> (inbound ingestion, offline base map, in-trip eSIM) and <strong>cut/deferred</strong> Magic landmark-Lens (kept the offline translator), the WhatsApp/SMS bridge, and DMO white-label.
+- <strong>Gave metrics teeth</strong> and <strong>named the signature wow moments</strong>.</p>
+<p><strong>v2 → v3 (owner directions):</strong>
+- <strong>Infrastructure removed as a constraint/precondition everywhere.</strong> A dedicated GCP platform is planned; scale, tenancy, a location store, status/crisis polling, and admin load are no longer gating factors. Track B's only preconditions are now a paying partner + the privacy/legal spec. (The privacy/battery/app-store limits on <em>continuous/background</em> location stay — they were never about infra.) Kept the standing budget/kill-switch disciplines (honesty/cost, not infra).
+- <strong>Crisis/SOS elevated from "notify" to "notify + remediate the whole trip."</strong> New flagship <strong>Crisis companion &amp; SOS remediation</strong> (§5C): sourced detection (advisories + disaster/hazard feeds, geo-scoped), one-tap human-confirmed remediation of the remaining plan (accommodation outside the stated zone, embassy, re-cascade), offline safety floor, and strict defer-to-authorities honesty/liability guardrails (§9). Woven into the wow moments (§6), phasing (§7), architecture (§8), metrics (§10), the Teams dashboard (§5E), and the "few bets" (§11).</p>
+<p><strong>v3 — focused safety/honesty review (a fourth fresh-eyes pass on the crisis addition, before commit):</strong>
+- <strong>Banned the word "safe" as a label.</strong> We never call an accommodation, route, or area "safe" — we show "outside the advisory's stated affected area, as of <time>, verify with authorities" and draw routes into the user's maps app ("we can't confirm road conditions"). Inventing a safe-route is the most dangerous data of all.
+- <strong>Gated remediation on the official instruction.</strong> <em>Shelter-in-place / do-not-travel</em> → shelter + comms + official source only; never "move / route out."
+- <strong>Made the offline limit explicit (ship-gate copy).</strong> Detection/alerting is <strong>online-only</strong>; offline, the app can only show the pre-stored card — stated plainly so it's never mistaken for an always-watching net.
+- <strong>Bounded the quiet-hours bypass.</strong> Only high-severity + high-proximity + authority-backed events bypass; everything else uses the normal path; mis-scoped alerts are a release-blocking failure.
+- <strong>Added a consumer duty-of-care ship gate</strong> (named legal/safety review; non-imperative options; retained record) — not just a Teams concern.
+- <strong>Carved crisis monitoring out of the spend-cap fail-fast</strong> (never go dark silently; otherwise show "crisis monitoring unavailable").
+- <strong>Crisis geo-scoping prefers actual location</strong> and widens the radius (itinerary-only under-detects when off-plan/diverted).
+- <strong>i18n honesty for crisis</strong> (official text in original language + source; machine-translation labelled; not guaranteed in all 7 locales), <strong>delivery-confirmed</strong> location-share and "I'm safe," latency subordinated to correctness, and a <strong>visa-overstay/re-entry</strong> element added from the crawler's official entry data (money-stranded, comms-blackout, dependents noted as scoped gaps). Fixed the lingering infra phrasing so "no infra limit" never reads as "continuous location is fine."</p>
+<hr />
+<p><em>Appendices available on request: A — competitive source notes; B — detailed architecture mapping with file references; C — the full per-feature parity-tiering table for <code>docs/Feature-Parity.md</code>; D — crisis-data source shortlist with licences.</em></p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections", "toc.integrate"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
