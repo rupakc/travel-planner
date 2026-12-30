@@ -56,6 +56,22 @@ def _get_video_semaphore() -> asyncio.Semaphore:
     return _video_semaphore
 
 
+class _NullGate:
+    """A no-op async gate. The video path acquires the real video semaphore
+    itself with a bounded wait (so a slot it can't get in time falls back to
+    the caption path instead of hanging), then passes this to ``execute`` so
+    the model call is not gated a second time."""
+
+    async def __aenter__(self) -> "_NullGate":
+        return self
+
+    async def __aexit__(self, *exc) -> bool:
+        return False
+
+
+_NULL_GATE = _NullGate()
+
+
 _LANGUAGE_NAMES = {
     "es": "Spanish",
     "de": "German",

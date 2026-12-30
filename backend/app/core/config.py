@@ -240,6 +240,10 @@ class Settings(BaseSettings):
     import_video_enabled: bool = False
     import_video_clip_seconds: int = 300
     import_video_timeout_s: float = 240.0
+    # Longest a video import waits for a free slot on the 2-slot video gate
+    # before giving up and falling back to the caption path — so a 3rd
+    # concurrent video request can never hang for ~2×timeout (~8 min).
+    import_video_gate_wait_s: float = 10.0
     # Below this extracted-place confidence, clients auto-untick a place in the
     # import review (never drop it). Published in /api/config features.*.
     import_low_confidence_threshold: float = 0.35

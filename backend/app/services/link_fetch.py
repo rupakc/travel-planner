@@ -802,6 +802,17 @@ def _youtube_id_kind(url: str) -> tuple[str, str] | None:
     return None
 
 
+def youtube_video_id(url: str) -> str | None:
+    """The canonical video id for a single-video YouTube URL (pure, no
+    network), else None (playlist/channel/search/live, or any non-resolvable
+    URL). Lets the video cache be checked by id BEFORE the ~2MB watch-page
+    duration fetch, so a cached replay pays no fetch and no model bill."""
+    parsed = _youtube_id_kind(url.strip())
+    if parsed is None or parsed[1] == "live":
+        return None
+    return parsed[0]
+
+
 def video_platform(url: str) -> tuple[str, str] | None:
     """(platform, kind) for a video URL, for the additive ``source.video``
     block. platform ∈ youtube|tiktok|instagram; kind ∈ video|shorts|reel.

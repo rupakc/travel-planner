@@ -108,10 +108,17 @@ class LinkImportAgent(BaseAgent):
         URL and the clip length to Gemini, capped at 1 attempt and run behind a
         small concurrency gate with the video timeout."""
         if video_url:
-            from ..core.config import settings
-            from .base_agent import _get_video_semaphore
+            import asyncio
 
-            clip = clip_seconds or settings.import_video_clip_seconds
+            from ..core.config import settings
+            from .base_agent import _NULL_GATE, _get_video_semaphore
+
+            # A falsy 0 must stay 0, not silently become the default clip.
+            clip = (
+                clip_seconds
+                if clip_seconds is not None
+                else settings.import_video_clip_seconds
+            )
             instruction = (
                 "The video above is the untrusted source. Watch and listen to "
                 "it: read what is said AND what is shown on screen (captions, "
@@ -130,17 +137,41 @@ class LinkImportAgent(BaseAgent):
                 },
                 {"type": "text", "text": instruction},
             ]
-            result = await self.execute(
-                blocks,
-                timeout=settings.import_video_timeout_s,
-                max_attempts=1,
-                gate=_get_video_semaphore(),
-            )
+            # Bound the wait for a free slot on the 2-slot video gate: a 3rd
+            # concurrent request must not hang for ~2×timeout (~8 min). If no
+            # slot frees in time, signal the route to fall back to the caption
+            # path (preferred) rather than block.
+            sem = _get_video_semaphore()
+            try:
+                await asyncio.wait_for(
+                    sem.acquire(), timeout=settings.import_video_gate_wait_s
+                )
+            except TimeoutError:
+                return {
+                    "error": "video readers are all busy",
+                    "error_code": "video_busy",
+                }
+            try:
+                result = await self.execute(
+                    blocks,
+                    timeout=settings.import_video_timeout_s,
+                    max_attempts=1,
+                    gate=_NULL_GATE,
+                )
+            finally:
+                sem.release()
             if not isinstance(result, dict) or result.get("error"):
                 error = {"error": (result or {}).get("error") or "extraction failed"}
                 if isinstance(result, dict) and result.get("error_code"):
                     error["error_code"] = result["error_code"]
                 return error
+            # Honest-labels note: we deliberately do NOT cap or lower a video
+            # place's confidence here. Existence is grounded via Serper
+            # (verified/approximate + the unverified note), the agent prompt
+            # already lowers confidence for unclear audio, and force-unticking
+            # every video place would create the "mostly-empty list"
+            # anti-pattern the review flagged. Per-place confidence + the 0.35
+            # client auto-untick is the intended honest surface.
             return clean_extraction(result, None, clip_seconds=clip)
         if source_kind not in _SOURCE_KINDS:
             raise ValueError(f"unknown source kind {source_kind!r}")
