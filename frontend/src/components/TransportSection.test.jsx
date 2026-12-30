@@ -174,8 +174,9 @@ const FIX = {
   notes: '',
 }
 
-// Query the body-level portal the modal renders into.
-const modalText = () => document.body.textContent
+// Text of the open dialog only (the modal renders into a body-level portal;
+// the card grid also lives in body, so scope assertions to the dialog).
+const dialogText = () => document.body.querySelector('[role="dialog"]')?.textContent || ''
 const findByTid = (tid) => document.body.querySelector(`[data-tid="${tid}"]`)
 
 describe('TransportSection — pills, detail modal & source', () => {
@@ -215,7 +216,7 @@ describe('TransportSection — pills, detail modal & source', () => {
     const btns = container.querySelectorAll('[data-tid="results.transport.option.details"]')
     expect(btns.length).toBe(3) // one per option
     act(() => btns[0].dispatchEvent(new MouseEvent('click', { bubbles: true })))
-    const text = modalText()
+    const text = dialogText()
     expect(text).toContain('London')
     expect(text).toContain('Paris')
     expect(text).toContain('Eurostar') // operator chip
@@ -235,6 +236,37 @@ describe('TransportSection — pills, detail modal & source', () => {
     expect(book).toBeTruthy()
     expect(book.getAttribute('href')).toContain('google.com/search')
     expect(book.textContent).toContain('howToGetThere.findRoutesOnline')
+  })
+
+  it('does not show another mode\'s stations in a concrete-mode modal', () => {
+    render(<TransportSection data={FIX} selections={{}} onSelect={() => {}} />)
+    const btns = container.querySelectorAll('[data-tid="results.transport.option.details"]')
+    // The bare "car" option (index 2): the leg only lists train access points,
+    // so its modal must show no "Nearest stations" at all.
+    act(() => btns[2].dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    const text = dialogText()
+    expect(text).not.toContain('St Pancras')
+    expect(text).not.toContain('howToGetThere.nearestStations')
+  })
+
+  it('shows every mode\'s stations for a mixed route', () => {
+    const MIXED = {
+      legs: [{
+        from: 'A', to: 'B',
+        access_points: {
+          train: { from: [{ name: 'Alpha Hbf' }], to: [{ name: 'Beta Centrale' }] },
+          bus: { from: [{ name: 'Alpha Coach' }] },
+        },
+        options: [{ mode: 'mixed', summary: 'Train + bus', duration: '5h' }],
+      }],
+    }
+    render(<TransportSection data={MIXED} selections={{}} onSelect={() => {}} />)
+    const btn = container.querySelector('[data-tid="results.transport.option.details"]')
+    act(() => btn.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    const text = dialogText()
+    expect(text).toContain('Alpha Hbf')
+    expect(text).toContain('Beta Centrale')
+    expect(text).toContain('Alpha Coach')
   })
 
   it('modal Add-to-plan toggles the SAME selection key as the card', () => {

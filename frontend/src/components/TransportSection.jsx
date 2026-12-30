@@ -57,11 +57,13 @@ function optionSource(opt, leg) {
   return { href: googleSearchUrl(q), labelKey: 'howToGetThere.findRoutesOnline' }
 }
 
-// One readable nearest-station line per mode (filtered to the option's own mode
-// when the leg lists it; otherwise every mode). Feature-detected end to end.
+// One readable nearest-station line per relevant mode. Prefer the option's own
+// mode; a `mixed` route legitimately spans several, so it shows every mode. A
+// concrete mode with no matching access points shows none (rather than another
+// mode's stations). Feature-detected end to end.
 function stationLines(accessPoints, mode, t) {
   if (!accessPoints || typeof accessPoints !== 'object') return []
-  const modes = accessPoints[mode] ? [mode] : Object.keys(accessPoints)
+  const modes = accessPoints[mode] ? [mode] : (mode === 'mixed' ? Object.keys(accessPoints) : [])
   const lines = []
   for (const m of modes) {
     const ends = accessPoints[m] || {}
