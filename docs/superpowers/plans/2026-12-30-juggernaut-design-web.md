@@ -95,7 +95,7 @@ Proves Storybook runs on the current toolchain before anything depends on it. If
 - [ ] **Step 1:** Write `lib/cx.test.js`: `cx('a', false && 'b', ['c'])` equals `'a c'`. Run `npx vitest run juggernaut-design/lib/cx.test.js`; expect FAIL (module missing).
 - [ ] **Step 2:** Create `lib/cx.js` re-exporting `clsx`; re-run; expect PASS.
 - [ ] **Step 3:** Install Storybook's React + Vite framework and its accessibility and interaction-test addons as dev dependencies at the newest release that supports Vite 6 and Node 20 and is at least two weeks old; pin exact versions. `main.js`: stories glob `../juggernaut-design/**/*.stories.jsx`. `preview.jsx`: import `../src/index.css`; a decorator that sets `document.documentElement.classList.toggle('dark', theme === 'dark')`; a decorator that calls the app's i18n `changeLanguage(locale)` and waits for the lazy language chunk before rendering. Add `./juggernaut-design/**/*.{js,jsx}` to Tailwind `content`.
-- [ ] **Step 4:** Write `Trial.stories.jsx` rendering `<button class="bg-teal-700 text-white font-display">Plan my trip</button>` plus a translated string from an existing namespace. Run `npm run storybook:build`. Expected: exit 0; open the built story with Playwright at both themes and `hi`: teal background present, text in Sora, the Hindi string rendered (not the key).
+- [ ] **Step 4:** Write `Trial.stories.jsx` rendering `<button class="bg-orange-700 text-white font-display">Plan my trip</button>` plus a translated string from an existing namespace. Run `npm run storybook:build`. Expected: exit 0; open the built story with Playwright at both themes and `hi`: orange background present, text in Sora, the Hindi string rendered (not the key).
 - [ ] **Step 5:** `ci.yml`: change the lint step to `npx eslint src/ juggernaut-design/ --max-warnings 0`; add job `design-system` (Node 20, `npm ci`, `npm run storybook:build`, upload `storybook-static` as an artifact named `storybook`, 3-day retention). Confirm `npm run build` output is unchanged in size apart from noise (Storybook must not enter the app bundle).
 - [ ] **Step 6:** `README.md`: what juggernaut-design is, the folder layout, the spec headings, and "how to add a component" (spec, component, test, stories, native-map row, CHANGELOG line). Commit: `add juggernaut-design skeleton and Storybook`.
 
@@ -134,7 +134,7 @@ Add to `tokens.json` (existing keys untouched):
 }
 ```
 
-and to `semantic`: `"primary": "teal-700"`, `"on-primary": "white"`, `"surface-sunken": "gray-100"`, `"danger": "red-700"`, `"success": "emerald-700"`.
+and to `semantic`: `"primary": "orange-700"` (the owner chose an orange brand colour on 2026-12-30; `orange` is already a generated family, and the contrast test in Step 1 decides the exact stop), `"on-primary": "white"`, `"surface-sunken": "gray-100"`, `"danger": "red-700"`, `"success": "emerald-700"`.
 
 Generated names: `--jg-space-4: 16px`, `--jg-radius-md: 12px`, `--jg-type-body-size: 1rem` (sizes and line heights in rem, px ÷ 16, so text scaling works), `--jg-elevation-2`, `--jg-motion-base: 200ms`, `--jg-ease`, `--jg-layer-sheet: 40`, `--jg-touch: 44px`. Scale variables go in `:root` only (they do not change with theme). Tailwind: `spacing` gains `jg-1…jg-12`; `borderRadius` `jg-sm|md|lg|pill`; `fontSize` `jg-display…jg-caption` as `[size, {lineHeight, fontWeight}]`; `boxShadow` `jg-1…3`; `transitionDuration` `jg-quick|base|slow`; `transitionTimingFunction` `jg`, `jg-exit`; `zIndex` `jg-sticky…jg-overlay`; `minHeight`/`minWidth` `jg-touch`; `screens` gains `tablet`, `desktop`, `wide` (Tailwind's own `sm…2xl` stay). Semantic colours: `bg-primary`, `text-on-primary`, `bg-surface-sunken`, `text-danger`, `text-success`.
 
@@ -228,7 +228,7 @@ Generated names: `--jg-space-4: 16px`, `--jg-radius-md: 12px`, `--jg-type-body-s
 **Files:** `frontend/juggernaut-design/{Tabs,TopBar,BottomTabs}/…`
 
 **Interfaces (Produces):**
-- `Tabs({variant: 'navigation'|'section'|'filter', items: [{id, label, icon?, count?, loading?, disabled?}], value, onChange, label, tid})`. The three sanctioned styles from spec §5.7. `navigation` and `filter`: `role="tablist"`, roving tabindex, arrow keys. `section`: a horizontally scrolling `nav` of links with `aria-current`, optional run labels via items `{type: 'label', label}`, and the active item scrolled into view.
+- `Tabs({variant: 'navigation'|'section'|'filter'|'rail', items: [{id, label, icon?, count?, loading?, disabled?}], value, onChange, label, tid})`. The three sanctioned styles from spec §5.7. `navigation` and `filter`: `role="tablist"`, roving tabindex, arrow keys. `section`: a horizontally scrolling `nav` of links with `aria-current`, optional run labels via items `{type: 'label', label}`, and the active item scrolled into view. `rail` is the same list laid out vertically for the plan's section rail (icon over short label on phones, icon beside full label from the `desktop` breakpoint), with an optional `count` badge.
 - `TopBar({title, subtitle, onBack, actions, collapsed, tid})`.
 - `BottomTabs({items: [{id, label, icon, badge?}], value, onChange, tid})`: at most 5 items (throws in development above 5); labels never truncate: font is `jg-caption` and a label that does not fit wraps to a second line.
 
