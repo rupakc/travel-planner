@@ -81,6 +81,10 @@ class ExtractedPlace(BaseModel):
     note: str | None = None
     quote: str | None = None
     day_hint: int | None = None
+    # Video-only: integer seconds into the clip where the place is shown/said.
+    # The upper bound (clip length) is clamped in clean_extraction, where it is
+    # known; here we only coerce to a non-negative int.
+    timestamp: int | None = None
     confidence: float = 0.7
 
     @field_validator("name", mode="before")
@@ -120,6 +124,15 @@ class ExtractedPlace(BaseModel):
         except (TypeError, ValueError):
             return None
         return day if 1 <= day <= 60 else None
+
+    @field_validator("timestamp", mode="before")
+    @classmethod
+    def _timestamp(cls, v):
+        try:
+            seconds = int(v)
+        except (TypeError, ValueError):
+            return None
+        return seconds if seconds >= 0 else None
 
     @field_validator("confidence", mode="before")
     @classmethod
@@ -236,7 +249,22 @@ class PreviewPlace(BaseModel):
     note: str | None = None
     quote: str | None = None
     day_hint: int | None = None
+    # Video-only "Watch at m:ss" affordance (integer seconds). Additive and
+    # optional: old clients ignore it, caption/text imports leave it null.
+    timestamp: int | None = None
     confidence: float = 0.7
+
+
+class VideoSourceInfo(BaseModel):
+    """Additive ``source.video`` block for a video import (never the whole
+    source dict, which stays free-form). Old clients ignore it."""
+
+    platform: Literal["youtube", "tiktok", "instagram"]
+    kind: Literal["video", "shorts", "reel"]
+    content_read: Literal["video", "caption", "screenshot"]
+    duration_seconds: int | None = None
+    clipped: bool = False
+    clip_seconds: int
 
 
 class AlsoMentioned(BaseModel):

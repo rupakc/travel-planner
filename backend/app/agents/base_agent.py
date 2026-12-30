@@ -42,6 +42,36 @@ def _get_semaphore() -> asyncio.Semaphore:
     return _semaphore
 
 
+# A video read holds the model for up to import_video_timeout_s (~240s). Routed
+# through its own tiny gate so a long video hold can never starve the 6-slot
+# agent semaphore that every search burst shares on the single-worker VM.
+_VIDEO_CONCURRENCY = 2
+_video_semaphore: asyncio.Semaphore | None = None
+
+
+def _get_video_semaphore() -> asyncio.Semaphore:
+    global _video_semaphore
+    if _video_semaphore is None:
+        _video_semaphore = asyncio.Semaphore(_VIDEO_CONCURRENCY)
+    return _video_semaphore
+
+
+class _NullGate:
+    """A no-op async gate. The video path acquires the real video semaphore
+    itself with a bounded wait (so a slot it can't get in time falls back to
+    the caption path instead of hanging), then passes this to ``execute`` so
+    the model call is not gated a second time."""
+
+    async def __aenter__(self) -> "_NullGate":
+        return self
+
+    async def __aexit__(self, *exc) -> bool:
+        return False
+
+
+_NULL_GATE = _NullGate()
+
+
 _LANGUAGE_NAMES = {
     "es": "Spanish",
     "de": "German",
@@ -111,6 +141,10 @@ class BaseAgent:
         prompt: str | list[dict],
         locale: str | None = None,
         trip_context: "TripGuidance | str | None" = None,
+        *,
+        timeout: float | None = None,
+        max_attempts: int | None = None,
+        gate: "asyncio.Semaphore | None" = None,
     ) -> dict:
         """Execute the agent with one model call per attempt (``core.llm``,
         JSON output) and return parsed JSON.
@@ -118,10 +152,18 @@ class BaseAgent:
         ``prompt`` is the user message: a string, or a list of content blocks
         (text and base64 image blocks for vision). ``trip_context`` (from
         ``locale_kw``) adds this agent's trip-settings guidance to the system
-        prompt; ``None`` leaves the prompt unchanged."""
+        prompt; ``None`` leaves the prompt unchanged.
+
+        ``timeout`` bounds each model call (passed to ``llm.generate``).
+        ``max_attempts`` overrides the default retry count (the video path caps
+        it at 1 — a 240s call retried 4× would run ~16 min). ``gate`` runs the
+        call behind a different concurrency semaphore than the shared agent one
+        (the video path uses its own small gate)."""
+        attempts = max_attempts if max_attempts is not None else _MAX_RETRIES
+        semaphore = gate if gate is not None else _get_semaphore()
         guidance = self.trip_guidance(trip_context)
         compact_nudge = ""
-        for attempt in range(1, _MAX_RETRIES + 1):
+        for attempt in range(1, attempts + 1):
             try:
                 system = (
                     self.definition.system_prompt
@@ -130,7 +172,7 @@ class BaseAgent:
                 )
                 system = with_trip_guidance(system, guidance)
                 system = with_language(system, locale)
-                async with _get_semaphore():
+                async with semaphore:
                     response = await llm.generate(
                         [{"role": "user", "content": prompt}],
                         role="agent",
@@ -138,6 +180,7 @@ class BaseAgent:
                         max_tokens=_MAX_TOKENS,
                         json_output=True,
                         label=self.definition.name,
+                        timeout=timeout,
                     )
                 result_text = response.text
             except Exception as e:
@@ -147,10 +190,10 @@ class BaseAgent:
                 # Rate limits and overloads need real backoff, not 0.5s bursts
                 is_capacity = isinstance(e, llm.LLMError) and e.retryable
                 logger.warning(
-                    f"Agent {self.definition.name} attempt {attempt}/{_MAX_RETRIES} "
+                    f"Agent {self.definition.name} attempt {attempt}/{attempts} "
                     f"failed: {e}"
                 )
-                if attempt < _MAX_RETRIES:
+                if attempt < attempts:
                     await asyncio.sleep(
                         min(2**attempt, 10) if is_capacity else 2 * attempt
                     )
@@ -161,7 +204,7 @@ class BaseAgent:
                 # Truncated output = unparseable JSON. Ask for a tighter
                 # response instead of burning retries on the same failure.
                 logger.warning(
-                    f"Agent {self.definition.name} attempt {attempt}/{_MAX_RETRIES} "
+                    f"Agent {self.definition.name} attempt {attempt}/{attempts} "
                     f"hit the output-token cap — retrying with compact instruction"
                 )
                 compact_nudge = (
@@ -169,7 +212,7 @@ class BaseAgent:
                     "too long. Be compact: shorter descriptions, omit optional "
                     "fields, keep every list to the stated minimum count."
                 )
-                if attempt < _MAX_RETRIES:
+                if attempt < attempts:
                     continue
 
             parsed = self._parse_json(result_text)
@@ -177,15 +220,15 @@ class BaseAgent:
                 return parsed
 
             logger.warning(
-                f"Agent {self.definition.name} attempt {attempt}/{_MAX_RETRIES} "
+                f"Agent {self.definition.name} attempt {attempt}/{attempts} "
                 f"returned empty/unparseable result: {result_text[:200]}"
             )
-            if attempt < _MAX_RETRIES:
+            if attempt < attempts:
                 await asyncio.sleep(1)
                 continue
 
         return {
-            "error": f"Agent returned no parseable result after {_MAX_RETRIES} attempts"
+            "error": f"Agent returned no parseable result after {attempts} attempts"
         }
 
     async def execute_cached(

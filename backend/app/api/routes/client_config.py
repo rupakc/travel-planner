@@ -93,6 +93,15 @@ def client_config(response: Response) -> dict:
             # Catchy auto plan name, POST /plan-name (always available: the
             # route has a deterministic non-AI fallback).
             "plan_namer": True,
+            # Plan-from-a-link streaming + video (docs/Feature-Parity.md). The
+            # SSE endpoint POST /import/extract/stream is always present;
+            # import_video gates full YouTube video understanding and ships
+            # false until the cost spike confirms viability. Clients
+            # feature-detect: absent/false ⇒ caption-only, no streaming, no
+            # auto-untick. The threshold drives the low-confidence auto-untick.
+            "import_stream": True,
+            "import_video": bool(settings.import_video_enabled),
+            "import_low_confidence_threshold": settings.import_low_confidence_threshold,
             # The saved Preferences spending style (budget_category) reaches
             # the agents as a hint when a search has no budget; it is never
             # turned into an amount. Clients say so on the Search form only

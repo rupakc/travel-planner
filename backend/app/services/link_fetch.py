@@ -25,7 +25,7 @@ import socket
 import zlib
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from urllib.parse import quote, urljoin, urlsplit, urlunsplit
+from urllib.parse import parse_qs, quote, urljoin, urlsplit, urlunsplit
 
 import httpx
 from bs4 import BeautifulSoup
@@ -88,6 +88,12 @@ _MESSAGES = {
     "(it looks like a file or image). Drop a screenshot instead.",
     "unsupported_encoding": "That website sent its page in a compressed format "
     "we don't read. Paste the article text or drop a screenshot instead.",
+    "video_unsupported": "That link isn't a single video we can watch. Use a "
+    "video's own link (not a playlist, channel or search), or paste its text.",
+    "video_live": "That's a live stream, which we can't watch. Try it again "
+    "once it's published as a normal video, or paste its description.",
+    "video_private": "That video is private or unavailable, so we can't watch "
+    "it. Try another video, or paste its description instead.",
 }
 
 _BLOCKED_SOURCES = {
@@ -749,6 +755,145 @@ async def _read_video(
         favicon_url=favicon,
         text=text,
     )
+
+
+# ── YouTube video reference (for video understanding: M4/M5) ─────────────
+
+_YT_ID = re.compile(r"[A-Za-z0-9_-]{11}")
+_YT_LENGTH = re.compile(r'"lengthSeconds"\s*:\s*"?(\d{1,6})"?')
+_YT_LIVE = re.compile(r'"(?:isLive|isLiveNow|isLiveContent)"\s*:\s*true')
+_YT_UNPLAYABLE = re.compile(
+    r'"status"\s*:\s*"(?:UNPLAYABLE|LOGIN_REQUIRED|ERROR|'
+    r"CONTENT_CHECK_REQUIRED|AGE_CHECK_REQUIRED)\""
+)
+
+
+@dataclass
+class YouTubeVideoRef:
+    video_id: str
+    watch_url: str
+    kind: str  # "video" | "shorts"
+    duration_s: int | None
+    available: bool
+    live: bool
+
+
+def _youtube_id_kind(url: str) -> tuple[str, str] | None:
+    """(video_id, kind) for a single-video YouTube URL, else None.
+
+    ``kind`` is "video", "shorts" or "live". Playlists, channels, ``/@handle``
+    and ``/results`` searches have no single resolvable video id → None."""
+    parts = urlsplit(url)
+    host = (parts.hostname or "").lower()
+    segs = [s for s in parts.path.split("/") if s]
+
+    def ok(v: str) -> bool:
+        return bool(v) and _YT_ID.fullmatch(v) is not None
+
+    if host == "youtu.be":
+        vid = segs[0] if segs else ""
+        return (vid, "video") if ok(vid) else None
+    if parts.path.rstrip("/") == "/watch":
+        vid = (parse_qs(parts.query).get("v") or [""])[0]
+        return (vid, "video") if ok(vid) else None
+    if len(segs) >= 2 and segs[0] in ("shorts", "live", "embed", "v"):
+        kind = {"shorts": "shorts", "live": "live"}.get(segs[0], "video")
+        return (segs[1], kind) if ok(segs[1]) else None
+    return None
+
+
+def youtube_video_id(url: str) -> str | None:
+    """The canonical video id for a single-video YouTube URL (pure, no
+    network), else None (playlist/channel/search/live, or any non-resolvable
+    URL). Lets the video cache be checked by id BEFORE the ~2MB watch-page
+    duration fetch, so a cached replay pays no fetch and no model bill."""
+    parsed = _youtube_id_kind(url.strip())
+    if parsed is None or parsed[1] == "live":
+        return None
+    return parsed[0]
+
+
+def video_platform(url: str) -> tuple[str, str] | None:
+    """(platform, kind) for a video URL, for the additive ``source.video``
+    block. platform ∈ youtube|tiktok|instagram; kind ∈ video|shorts|reel.
+    None for a non-video URL."""
+    try:
+        parts = urlsplit(url.strip())
+    except ValueError:
+        return None
+    host = (parts.hostname or "").lower()
+    segs = [s for s in parts.path.split("/") if s]
+    for domain in ("youtube.com", "youtu.be", "youtube-nocookie.com"):
+        if _host_matches(host, domain):
+            if segs and segs[0] == "shorts":
+                return ("youtube", "shorts")
+            return ("youtube", "video")
+    if _host_matches(host, "tiktok.com"):
+        return ("tiktok", "video")
+    if _host_matches(host, "instagram.com"):
+        kind = "reel" if (segs and segs[0] in ("reel", "reels")) else "video"
+        return ("instagram", kind)
+    return None
+
+
+def _youtube_page_facts(html: str) -> tuple[int | None, bool, bool]:
+    """(duration_s, available, live) read from a watch page's player JSON."""
+    live = _YT_LIVE.search(html) is not None
+    available = _YT_UNPLAYABLE.search(html) is None
+    m = _YT_LENGTH.search(html)
+    duration = int(m.group(1)) if m else None
+    return duration, available, live
+
+
+async def youtube_video_ref(
+    url: str,
+    *,
+    client: httpx.AsyncClient | None = None,
+    resolver: Resolver | None = None,
+) -> YouTubeVideoRef:
+    """Resolve a YouTube URL to a canonical, id-validated watch reference for
+    video understanding.
+
+    Rejects playlist/channel/search URLs (``video_unsupported``) and live
+    streams (``video_live``); a private or unavailable video raises
+    ``video_private``. The returned ``watch_url`` is the host-locked value
+    handed to Gemini as ``file_uri`` — built from the strict id regex ONLY,
+    never the raw user string. Duration/availability/live are best-effort from
+    the watch page: a failed page read still yields the canonical watch_url."""
+    resolver = resolver or system_resolver
+    parsed = _youtube_id_kind(url.strip())
+    if parsed is None:
+        raise _error("video_unsupported")
+    vid, kind = parsed
+    if kind == "live":
+        raise _error("video_live")
+    watch_url = f"https://www.youtube.com/watch?v={vid}"
+    duration_s: int | None = None
+    available = True
+    live = False
+    try:
+        page = await fetch_url(watch_url, client=client, resolver=resolver)
+        duration_s, available, live = _youtube_page_facts(page.text)
+    except LinkFetchError:
+        pass  # best effort — Gemini still gets the canonical watch_url
+    if live:
+        raise _error("video_live")
+    if not available:
+        raise _error("video_private")
+    return YouTubeVideoRef(vid, watch_url, kind, duration_s, available, live)
+
+
+def clip_bounds(duration_s: int | None, clip_seconds: int) -> tuple[int, bool]:
+    """(end_offset_seconds, clipped) for a video.
+
+    A video longer than the cap is clipped to ``clip_seconds`` (clipped=True);
+    a shorter one ends at its own duration; an unknown duration caps at
+    ``clip_seconds`` (clipped=False — we never claim it was long)."""
+    if duration_s is not None and duration_s > clip_seconds:
+        return clip_seconds, True
+    if duration_s is not None and duration_s > 0:
+        return duration_s, False
+    return clip_seconds, False
 
 
 async def read_link(
