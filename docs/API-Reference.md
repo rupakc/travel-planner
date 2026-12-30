@@ -355,7 +355,7 @@ Same request and agents, run sequentially; returns a single JSON object. For tes
 }
 ```
 
-`return_date` and `budget_usd` are optional. Response:
+`return_date` and `budget_usd` are optional. `transport_modes` (`flight` / `train` / `bus` / `car`, multi-select; deduped, unknowns dropped) is optional and additive — absent/empty means flights (today's behaviour). When it is a ground-only set (no `flight`), suggestions are prompted to reach destinations overland and base `estimated_cost_usd_low/high` on ground travel, not flights; each destination then has `flight_duration_hours`/`flight_duration_label` set to `null` and carries an overland `transport_label` (e.g. `"~3h by train from Zürich"`). Response:
 
 ```json
 {
@@ -374,12 +374,16 @@ Same request and agents, run sequentially; returns a single JSON object. For tes
       "weather_description": "Warm and sunny, 22–26°C in August",
       "flight_duration_hours": 7.5,
       "flight_duration_label": "~7h 30m from New York",
+      "transport_label": null,
       "match_reasons": ["Exceptional food scene", "Rich Age of Discovery history"],
       "highlights": ["Alfama district", "Sintra", "Belém Tower"]
     }
   ]
 }
 ```
+
+`transport_label` is non-null only for a ground-only request (and then
+`flight_duration_*` are null). Older clients ignore it.
 
 `visa_verified: true` means the visa type came from the static visa table; otherwise it is the model's guess and the UI shows a warning badge.
 
@@ -471,7 +475,7 @@ Lightweight summary of one destination, used by the Search page's Compare mode (
 
 **Auth:** user. **Bucket:** compare.
 
-**Request body:** a `TravelSearchRequest` for a single destination. `destinations` must be null or have at most one entry; multi-city requests return `422` ("Compare works with single destinations").
+**Request body:** a `TravelSearchRequest` for a single destination. `destinations` must be null or have at most one entry; multi-city requests return `422` ("Compare works with single destinations"). `transport_modes` is honoured (Phase 5): when it is a ground-only set (no `flight`), the flights agent is skipped and the `transport` agent runs instead, filling the "getting there" cost slot. Absent/empty or any set including `flight` keeps the flights path unchanged.
 
 **Response (200)** — example for 2 adults, 7 nights, `budget_usd: 3000`:
 ```json
@@ -482,11 +486,13 @@ Lightweight summary of one destination, used by the Search page's Compare mode (
   "hotel": {"typical_nightly_usd": 110, "cheapest_good_nightly_usd": 70, "count": 5},
   "weather": {"avg_high_c": 24.4, "avg_low_c": 15.7, "poor_days": 1, "total_days": 7, "source": "open-meteo"},
   "visa": {"visa_type": "visa-free", "max_stay_days": 90, "fee_usd": 0, "processing_time": "Not required", "verified": true},
+  "transport": null,
   "ease": {"total": 80, "grade": "green", "safety": 18, "english": 15, "infrastructure": 17, "visa_ease": 10},
   "daily_cost_usd": 100,
   "estimate": {
     "total_usd": 1320,
     "flight_usd": 620,
+    "transport_usd": null,
     "stay_usd": 385,
     "daily_usd": 700,
     "included_in_daily": true,
@@ -501,7 +507,9 @@ Lightweight summary of one destination, used by the Search page's Compare mode (
 ```
 Any piece that failed or timed out is `null` and its name is listed in `missing`; `ease`/`daily_cost_usd` are `null` for destinations outside the static tables. `flight.source` of `estimate` marks a non-live fare; `visa.verified` is true only for static-table data. `ease.grade` is `green` (≥ 71), `amber` (41–70) or `red` (≤ 40).
 
-**Estimate (per traveller):** `flight_usd` is the cheapest fare per person: `flight.price_usd` when `flight.price_covers` is `person` (an AI-written fare), and `flight.price_usd ÷ num_travelers` when it is `party` (a live fare is the total for all travellers); it is also sent as `flight.per_person_usd`, which the apps use to mark the best column. `daily_usd` = `daily_cost_usd` × days (days = nights, min 1; nights default to 7 without a `return_date`). `daily_cost_usd` is an all-in daily budget that already includes lodging, so when it is known `total_usd = flight_usd + daily_usd` and `stay_usd` is shown for reference only (`included_in_daily: true`) — above, 620 + 700 = 1320. When the daily figure is unknown, `total_usd = flight_usd + stay_usd` and `included_in_daily` is `false`. `stay_usd` = typical nightly × nights × rooms ÷ travellers, with rooms = ⌈num_travelers ÷ 2⌉ (the one room rule of the app) — above, 110 × 7 × 1 ÷ 2 = 385. `partial` is `true` when the flight or the daily figure is unknown; the total then sums only the known parts. `budget_status` compares `total_usd × num_travelers` with `budget_usd` (the party's budget): `over`, `under` (only for a complete estimate), or `null` with no budget or when a partial total is still within it. `party_total_usd` is that compared amount (`total_usd × travelers`) and `travelers` the party size — above, 1320 × 2 = 2640 against 3000. Both verdicts rest on this estimate (our reference daily spend, and often an AI-written fare), so under the "Under budget" / "Over budget" pill the apps add the plain sentence "Budget compared by this estimate, not a fact." with the party amount, and never state either as a fact. Each column also says what its figure adds up, chosen from `flight_usd`, `stay_usd` and `included_in_daily`: flight + reference daily spend (stay included); the daily spend only (no flight price); for a destination outside the daily-spend table, flight + a typical hotel rate "with no food, local transport or activities"; or the flight or the hotel rate alone.
+`transport` is additive (Phase 5) and non-null only for a ground-only request: the cheapest ground option as the "getting there" cost driver — `{mode, price_usd, currency, price_covers, basis, duration_minutes, source, per_person_usd}`, `price_usd` a one-way per-person estimate (null when non-USD — unknown, never `$0`). For a ground-only request `flight` is `null` and the failed/missing piece tracked in `missing` is `transport` (never `flights`). Older clients ignore the field.
+
+**Estimate (per traveller):** `flight_usd` is the cheapest fare per person: `flight.price_usd` when `flight.price_covers` is `person` (an AI-written fare), and `flight.price_usd ÷ num_travelers` when it is `party` (a live fare is the total for all travellers); it is also sent as `flight.per_person_usd`, which the apps use to mark the best column. `daily_usd` = `daily_cost_usd` × days (days = nights, min 1; nights default to 7 without a `return_date`). `daily_cost_usd` is an all-in daily budget that already includes lodging, so when it is known `total_usd = flight_usd + daily_usd` and `stay_usd` is shown for reference only (`included_in_daily: true`) — above, 620 + 700 = 1320. When the daily figure is unknown, `total_usd = flight_usd + stay_usd` and `included_in_daily` is `false`. `stay_usd` = typical nightly × nights × rooms ÷ travellers, with rooms = ⌈num_travelers ÷ 2⌉ (the one room rule of the app) — above, 110 × 7 × 1 ÷ 2 = 385. `partial` is `true` when the flight or the daily figure is unknown; the total then sums only the known parts. `budget_status` compares `total_usd × num_travelers` with `budget_usd` (the party's budget): `over`, `under` (only for a complete estimate), or `null` with no budget or when a partial total is still within it. `party_total_usd` is that compared amount (`total_usd × travelers`) and `travelers` the party size — above, 1320 × 2 = 2640 against 3000. Both verdicts rest on this estimate (our reference daily spend, and often an AI-written fare), so under the "Under budget" / "Over budget" pill the apps add the plain sentence "Budget compared by this estimate, not a fact." with the party amount, and never state either as a fact. Each column also says what its figure adds up, chosen from `flight_usd`, `stay_usd` and `included_in_daily`: flight + reference daily spend (stay included); the daily spend only (no flight price); for a destination outside the daily-spend table, flight + a typical hotel rate "with no food, local transport or activities"; or the flight or the hotel rate alone. For a ground-only request the "getting there" cost comes from `transport` instead of `flight`: `transport_usd` = the cheapest ground option's per-person fare × trips (1 one-way, 2 round trip), also echoed as `transport.per_person_usd`; `flight_usd` is then `null` and the made-of sentence names transport rather than the flight.
 
 **Errors:** `422` for multi-city or invalid requests; `502` when every piece failed; `503` whose `detail` is the friendly AI-paused text ("AI limit reached for this month — try again on the 1st.", or the billing-disabled message) when any piece hit the AI spend cap or disabled billing.
 
