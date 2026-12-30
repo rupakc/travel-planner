@@ -2169,6 +2169,12 @@
 <td>⏳ to mirror</td>
 <td>⏳ Phase 7</td>
 </tr>
+<tr>
+<td>Transport modes in Compare &amp; Discover (Phase 5): the picker also appears in the Compare and Surprise-me forms, threading <code>transport_modes</code>. <strong>Compare</strong> — a ground-only column skips the flights agent and runs the <code>transport</code> agent for the "getting there" cost; <code>summarize_destination</code> adds an additive <code>transport</code> cost-driver (cheapest ground option, one-way per person × round-trip) that feeds the trip-cost estimate, and <code>CompareTable</code> shows a "Cheapest transport / person" row. <strong>Discover</strong> — ground-only suggestions are prompted to reach destinations overland and price ground travel (not flights), nulling <code>flight_duration_*</code> and returning an overland <code>transport_label</code> (route icon on the card). Purely additive and USD-only by the money ledger; a default (flights) compare/discover is byte-for-byte unchanged</td>
+<td>✅ Compare + Discover forms &amp; cost row</td>
+<td>⏳ to mirror</td>
+<td>⏳ Phase 7</td>
+</tr>
 </tbody>
 </table>
 <h2 id="results">Results</h2>
