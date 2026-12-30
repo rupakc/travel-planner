@@ -1196,20 +1196,102 @@ def test_stream_spend_cap_is_503_before_the_stream(client, admin_headers, agent)
     agent.run.assert_not_awaited()
 
 
-def test_stream_video_budget_429_before_the_stream(client, admin_headers, agent, monkeypatch):
+def _verified_user_headers():
+    """A verified, non-admin (so NOT rate-limit-exempt) user with an auth
+    header — the budget throttle only bites non-admins."""
+    import uuid
+
+    from app.core.auth import create_access_token
+    from app.db.users_db import create_user
+
+    u = create_user(
+        f"vid-{uuid.uuid4().hex[:8]}",
+        "pw-123456789",
+        is_admin=False,
+        email_verified=True,
+    )
+    return {"Authorization": f"Bearer {create_access_token({'sub': u['username']})}"}
+
+
+def test_stream_video_budget_only_throttles_video_attempts(
+    client, agent, gemini_video, monkeypatch
+):
+    """The import_video sub-budget (here 1) throttles ONLY genuine video
+    attempts. Two plain-text stream imports both succeed — they draw on the
+    shared `import` router bucket (20), never the small video bucket — while a
+    second YouTube *video* import is a clean 429 before the stream opens."""
+    headers = _verified_user_headers()
     monkeypatch.setattr(settings, "rate_limit_enabled", True)
     monkeypatch.setattr(settings, "rate_limit_import_video", 1)
+    agent.run.return_value = clean_extraction(
+        VIDEO_EXTRACTION, source_text=None, clip_seconds=300
+    )
+    ref = YouTubeVideoRef(
+        "abcDEF12345", "https://www.youtube.com/watch?v=abcDEF12345",
+        "video", 720, True, False,
+    )
     try:
-        body = {"text": "Lisbon: Belém Tower"}
-        r1 = client.post("/api/import/extract/stream", json=body, headers=admin_headers)
-        assert r1.status_code == 200
-        r2 = client.post(
+        # Non-video stream imports never touch the video bucket → both 200.
+        t1 = client.post(
+            "/api/import/extract/stream",
+            json={"text": "Lisbon: Belém Tower"},
+            headers=headers,
+        )
+        t2 = client.post(
             "/api/import/extract/stream",
             json={"text": "Porto: Livraria Lello"},
-            headers=admin_headers,
+            headers=headers,
         )
-        assert r2.status_code == 429
-        assert "Retry-After" in r2.headers
+        assert t1.status_code == t2.status_code == 200  # no 429 for text imports
+
+        with patch(
+            "app.api.routes.link_import.youtube_video_ref",
+            AsyncMock(return_value=ref),
+        ):
+            v1 = client.post(
+                "/api/import/extract/stream",
+                json={"url": "https://www.youtube.com/watch?v=abcDEF12345"},
+                headers=headers,
+            )
+            v2 = client.post(
+                "/api/import/extract/stream",
+                json={"url": "https://www.youtube.com/watch?v=zzzYYY98765"},
+                headers=headers,
+            )
+        assert v1.status_code == 200  # first video attempt: allowed
+        assert v2.status_code == 429  # second: 429 before the stream opens
+        assert "Retry-After" in v2.headers
+    finally:
+        from app.core.rate_limit import limiter
+
+        limiter._hits.clear()
+
+
+def test_stream_video_budget_exempts_admins(client, admin_headers, agent, gemini_video,
+                                             monkeypatch):
+    """Admins are exempt from rate_limit() everywhere, and the hand-rolled
+    import_video consume honours that too: an admin never hits the 429."""
+    monkeypatch.setattr(settings, "rate_limit_enabled", True)
+    monkeypatch.setattr(settings, "rate_limit_import_video", 1)
+    agent.run.return_value = clean_extraction(
+        VIDEO_EXTRACTION, source_text=None, clip_seconds=300
+    )
+    ref = YouTubeVideoRef(
+        "abcDEF12345", "https://www.youtube.com/watch?v=abcDEF12345",
+        "video", 720, True, False,
+    )
+    try:
+        with patch(
+            "app.api.routes.link_import.youtube_video_ref",
+            AsyncMock(return_value=ref),
+        ):
+            for vid in ("aaaAAA11111", "bbbBBB22222", "cccCCC33333"):
+                r = client.post(
+                    "/api/import/extract/stream",
+                    json={"url": f"https://www.youtube.com/watch?v={vid}"},
+                    headers=admin_headers,
+                )
+                assert r.status_code == 200
     finally:
         from app.core.rate_limit import limiter
 
@@ -1238,6 +1320,139 @@ def test_stream_video_cache_prevents_a_second_gemini_bill(
     for r in (r1, r2):
         preview = next(f for f in _frames(r) if f["type"] == "preview")["data"]
         assert any(p["name"] == "Senso-ji" for p in preview["places"])
+
+
+def test_stream_video_cache_key_is_canonical_across_url_forms(
+    client, admin_headers, agent, gemini_video
+):
+    """The clip Gemini sees depends only on the canonical video id, so every
+    URL form of one video — watch?v=X, &t=, &feature=share — shares one cache
+    key and bills the video call ONCE (an abuser can't re-bill via &t=)."""
+    agent.run.return_value = clean_extraction(
+        VIDEO_EXTRACTION, source_text=None, clip_seconds=300
+    )
+    ref = YouTubeVideoRef(
+        "abcDEF12345", "https://www.youtube.com/watch?v=abcDEF12345",
+        "video", 720, True, False,
+    )
+    urls = [
+        "https://www.youtube.com/watch?v=abcDEF12345",
+        "https://www.youtube.com/watch?v=abcDEF12345&t=30",
+        "https://www.youtube.com/watch?v=abcDEF12345&feature=share",
+        "https://youtu.be/abcDEF12345",
+    ]
+    with patch(
+        "app.api.routes.link_import.youtube_video_ref", AsyncMock(return_value=ref)
+    ):
+        for url in urls:
+            r = client.post(
+                "/api/import/extract/stream", json={"url": url}, headers=admin_headers
+            )
+            assert r.status_code == 200
+    # Only the first form billed the video call; the rest replayed from cache.
+    assert agent.run.await_count == 1
+
+
+def test_stream_video_no_places_is_cached_not_rebilled(
+    client, admin_headers, agent, gemini_video
+):
+    """A no_places result is a terminal (non-transient) outcome: cached under
+    the video id so an identical retry replays it without re-reading the
+    video (#3)."""
+    agent.run.return_value = clean_extraction(
+        {"places": []}, source_text=None, clip_seconds=300
+    )
+    ref = YouTubeVideoRef(
+        "abcDEF12345", "https://www.youtube.com/watch?v=abcDEF12345",
+        "video", 720, True, False,
+    )
+    body = {"url": "https://www.youtube.com/watch?v=abcDEF12345"}
+    with patch(
+        "app.api.routes.link_import.youtube_video_ref", AsyncMock(return_value=ref)
+    ):
+        r1 = client.post("/api/import/extract/stream", json=body, headers=admin_headers)
+        r2 = client.post("/api/import/extract/stream", json=body, headers=admin_headers)
+    assert r1.status_code == r2.status_code == 200
+    assert agent.run.await_count == 1  # retry replayed, no second video read
+    for r in (r1, r2):
+        errors = [f for f in _frames(r) if f["type"] == "error"]
+        assert len(errors) == 1 and errors[0]["error_code"] == "no_places"
+
+
+def test_stream_video_fallback_cached_under_video_id_no_rebill(
+    client, admin_headers, gemini_video
+):
+    """A failed/malformed video response falls back to caption AND bills the
+    video read. The caption outcome is cached under the video id, so an
+    identical retry replays the caption result without re-reading (re-billing)
+    the video (#3). Transient video failures stay out of the user's way."""
+    video_runs = []
+
+    async def run(**kwargs):
+        if "video_url" in kwargs:
+            video_runs.append(kwargs)
+            return {"error": "overloaded"}
+        return clean_extraction(
+            {"places": [_place("Senso-ji", "Tokyo", country="Japan")]},
+            source_text=None,
+        )
+
+    content = LinkContent(
+        url="https://www.youtube.com/watch?v=abcDEF12345",
+        final_url="https://www.youtube.com/watch?v=abcDEF12345",
+        title="Tokyo", site_name="YouTube",
+        description="Senso-ji and Shibuya in Tokyo, Japan",
+        author="", favicon_url="",
+        text="Senso-ji and Shibuya in Tokyo, Japan",
+    )
+    ref = YouTubeVideoRef(
+        "abcDEF12345", "https://www.youtube.com/watch?v=abcDEF12345",
+        "video", 720, True, False,
+    )
+    body = {"url": "https://www.youtube.com/watch?v=abcDEF12345"}
+    with (
+        patch("app.api.routes.link_import.get_import_agent") as factory,
+        patch(
+            "app.api.routes.link_import.youtube_video_ref", AsyncMock(return_value=ref)
+        ),
+        patch("app.api.routes.link_import.read_link", AsyncMock(return_value=content)),
+    ):
+        factory.return_value.run = run
+        r1 = client.post("/api/import/extract/stream", json=body, headers=admin_headers)
+        r2 = client.post("/api/import/extract/stream", json=body, headers=admin_headers)
+    assert r1.status_code == r2.status_code == 200
+    assert len(video_runs) == 1  # video read attempted once, retry replayed
+    # The replay tells the honest caption story (no "watching").
+    assert _stages(_frames(r2)) == ["reading", "understanding", "finding", "mapping"]
+    for r in (r1, r2):
+        preview = next(f for f in _frames(r) if f["type"] == "preview")["data"]
+        assert any(p["name"] == "Senso-ji" for p in preview["places"])
+
+
+async def test_run_video_falls_back_when_the_gate_is_busy(monkeypatch):
+    """A 3rd concurrent video request must not hang ~8 min on the 2-slot gate:
+    bounded acquire → an honest video_busy signal the route turns into the
+    caption fallback, and the model is never called (#4)."""
+    from app.agents import base_agent
+
+    monkeypatch.setattr(settings, "import_video_gate_wait_s", 0.01)
+    drained = asyncio.Semaphore(0)  # no free slot
+    monkeypatch.setattr(base_agent, "_get_video_semaphore", lambda: drained)
+
+    agent = LinkImportAgent(settings.agents_dir)
+    reached_model = False
+
+    async def fake_execute(*a, **k):
+        nonlocal reached_model
+        reached_model = True
+        return {"places": []}
+
+    agent.execute = fake_execute
+    out = await agent.run(
+        video_url="https://www.youtube.com/watch?v=abcDEF12345", clip_seconds=300
+    )
+    assert out["error_code"] == "video_busy"
+    assert reached_model is False  # fast, honest fallback — no stalled model call
 
 
 # ── Config flags + provider guards ───────────────────────────────────────
