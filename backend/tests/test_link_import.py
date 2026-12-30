@@ -897,8 +897,12 @@ VIDEO_EXTRACTION = {
     "summary": "A food-and-neighbourhoods tour of Tokyo.",
     "places": [
         _place(
-            "Senso-ji", "Tokyo", country="Japan", kind="sight",
-            timestamp=84, quote="we loved Senso-ji at dawn",
+            "Senso-ji",
+            "Tokyo",
+            country="Japan",
+            kind="sight",
+            timestamp=84,
+            quote="we loved Senso-ji at dawn",
         ),
         _place("Shibuya Crossing", "Tokyo", country="Japan", timestamp=900),
     ],
@@ -914,8 +918,18 @@ async def test_run_video_sends_a_video_block_with_the_canonical_url():
     async def fake_execute(prompt, **kwargs):
         seen["blocks"] = prompt
         seen["kwargs"] = kwargs
-        return {"title": "t", "places": [{"name": "Senso-ji", "city": "Tokyo",
-                "country": "Japan", "timestamp": 84, "quote": "spoken only"}]}
+        return {
+            "title": "t",
+            "places": [
+                {
+                    "name": "Senso-ji",
+                    "city": "Tokyo",
+                    "country": "Japan",
+                    "timestamp": 84,
+                    "quote": "spoken only",
+                }
+            ],
+        }
 
     agent.execute = fake_execute
     out = await agent.run(
@@ -1061,9 +1075,7 @@ def test_stream_video_off_uses_caption_path(client, admin_headers, agent):
     agent.run.return_value = clean_extraction(
         {"places": [_place("Senso-ji", "Tokyo", country="Japan")]}, source_text=None
     )
-    with patch(
-        "app.api.routes.link_import.read_link", AsyncMock(return_value=content)
-    ):
+    with patch("app.api.routes.link_import.read_link", AsyncMock(return_value=content)):
         r = client.post(
             "/api/import/extract/stream",
             json={"url": "https://youtu.be/abcDEF12345"},
@@ -1078,9 +1090,7 @@ def test_stream_video_off_uses_caption_path(client, admin_headers, agent):
     assert preview["source"]["video"]["platform"] == "youtube"
 
 
-def test_stream_video_fails_falls_back_to_caption(
-    client, admin_headers, gemini_video
-):
+def test_stream_video_fails_falls_back_to_caption(client, admin_headers, gemini_video):
     # The video call errors (overloaded) → honest fallback to caption text,
     # not an error frame.
     runs = []
@@ -1105,8 +1115,12 @@ def test_stream_video_fails_falls_back_to_caption(
         text="Senso-ji and Shibuya in Tokyo, Japan",
     )
     ref = YouTubeVideoRef(
-        "abcDEF12345", "https://www.youtube.com/watch?v=abcDEF12345",
-        "video", 720, True, False,
+        "abcDEF12345",
+        "https://www.youtube.com/watch?v=abcDEF12345",
+        "video",
+        720,
+        True,
+        False,
     )
     with (
         patch("app.api.routes.link_import.get_import_agent") as factory,
@@ -1227,8 +1241,12 @@ def test_stream_video_budget_only_throttles_video_attempts(
         VIDEO_EXTRACTION, source_text=None, clip_seconds=300
     )
     ref = YouTubeVideoRef(
-        "abcDEF12345", "https://www.youtube.com/watch?v=abcDEF12345",
-        "video", 720, True, False,
+        "abcDEF12345",
+        "https://www.youtube.com/watch?v=abcDEF12345",
+        "video",
+        720,
+        True,
+        False,
     )
     try:
         # Non-video stream imports never touch the video bucket → both 200.
@@ -1267,8 +1285,9 @@ def test_stream_video_budget_only_throttles_video_attempts(
         limiter._hits.clear()
 
 
-def test_stream_video_budget_exempts_admins(client, admin_headers, agent, gemini_video,
-                                             monkeypatch):
+def test_stream_video_budget_exempts_admins(
+    client, admin_headers, agent, gemini_video, monkeypatch
+):
     """Admins are exempt from rate_limit() everywhere, and the hand-rolled
     import_video consume honours that too: an admin never hits the 429."""
     monkeypatch.setattr(settings, "rate_limit_enabled", True)
@@ -1277,8 +1296,12 @@ def test_stream_video_budget_exempts_admins(client, admin_headers, agent, gemini
         VIDEO_EXTRACTION, source_text=None, clip_seconds=300
     )
     ref = YouTubeVideoRef(
-        "abcDEF12345", "https://www.youtube.com/watch?v=abcDEF12345",
-        "video", 720, True, False,
+        "abcDEF12345",
+        "https://www.youtube.com/watch?v=abcDEF12345",
+        "video",
+        720,
+        True,
+        False,
     )
     try:
         with patch(
@@ -1305,8 +1328,12 @@ def test_stream_video_cache_prevents_a_second_gemini_bill(
         VIDEO_EXTRACTION, source_text=None, clip_seconds=300
     )
     ref = YouTubeVideoRef(
-        "abcDEF12345", "https://www.youtube.com/watch?v=abcDEF12345",
-        "video", 720, True, False,
+        "abcDEF12345",
+        "https://www.youtube.com/watch?v=abcDEF12345",
+        "video",
+        720,
+        True,
+        False,
     )
     body = {"url": "https://www.youtube.com/watch?v=abcDEF12345"}
     with patch(
@@ -1332,8 +1359,12 @@ def test_stream_video_cache_key_is_canonical_across_url_forms(
         VIDEO_EXTRACTION, source_text=None, clip_seconds=300
     )
     ref = YouTubeVideoRef(
-        "abcDEF12345", "https://www.youtube.com/watch?v=abcDEF12345",
-        "video", 720, True, False,
+        "abcDEF12345",
+        "https://www.youtube.com/watch?v=abcDEF12345",
+        "video",
+        720,
+        True,
+        False,
     )
     urls = [
         "https://www.youtube.com/watch?v=abcDEF12345",
@@ -1363,8 +1394,12 @@ def test_stream_video_no_places_is_cached_not_rebilled(
         {"places": []}, source_text=None, clip_seconds=300
     )
     ref = YouTubeVideoRef(
-        "abcDEF12345", "https://www.youtube.com/watch?v=abcDEF12345",
-        "video", 720, True, False,
+        "abcDEF12345",
+        "https://www.youtube.com/watch?v=abcDEF12345",
+        "video",
+        720,
+        True,
+        False,
     )
     body = {"url": "https://www.youtube.com/watch?v=abcDEF12345"}
     with patch(
@@ -1400,14 +1435,20 @@ def test_stream_video_fallback_cached_under_video_id_no_rebill(
     content = LinkContent(
         url="https://www.youtube.com/watch?v=abcDEF12345",
         final_url="https://www.youtube.com/watch?v=abcDEF12345",
-        title="Tokyo", site_name="YouTube",
+        title="Tokyo",
+        site_name="YouTube",
         description="Senso-ji and Shibuya in Tokyo, Japan",
-        author="", favicon_url="",
+        author="",
+        favicon_url="",
         text="Senso-ji and Shibuya in Tokyo, Japan",
     )
     ref = YouTubeVideoRef(
-        "abcDEF12345", "https://www.youtube.com/watch?v=abcDEF12345",
-        "video", 720, True, False,
+        "abcDEF12345",
+        "https://www.youtube.com/watch?v=abcDEF12345",
+        "video",
+        720,
+        True,
+        False,
     )
     body = {"url": "https://www.youtube.com/watch?v=abcDEF12345"}
     with (

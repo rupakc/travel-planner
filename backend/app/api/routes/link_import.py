@@ -51,8 +51,7 @@ MAX_IMAGE_BYTES = 5 * 1024 * 1024
 MAX_IMAGE_BASE64 = 5 * 1024 * 1024
 _MIN_SOURCE_CHARS = 40
 _NO_PLACES_MESSAGE = (
-    "We couldn't spot any places — try pasting the part of the article "
-    "with the list."
+    "We couldn't spot any places — try pasting the part of the article with the list."
 )
 
 _agent: LinkImportAgent | None = None
@@ -308,8 +307,12 @@ def _result_error(result: dict) -> tuple[str, str] | None:
 
 
 def _video_block(
-    platform: str, kind: str, content_read: str, duration: int | None,
-    clipped: bool, clip: int,
+    platform: str,
+    kind: str,
+    content_read: str,
+    duration: int | None,
+    clipped: bool,
+    clip: int,
 ) -> dict:
     """The additive ``source.video`` block, built and validated through
     ``VideoSourceInfo`` (so the schema isn't dead and the literals are checked)."""
@@ -331,8 +334,13 @@ def _outcome(preview: dict | None, *, watched: bool) -> dict:
 
 
 async def _finish_preview(
-    result: dict, source: dict, video_info: dict | None, ckey: str | None, cache,
-    *, watched: bool,
+    result: dict,
+    source: dict,
+    video_info: dict | None,
+    ckey: str | None,
+    cache,
+    *,
+    watched: bool,
 ) -> AsyncIterator[str]:
     """finding → mapping → preview → done (or a single no_places error).
 
@@ -369,7 +377,9 @@ async def _replay(outcome: dict) -> AsyncIterator[str]:
     yield _sse({"type": "done"})
 
 
-async def _extract_stream(body: ImportRequest, images: list[dict] | None) -> AsyncIterator[str]:
+async def _extract_stream(
+    body: ImportRequest, images: list[dict] | None
+) -> AsyncIterator[str]:
     kind = body.kind
     cache = get_cache()
     agent = get_import_agent()
@@ -392,9 +402,7 @@ async def _extract_stream(body: ImportRequest, images: list[dict] | None) -> Asy
             # knowable pre-fetch and every URL form of the same clip shares it.
             video_id = youtube_video_id(body.url) if do_video else None
             vkey = (
-                _stream_cache_key(
-                    video_id, "video", settings.import_video_clip_seconds
-                )
+                _stream_cache_key(video_id, "video", settings.import_video_clip_seconds)
                 if video_id
                 else None
             )
@@ -474,7 +482,11 @@ async def _extract_stream(body: ImportRequest, images: list[dict] | None) -> Asy
                 return
             video_info = (
                 _video_block(
-                    vp[0], vp[1], "caption", None, False,
+                    vp[0],
+                    vp[1],
+                    "caption",
+                    None,
+                    False,
                     settings.import_video_clip_seconds,
                 )
                 if vp is not None
