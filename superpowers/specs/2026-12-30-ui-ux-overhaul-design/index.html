@@ -1800,7 +1800,7 @@
 
 
 <h1 id="argonaut-uiux-overhaul-the-answer-first-everything-else-one-tap-away-program-design">Argonaut UI/UX overhaul: the answer first, everything else one tap away (program design)</h1>
-<p>Status: <strong>draft 7 for owner review, 2026-12-30.</strong> Nothing here is built. Earlier drafts went through four
+<p>Status: <strong>draft 8 for owner review, 2026-12-30.</strong> Nothing here is built. Earlier drafts went through four
 independent reviews (a task walkthrough, a buildability check against the code, a sceptic, and a second
 fresh-eyes pass on the revision); §12 records what they changed. Draft 4 adds the owner's direction that our
 own design system, <strong>juggernaut-design</strong>, is the prerequisite and first step (§5.7, Phase 0). Draft 5 applies the owner's feedback on the clickable prototype: the plan is browsed one section at a time with a rail instead of one long scroll, the search form keeps multiple stops, the look follows the food-delivery pattern in orange, and mobile and web are designed as two layouts (§5.2, §5.3, §5.7). Each phase in §9 gets its own implementation plan (<code>docs/superpowers/plans/</code>) and its own PRs.
@@ -2297,6 +2297,207 @@ dead sheet.</p>
   destination dot, next to the wordmark "argonaut" with "naut" in orange. This is a direction for the
   owner to react to; the final mark is a brand decision.</li>
 </ul>
+<h3 id="56c-draft-8-every-current-feature-has-a-home-and-the-roadmap-has-room">5.6c Draft 8: every current feature has a home, and the roadmap has room</h3>
+<p>Two checks were run for this draft. An audit of <code>docs/Feature-Parity.md</code> and the web code against the
+prototype (about 122 features: 65 present, 26 partial, 31 missing), and a read of
+<code>docs/Companion-Roadmap.md</code> (v3). This section closes the gaps and fixes where future features go.</p>
+<p><strong>Where the features the earlier drafts missed now live</strong></p>
+<table>
+<thead>
+<tr>
+<th>Feature today</th>
+<th>Home in the redesign</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Round trip / one way, transport modes (flight, train, bus, car)</td>
+<td>Top of the Plan a trip form</td>
+</tr>
+<tr>
+<td>Traveller breakdown, passport, accessibility needs</td>
+<td>"Who is travelling" sheet from the travellers line</td>
+</tr>
+<tr>
+<td>Residence permits and visas held, budget helper</td>
+<td>Trip style, on the form</td>
+</tr>
+<tr>
+<td>Compare (2–3 destinations, table, "Plan this trip")</td>
+<td>Compare chip on Home, results in place</td>
+</tr>
+<tr>
+<td>Plan from a link (link, text, screenshots, review) and booking import</td>
+<td>From a link chip on Home, review step in place</td>
+</tr>
+<tr>
+<td>Filters (flights, stays, activities, places, food)</td>
+<td>A chip row under each section's answer line</td>
+</tr>
+<tr>
+<td>Fare calendar, pricing advice, price watch on a fare</td>
+<td>"Cheapest by day" card at the top of Flights</td>
+</tr>
+<tr>
+<td>How to get there by land</td>
+<td>Flights section, when a ground mode is chosen</td>
+</tr>
+<tr>
+<td>Itinerary editing: move, note, remove, reset, add all days</td>
+<td>"Edit day" on the day view; times stay in their slots</td>
+</tr>
+<tr>
+<td>Re-plan with every pending change</td>
+<td>"N changes waiting · Update plan" banner in Itinerary Studio</td>
+</tr>
+<tr>
+<td>Re-check, Trip Health score</td>
+<td>Trip Optimization</td>
+</tr>
+<tr>
+<td>Verification detail</td>
+<td>Tap the badge; a sheet lists the checks</td>
+</tr>
+<tr>
+<td>Plan name</td>
+<td>Editable title at the top of My Plan</td>
+</tr>
+<tr>
+<td>Share options (dates, origin, name; link and story card)</td>
+<td>Share sheet from My Plan and the Brief</td>
+</tr>
+<tr>
+<td>Saved-plan and trip management</td>
+<td>Trip ⋯ menu: rename, dates, phase, people, archive, delete</td>
+</tr>
+<tr>
+<td>Invitations, roles</td>
+<td>Inbox card (accept / decline); "Travelling with" on the trip</td>
+</tr>
+<tr>
+<td>Section load error with retry</td>
+<td>In place, inside the section; the rest of the plan stays</td>
+</tr>
+<tr>
+<td>Full chat page, daily AI allowance</td>
+<td>"Open full chat" in the co-pilot; allowance in the co-pilot and under You</td>
+</tr>
+<tr>
+<td>Dream trip, bucket goal</td>
+<td>Trips</td>
+</tr>
+<tr>
+<td>Expenses, journal, place ratings, visited marks, recap, offline pack contents</td>
+<td>Trip tabs: Money, Journal, Today, Recap, Offline</td>
+</tr>
+<tr>
+<td>Community: profile, follows, ideas feed, comments, save, remix, report, publish</td>
+<td>Community, from Home's Explore row and from You</td>
+</tr>
+<tr>
+<td>Play: quiz, topic packs, head to head, weekly challenge, leaderboard, badges</td>
+<td>Play, from Home's Explore row and from You</td>
+</tr>
+<tr>
+<td>Price watch create / edit / pause / delete, price history, caught-drops card</td>
+<td>Inbox › Price watches</td>
+</tr>
+<tr>
+<td>Sign out, sign-in and sign-up, onboarding questions</td>
+<td>You; the sign-in screen</td>
+</tr>
+<tr>
+<td>Hide Play / hide Community, privacy choices, attribution</td>
+<td>You; footer of Home and You</td>
+</tr>
+<tr>
+<td>Admin</td>
+<td>A row under You, shown to admins only</td>
+</tr>
+</tbody>
+</table>
+<p>Still to draw in detail (they have a home but no screen yet): the public share page, the admin screens,
+the full-page chat, live collaboration (presence, "updated by", votes), and the place typeahead rows.</p>
+<p><strong>Room for the Companion roadmap.</strong> The trip screen is the extension point: its tabs and lead card
+change with the phase, so each planned feature lands in a slot that already exists.</p>
+<table>
+<thead>
+<tr>
+<th>Planned (roadmap)</th>
+<th>Slot</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Live Today: weather now, time to leave, spend pulse, gap-filler</td>
+<td>Today tab, which leads the trip while on the road</td>
+</tr>
+<tr>
+<td>Flight and journey status</td>
+<td>A status card on Today; each figure labelled Observed, Predicted or Unavailable</td>
+</tr>
+<tr>
+<td>Crisis companion and SOS</td>
+<td>An SOS button fixed in the trip header; an Official alert sheet; mirrored in Inbox</td>
+</tr>
+<tr>
+<td>Disruption advice</td>
+<td>"Your day changed" sheet: before → after, the reason, Confirm / Keep mine</td>
+</tr>
+<tr>
+<td>Ask Argonaut in-trip</td>
+<td>The same co-pilot; live answers carry a source or say they cannot be confirmed</td>
+</tr>
+<tr>
+<td>Receipt capture, split and settle up, expense export</td>
+<td>Money tab</td>
+</tr>
+<tr>
+<td>Group mode</td>
+<td>The avatar row on the trip; status beside each person</td>
+</tr>
+<tr>
+<td>Document wallet (device only), companion-ready check</td>
+<td>Prep tab</td>
+</tr>
+<tr>
+<td>Offline base map</td>
+<td>Offline tab</td>
+</tr>
+<tr>
+<td>Photo journal, Trip wrapped</td>
+<td>Journal and Recap tabs</td>
+</tr>
+<tr>
+<td>Booking ingestion</td>
+<td>"Add a booking you made elsewhere" on Trips and the trip Overview</td>
+</tr>
+<tr>
+<td>Good-time-to-go, watch-to-plan</td>
+<td>Destination cards on Home and in Surprise me</td>
+</tr>
+<tr>
+<td>Web push, notification budget</td>
+<td>You › Notifications</td>
+</tr>
+<tr>
+<td>Argonaut for Teams</td>
+<td>A workspace switcher on the avatar; manager views are a separate surface</td>
+</tr>
+</tbody>
+</table>
+<p>Rules these slots already follow in the prototype: nothing is called safe; an official instruction is
+shown word for word with its source and time; options include "leave the plan as it is"; nothing
+changes until the user confirms; the disclaimer that Argonaut is not an emergency service is permanent;
+the SOS card works with no signal; documents stay on the device.</p>
+<p><strong>Wording and discipline changes from the independent reviews</strong> (two rounds, four fresh reviewers):
+orange is the one primary action colour and green is kept for add, save and accept; "Update plan" and
+"changes waiting" replace "re-plan" and "staged" in the interface; unit labels are spelled out ("total
+for 2", "per room, per night", "per person"); a pay-there item is never counted as ₹0 in the total;
+predictions are labelled as predictions and never urge a purchase; confirmations appear above the
+bottom bar, never over a button, and clear when the screen changes.</p>
+<p><strong>Logo.</strong> Wordmark "Argonaut" with a capital A; the mark is an original bold geometric A with a
+destination dot. It does not copy any other company's mark.</p>
 <h3 id="57-juggernaut-design-our-own-design-system-prerequisite-phase-0">5.7 juggernaut-design: our own design system (prerequisite, Phase 0)</h3>
 <p><strong>Owner direction (2026-12-30):</strong> Argonaut gets its own design system, named <strong>juggernaut-design</strong>, so that UI
 elements and behaviour are the same on web, mobile web, Android, iOS and other screen sizes. Its components
