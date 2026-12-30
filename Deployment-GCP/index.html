@@ -2256,7 +2256,7 @@ read -rs V; printf '%s' &quot;$V&quot; | gcloud secrets versions add smtp-passwo
 <li><code>jwt-secret-key</code> is required: the app refuses to start without it.</li>
 <li>The app runs as uid 10001 and Caddy as uid 10002. Both drop all capabilities, have a read-only file system (only <code>/data</code> and <code>/tmp</code> are writable; for Caddy also <code>/config</code>) and may run at most 256 processes. Only the app container can reach the metadata server, and neither can open connections to private addresses except the crawler API named in <code>app.env</code>: the governor's <code>VOYAGER-GUARD</code> chain blocks the rest.</li>
 <li>A secret with no version is simply skipped.</li>
-<li>After changing a secret, restart the app: <code>sudo docker compose -f /opt/voyager/compose.yaml --project-directory /opt/voyager restart app</code> (or wait for the next deploy).</li>
+<li>After changing a secret, restart the app so the entrypoint re-reads it (or wait for the next deploy). Pass the VM's env files, or compose can't interpolate the image/host variables and fails: <code>sudo docker compose --project-directory /opt/voyager --env-file /opt/voyager/site.env --env-file /opt/voyager/images.env -f /opt/voyager/compose.yaml restart app</code>.</li>
 </ul>
 <h3 id="replacing-the-secrets">Replacing the secrets</h3>
 <p>Replace them all when somebody may have seen them: a break-in on the VM, a lost laptop with access to the project, a value pasted in the wrong place. Do it in this order; it takes about half an hour.</p>
@@ -2490,8 +2490,12 @@ cat /tmp/voyager-migration/migration-report.md     # per-table counts must match
    sudo sed -i '/^IMPORT_VIDEO_DOWNLOAD_ENABLED=/d;/^IMPORT_VIDEO_BUCKET=/d' /opt/voyager/app.env
    printf 'IMPORT_VIDEO_DOWNLOAD_ENABLED=true\nIMPORT_VIDEO_BUCKET=voyager-import-video-staging\n' | sudo tee -a /opt/voyager/app.env</code></p>
 <ol>
-<li><strong>Restart the app</strong> to pick up the new env (or wait for the next deploy): <code>sudo docker compose -f /opt/voyager/compose.yaml --project-directory /opt/voyager restart app</code>.</li>
+<li><strong>Recreate the app container</strong> to pick up the new env (or wait for the next deploy). <code>compose restart</code> won't do it — it reuses the old env; <code>up -d</code> recreates because <code>app.env</code> changed. Pass the VM's env files (<code>site.env</code>, <code>images.env</code>) or compose can't interpolate the image/host variables:</li>
 </ol>
+<p><code>bash
+   sudo docker compose --project-directory /opt/voyager \
+     --env-file /opt/voyager/site.env --env-file /opt/voyager/images.env \
+     -f /opt/voyager/compose.yaml up -d --no-deps app</code></p>
 <p><strong>Verify.</strong> The flag isn't published to <code>/api/config</code>; confirm it functionally. Import a public TikTok link in "Plan from a link" — when the download path worked, the result screen reports it <strong>read the video</strong> (not the caption). To watch the path in the app logs: <code>sudo docker compose -f /opt/voyager/compose.yaml --project-directory /opt/voyager logs app | grep -iE "import.?video|tiktok"</code>. If TikTok rate-limits the VM's datacenter IP (common), imports keep working via the caption fallback — that's expected, not a failure.</p>
 <p><strong>Turn it back off</strong> by setting <code>IMPORT_VIDEO_DOWNLOAD_ENABLED=false</code> (or clearing <code>IMPORT_VIDEO_BUCKET</code>) and restarting; TikTok then reverts to the caption path. The bucket can be emptied and deleted once off.</p>
 <h2 id="crawler-data">Crawler data</h2>
