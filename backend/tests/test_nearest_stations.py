@@ -53,8 +53,17 @@ def test_wraps_the_antimeridian(tmp_path, monkeypatch):
         tmp_path,
         monkeypatch,
         stations=[
-            ["9001", "geonames", "rail", "Edge Halt", "Edge Halt",
-             "FJ", "00", "-16.0", "179.9"],
+            [
+                "9001",
+                "geonames",
+                "rail",
+                "Edge Halt",
+                "Edge Halt",
+                "FJ",
+                "00",
+                "-16.0",
+                "179.9",
+            ],
         ],  # fmt: skip
     )
     # A point ~21 km west across the antimeridian still finds it.

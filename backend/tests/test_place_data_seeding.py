@@ -66,9 +66,9 @@ def _write_features(directory: Path, features=_FEATURES) -> None:
         csv.writer(f).writerows([_FEATURE_COLS, *features])
 
 
-_STATION_COLS = (
-    "station_id,source,kind,name,ascii,country_code,admin1,lat,lng"
-).split(",")
+_STATION_COLS = ("station_id,source,kind,name,ascii,country_code,admin1,lat,lng").split(
+    ","
+)
 _STATIONS = [
     ["2950160", "geonames", "rail", "Berlin Hauptbahnhof", "Berlin Hauptbahnhof",
      "DE", "16", "52.525", "13.369"],
@@ -222,7 +222,9 @@ def test_stations_reseed_when_an_old_db_lacks_the_table(temp_db, data_dir):
     seed_airports.seed(data_dir)
     with get_connection() as conn:
         conn.execute("DROP TABLE stations")
-        conn.execute("DELETE FROM meta WHERE key = ?", (seed_airports.PLACE_VERSION_KEY,))
+        conn.execute(
+            "DELETE FROM meta WHERE key = ?", (seed_airports.PLACE_VERSION_KEY,)
+        )
     seed_airports.seed(data_dir)
     assert _rows("SELECT COUNT(*) AS c FROM stations")[0]["c"] == 2
 
