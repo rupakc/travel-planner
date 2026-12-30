@@ -26,6 +26,23 @@ Option B (below) kept as the backup if Option A proves insufficient.
   request is redirected to login for ~24h (429 / `is_from_rle`). Cloud/GCP IPs
   (our prod VM) are treated far more strictly than home/mobile.
 
+### Empirically confirmed from a cloud IP (2026-12-30)
+
+Run directly, not assumed — Instaloader 4.16.2 and the latest yt-dlp, anonymous
+(no cookies), from a datacenter IP (the same class as the prod VM), against
+public accounts/reels:
+
+- **Instaloader:** `Profile.from_username` for `@nasa` and `@instagram` (both
+  public) → `LoginRequiredException: Redirected to login page. Use --login or
+  --load-cookies.` Instagram gates even a public profile's post list behind
+  login for anonymous datacenter requests.
+- **yt-dlp:** every reel/post URL → `HTTP Error 429: Too Many Requests` on the
+  very first request, with no prior traffic from this host.
+
+Both tools fail anonymously, by the two distinct mechanisms above. This matches
+the research and is why an IG app/service account does not help — only a
+logged-in account cookie (Option B) changes the outcome.
+
 ## Option B (the backup, if we ever need IG video)
 
 Only a **logged-in session (throwaway account) cookie** meaningfully improves
