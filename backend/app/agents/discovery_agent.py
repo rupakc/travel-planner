@@ -86,13 +86,14 @@ class DiscoveryAgent(BaseAgent):
         if ground_only and modes:
             mode_str = ", ".join(modes)
             prompt += (
-                f"\n\nTRANSPORT: the traveller will NOT fly — they travel by "
-                f"{mode_str} only. Suggest destinations reachable OVERLAND from "
-                f"{request.origin} by {mode_str}, and base estimated_cost_usd_low/"
-                f"high on {mode_str} travel, NOT flights. Set flight_duration_hours "
-                'and flight_duration_label to null; instead give "transport_label": '
-                f'a short overland-journey note (e.g. "~3h by train from '
-                f'{request.origin}").'
+                f"\n\nTRANSPORT (this OVERRIDES 'flights included' above): the "
+                f"traveller will NOT fly — they travel by {mode_str} only. Suggest "
+                f"destinations reachable OVERLAND from {request.origin} by "
+                f"{mode_str}, and base estimated_cost_usd_low/high on {mode_str} "
+                "travel (NOT flights) plus stay, food, local transport and "
+                "activities. Set flight_duration_hours and flight_duration_label to "
+                'null; instead give "transport_label": a short overland-journey '
+                f'note (e.g. "~3h by train from {request.origin}").'
             )
         result = await self.execute(prompt, **locale_kw(request))
         _label_costs(result, travellers)
