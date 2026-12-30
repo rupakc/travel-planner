@@ -1,9 +1,11 @@
 """Plan-from-a-link: extraction agent, place resolution / grouping and the
 POST /api/import/extract endpoint. Anthropic, Serper and the web are mocked."""
 
+import asyncio
 import base64
 import io
 import re
+import time
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -370,6 +372,63 @@ async def test_serper_marks_places_verified_and_rejects_far_matches(monkeypatch)
     # Cached: a second import makes no new Serper calls
     await build_preview(extraction, source={"kind": "text"})
     assert len(calls) == 2
+
+
+async def test_a_slow_poi_lookup_falls_back_to_approximate(monkeypatch):
+    """One hanging Serper lookup must not stall the whole preview: it falls
+    back to the city centre (approximate) while the other places still verify,
+    and it writes NO negative cache entry, so a later import can still succeed."""
+    monkeypatch.setattr(settings, "serper_key", "test-key")
+    monkeypatch.setattr(settings, "serper_lookup_timeout_s", 0.05)
+    state = {"hang": True}
+
+    async def fake_lookup(self, query):
+        if query.startswith("Belém Tower"):
+            if state["hang"]:
+                await asyncio.sleep(10)  # hangs well beyond the timeout
+            return {
+                "title": "Belém Tower",
+                "latitude": 38.6916,
+                "longitude": -9.2160,
+                "address": "Av. Brasília, 1400-038 Lisboa",
+                "rating": 4.6,
+            }
+        if query.startswith("LX Factory"):
+            return {
+                "title": "LX Factory",
+                "latitude": 38.7026,
+                "longitude": -9.1786,
+                "address": "R. Rodrigues de Faria 103, Lisboa",
+                "rating": 4.5,
+            }
+        return None
+
+    monkeypatch.setattr(
+        "app.services.serper_places.SerperPlacesClient.lookup_place", fake_lookup
+    )
+    extraction = clean_extraction(
+        {"places": [_place("Belém Tower", "Lisbon"), _place("LX Factory", "Lisbon")]},
+        source_text=None,
+    )
+
+    start = time.perf_counter()
+    preview = await build_preview(extraction, source={"kind": "text"})
+    elapsed = time.perf_counter() - start
+
+    assert elapsed < 3  # returned promptly; did not wait for the 10s hang
+    by_name = {p["name"]: p for p in preview["places"]}
+    belem = by_name["Belém Tower"]
+    assert belem["verified"] is False and belem["approximate"] is True
+    assert isinstance(belem["lat"], float)  # city-centre fallback
+    lx = by_name["LX Factory"]  # the other place resolved normally
+    assert lx["verified"] is True and lx["approximate"] is False
+
+    # No negative cache was written for the timeout, so once the slow call is
+    # quick again a fresh import verifies Belém Tower.
+    state["hang"] = False
+    preview2 = await build_preview(extraction, source={"kind": "text"})
+    belem2 = {p["name"]: p for p in preview2["places"]}["Belém Tower"]
+    assert belem2["verified"] is True and belem2["approximate"] is False
 
 
 async def test_serper_calls_are_capped(monkeypatch):

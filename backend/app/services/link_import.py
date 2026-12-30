@@ -192,8 +192,26 @@ async def _lookup_pois(
         cache[key] = hit or {}
         return pid, hit
 
+    async def guarded(pid: str, place: dict, city: _City) -> tuple[str, dict | None]:
+        # A slow or hanging lookup must not delay the whole preview: every
+        # place already has its city-centre fallback (approximate). On timeout
+        # — or any other per-call error — treat it as a miss. A timeout writes
+        # NO negative-cache entry (the write inside ``one`` never runs), so a
+        # transient slow call can still succeed on a later import; a genuine
+        # miss inside ``one`` still caches as before.
+        try:
+            return await asyncio.wait_for(
+                one(pid, place, city), settings.serper_lookup_timeout_s
+            )
+        except Exception as exc:
+            logger.warning("Serper POI lookup for %s skipped: %s", pid, exc)
+            return pid, None
+
     results = await asyncio.gather(
-        *(one(pid, place, city) for pid, place, city in targets[:MAX_SERPER_LOOKUPS])
+        *(
+            guarded(pid, place, city)
+            for pid, place, city in targets[:MAX_SERPER_LOOKUPS]
+        )
     )
     return {pid: hit for pid, hit in results if hit}
 

@@ -224,6 +224,12 @@ class Settings(BaseSettings):
     serper_key: str = (
         ""  # Serper Google Search API key; enables Tier 2 activity URL resolution
     )
+    # Plan-from-a-link POI lookups (services/link_import.py): per-place Serper
+    # Google-Maps lookup timeout (seconds). A slow or hanging lookup falls back
+    # to the place's city centre (approximate) instead of stalling the whole
+    # import preview; it writes NO negative cache, so a transient slow call can
+    # still succeed on a later import.
+    serper_lookup_timeout_s: float = 6.0
 
     # Product telemetry (POST /api/telemetry): raw events kept in
     # $DATA_DIR/telemetry.db for this many days; TELEMETRY_ENABLED=false makes
