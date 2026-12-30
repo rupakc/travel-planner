@@ -42,6 +42,7 @@ export function computePlanTrust(selections, sections = null) {
   const activities = asItems(selections?.activities)
   const places = asItems(selections?.places_to_see)
   const events = asItems(selections?.events)
+  const transport = asItems(selections?.transport)
 
   // kind drives the flight-only (live_fare) and price-estimate rules.
   const items = [
@@ -50,6 +51,7 @@ export function computePlanTrust(selections, sections = null) {
     ...activities.map((item) => ({ item, kind: 'activity' })),
     ...places.map((item) => ({ item, kind: 'place' })),
     ...events.map((item) => ({ item, kind: 'event' })),
+    ...transport.map((item) => ({ item, kind: 'transport' })),
   ]
 
   let total = 0
@@ -75,6 +77,11 @@ export function computePlanTrust(selections, sections = null) {
       if (!fare) estimatedPrices += 1
     } else if (kind === 'hotel' || kind === 'activity') {
       estimatedPrices += 1
+    } else if (kind === 'transport') {
+      // A ground option carries no verification; its only trust signal is
+      // whether its price was observed live or is a labelled estimate.
+      if (isObj(item.price) && item.price.basis === 'live') live += 1
+      else estimatedPrices += 1
     }
   }
 

@@ -171,3 +171,30 @@ describe('multi-city stays', () => {
     }
   })
 })
+
+// ── Phase 4c: a ground transport selection in the plan ledger ──────────────
+describe('transport selection (ground)', () => {
+  const topt = (amount, per = 'party', basis = 'estimate', currency = 'USD') => ({
+    from: 'London', to: 'Paris', mode: 'train',
+    price: { amount, currency, per, basis },
+  })
+  const tlines = (out) => out.lines.filter((l) => l.kind === 'transport')
+
+  it('counts a party estimate as the trip total (agent)', () => {
+    const out = computeTripCost({ search: { num_travelers: 2 }, selections: { transport: [topt(90)] } })
+    expect(tlines(out).map((l) => ({ lo: l.lo, basis: l.basis }))).toEqual([{ lo: 90, basis: 'agent' }])
+  })
+  it('multiplies a per-person price by travellers', () => {
+    const out = computeTripCost({ search: { num_travelers: 2 }, selections: { transport: [topt(90, 'person')] } })
+    expect(tlines(out)[0].lo).toBe(180)
+  })
+  it('treats a live price as published', () => {
+    const out = computeTripCost({ search: { num_travelers: 1 }, selections: { transport: [topt(90, 'party', 'live')] } })
+    expect(tlines(out)[0].basis).toBe('published')
+  })
+  it('leaves a non-USD price unknown, never converted', () => {
+    const out = computeTripCost({ search: { num_travelers: 1 }, selections: { transport: [topt(90, 'party', 'estimate', 'EUR')] } })
+    expect(tlines(out)).toEqual([])
+    expect(out.unknown.some((u) => u.kind === 'transport')).toBe(true)
+  })
+})

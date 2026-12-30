@@ -87,7 +87,8 @@
       "flights": "航班",
       "hotel": "酒店",
       "activities": "活动",
-      "sim": "SIM / eSIM"
+      "sim": "SIM / eSIM",
+      "transport": "交通"
     },
     "transportNote": "未包含当地交通——费用因行程而异。",
     "total": "合计",
