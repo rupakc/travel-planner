@@ -233,6 +233,7 @@ def _preview_place(pid: str, place: dict, **extra) -> dict:
         "note": place.get("note"),
         "quote": place.get("quote"),
         "day_hint": place.get("day_hint"),
+        "timestamp": place.get("timestamp"),
         "confidence": place.get("confidence", 0.7),
         **extra,
     }

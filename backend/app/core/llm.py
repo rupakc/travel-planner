@@ -170,6 +170,13 @@ def provider() -> str:
     return _resolve()[0]
 
 
+def supports_video() -> bool:
+    """True when the active provider can read a video file_data part. Only
+    Gemini on Vertex AI accepts the YouTube ``file_uri`` video part; Anthropic
+    cannot, so the import route keeps the caption path on that provider."""
+    return provider() == "gemini"
+
+
 def provider_reason() -> str:
     return _resolve()[1]
 
@@ -317,6 +324,10 @@ async def generate(
     started = time.monotonic()
     try:
         if provider() == "anthropic":
+            if _has_video_block(messages):
+                # Only Gemini reads a video file_data part; callers gate on
+                # supports_video(), so this is a defensive guard, never a crash.
+                raise LLMError("Video understanding needs the Gemini provider.")
             client = _anthropic_client()
             if timeout is not None or not retries:
                 client = client.with_options(
@@ -672,6 +683,9 @@ def _gemini_kwargs(role, system, messages, max_tokens, json_output, timeout, ret
         thinking_config=types.ThinkingConfig(thinking_level=level.upper()),
         http_options=http_options,
     )
+    if _has_video_block(messages):
+        # LOW media resolution keeps the token cost of a clipped video down.
+        config.media_resolution = types.MediaResolution.MEDIA_RESOLUTION_LOW
     return {
         "model": model_for(role),
         "contents": _gemini_contents(messages),
@@ -832,6 +846,16 @@ def _grounded_response(resp) -> GroundedResponse:
     )
 
 
+def _has_video_block(messages: list[dict]) -> bool:
+    for msg in messages:
+        content = msg.get("content")
+        if not isinstance(content, list):
+            continue
+        if any(isinstance(b, dict) and b.get("type") == "video" for b in content):
+            return True
+    return False
+
+
 def _gemini_contents(messages: list[dict]) -> list:
     from google.genai import types
 
@@ -849,6 +873,25 @@ def _gemini_contents(messages: list[dict]) -> list:
                     types.Part.from_bytes(
                         data=base64.b64decode(src.get("data", "")),
                         mime_type=src.get("media_type", "image/jpeg"),
+                    )
+                )
+            elif block.get("type") == "video":
+                # The file_uri is the canonical, id-validated YouTube watch URL
+                # built by link_fetch.youtube_video_ref (host-locked — never the
+                # raw user string). Clip to [0, clip_seconds] at 1 fps.
+                src = block.get("source") or {}
+                clip = int(src.get("clip_seconds") or 0)
+                parts.append(
+                    types.Part(
+                        file_data=types.FileData(
+                            file_uri=src.get("file_uri", ""),
+                            mime_type=src.get("mime_type") or "video/mp4",
+                        ),
+                        video_metadata=types.VideoMetadata(
+                            start_offset="0s",
+                            end_offset=f"{clip}s",
+                            fps=1.0,
+                        ),
                     )
                 )
             elif block.get("text"):
