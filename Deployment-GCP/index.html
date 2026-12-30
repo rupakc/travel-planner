@@ -1893,6 +1893,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#plan-from-a-link-tiktok-video-understanding" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Plan from a link: TikTok video understanding
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#crawler-data" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2448,6 +2459,41 @@ cat /tmp/voyager-migration/migration-report.md     # per-table counts must match
 </li>
 </ol>
 <p><strong>Budget.</strong> Places API (New) bills per Place Details request (with a monthly free/credit tier). The app hard-caps billable calls in SQLite (<code>api_budget</code>, <code>NEARBY_PLACES_BUDGET_CAP</code>, reserved/refunded like Tripadvisor) and pauses enrichment at the cap — grounded cards still show. Keep the cap inside your free/credit tier, and consider an application restriction (server IP) on the key in the console. The key is never logged or returned.</p>
+<h2 id="plan-from-a-link-tiktok-video-understanding">Plan from a link: TikTok video understanding</h2>
+<p>Off by default (<code>IMPORT_VIDEO_DOWNLOAD_ENABLED=false</code> <strong>and</strong> <code>IMPORT_VIDEO_BUCKET=""</code> — both must be set to turn it on). When on, a public <strong>TikTok</strong> link in "Plan from a link" is downloaded with <code>yt-dlp</code>, staged briefly in a GCS bucket, and read by Gemini for video understanding — the same depth a YouTube link already gets. On any failure (download blocked or rate-limited, clip too big, timeout, staging error) it silently falls back to the existing honest TikTok oEmbed-caption path, and the result screen says "read the caption" rather than "read the video". <strong>Instagram is intentionally not downloaded</strong> (no reliable cookieless public-reel download; an IG app or Graph API can't return a stranger's video) and keeps its screenshot/caption fallback. YouTube is unaffected — Vertex fetches it directly and never uses this bucket. Cleared by Legal for internal, non-commercial testing with admin-provisioned, Legal-reviewed accounts; re-evaluate before any commercial use.</p>
+<p>The staged clips are ephemeral: the app deletes each object as soon as Gemini has read it. The bucket only needs to hold one clip per in-flight import (download concurrency is capped at 2), and a lifecycle rule sweeps anything a crash left behind. The host is <code>storage.googleapis.com</code> / <code>*.googleapis.com</code>, already reachable (like Vertex), so no firewall or egress-governor change is needed. To turn it on:</p>
+<ol>
+<li><strong>Create a dedicated staging bucket</strong> (bucket names are globally unique — add a suffix if the name is taken). Private, uniform access, same region as the VM:</li>
+</ol>
+<p><code>bash
+   gcloud storage buckets create gs://voyager-import-video-staging \
+     --project=voyager-prod-ohzkl --location=us-east1 \
+     --default-storage-class=STANDARD \
+     --uniform-bucket-level-access --public-access-prevention</code></p>
+<ol>
+<li><strong>Auto-delete staged clips after 1 day</strong> (crash-orphan cleanup; the normal path deletes immediately, so the bucket is usually empty):</li>
+</ol>
+<p><code>bash
+   printf '{"rule":[{"action":{"type":"Delete"},"condition":{"age":1}}]}' &gt; /tmp/import-video-lifecycle.json
+   gcloud storage buckets update gs://voyager-import-video-staging --lifecycle-file=/tmp/import-video-lifecycle.json</code></p>
+<ol>
+<li><strong>Grant the VM's runtime service account object read/write/delete on this bucket only</strong> (<code>objectUser</code> covers create + read + delete; granted per-bucket, never project-wide, exactly like the backup bucket):</li>
+</ol>
+<p><code>bash
+   gcloud storage buckets add-iam-policy-binding gs://voyager-import-video-staging \
+     --member=serviceAccount:vm-runtime@voyager-prod-ohzkl.iam.gserviceaccount.com \
+     --role=roles/storage.objectUser</code></p>
+<ol>
+<li><strong>Set the two env vars on the VM.</strong> SSH in (<code>gcloud compute ssh voyager-vm --zone=us-east1-b --tunnel-through-iap</code>), then in <code>/opt/voyager/app.env</code> set <code>IMPORT_VIDEO_DOWNLOAD_ENABLED=true</code> and <code>IMPORT_VIDEO_BUCKET=voyager-import-video-staging</code> (optionally <code>IMPORT_VIDEO_DOWNLOAD_TIMEOUT_S</code>, default 60, and <code>IMPORT_VIDEO_MAX_MB</code>, default 100). Idempotent one-liner:</li>
+</ol>
+<p><code>bash
+   sudo sed -i '/^IMPORT_VIDEO_DOWNLOAD_ENABLED=/d;/^IMPORT_VIDEO_BUCKET=/d' /opt/voyager/app.env
+   printf 'IMPORT_VIDEO_DOWNLOAD_ENABLED=true\nIMPORT_VIDEO_BUCKET=voyager-import-video-staging\n' | sudo tee -a /opt/voyager/app.env</code></p>
+<ol>
+<li><strong>Restart the app</strong> to pick up the new env (or wait for the next deploy): <code>sudo docker compose -f /opt/voyager/compose.yaml --project-directory /opt/voyager restart app</code>.</li>
+</ol>
+<p><strong>Verify.</strong> The flag isn't published to <code>/api/config</code>; confirm it functionally. Import a public TikTok link in "Plan from a link" — when the download path worked, the result screen reports it <strong>read the video</strong> (not the caption). To watch the path in the app logs: <code>sudo docker compose -f /opt/voyager/compose.yaml --project-directory /opt/voyager logs app | grep -iE "import.?video|tiktok"</code>. If TikTok rate-limits the VM's datacenter IP (common), imports keep working via the caption fallback — that's expected, not a failure.</p>
+<p><strong>Turn it back off</strong> by setting <code>IMPORT_VIDEO_DOWNLOAD_ENABLED=false</code> (or clearing <code>IMPORT_VIDEO_BUCKET</code>) and restarting; TikTok then reverts to the caption path. The bucket can be emptied and deleted once off.</p>
 <h2 id="crawler-data">Crawler data</h2>
 <p>Off by default (<code>CRAWLER_ENABLED=false</code>). The app reads official facts from the crawler VM's private read API (<a href="../Crawler-Data/">Crawler Data</a>). Both VMs are in <code>voyager-prod-ohzkl</code>, on the default VPC. The crawler's <code>infrastructure/bootstrap.sh</code> creates everything the app needs:</p>
 <ul>
