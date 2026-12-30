@@ -86,20 +86,22 @@ describe('Transport section in results', () => {
     expect(container.querySelector('#section-transport')).toBeNull()
   })
 
-  it('ground-only: no flights card and flights dropped from the progress count', async () => {
+  it('ground-only: hides the (empty) flights card but keeps the full progress count', async () => {
     SD.transport_modes = ['train']
     try {
       act(() => root.render(<MemoryRouter><SearchDataProvider><Starter /><ResultsPage /></SearchDataProvider></MemoryRouter>))
       await wait(120)
-      // Backend seeds no flights section for a ground-only search; emit one
-      // other section and the transport section, but do NOT finish.
-      act(() => { emit.onResult('hotels', { results: [{ name: 'H' }] }, 'ai'); emit.onResult('transport', TRANSPORT, 'ai') })
+      // Older-SPA compatibility: the backend still streams an (empty) flights
+      // section for a ground-only search, so the count is unchanged — but the
+      // new SPA hides the empty flights card in favour of transport.
+      act(() => { emit.onResult('flights', { results: [] }, 'ai'); emit.onResult('transport', TRANSPORT, 'ai') })
       await wait(0)
-      // Progress denominator excludes flights (18 of 19), not 19.
-      expect(container.textContent).toContain('/18')
-      expect(container.textContent).not.toContain('/19')
-      // No flights section card rendered.
+      // Flights still counts in the denominator (19, not 18).
+      expect(container.textContent).toContain('/19')
+      // The empty flights card is not rendered for a ground-only trip.
       expect(container.querySelector('#section-flights')).toBeNull()
+      // Transport card is present in its place.
+      expect(container.querySelector('#section-transport')).toBeTruthy()
     } finally {
       SD.transport_modes = ['flight', 'train']
     }

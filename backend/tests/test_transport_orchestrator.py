@@ -143,15 +143,19 @@ async def _collect(orch, request):
     return sections, announced
 
 
-async def test_ground_only_skips_flights_stream():
+async def test_ground_only_emits_empty_flights_without_running_agent():
+    # Wire contract is UNCHANGED for older SPAs: flights is still announced and
+    # a flights section still streams — but the costly agent is bypassed, so the
+    # section is the empty "no flights" result (not the wired agent's data).
     orch = TravelOrchestrator.__new__(TravelOrchestrator)
-    _wire_core(orch)
+    _wire_core(orch)  # orch.flights returns a NON-empty result
     orch.transport = _FakeAgent(_TRANSPORT)
     sections, announced = await _collect(orch, _req(transport_modes=["train"]))
-    assert "flights" not in announced
-    assert "pricing_advisor" not in announced
-    assert not [e for e in sections if e["type"] == "flights"]
-    # the transport section still streams (static seed at least)
+    assert "flights" in announced
+    flights = [e for e in sections if e["type"] == "flights"]
+    assert flights, "flights section still streams (older-SPA compatibility)"
+    # proves the real agent was skipped: its canned result never appears
+    assert flights[-1]["data"].get("results") == []
     assert [e for e in sections if e["type"] == "transport"]
 
 
@@ -177,7 +181,7 @@ async def test_default_streams_flights_and_pricing_advisor():
     assert [e for e in sections if e["type"] == "flights"]
 
 
-async def test_sync_run_ground_only_omits_flights(monkeypatch):
+async def test_sync_run_ground_only_empty_flights(monkeypatch):
     class _Outcome:
         itinerary = {"days": []}
         stress = {"overall": "ok"}
@@ -189,10 +193,12 @@ async def test_sync_run_ground_only_omits_flights(monkeypatch):
         return _Outcome()
 
     orch = TravelOrchestrator.__new__(TravelOrchestrator)
-    _wire_core(orch)
+    _wire_core(orch)  # orch.flights returns a NON-empty result
     orch.transport = _FakeAgent(_TRANSPORT)
     orch._run_facts = lambda req: _none()
     orch._optimize_plan = lambda *a, **k: _outcome()
     out = await orch.run(_req(transport_modes=["train"]))
-    assert "flights" not in out
+    # flights key is still present (older-SPA compatibility) but empty — the
+    # agent was bypassed, so its canned non-empty result never appears.
+    assert out["flights"] == {"results": []}
     assert "transport" in out
