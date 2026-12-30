@@ -670,6 +670,17 @@ def _gemini_kwargs(role, system, messages, max_tokens, json_output, timeout, ret
     from google.genai import types
 
     level = _thinking_level(role)
+    model = model_for(role)
+    video = _has_video_block(messages)
+    if video:
+        # Pin the video tier separately (GEMINI_MODEL_VIDEO); empty = agent model.
+        model = settings.gemini_model_video or model
+        # The video read runs under the agent role, whose thinking level is
+        # usually `minimal`; a stronger tier (e.g. gemini-3.8-flash) rejects
+        # minimal, so bump to `low` for such a model. Without this the call
+        # would 400 and silently fall back to captions, hiding the misconfig.
+        if level == "minimal" and _NO_MINIMAL.match(model):
+            level = "low"
     http_options = None
     if timeout is not None or not retries:
         http_options = types.HttpOptions(
@@ -683,12 +694,9 @@ def _gemini_kwargs(role, system, messages, max_tokens, json_output, timeout, ret
         thinking_config=types.ThinkingConfig(thinking_level=level.upper()),
         http_options=http_options,
     )
-    model = model_for(role)
-    if _has_video_block(messages):
+    if video:
         # LOW media resolution keeps the token cost of a clipped video down.
         config.media_resolution = types.MediaResolution.MEDIA_RESOLUTION_LOW
-        # Pin the video tier separately (GEMINI_MODEL_VIDEO); empty = agent model.
-        model = settings.gemini_model_video or model
     return {
         "model": model,
         "contents": _gemini_contents(messages),

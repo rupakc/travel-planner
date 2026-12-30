@@ -188,6 +188,8 @@ async def test_video_block_uses_low_media_resolution_and_agent_model(gemini):
     call = gemini.calls[0]
     assert call["model"] == "gemini-3.5-flash-lite"  # default: the agent model
     assert call["config"].media_resolution == types.MediaResolution.MEDIA_RESOLUTION_LOW
+    # flash-lite accepts minimal thinking → the agent level is unchanged
+    assert call["config"].thinking_config.thinking_level.value == "MINIMAL"
     part = call["contents"][0].parts[0]
     assert part.file_data.file_uri.endswith("abcDEF12345")
     assert part.video_metadata.end_offset == "300s"
@@ -195,7 +197,9 @@ async def test_video_block_uses_low_media_resolution_and_agent_model(gemini):
 
 async def test_gemini_model_video_overrides_only_the_video_tier(gemini, monkeypatch):
     # GEMINI_MODEL_VIDEO pins a stronger tier for the video read without touching
-    # the model every other (text) agent call uses.
+    # the model every other (text) agent call uses, and bumps thinking to `low`
+    # because 3.8-flash rejects the agent's `minimal` (else it would 400 and
+    # silently fall back to captions).
     monkeypatch.setattr(settings, "gemini_model_video", "gemini-3.8-flash")
     gemini.replies = [_gemini_reply('{"places": []}')]
     await llm.generate(
@@ -215,10 +219,12 @@ async def test_gemini_model_video_overrides_only_the_video_tier(gemini, monkeypa
         ],
     )
     assert gemini.calls[0]["model"] == "gemini-3.8-flash"
+    assert gemini.calls[0]["config"].thinking_config.thinking_level.value == "LOW"
 
     gemini.replies = [_gemini_reply('{"ok": 1}')]
     await llm.generate([{"role": "user", "content": "hi"}], json_output=True)
     assert gemini.calls[1]["model"] == "gemini-3.5-flash-lite"
+    assert gemini.calls[1]["config"].thinking_config.thinking_level.value == "MINIMAL"
 
 
 async def test_overload_is_retried_with_backoff(gemini, no_sleep):

@@ -31,6 +31,7 @@ Every model call goes through `backend/app/core/llm.py`; see [Architecture](Arch
 | `GCP_LOCATION` | `global` | Vertex AI location. `global` routes to any region with capacity; `us` and `eu` keep processing in that multi-region. |
 | `GEMINI_MODEL_AGENT` | `gemini-3.5-flash-lite` | Model for every specialist agent, itinerary, stress test, packing, pricing advisor, link import, discovery, layover, chat itinerary and chat routing/extraction. |
 | `GEMINI_MODEL_CHAT` | `gemini-3.8-flash` | Model for chat conversational answers and the planning narrative. |
+| `GEMINI_MODEL_VIDEO` | `""` | Model for the link-import video read (one Gemini call with a YouTube `file_data` part). Empty = the agent model (`gemini-3.5-flash-lite`). Set a stronger tier (e.g. `gemini-3.8-flash`) if recall on travel vlogs is too low — no code change; the video read automatically uses `low` thinking for a tier that rejects `minimal`. |
 | `GEMINI_THINKING_AGENT` | `minimal` | Thinking level of the agent model: `minimal`, `low`, `medium` or `high`. |
 | `GEMINI_THINKING_CHAT` | `low` | Thinking level of the chat model: `low`, `medium` or `high` (Gemini 3.8 Flash rejects `minimal`). On Gemini, a level the model refuses stops the app at startup with a clear error. |
 | `ANTHROPIC_API_KEY` | `""` | **Needed for Claude** (`LLM_PROVIDER=anthropic`, or `auto` without `GCP_PROJECT`). Unused on Gemini. |
@@ -295,6 +296,12 @@ AI-calling endpoints are rate-limited per signed-in user, or per client IP for a
 | `RATE_LIMIT_DISCOVER` | `10` | `/api/discover` |
 | `RATE_LIMIT_IMAGES` | `40` | `/api/item-images` (photos for cards without one; not counted in the daily AI quota) |
 | `RATE_LIMIT_IMPORT` | `20` | `/api/import/extract` (plan from a link, text or screenshots) |
+| `RATE_LIMIT_IMPORT_VIDEO` | `5` | `/api/import/extract/stream` video reads (same 10-min window as `RATE_LIMIT_IMPORT`; tighter because a video read is far more expensive). Over it, the stream answers `429` before opening. |
+| `IMPORT_VIDEO_ENABLED` | `true` | Link-import reads a public YouTube video with Gemini (SSE stream only). On a video-capable provider (Vertex Gemini); `false` keeps YouTube caption/metadata-only. Any video-read failure falls back to captions. Published to clients as `features.import_video`. |
+| `IMPORT_VIDEO_CLIP_SECONDS` | `300` | How much of a long video the model watches (clipped from the start, 1 fps, LOW media resolution). |
+| `IMPORT_VIDEO_TIMEOUT_S` | `240` | Ceiling on the one Gemini video call. |
+| `IMPORT_VIDEO_GATE_WAIT_S` | `10` | Longest a video import waits for a free slot on the 2-slot video gate before falling back to captions. |
+| `IMPORT_LOW_CONFIDENCE_THRESHOLD` | `0.35` | Below this extracted-place confidence, clients auto-untick a place in the import review (never drop it). Published as `features.import_low_confidence_threshold`. |
 | `RATE_LIMIT_TELEMETRY` | `120` | `POST /api/telemetry` (batches per caller; a real web client sends about 40 per 10 minutes; not an AI route, so never behind `ALLOW_ANONYMOUS_AI`). The total across callers is bounded by `TELEMETRY_MAX_DB_MB` and `TELEMETRY_MAX_EVENTS_PER_DAY`. |
 | `RATE_LIMIT_TRIPADVISOR` | `10` | `POST /api/tripadvisor/attractions` per signed-in user (each lookup is billed by Tripadvisor; not an AI route). |
 | `RATE_LIMIT_CARBON` | `120` | `POST /api/carbon/trip` per user or client IP (pure computation; not an AI route, never behind `ALLOW_ANONYMOUS_AI`). |

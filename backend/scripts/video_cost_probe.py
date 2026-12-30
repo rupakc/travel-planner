@@ -33,8 +33,12 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import sys
 import time
+
+# Mirror core/llm._NO_MINIMAL: these tiers reject the `minimal` thinking level.
+_NO_MINIMAL = re.compile(r"^gemini-3\.[78]-flash$")
 
 
 def _client():
@@ -103,16 +107,26 @@ def main() -> None:
                 ),
                 types.Part.from_text(
                     text=(
-                        "List the real, mappable place names shown or named in this "
-                        "video as a JSON array of strings. Invent nothing."
+                        "Watch and listen to this travel video. List the real, "
+                        "mappable place names shown or named, as a JSON array of "
+                        "strings. Invent nothing; omit anything you cannot verify."
                     )
                 ),
             ],
         )
     ]
+    # Mirror core/llm: minimal thinking, bumped to low for a tier that rejects
+    # minimal (3.7/3.8 Flash), plus a representative system prompt, so the token
+    # count and $ reflect the real call — not an optimistic bare request.
+    thinking = "LOW" if _NO_MINIMAL.fullmatch(args.model) else "MINIMAL"
     config = types.GenerateContentConfig(
+        system_instruction=(
+            "You are a travel place-extraction agent. Read what is said and shown "
+            "in the source and return only real, commonly mappable place names."
+        ),
         media_resolution=types.MediaResolution.MEDIA_RESOLUTION_LOW,
         response_mime_type="application/json",
+        thinking_config=types.ThinkingConfig(thinking_level=thinking),
         max_output_tokens=2048,
     )
 
@@ -132,15 +146,18 @@ def main() -> None:
     u = resp.usage_metadata
     p_in = int(getattr(u, "prompt_token_count", 0) or 0)
     p_out = int(getattr(u, "candidates_token_count", 0) or 0)
+    p_think = int(getattr(u, "thoughts_token_count", 0) or 0)
     p_total = int(getattr(u, "total_token_count", 0) or 0)
-    cost = p_in / 1e6 * args.price_in + p_out / 1e6 * args.price_out
+    # Thinking tokens bill as output.
+    cost = p_in / 1e6 * args.price_in + (p_out + p_think) / 1e6 * args.price_out
 
-    print(f"\nOK in {elapsed:.1f}s")
-    print(f"  input tokens   {p_in:>8,}")
+    print(f"\nOK in {elapsed:.1f}s (thinking={thinking})")
+    print(f"  input tokens    {p_in:>8,}")
     for line in _modality_lines(getattr(u, "prompt_tokens_details", None)):
         print(line)
-    print(f"  output tokens  {p_out:>8,}")
-    print(f"  total tokens   {p_total:>8,}")
+    print(f"  output tokens   {p_out:>8,}")
+    print(f"  thinking tokens {p_think:>8,}")
+    print(f"  total tokens    {p_total:>8,}")
     print(
         f"\n  est cost / video   ${cost:.5f}  (@ ${args.price_in}/1M in, "
         f"${args.price_out}/1M out)"

@@ -33,7 +33,9 @@ class Settings(BaseSettings):
     # Model for the link-import VIDEO read (one Gemini call with a YouTube
     # file_data part). Empty = use the agent model (flash-lite, cheapest). Set
     # GEMINI_MODEL_VIDEO to a stronger tier (e.g. gemini-3.8-flash) if the cost
-    # spike shows flash-lite's recall on travel vlogs is too low — no code change.
+    # spike shows flash-lite's recall on travel vlogs is too low — no code
+    # change. The video read automatically uses `low` thinking for a tier that
+    # rejects `minimal` (3.7/3.8 Flash), so such a tier works out of the box.
     gemini_model_video: str = ""
     # Thinking level (minimal | low | medium | high); 3.8 Flash rejects minimal
     gemini_thinking_agent: str = "minimal"
