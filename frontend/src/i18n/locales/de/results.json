@@ -111,6 +111,10 @@
     "insurance": {
       "label": "Reiseversicherung",
       "badge": "Versicherung"
+    },
+    "transport": {
+      "label": "Anreise",
+      "badge": "Transport"
     }
   },
   "interests": {
@@ -874,5 +878,13 @@
     "getQuote": "Angebot einholen",
     "viewPlan": "Tarif ansehen",
     "findOnline": "Online suchen"
+  },
+  "howToGetThere": {
+    "estimated": "Geschätzt",
+    "live": "Live",
+    "direct": "Direkt",
+    "transfers": "Umstiege",
+    "carbonUnit": "kg CO₂e",
+    "nearestStation": "Nächster Bahnhof"
   }
 }

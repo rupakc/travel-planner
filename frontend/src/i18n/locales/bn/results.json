@@ -111,6 +111,10 @@
     "insurance": {
       "label": "ভ্রমণ বিমা",
       "badge": "বিমা"
+    },
+    "transport": {
+      "label": "কীভাবে পৌঁছাবেন",
+      "badge": "পরিবহন"
     }
   },
   "interests": {
@@ -874,5 +878,13 @@
     "getQuote": "উদ্ধৃতি নিন",
     "viewPlan": "পরিকল্পনা দেখুন",
     "findOnline": "অনলাইনে খুঁজুন"
+  },
+  "howToGetThere": {
+    "estimated": "আনুমানিক",
+    "live": "লাইভ",
+    "direct": "সরাসরি",
+    "transfers": "পরিবর্তন",
+    "carbonUnit": "kg CO₂e",
+    "nearestStation": "নিকটতম স্টেশন"
   }
 }

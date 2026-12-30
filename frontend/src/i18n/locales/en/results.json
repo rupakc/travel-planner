@@ -111,6 +111,10 @@
     "insurance": {
       "label": "Travel Insurance",
       "badge": "Insurance"
+    },
+    "transport": {
+      "label": "How to Get There",
+      "badge": "Transport"
     }
   },
   "interests": {
@@ -874,5 +878,13 @@
     "getQuote": "Get a quote",
     "viewPlan": "View plan",
     "findOnline": "Find online"
+  },
+  "howToGetThere": {
+    "estimated": "Estimated",
+    "live": "Live",
+    "direct": "Direct",
+    "transfers": "transfers",
+    "carbonUnit": "kg CO₂e",
+    "nearestStation": "Nearest station"
   }
 }

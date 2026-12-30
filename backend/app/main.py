@@ -21,6 +21,7 @@ from .api.routes import (
     search,
     sim,
     tips,
+    transport,
     visa,
 )
 from .api.routes.account import router as account_router
@@ -473,6 +474,12 @@ app.include_router(
     getting_around.router,
     prefix="/api",
     tags=["getting_around"],
+    dependencies=_limited("light_ai"),
+)
+app.include_router(
+    transport.router,
+    prefix="/api",
+    tags=["transport"],
     dependencies=_limited("light_ai"),
 )
 app.include_router(

@@ -111,6 +111,10 @@
     "insurance": {
       "label": "यात्रा बीमा",
       "badge": "बीमा"
+    },
+    "transport": {
+      "label": "वहाँ कैसे पहुँचें",
+      "badge": "परिवहन"
     }
   },
   "interests": {
@@ -874,5 +878,13 @@
     "getQuote": "कोटेशन प्राप्त करें",
     "viewPlan": "योजना देखें",
     "findOnline": "ऑनलाइन खोजें"
+  },
+  "howToGetThere": {
+    "estimated": "अनुमानित",
+    "live": "लाइव",
+    "direct": "सीधा",
+    "transfers": "बदलाव",
+    "carbonUnit": "kg CO₂e",
+    "nearestStation": "निकटतम स्टेशन"
   }
 }
