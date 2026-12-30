@@ -149,3 +149,24 @@ describe('computePlanTrust — malformed inputs do not throw', () => {
     expect(t.officialFacts).toEqual({ visa: false, emergency: false, forex: false })
   })
 })
+
+// ── Phase 4c: a ground transport selection ─────────────────────────────────
+describe('transport selection trust', () => {
+  const topt = (basis) => ({ from: 'London', to: 'Paris', mode: 'train', price: { amount: 90, currency: 'USD', per: 'party', basis } })
+
+  it('counts a live-priced transport item as live, toward total', () => {
+    const t = computePlanTrust({ transport: [topt('live')] })
+    expect(t.total).toBe(1)
+    expect(t.live).toBe(1)
+    expect(t.estimatedPrices).toBe(0)
+    expect(t.confirmed).toBe(0)
+  })
+
+  it('counts an estimated transport item as an estimated price', () => {
+    const t = computePlanTrust({ transport: [topt('estimate')] })
+    expect(t.total).toBe(1)
+    expect(t.estimatedPrices).toBe(1)
+    expect(t.live).toBe(0)
+    expect(t.confirmed).toBe(0)
+  })
+})
