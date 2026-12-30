@@ -42,6 +42,31 @@ def _hotel(price, stars, review=8.0):
     return {"price_per_night_usd": price, "star_rating": stars, "review_score": review}
 
 
+def _transport(options=None, frm="JFK", to="Tokyo"):
+    """A minimal transport section (one origin->destination leg)."""
+    if options is None:
+        options = [
+            {
+                "mode": "train",
+                "summary": "High-speed rail",
+                "duration_minutes": 180,
+                "price": {
+                    "amount": 120,
+                    "currency": "USD",
+                    "per": "person",
+                    "basis": "estimate",
+                },
+                "source": "estimate",
+            }
+        ]
+    return {
+        "modes": ["train"],
+        "source": "ai",
+        "legs": [{"from": frm, "to": to, "options": options, "access_points": {}}],
+        "notes": "",
+    }
+
+
 def _no_nan(obj):
     if isinstance(obj, dict):
         for v in obj.values():
@@ -317,6 +342,137 @@ class TestSummarize:
     def test_missing_lists_failed_pieces(self):
         s = summarize_destination(_req(), None, {"results": []}, None, {}, None)
         assert s["missing"] == ["flights", "weather"]
+
+
+class TestTransport:
+    """Ground transport as the cost driver when flights are deselected."""
+
+    def _ground(self, **kw):
+        return _req(transport_modes=["train"], **kw)
+
+    def test_default_adds_null_transport_and_keeps_flight(self):
+        """Characterization: a default (flights) search is unchanged except for
+        the additive ``transport: null`` field — no transport leaks in."""
+        flights = {"results": [_fare(1000)]}
+        hotels = {"results": [_hotel(100, 3)]}
+        s = summarize_destination(
+            _req(budget_usd=5000), flights, hotels, None, None, None
+        )
+        assert s["transport"] is None
+        assert s["estimate"]["transport_usd"] is None
+        assert s["estimate"]["flight_usd"] == 1000
+        assert s["estimate"]["total_usd"] == 1840
+
+    def test_ground_transport_drives_cost_round_trip(self):
+        hotels = {"results": [_hotel(100, 3)]}
+        s = summarize_destination(
+            self._ground(budget_usd=5000),
+            None,
+            hotels,
+            None,
+            None,
+            None,
+            transport=_transport(),
+        )
+        assert s["transport"]["mode"] == "train"
+        assert s["transport"]["price_usd"] == 120
+        assert s["transport"]["basis"] == "estimate"
+        assert s["transport"]["duration_minutes"] == 180
+        est = s["estimate"]
+        # Round trip: there and back by ground → 120 x 2
+        assert est["transport_usd"] == 240
+        assert s["transport"]["per_person_usd"] == 240
+        assert est["flight_usd"] is None
+        # 240 getting-there + 840 daily (Tokyo table) = 1080
+        assert est["total_usd"] == 1080
+        # Deselected flights and present transport are neither "missing"
+        assert "flights" not in s["missing"]
+        assert "transport" not in s["missing"]
+
+    def test_one_way_ground_not_doubled(self):
+        s = summarize_destination(
+            self._ground(return_date=None, trip_type="one_way"),
+            None,
+            None,
+            None,
+            None,
+            None,
+            transport=_transport(),
+        )
+        assert s["estimate"]["transport_usd"] == 120
+
+    def test_party_priced_ground_split_across_travellers(self):
+        party = _transport(
+            options=[
+                {
+                    "mode": "bus",
+                    "price": {
+                        "amount": 240,
+                        "currency": "USD",
+                        "per": "party",
+                        "basis": "estimate",
+                    },
+                }
+            ]
+        )
+        s = summarize_destination(
+            self._ground(num_travelers=2),
+            None,
+            None,
+            None,
+            None,
+            None,
+            transport=party,
+        )
+        # 240 party / 2 = 120 per person one-way, x2 round trip = 240
+        assert s["transport"]["per_person_usd"] == 240
+
+    def test_non_usd_price_is_unknown_never_zero(self):
+        eur = _transport(
+            options=[
+                {
+                    "mode": "train",
+                    "price": {
+                        "amount": 90,
+                        "currency": "EUR",
+                        "per": "person",
+                        "basis": "estimate",
+                    },
+                }
+            ]
+        )
+        s = summarize_destination(
+            self._ground(budget_usd=5000), None, None, None, None, None, transport=eur
+        )
+        assert s["transport"]["price_usd"] is None
+        assert s["estimate"]["transport_usd"] is None
+        assert s["estimate"]["partial"] is True
+
+    def test_cheapest_ground_option_chosen(self):
+        s = summarize_destination(
+            self._ground(),
+            None,
+            None,
+            None,
+            None,
+            None,
+            transport=_transport(
+                options=[
+                    {"mode": "train", "price": {"amount": 300, "currency": "USD"}},
+                    {"mode": "bus", "price": {"amount": 90, "currency": "USD"}},
+                ]
+            ),
+        )
+        assert s["transport"]["mode"] == "bus"
+        assert s["transport"]["price_usd"] == 90
+
+    def test_failed_ground_transport_is_missing(self):
+        s = summarize_destination(
+            self._ground(), None, None, None, None, None, transport=None
+        )
+        assert s["transport"] is None
+        assert "transport" in s["missing"]
+        assert "flights" not in s["missing"]
 
 
 # ── Route ────────────────────────────────────────────────────────────────────
