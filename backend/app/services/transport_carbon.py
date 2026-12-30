@@ -47,7 +47,7 @@ def cheapest_option(leg: dict) -> dict | None:
     keep the first option's position (stable). Returns None when the leg has
     no options.
     """
-    options = (leg or {}).get("options") or []
+    options = [o for o in ((leg or {}).get("options") or []) if isinstance(o, dict)]
     if not options:
         return None
 

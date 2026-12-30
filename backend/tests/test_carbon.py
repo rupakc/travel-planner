@@ -945,3 +945,40 @@ def test_multi_city_ground_leg_not_double_counted_by_intercity():
     # Paris–Lyon came from the transport section, so no auto-rail intercity line
     assert not lines(out, "intercity")
     assert sorted(ln["kg"] for ln in lines(out, "transport_leg")) == [6.0, 8.0]
+
+
+def test_multi_city_partial_selections_transport_not_double_counted():
+    # The user kept only the 2nd leg in their plan; the Paris–Lyon hop must be
+    # counted once (not also estimated by the auto-rail intercity fallback).
+    out = carbon.compute(
+        {
+            "search": {**TRIP, "num_travelers": 1, "destinations": ["Paris", "Lyon"]},
+            "selections": {
+                "transport": [
+                    {
+                        "from": "Paris",
+                        "to": "Lyon",
+                        "mode": "train",
+                        "price": {"amount": 40},
+                        "carbon_kg": 6.0,
+                    }
+                ]
+            },
+        }
+    )
+    assert not lines(out, "intercity")
+    assert [ln["kg"] for ln in lines(out, "transport_leg")] == [6.0]
+
+
+def test_malformed_transport_option_does_not_crash_compute():
+    out = carbon.compute(
+        {
+            "search": TRIP,
+            "results": {
+                "flights": {"results": []},
+                "transport": {"legs": [{"from": "A", "to": "B", "options": ["bogus"]}]},
+            },
+        }
+    )
+    assert out["total_kg"] >= 0  # no exception, no transport_leg from junk
+    assert not lines(out, "transport_leg")

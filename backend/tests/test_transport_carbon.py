@@ -71,3 +71,13 @@ def test_cheapest_option_unpriced_falls_back_to_first():
 def test_cheapest_option_no_options_returns_none():
     assert cheapest_option({"options": []}) is None
     assert cheapest_option({}) is None
+
+
+def test_cheapest_option_skips_non_dict_options():
+    leg = {
+        "options": [
+            "bogus",
+            {"mode": "train", "price": {"amount": 90}, "carbon_kg": 12.0},
+        ]
+    }
+    assert cheapest_option(leg)["mode"] == "train"

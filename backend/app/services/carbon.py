@@ -839,7 +839,8 @@ class _Run:
         from .transport_carbon import cheapest_option
 
         factor_of = {"train": "rail_national", "bus": "coach", "car": "car_average"}
-        for idx, entry in enumerate((entries or [])[:20]):
+        cities = self.cities()
+        for entry in (entries or [])[:20]:
             if not isinstance(entry, dict):
                 continue
             opt = cheapest_option(entry) if "options" in entry else entry
@@ -848,8 +849,16 @@ class _Run:
             kg = opt.get("carbon_kg")
             if not isinstance(kg, (int, float)) or isinstance(kg, bool) or kg <= 0:
                 continue
-            if idx >= 1:
-                covered.add(idx)
+            # Suppress the matching auto-rail inter-city move by CITY IDENTITY
+            # (not list position): a move into cities[j] (j>=1) is intercity
+            # "leg j". Robust to a partial / reordered selections list, so a
+            # ground hop is never counted twice. A skipped (None-carbon) leg is
+            # never covered, so intercity still backfills a labelled estimate.
+            to = entry.get("to")
+            if isinstance(to, str) and to in cities:
+                j = cities.index(to)
+                if j >= 1:
+                    covered.add(j)
             mode = str(opt.get("mode") or "ground")
             route = f"{entry.get('from') or '?'} – {entry.get('to') or '?'}"
             fac = self.f["ground"].get(factor_of.get(mode, "rail_national"))
