@@ -1,0 +1,2530 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="AI-powered travel planning with multi-agent orchestration — flights, hotels, activities, visa, SIM, itineraries, destination discovery, and more">
+      
+      
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Argonaut UI/UX overhaul: the answer first, everything else one tap away (program design) - Travel Planner — Developer Docs</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/_mkdocstrings.css">
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#argonaut-uiux-overhaul-the-answer-first-everything-else-one-tap-away-program-design" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="Travel Planner — Developer Docs" class="md-header__button md-logo" aria-label="Travel Planner — Developer Docs" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Travel Planner — Developer Docs
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Argonaut UI/UX overhaul: the answer first, everything else one tap away (program design)
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal"  aria-hidden="true"  type="radio" name="__palette" id="__palette_0">
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/rupakc/travel-planner" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../Home/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../Setup-and-Installation/" class="md-tabs__link">
+          
+  
+  
+  Getting started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../Trip-Planning-Features/" class="md-tabs__link">
+          
+  
+  
+  Using the app
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../Architecture/" class="md-tabs__link">
+          
+  
+  
+  Internals
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../Testing-and-CI/" class="md-tabs__link">
+          
+  
+  
+  Operations
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+  
+
+<nav class="md-nav md-nav--primary md-nav--lifted md-nav--integrated" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="Travel Planner — Developer Docs" class="md-nav__button md-logo" aria-label="Travel Planner — Developer Docs" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Travel Planner — Developer Docs
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/rupakc/travel-planner" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Home/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Getting started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Setup-and-Installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Setup and Installation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using the app
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Using the app
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Trip-Planning-Features/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Trip Planning Features
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Tripadvisor/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tripadvisor Ratings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Travel-Impact-Model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flight Emissions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Carbon-Footprint/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Carbon Footprint
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Crawler-Data/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Crawler Data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Verification-Badges/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Verification Badges
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Place-Facts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Place Facts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Layover-Details/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Layover Details
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Map-Tiles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Map Tiles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Multi-City-Trips/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-City Trips
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Chat-Assistant/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Chat Assistant
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Copilot-Tools/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Trip Co-pilot Tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Personalization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Personalization
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Sharing-and-Plans/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sharing and Plans
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Privacy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Privacy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Feature-Parity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Feature Parity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Internals
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Internals
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Agent-System/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent System
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Verification-Architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Verification Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Place-and-Airport-Data/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Place and Airport Data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Frontend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Frontend
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Theming/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Theming
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Internationalization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Internationalization
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Telemetry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Telemetry
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../API-Reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Accounts-API/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Accounts API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Trips-API/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Trips API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Alerts-API/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Alerts API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Sharing-API/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sharing API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Social-API/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Social and Play API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Notifications-API/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Notifications API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Operations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Testing-and-CI/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing and CI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Deployment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deployment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Deployment-GCP/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deployment on GCP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="argonaut-uiux-overhaul-the-answer-first-everything-else-one-tap-away-program-design">Argonaut UI/UX overhaul: the answer first, everything else one tap away (program design)</h1>
+<p>Status: <strong>draft 4 for owner review, 2026-12-30.</strong> Nothing here is built. Earlier drafts went through four
+independent reviews (a task walkthrough, a buildability check against the code, a sceptic, and a second
+fresh-eyes pass on the revision); §12 records what they changed. Draft 4 adds the owner's direction that our
+own design system, <strong>juggernaut-design</strong>, is the prerequisite and first step (§5.7, Phase 0). Each phase in §9 gets its own implementation plan (<code>docs/superpowers/plans/</code>) and its own PRs.
+Decisions marked <strong>[call]</strong> are mine and open to correction; §10 lists the ones only the owner can make.</p>
+<h2 id="1-intent">1. Intent</h2>
+<p>Argonaut can do more than any planner we looked at, and the UI hides it. This program rearranges what exists
+so a traveller reaches anything quickly, reads the answer before opening anything, and enjoys it. It adds
+almost no capability; the short list of genuinely new things is in §7.</p>
+<p>Success tests, each measured on telemetry (§8):</p>
+<ol>
+<li><strong>Answer first.</strong> When a plan finishes, its first phone screen (360 × 640) shows the trip verdict and how
+   many things still need the traveller, without a tap or a scroll.</li>
+<li><strong>One tap to any section.</strong> From anywhere in a plan with no sheet open, any section's full content is one
+   tap away.</li>
+<li><strong>Two taps to any area.</strong> Any top-level area is at most two taps from any screen. Rare settings may be
+   three, or one tap plus typing in the bar.</li>
+<li><strong>A short start.</strong> A returning user starts a plan from one screen with From, To and dates; a new user also
+   gives nationality once.</li>
+<li><strong>Nothing gets slower.</strong> First paint, typing, scrolling and streaming stay at or under the Phase 1 numbers.</li>
+</ol>
+<h2 id="2-what-the-audit-found">2. What the audit found</h2>
+<p>Web, Android and iOS code was read; web was run against a mocked API and screenshotted (the plan page was
+read, not rendered).</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Finding</th>
+<th>Where</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Plan content is hidden twice: behind a tab, then a closed accordion. After a 19-agent search the user sees header rows. An unused answer-first component exists.</td>
+<td><code>ResultsPage.jsx:5384,6368</code>, <code>workspace/SectionSummary.jsx</code>; Android <code>ResultsStateBuilder.kt:209</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td>No jump navigation in a plan on web: the workspace tabs are not sticky and the wallet chips are not links. Android's jump bar disappears in workspace v2.</td>
+<td><code>WalletSummary.jsx:24</code>, <code>WorkspaceTab.kt</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td>A plan has no URL on web and results are not stored, so a plan cannot be refreshed, linked or reopened without re-running the search.</td>
+<td><code>App.jsx:81-89</code>, <code>plans</code> table</td>
+</tr>
+<tr>
+<td>4</td>
+<td>The search form shows about 13 controls; 3 are required. On a phone the submit button is two screens down and the mode row is clipped.</td>
+<td><code>SearchPage.jsx</code>, <code>KnownSearchContent.kt:84-160</code></td>
+</tr>
+<tr>
+<td>5</td>
+<td>Six to eight bottom tabs with truncating 11 px labels. Platform guidance is three to five.</td>
+<td><code>BottomTabs.jsx:36-41</code>, <code>TopLevelDestination.kt</code></td>
+</tr>
+<tr>
+<td>6</td>
+<td>Three floating buttons (Feedback, co-pilot, My Plan) cover content.</td>
+<td><code>index.css:55-78</code>, <code>TravelApp.kt:805-830</code></td>
+</tr>
+<tr>
+<td>7</td>
+<td>Two planning surfaces with separate plan state: the plan page and the full-screen chat.</td>
+<td><code>CoPilotProvider.jsx:31-39</code></td>
+</tr>
+<tr>
+<td>8</td>
+<td>Settings are scattered across You, Account (8 stacked sections), Preferences (one long form) and the avatar menu.</td>
+<td><code>YouPage.jsx</code>, <code>AccountPage.jsx:74</code></td>
+</tr>
+<tr>
+<td>9</td>
+<td>The design system is colour only. Web has no Button, Card, Sheet, Tabs or Skeleton primitive; six tab styles; 231 arbitrary font sizes; emoji mixed with icons. Neither native app has haptics or motion tokens. <code>ResultsPage.jsx</code> is 6,713 lines with 21 test files pinned to it.</td>
+<td><code>design/tokens.json</code>, <code>components/ui/</code></td>
+</tr>
+<tr>
+<td>10</td>
+<td>The clients disagree on defaults: sections closed on web and Android, open on iOS; My Plan is a drawer, a screen and a sheet; iOS has 4 tabs and 17 sections against 6 and 20.</td>
+<td>parity audit</td>
+</tr>
+<tr>
+<td>11</td>
+<td>The look is calm and generic: teal gradient, white cards, no imagery, text-only empty states. Trip tabs change order by phase.</td>
+<td>screenshots, <code>tripTabs.js:6-12</code></td>
+</tr>
+</tbody>
+</table>
+<p>Docs have drifted (<code>docs/Frontend.md</code>, <code>Feature-Parity.md</code>, flag defaults in <code>CLAUDE.md</code>, Android's tab count).</p>
+<h2 id="3-what-the-research-says">3. What the research says</h2>
+<p><strong>Limits, stated plainly.</strong> Most competitor and research sites were not reachable from this session, so the
+findings below come from search summaries and official posts, and competitor tab layouts come from background
+knowledge. Phase 1 therefore includes a hands-on device teardown with screenshots, and Phase 0 runs five short user
+sessions on the mockups before the visual direction is fixed.</p>
+<table>
+<thead>
+<tr>
+<th>Pattern</th>
+<th>Seen in</th>
+<th>What we take</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The trip is the unit of navigation; 3 to 5 global tabs</td>
+<td>Wanderlog, TripIt, Airbnb Trips; Material and Apple guidance</td>
+<td>Four tabs; everything trip-specific lives in the trip</td>
+</tr>
+<tr>
+<td>Verticals are home tiles or modes, not tabs</td>
+<td>Swiggy, Uber "Services"; Zomato withdrew its experimental tabs</td>
+<td>Near me, Play and Feed leave the bar</td>
+</tr>
+<tr>
+<td>One dominant entry point</td>
+<td>Booking, Kayak AI mode; Baymard on findability</td>
+<td>One bar for search, navigation and questions</td>
+</tr>
+<tr>
+<td>A sticky section bar on long pages</td>
+<td>Zomato and Swiggy menus; NN/g on in-page links</td>
+<td>One sticky chip row with scroll-spy</td>
+</tr>
+<tr>
+<td>Collapsed sections that already show the answer</td>
+<td>Commerce rails with "See all"; NN/g on accordions</td>
+<td>Answer-first sections</td>
+</tr>
+<tr>
+<td>A path to done, not a catalogue; sticky cart; ADD in place</td>
+<td>Blinkit, Zepto, Zomato</td>
+<td>"Decisions left", the My Plan pill, Add → Added ✓</td>
+</tr>
+<tr>
+<td>Detail as a sheet, never stacked</td>
+<td>Quick commerce; NN/g</td>
+<td>Item detail sheet on phones</td>
+</tr>
+<tr>
+<td>Chat edits the plan in place</td>
+<td>Google Canvas, Mindtrip</td>
+<td>Co-pilot changes land in the plan with Undo</td>
+</tr>
+<tr>
+<td>Phase-aware trip home</td>
+<td>Airbnb Trips, ixigo Trip Mode</td>
+<td>Home and the trip lead with "what now"</td>
+</tr>
+<tr>
+<td>Honest price context, no urgency</td>
+<td>Google Flights; CMA and India's CCPA rules</td>
+<td>Our honesty rules stay; no countdowns or scarcity copy</td>
+</tr>
+<tr>
+<td>Speed is a feature on low-end Android</td>
+<td>Zomato, Swiggy, Flipkart</td>
+<td>A numeric performance budget</td>
+</tr>
+</tbody>
+</table>
+<p>White space nobody owns, and we already have the data for: a <strong>readiness layer with deadlines</strong> (visa, SIM,
+forex, packing, emergency), a <strong>verified plan that shows its proof</strong>, and a <strong>neutral stance</strong> because we
+hold no inventory. The redesign puts those three on the first screen.</p>
+<p>Not copied: scarcity copy, promo carousels, sponsored picks, new features promoted into the tab bar, stacked
+sheets, high-frequency push.</p>
+<h2 id="4-approaches-considered">4. Approaches considered</h2>
+<ul>
+<li><strong>A. Polish in place.</strong> Keep the structure; add primitives and restyle. Cheapest. Fixes findings 9 and 11
+  and leaves 1 to 8, which are what the brief is about.</li>
+<li><strong>B. Trip-centred restructure (recommended).</strong> Our own design system first, then four tabs, one bar, an
+  answer-first plan that lives inside its trip, and one planning surface. Mostly client work; the backend additions are
+  small and additive (§7).</li>
+<li><strong>C. Chat-first rebuild.</strong> The co-pilot becomes the home screen. It discards our strongest asset, the
+  structured plan, and chat-led planners are criticised for burying the plan in scrollback.</li>
+</ul>
+<p>B is the only one that can pass the tests in §1.</p>
+<h2 id="5-the-design">5. The design</h2>
+<h3 id="51-shell-four-tabs-and-one-bar">5.1 Shell: four tabs and one bar</h3>
+<table>
+<thead>
+<tr>
+<th>Tab</th>
+<th>Holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Home</strong></td>
+<td>The bar, the short search form, and what matters now (§5.2)</td>
+</tr>
+<tr>
+<td><strong>Trips</strong></td>
+<td>Every trip by phase. A trip contains its plan and everything about it (§5.3, §5.5)</td>
+</tr>
+<tr>
+<td><strong>Inbox</strong></td>
+<td>Price watches first, each with a one-line status ("no change since Tue", "down $42"); notifications as the second segment. The bell and its badge move here</td>
+</tr>
+<tr>
+<td><strong>You</strong></td>
+<td>Profile, then grouped settings (§5.6)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The bar</strong> is the one text input in the product. It sits large on Home ("Where to? Or ask anything") and as
+a compact field in the top bar everywhere else (<code>/</code> or <code>⌘K</code> on web). What it does depends on what is typed,
+and it shows which before the user commits:</p>
+<ul>
+<li>a place → starts a plan (opens the short form with To filled);</li>
+<li>a word that matches something we have → jumps there: a section or day of the open trip ("visa", "day 3"),
+  a trip, an area (Near me, Play, Inbox), a settings page;</li>
+<li>anything else, or the always-present last row "Ask the co-pilot: …" → opens the co-pilot sheet.</li>
+</ul>
+<p>This replaces the floating co-pilot button (which stays until the bar can ask, in Phase 6), the Explore
+search icon and Android's separate global-search icon. Android's on-device search index is the starting point for all three clients; the index holds our own
+labels, trips and sections only (never Tripadvisor or Near me results), matches all seven languages and
+Latin-typed Hindi and Bengali, and works offline for navigation.</p>
+<p>Everything that leaves the tab bar keeps its route and deep links and has a stated home:</p>
+<table>
+<thead>
+<tr>
+<th>Was</th>
+<th>Now</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Near me tab</td>
+<td>The lead card on Home while a trip is on the road; a Home tile otherwise, pinned once used; a button in the trip header during the trip; the bar</td>
+</tr>
+<tr>
+<td>Play tab</td>
+<td>A Home card (today's quiz and streak), pinned once used; a row and the level in You; the bar. Hidden for <code>hide_game</code> users</td>
+</tr>
+<tr>
+<td>Feed (when social is on)</td>
+<td>A Home rail and the bar</td>
+</tr>
+<tr>
+<td>Co-pilot floating button</td>
+<td>The bar; the inline Swap / Why here pills stay</td>
+</tr>
+<tr>
+<td>Feedback floating button</td>
+<td>A row in You and a "Was this useful?" line at the end of a plan</td>
+</tr>
+<tr>
+<td>Language, theme in the top bar</td>
+<td>The avatar menu (one tap from every screen) and the sign-in pages; also in You</td>
+</tr>
+<tr>
+<td>Admin</td>
+<td>A row in You, admins only</td>
+</tr>
+</tbody>
+</table>
+<p>Users of a moved tab get a one-time "Play now lives here" pointer. Web from 640 px keeps a top bar with the
+same four items; from 1024 px a left rail. Tabs are the same for everyone; Android's per-traveller feature
+visibility keeps governing Home cards and search modes only.</p>
+<h3 id="52-home">5.2 Home</h3>
+<ol>
+<li><strong>The bar</strong> (above).</li>
+<li><strong>The short form.</strong> From (last used, else nearest airport if location is already granted), To, dates.
+   Travellers and nationality come from the saved profile as one editable line ("2 travellers · Indian
+   passport"). Budget, interests, pace, permits, visas and the two dials sit under <strong>Trip style</strong>, collapsed,
+   showing a one-line summary of the saved values. The submit button stays visible above the keyboard.
+   Surprise me, Compare and From a link are chips that wrap; none is clipped.</li>
+<li><strong>What now</strong>, at most three cards, by this fixed order: the trip on the road (Today, Near me, emergency
+   number); else the next trip's countdown and its next readiness step; a plan in progress to resume; a price
+   drop we caught; then pinned Play or Near me; then recent searches. No AI call is made to fill Home.</li>
+<li><strong>New users</strong> (the web app requires sign-in today, and that does not change) see the bar, the short form
+   and nothing else to learn. Onboarding's
+   "first trip" step becomes this screen rather than a separate one, and the tours are rewritten for four
+   tabs (their anchors change).</li>
+</ol>
+<p>Typing a whole sentence into the bar ("5 days in Lisbon in May, food, ₹1.5L") and having it fill the form as
+editable chips is deferred to Phase 7: it needs a new endpoint and an AI call per use (§10).</p>
+<h3 id="53-the-plan-lives-in-its-trip">5.3 The plan lives in its trip</h3>
+<p>Today a search result and a trip are separate things, and a saved plan cannot be reopened without re-running
+the search. In this design there is one object:</p>
+<ul>
+<li>Running a search opens the plan at <code>/plan</code> (web), held in the same always-mounted state as today, so
+  nothing is lost while it streams. Back returns to Home with the form as it was.</li>
+<li><strong>Save</strong> makes it a trip (adding items to My Plan does not, so Trips never fills with accidents). The plan
+  is then the trip's <strong>Plan</strong> tab at <code>/trips/:id/plan</code>: it can be refreshed, linked and reopened later from
+  stored results, with an honest "as of 12 Jan" line and a Refresh that re-runs the search.</li>
+<li><strong>Stored results are captured by the server</strong>, from the stream it has just sent, and attached to the trip
+  on Save. A client never uploads results, so a stored fact or badge is always one the server produced.
+  Everyone the trip is shared with can read them (owner, editors, viewers); only a re-run replaces them.
+  <strong>[call]</strong> capped at 1 MB compressed per trip (§7, §10).</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Case</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Saving while the plan is still streaming</td>
+<td>The URL changes in place; the page is not remounted and the stream continues</td>
+</tr>
+<tr>
+<td>A plan saved before this change (no stored results)</td>
+<td>The Plan tab shows the saved selections and itinerary with "Rebuild the full plan", which runs the search</td>
+</tr>
+<tr>
+<td>Opening another trip while a plan is streaming</td>
+<td>The stream keeps running in its own slot and Home shows "Still planning Lisbon"; the other trip reads its stored results separately</td>
+</tr>
+<tr>
+<td>A collaborator opens the trip</td>
+<td>Sees the stored plan, votes and edits as today; cannot re-run unless an editor</td>
+</tr>
+</tbody>
+</table>
+<p><strong>What a plan screen shows, top to bottom:</strong></p>
+<ol>
+<li><strong>Header.</strong> Destination, dates, party; Edit search; Share; a ⋯ menu with Export, Invite and Print. It
+   shrinks to one line on scroll.</li>
+<li><strong>The Brief.</strong> Not a dashboard. Three parts:</li>
+<li><strong>The verdict</strong>, one or two sentences assembled from fields the sections already carry:
+     "Lisbon, 5 days in May. Fits your ₹1.5L by estimates. No visa needed for Indian passports — Official.
+     Rain likely on day 3." Each clause links to its section and, on tap-and-hold or the ⓘ, shows its
+     sources and as-of date. A clause appears only when its section has finished and its data supports it;
+     a missing price makes the budget clause "cannot tell yet", never "under".</li>
+<li><strong>Needs you</strong>, at most three cards for what is undecided or at risk: "Pick a flight (3 good options)",
+     "Apply for the visa by 12 Jan", "Day 2 is overpacked". Tapping one goes to the place where it is solved.</li>
+<li><strong>At a glance</strong>, one compact row of the remaining facts (weather, SIM pick, getting around, carbon,
+     health) that expands to tiles. Carbon appears once its own calculation has answered.
+   The verdict and "needs you" rules are written once as a shared rule table with worked cases
+   (<code>backend/tests/fixtures/brief/cases.json</code>), and web, Android and iOS run the same cases, the way the
+   money ledger does. No verdict is colour-coded as good or bad; verification stays positive-only.</li>
+<li><strong>The section row</strong>, the only sticky row besides the header: one scrolling chip row of all sections in
+   three labelled runs, keeping today's names (Discover · Itinerary Studio · Logistics &amp; Wallet). It follows the
+   scroll, shows a quiet dot while a section is still loading, and tapping a chip scrolls to that section
+   and opens it. The three workspace tabs become these runs on one page; Itinerary Studio keeps its
+   map-and-timeline layout as the middle run. Until Phase 5, "needs you" cards link to sections of the plan;
+   from Phase 5 a to-do such as the visa deadline links to the trip's Prep.</li>
+<li><strong>Answer-first sections.</strong> Closed, a section shows its one-line answer and its top three picks (existing
+   order: relevance, best value; no new ranking). "See all 14" opens it in place. Filters use one grammar
+   everywhere: chips, a sheet with "Show N results", applied filters as removable chips. Multi-city trips
+   repeat the answer line per city. The Tripadvisor card stays what it is: on demand, in its own card, in
+   Tripadvisor's order, never summarised, counted or indexed.</li>
+<li><strong>Cards.</strong> Tapping a card opens its detail. Two visible actions: Add to plan (becomes Added ✓ with Undo)
+   and Book, which opens the item's real provider link, named. Watch price and layover details move into
+   the detail sheet.</li>
+<li><strong>Item detail</strong> is a bottom sheet on phones and a side panel on wide screens. One sheet at a time;
+   system Back closes it.</li>
+<li><strong>Day strip</strong> in the itinerary: dragging across days moves the map and redraws that day's route.</li>
+<li><strong>My Plan pill.</strong> On a plan screen the bottom tab bar gives way to one bar: "My Plan · 7 items · $2,140 by
+   estimates · 2 decisions left". It opens the plan drawer (selections, cost, trust summary, export, watch,
+   share). This is Android's <code>PlanBar</code>, brought to web and iOS. Toasts and celebration overlays sit above it.</li>
+<li><strong>While it streams.</strong> The verdict writes itself clause by clause as agents finish, "needs you" cards
+   arrive, section dots settle, and one line names what is being checked. Every part reserves its space, so
+   nothing jumps. A first clause appears with the instant static data, so the wait starts with an answer.</li>
+</ol>
+<p>Sticky budget on a 360 px phone: the one-line header (which carries the bar's search icon), the section row,
+and the pill. The app's top bar and any banner scroll away on a plan screen. Nothing else sticks.</p>
+<h3 id="54-one-planning-surface">5.4 One planning surface</h3>
+<p>The co-pilot sheet and the full-screen chat read and write the same plan state as the plan screen. A change
+shows as a card in the chat ("Swapped Day 2 afternoon: teamLab → Senso-ji · Undo · View") and the plan
+updates in place. Undo reverses that one change only, and only
+while the plan's version is unchanged, so it can never overwrite a collaborator's edit made in between. Staged Itinerary Studio edits and co-pilot changes go through the one existing re-plan
+queue. When the user is unverified, over quota or offline, the bar's ask row says so instead of opening a
+dead sheet.</p>
+<h3 id="55-the-trip">5.5 The trip</h3>
+<ul>
+<li><strong>Tabs</strong> in one fixed order: Overview, Plan, Prep, Today, Money, Journal, Recap, Offline. A phase shows
+  only the tabs that apply to it (a dreaming trip has two, not eight), and chooses which one opens, but never
+  reorders them; the row scrolls when it has to.</li>
+<li><strong>Overview is the readiness timeline</strong>: the existing prep checklist laid out by date ("Apply for the visa
+  by 12 Jan · Buy the eSIM a day before · Download the offline pack"), with a ring for progress. This is the
+  white space from §3 and the reason to come back between planning and travelling.</li>
+<li><strong>One home per fact.</strong> The Plan tab explains (visa rules, forex, SIM options); Prep is the to-do that links
+  to it. Money is the trip's spending; the plan's budget verdict links to it.</li>
+<li><strong>On the road:</strong> the trip header carries an <strong>Emergency</strong> chip (local number and embassy, from the stored
+  plan, so collaborators have it too; available offline) and Near me. Offline, Today and Offline work as today; other tabs and the
+  ask row say they need a connection. Near me needs a connection and says so.</li>
+</ul>
+<h3 id="56-you-sharing-and-the-rest">5.6 You, sharing, and the rest</h3>
+<ul>
+<li><strong>You:</strong> a profile header (avatar, name, countries; level and streak unless <code>hide_game</code>), then five pages:
+  Travel profile (today's Preferences), Notifications, Appearance and language, Privacy and data (export,
+  delete account), Account and security. Rows for Play, My shares, Feedback, Replay tour.</li>
+<li><strong>Share page</strong> (what a friend without an account sees) gets the Brief's verdict, the day plan and a
+  "Plan your own" action, in the new look. Collaborators and vote pills stay on the trip header and cards;
+  invites arrive in Inbox.</li>
+<li><strong>Compare</strong> results get the same card and header treatment and a URL-safe Back to the form. <strong>From a
+  link</strong> keeps its review step. Verify-email, consent and offline banners share one slot under the top bar.</li>
+</ul>
+<h3 id="57-juggernaut-design-our-own-design-system-prerequisite-phase-0">5.7 juggernaut-design: our own design system (prerequisite, Phase 0)</h3>
+<p><strong>Owner direction (2026-12-30):</strong> Argonaut gets its own design system, named <strong>juggernaut-design</strong>, so that UI
+elements and behaviour are the same on web, mobile web, Android, iOS and other screen sizes. Its components
+live in Storybook and are reused. It is the first step of this program; no redesigned screen is built before
+its foundations exist.</p>
+<p><strong>What exists today.</strong> Colour tokens in <code>frontend/design/tokens.json</code>, generated to web, Android and iOS by
+three scripts (<code>frontend/scripts/build-tokens.mjs</code>, Android <code>tools/web-sync/gen_tokens.py</code>, iOS
+<code>tools/gen_tokens.py</code>); all three emit colour only. Beyond that the clients differ:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Web</th>
+<th>Android</th>
+<th>iOS</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type, spacing, radius, motion</td>
+<td>ad hoc Tailwind classes</td>
+<td>hand-written <code>Type.kt</code>, <code>Shape.kt</code>; no motion</td>
+<td>hand-written <code>Typography</code>, <code>Spacing</code>, <code>Radius</code>, one <code>Motion</code> curve</td>
+</tr>
+<tr>
+<td>Components</td>
+<td>13 one-off files in <code>components/ui/</code>, no component library</td>
+<td><code>Tp*</code> buttons, chips, cards, top bar, skeleton, empty and error states; no Sheet, Dialog, Toast or PlanPill in the design system</td>
+<td><code>VButton</code>, <code>VCard</code>, <code>VChip</code>, Skeleton, Toast, EmptyState, ErrorState, PriceText</td>
+</tr>
+<tr>
+<td>Catalogue and picture tests</td>
+<td>none; no Storybook, no Playwright in CI</td>
+<td>Compose previews in 49 files; no screenshot-test tool</td>
+<td>a previews file and recorded snapshot tests</td>
+</tr>
+</tbody>
+</table>
+<p>So juggernaut-design starts from real pieces. Its job is to turn the hand-written values into generated
+ones and bring three sets of components to one specification.</p>
+<p><strong>Three layers.</strong></p>
+<ol>
+<li><strong>Tokens: one source for every platform.</strong> The token file grows from colour only to colour, type scale,
+   spacing, radius, elevation, motion (durations and curves), haptics, breakpoints (phone, tablet and
+   foldable, desktop), stacking layers and minimum touch size. The three generators are extended to emit all
+   of it, so a value is changed once and reaches every client. Semantic names only (<code>surface</code>, <code>text-muted</code>,
+   <code>space-4</code>, <code>motion-quick</code>), light and dark designed together.</li>
+<li><strong>Components: one specification, three implementations.</strong> Each component has one written spec in
+   juggernaut-design: name, anatomy, variants, states (default, hover, focus, pressed, disabled, loading,
+   error), accessibility behaviour, copy keys and the telemetry name. Web implements it in React; Android's
+   <code>Tp*</code> and iOS's <code>V*</code> are brought to the same spec and keep their code names, with a mapping table.
+   Version 1 is the set the first phases need, not everything:
+   Button, IconButton, Chip, Card, ListRow, TextField, the Bar, Tabs (navigation, section, filter), Sheet,
+   Dialog, Toast, Skeleton, EmptyState, ErrorState, Badge (the existing verification and estimate labels,
+   rules unchanged), PriceText, TopBar, BottomTabs, PlanPill, SectionHeader with its answer line,
+   ProgressRing. Sheet and Dialog own focus trapping and stacking order in one place.</li>
+<li><strong>Patterns:</strong> the compositions this design repeats, documented once: the verdict, a "needs you" card, an
+   answer-first section, filter chips with their sheet, a readiness step.</li>
+</ol>
+<p><strong>Storybook.</strong></p>
+<ul>
+<li>Web and mobile web: every component and pattern has stories for each variant and state, in light and
+  dark, at 360, 768 and 1440 px, and in English, German, Hindi and Bengali (the longest and the non-Latin
+  cases). Accessibility checks and interaction tests run on the stories in CI. Picture comparisons use
+  Playwright, added as a development dependency (free; no paid service), in a pinned container so Hindi and
+  Bengali fonts render the same every run. The picture matrix is capped: every state once, and the theme,
+  width and language variations only on the components where they change the layout.</li>
+<li>Storybook cannot run Compose or SwiftUI. The native equivalents are a component gallery screen in debug
+  builds plus the existing previews, with screenshot tests in CI. iOS already records snapshots; Android
+  gains a JVM-based screenshot tool with a record workflow in CI, since there is no local Android SDK. <strong>[call]</strong> each component's
+  Storybook page also shows its Android and iOS screenshots from CI, so one page shows all three side by
+  side and drift is visible.</li>
+<li>Storybook is a development tool: it is built by a new job in the docs workflow and published as a static
+  site next to the developer docs. It is never part of the shipped app, so the app's content security policy
+  and bundle are untouched.</li>
+<li>The first task of Phase 0 is a short trial: Storybook running on the current toolchain (Vite 6, React 18,
+  Tailwind 3, the generated <code>tokens.css</code>, the <code>html.dark</code> theme class, lazily loaded languages, CI's Node
+  version). If it does not fit, that is known before anything depends on it.</li>
+</ul>
+<p><strong>Where it lives. [call]</strong> Inside the web app's folder, at <code>frontend/juggernaut-design/</code> (component specs,
+the web component library, Storybook, the mapping table to <code>Tp*</code> and <code>V*</code>). The production image builds
+from <code>frontend/</code> only and the deploy decides what to rebuild from that folder's contents, so keeping it
+there needs no change to the build or deploy. The token file stays at <code>frontend/design/tokens.json</code>: that
+path is hard-coded in five places across the two native repos, each of which pins its own web commit, so it
+does not move. A separate repository is the alternative (§10).</p>
+<p><strong>Ownership and versions.</strong> juggernaut-design has a changelog and a version number. A native repo records
+which version its pinned web commit carries, and a token or spec change that would alter a native screen is
+called out in the changelog so the pin is moved deliberately. Token names move from Tailwind families
+(<code>gray-50</code>) to semantic names in one mapped step, with the old names kept as aliases until the last use is
+gone. Layout uses start and end rather than left and right, so a right-to-left language can be added later
+without rework; none of today's seven needs it.</p>
+<p><strong>Rules that keep it a system.</strong></p>
+<ul>
+<li>App code may not use raw colours, arbitrary sizes or hand-rolled dialogs. A lint rule enforces it for new
+  and touched code on each client (ESLint on web, detekt on Android, SwiftLint on iOS).</li>
+<li>A feature that needs something new adds it to juggernaut-design first, with its spec and stories, on web
+  and Android together.</li>
+<li>A component is done when it has: spec, stories for all states, keyboard and screen-reader behaviour,
+  reduced-motion behaviour, both themes, the long-text locales, tests, and its Android counterpart matching.</li>
+<li>Existing screens are not rewritten in one go. New work uses juggernaut-design from day one; an old screen
+  moves over when a phase touches it; the clean-up phase sweeps what is left.</li>
+</ul>
+<p><strong>Look, motion and imagery</strong> (decided in Phase 0 from mockups, then recorded as tokens and stories):</p>
+<ul>
+<li>Keep teal and coral; one icon set, no emoji in labels; a route-line motif shared by the Brief, trip cards
+  and the recap; wide screens use their width (two-pane plan, grid Home).</li>
+<li>Destination photos appear only where the real-image pipeline is switched on and returns one; otherwise the
+  trip map is the hero. No stock, generated or placeholder art.</li>
+<li>Motion and haptics are short, off under reduced-motion, and native to each platform with no animation
+  library: the verdict writing in, Add to plan flowing into the pill, the readiness ring closing, the
+  existing price-drop and level-up moments, a light haptic on add, select and success.</li>
+<li>Mockups cover Home, Brief, a section, My Plan, trip Overview and You; light and dark; 360 px phone and
+  desktop; English and Hindi. The canvas of seven phone screens shared on 2026-12-30 is the structural
+  starting point, not the final look.</li>
+</ul>
+<p><strong>Phase 0 is finished when:</strong> five user sessions on the mockups are done and the visual direction is
+approved; the full token set generates to web, Android and iOS, replacing the hand-written values; the
+version 1 components exist on web in Storybook and match on Android (the ones Android lacks are built
+there); Android has its screenshot tests; the Storybook site is published; lint rules are on; and one real
+screen (sign-in, the simplest) has been moved onto juggernaut-design on web and Android, behind the new-look
+switch, as proof. iOS takes the generated tokens in Phase 0 and its components in Phase 8, unless the owner
+decides otherwise (§10). Phase 0's own implementation plan sizes the work; this document does not guess a
+duration.</p>
+<h2 id="6-constitution-check">6. Constitution check</h2>
+<ul>
+<li><strong>Delight (1):</strong> the self-writing verdict, "decisions left", the readiness timeline, the day strip.</li>
+<li><strong>Never invent data (3):</strong> the Brief only restates fields sections carry, by one tested rule table;
+  unknown stays unknown; estimates stay labelled; Book opens the real URL; no badge is added or loosened.
+  Tripadvisor and Google-grounded Near me content is never summarised, indexed or stored.</li>
+<li><strong>Parity (4, 9):</strong> every visible phase lands on web and Android together from one screen spec (same tabs,
+  order, labels, defaults, copy keys), and fixes today's drift in defaults. iOS: §10.</li>
+<li><strong>Standards (6):</strong> one design system, juggernaut-design, is the only source of tokens and components on
+  every client (§5.7). Additive only. New look behind <code>features.ui_level</code> in <code>/api/config</code>, a number that
+  says which phases are on by default, with a per-device override (the <code>tp_journey</code> pattern on web, a row in
+  Settings → Features on Android) so a phase can be opt-in before it is default; absent means today's UI. It applies on top of the journey shell
+  (already the default); the classic shell is not extended. Existing <code>data-tid</code> names are kept so telemetry
+  baselines continue. All strings in seven languages; web merges first because Android generates from it.</li>
+<li><strong>Details (7):</strong> one Sheet and Dialog primitive; checked at 360, 390, 768, 1024, 1440; WCAG 2.1 AA; Android
+  system and predictive Back.</li>
+</ul>
+<h2 id="7-what-is-new-on-the-backend-all-additive">7. What is new on the backend (all additive)</h2>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Phase</th>
+<th>Note</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>features.ui_level</code> (the new-look switch)</td>
+<td>0</td>
+<td>Its number is the highest phase that is on by default, so 3 means the answer-first plan and 5 the new shell</td>
+</tr>
+<tr>
+<td>A <code>ui</code> arm on telemetry events</td>
+<td>1</td>
+<td>Registry and <code>docs/Telemetry.md</code> updated together</td>
+</tr>
+<tr>
+<td>New telemetry events for the Brief, section row, bar and pill; the Brief rule-table fixture</td>
+<td>1–6</td>
+<td>Closed registry; an older backend drops them silently, which is safe</td>
+</tr>
+<tr>
+<td>Stored plan results for a saved trip</td>
+<td>5</td>
+<td>The server keeps the sections it streamed and attaches them to the trip on Save (the stream's final event gains a run id); readable by everyone with access to the trip, 1 MB compressed cap; never includes Tripadvisor or grounded content. Owner decision (§10)</td>
+</tr>
+<tr>
+<td>Sentence-to-form parse endpoint</td>
+<td>7</td>
+<td>Optional; one light AI call per use, rate-limited</td>
+</tr>
+</tbody>
+</table>
+<p>Nothing is removed or renamed. Old SPA and installed apps keep working against the new backend indefinitely.</p>
+<h2 id="8-measuring-and-rolling-out">8. Measuring and rolling out</h2>
+<ul>
+<li><strong>Baseline first.</strong> Phase 1 reads what telemetry already records (tab taps, <code>section_expand</code>,
+  <code>plan_select</code>, <code>search_submit</code>) and adds what is missing: Brief seen and tapped, time and taps from plan
+  ready to first section open, share of sessions opening each section, search completion and time, bar
+  use, add-to-plan and save rates, Book link-outs. Numbers are read from <code>telemetry.db</code> by query; the admin
+  page does not show funnels. EU users are opted out by default, and the user base is small, so each phase
+  states in advance how many sessions it needs before it is judged.</li>
+<li><strong>Performance numbers</strong> are recorded in Phase 1 on a throttled low-end profile and become the budget.</li>
+<li><strong>Rollout per phase:</strong> off by default → "Try the new look" opt-in in You with one-tap return → on by
+  default → old path removed only in the clean-up phase. Each phase names its kill criterion in its plan and is reworked before the next
+  begins. Phase 3's, as the pattern: after 200 plan sessions per arm or four weeks, whichever comes first, the
+  new plan page is withdrawn if add-to-plan or Book link-outs per session fall by more than 10 %, or time to
+  a usable plan rises by more than 10 %.</li>
+<li><strong>Five user sessions</strong> on the Phase 0 mockups, timing "do I need a visa?" and "start a Lisbon trip".</li>
+</ul>
+<h2 id="9-phases">9. Phases</h2>
+<p>The order puts the largest user gain and the least relearning first, and keeps each phase coherent alone.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Phase</th>
+<th>Contents</th>
+<th>Backend</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td><strong>juggernaut-design</strong> (prerequisite)</td>
+<td>Storybook trial; mockups, five user sessions and the visual direction; full token set generated to all three clients; version 1 components on web in Storybook and matched on Android; picture tests; lint rules; one proof screen (§5.7)</td>
+<td>new-look switch</td>
+</tr>
+<tr>
+<td>1</td>
+<td>Ground truth</td>
+<td>Baseline telemetry and performance numbers; device teardown of competitors; docs drift fixed. Starts alongside Phase 0, because the baseline needs weeks to collect</td>
+<td>telemetry</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Split the plan page</td>
+<td><code>ResultsPage.jsx</code> split by section, behaviour unchanged, tests green; web only, nothing visible</td>
+<td>none</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Answer-first plan</td>
+<td>The Brief, the section row, answer-first sections, detail sheet, My Plan pill (on web it takes the tab bar's place on the plan screen, as Android's already does), streaming polish; tabs unchanged</td>
+<td>telemetry, fixture</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Short start</td>
+<td>Short form, Trip style, mode chips, sticky submit, and "what now" cards on today's Explore screen (it becomes Home in Phase 5)</td>
+<td>telemetry</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Shell and trips</td>
+<td>Four tabs, the bar (navigation), Inbox, You regrouped, plan inside its trip, fixed trip tabs, readiness Overview, Emergency chip, tours rewritten, Share page</td>
+<td>stored results</td>
+</tr>
+<tr>
+<td>6</td>
+<td>One planning surface</td>
+<td>Shared plan state, change cards with Undo, the bar's in-trip jumps and ask row</td>
+<td>none</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Delight and reach</td>
+<td>Day strip, imagery, motion, haptics, empty states, accessibility and performance pass; sentence parsing if approved</td>
+<td>parse endpoint</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Clean-up and iOS</td>
+<td>Remove flagged-off paths on web; sweep remaining screens onto juggernaut-design; iOS brought to the same design</td>
+<td>none</td>
+</tr>
+</tbody>
+</table>
+<p>Every screen from Phase 3 on is built only from juggernaut-design components; a phase that needs a new one
+adds it there first. Phases 3 to 7 ship on web and Android together. Every phase: its own plan, tests,
+headless-browser and CI-emulator verification, independent review passes, and <code>docs/Feature-Parity.md</code>
+updated.</p>
+<h2 id="10-decisions-for-the-owner">10. Decisions for the owner</h2>
+<ol>
+<li><strong>Tabs.</strong> Four (Home · Trips · Inbox · You) with one bar, as designed. The main alternative is five with
+   a centre action; if so, <strong>[call]</strong> the centre should be "New trip", not Ask, because a tab should be a
+   place.</li>
+<li><strong>Store plan results with a saved trip</strong>, so a plan can be reopened and linked without re-running the
+   search. <strong>[call]</strong> yes; without it "the trip is the unit" is not true. It costs disk on the one VM, so it
+   is capped per trip and per user.</li>
+<li><strong>iOS.</strong> The constitution names web and Android. iOS is already behind (4 tabs, 17 sections, no
+   co-pilot). <strong>[call]</strong> web and Android lead and iOS adopts the finished design in Phase 8; the alternative
+   keeps all three in step for roughly a third more work per phase.</li>
+<li><strong>Sentence parsing in the bar</strong> (Phase 7): a new endpoint and an AI call per use. <strong>[call]</strong> defer, decide
+   after Phase 4's numbers.</li>
+<li><strong>Book stays on the card</strong> (as designed) or moves into the detail sheet for calmer cards. <strong>[call]</strong> stay;
+   it is the action users came for.</li>
+<li><strong>Visual direction and photography.</strong> Chosen from Phase 0 mockups. Photos need the image pipeline switched
+   on in production (its setting defaults to off).</li>
+<li><strong>Where juggernaut-design lives.</strong> <strong>[call]</strong> inside <code>frontend/</code> in the main repository, because both
+   native repos already pin and generate from it and the build needs no change. A separate repository gives cleaner versioning at the cost
+   of a release step on every change.</li>
+<li><strong>How much of juggernaut-design comes before the first redesigned screen.</strong> As designed, Phase 0 builds
+   the foundations and the version 1 component set, then later phases add components as they need them. The
+   alternative, every component on all three platforms first, delays the first visible improvement by the
+   length of that work.</li>
+<li><strong>Naming.</strong> User-visible "Voyager" leftovers are renamed to Argonaut; deep-link schemes and identifiers are
+   not (that would break installed apps).</li>
+</ol>
+<h2 id="11-left-to-the-builder">11. Left to the builder</h2>
+<p>Copy for verdict clauses and "needs you" cards within the rule table; chip order inside each run; the bar's
+ranking; the rail breakpoint; skeleton sizes; where the Tripadvisor card sits in its run; new <code>data-tid</code>
+names (existing ones are kept).</p>
+<h2 id="12-what-the-reviews-changed">12. What the reviews changed</h2>
+<table>
+<thead>
+<tr>
+<th>Review finding</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ten equal tiles is a dashboard, and does not fit a small phone</td>
+<td>The Brief became a verdict, at most three "needs you" cards, and a collapsed glance row</td>
+</tr>
+<tr>
+<td>Too many new concepts: three text inputs, four routes to a section, five sticky layers</td>
+<td>One bar; one section row (group tabs and Jump button cut); a three-row sticky budget; the tab bar yields to the pill on a plan</td>
+</tr>
+<tr>
+<td>"Ask" as a centre tab is an action among places and duplicates the bar</td>
+<td>Four tabs; the bar carries asking</td>
+</tr>
+<tr>
+<td>Plan and trip were two overlapping objects; visa and money had two homes</td>
+<td>The plan is the trip's Plan tab; one home per fact</td>
+</tr>
+<tr>
+<td><code>/plan/:key</code> was not buildable (the cache key is server-only, 30 minutes, in memory) and saved plans hold no results</td>
+<td>Session plan at <code>/plan</code>; stored results for saved trips as an explicit backend item and owner decision</td>
+</tr>
+<tr>
+<td>"No backend work" was false</td>
+<td>§7 lists every backend addition</td>
+</tr>
+<tr>
+<td>Chat extraction is not a reusable parser; discovery on Home is an AI call</td>
+<td>Sentence parsing deferred and flagged; Home makes no AI call</td>
+</tr>
+<tr>
+<td>Client-side verdicts on three platforms risk inventing or diverging</td>
+<td>One rule table with shared worked cases; no colour-coded verdicts</td>
+</tr>
+<tr>
+<td>On-trip, offline and safety paths were unspecified</td>
+<td>Emergency chip, offline behaviour per surface, Near me led on Home while travelling</td>
+</tr>
+<tr>
+<td>Language and theme were buried; Play and Near me regulars displaced</td>
+<td>Avatar menu and sign-in pages keep language and theme; pinned cards and a one-time pointer</td>
+</tr>
+<tr>
+<td>Unplaced screens: share page, export, collaborators, compare, multi-city, tours, banners, <code>hide_game</code></td>
+<td>Each placed in §5</td>
+</tr>
+<tr>
+<td>Shell-first rollout breaks muscle memory twice and carries the most test churn</td>
+<td>Plan page (Phase 3) before the shell (Phase 5); opt-in rollout with kill criteria</td>
+</tr>
+<tr>
+<td>Second pass: owner-only stored results would give collaborators an empty plan; client-uploaded results would be a trust hole</td>
+<td>The server captures results; everyone on the trip can read them</td>
+</tr>
+<tr>
+<td>Second pass: auto-creating trips, old saved plans, saving mid-stream and two plans at once were unspecified</td>
+<td>The case table in §5.3</td>
+</tr>
+<tr>
+<td>Second pass: whole-state Undo could overwrite a collaborator; one on/off flag cannot stage the phases; the plan-page and short-start phases leaned on the shell phase</td>
+<td>Single-change Undo; a level flag with per-device opt-in; interim targets named in §5.3 and §9</td>
+</tr>
+<tr>
+<td>"Same three groups" was untrue; the title over-promised; the performance budget had no number</td>
+<td>Labels kept as they are; tests in §1 restated; numbers set in Phase 1</td>
+</tr>
+<tr>
+<td>Owner direction after draft 3: build our own design system, juggernaut-design, with Storybook, as the prerequisite</td>
+<td>§5.7 rewritten as the design system; it is now Phase 0 and every later phase builds only from it. An earlier review had advised growing components alongside the phases; the two are reconciled by scoping Phase 0 to foundations plus a version 1 set, with clear exit criteria</td>
+</tr>
+<tr>
+<td>Review of the design-system section: Playwright is not in CI today, Android has no screenshot tool, a package outside <code>frontend/</code> would break the production build, the token path is pinned by both native repos, and the proof screen needed the switch before it existed</td>
+<td>§5.7 corrected on each point; the package sits inside <code>frontend/</code>, the token path stays, the switch moves to Phase 0, user sessions come before approval</td>
+</tr>
+<tr>
+<td>Research was thinner than "deep"</td>
+<td>Limits stated; device teardown (Phase 1) and user sessions (Phase 0) added</td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.tabs", "navigation.sections", "toc.integrate"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
