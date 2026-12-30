@@ -25,6 +25,7 @@ import { toRecentSearch, recentSearchToForm, describeRecentSearch } from '../uti
 import { fmtNumber } from '../i18n/format'
 import TripTypeToggle from '../components/search/TripTypeToggle'
 import CarbonAppetiteSlider from '../components/search/CarbonAppetiteSlider'
+import TransportModePicker from '../components/ui/TransportModePicker'
 import { useClientConfig, featureOn } from '../hooks/useClientConfig'
 import { spendingStyleHint, spendingStylePayload } from '../utils/spendingStyle'
 import { DEFAULT_CARBON_APPETITE, DEFAULT_PACE, DEFAULT_TRIP_TYPE, PACE_VALUES, normalizeCarbonAppetite, normalizePace, normalizeTripType, tripOptionsPayload } from '../utils/tripOptions'
@@ -190,6 +191,7 @@ export default function SearchPage() {
     pace: DEFAULT_PACE,
     trip_type: DEFAULT_TRIP_TYPE,
     carbon_appetite: DEFAULT_CARBON_APPETITE,
+    transport_modes: [],
   })
   // Multi-city: up to 3 additional cities after the primary destination
   // Intermediate stops on the way to the final destination (the To field).
@@ -327,6 +329,9 @@ export default function SearchPage() {
       destinations: stops.length ? [...stops.map(s => s.city), form.destination] : null,
       destination_nights: stops.length ? [...stops.map(s => parseNights(s.nights)), null] : null,
     }
+    // Only send transport_modes when the traveller picked some; an empty/absent
+    // value is today's flights-only behaviour (and keeps the search cache key).
+    if (!searchData.transport_modes?.length) delete searchData.transport_modes
 
     // Two-way binding: sync search values back to preferences
     updatePreferences({
@@ -772,6 +777,16 @@ export default function SearchPage() {
                 ))}
               </div>
             </div>
+
+            {/* Transport modes: which ways to get there to consider. Phase 2
+                records the choice (flights still answer); routing/comparison
+                across modes arrives in Phase 3. */}
+            {featureOn(config, 'multimodal_transport') && (
+              <TransportModePicker
+                value={form.transport_modes}
+                onChange={modes => setForm(f => ({ ...f, transport_modes: modes }))}
+              />
+            )}
 
             {/* Serendipity dial */}
             <div>

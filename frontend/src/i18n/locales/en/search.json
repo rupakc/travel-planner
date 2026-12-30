@@ -431,5 +431,12 @@
       "section": "Trip defaults",
       "hint": "Pre-fill the Search form. Changing them on Search updates them here."
     }
+  },
+  "transport": {
+    "label": "Ways to get there",
+    "flight": "Flights",
+    "train": "Trains",
+    "bus": "Buses",
+    "car": "Car"
   }
 }

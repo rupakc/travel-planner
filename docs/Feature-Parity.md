@@ -42,6 +42,7 @@ Legend: ✅ shipped · ⏳ Phase N planned · — not offered · ? not stated in
 | Round trip / One way (`trip_type`; one way searches no return flight, the second date becomes the optional "Trip ends"; reaches every agent) | ✅ Search, Results search panel, Compare, Preferences | ✅ | ⏳ Phase 7 |
 | Carbon footprint dial (`carbon_appetite` 0–1, low-carbon / balanced / flexible; shapes flights, stays, getting around, activities and the itinerary) | ✅ Search, Results search panel, Preferences | ✅ | ⏳ Phase 7 |
 | Trip pace (`pace` relaxed / balanced / packed; optional, form-local; shapes the itinerary, chat planning and how long a shortlist the activity/places/tours/events agents offer) | ✅ Search form | ✅ Search form | ⏳ Phase 7 |
+| Transport modes (`transport_modes` flight / train / bus / car, multi-select; `features.multimodal_transport`; empty = flights-only as today. Phase 2 records the choice and shows a mode icon per result `kind` in the origin/destination dropdown; routing/comparison across modes and feeding ground transport to dependent agents when flights are deselected arrive in later phases) | ✅ Search form (picker + dropdown icons) | ⏳ to mirror | ⏳ Phase 7 |
 
 ## Results
 

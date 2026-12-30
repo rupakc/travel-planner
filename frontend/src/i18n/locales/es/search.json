@@ -441,5 +441,12 @@
       "section": "Opciones de viaje predeterminadas",
       "hint": "Rellenan el formulario de búsqueda. Si las cambias en Buscar, se actualizan aquí."
     }
+  },
+  "transport": {
+    "label": "Cómo llegar",
+    "flight": "Vuelos",
+    "train": "Trenes",
+    "bus": "Autobuses",
+    "car": "Coche"
   }
 }
