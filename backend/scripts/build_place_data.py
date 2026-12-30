@@ -203,6 +203,22 @@ PLACE_COLUMNS = [
     "satellite",
 ]
 ADMIN1_COLUMNS = ["code", "name", "folded_name"]
+STATION_COLUMNS = [
+    "station_id",
+    "source",
+    "kind",
+    "name",
+    "ascii",
+    "country_code",
+    "admin1",
+    "lat",
+    "lng",
+]
+# GeoNames feature codes for ground-transport access points → our kind.
+STATION_CODES = {"RSTN": "rail", "BUSTN": "bus"}
+# A station is kept only within this many km of a populated place, so every
+# station is reachable from somewhere the resolver knows; also bounds the file.
+STATION_REACH_KM = 30.0
 
 
 # ── Small pure helpers ─────────────────────────────────────────────────────
@@ -573,7 +589,9 @@ def _iter_geonames_all(path: Path, keep=None):
     wanted = COUNTRY_FEATURE_CODES | FEATURE_CODES
     keep = keep or (
         lambda f: (
-            f[7] in wanted or (f[6] == "P" and f[7] not in DISTRICT_EXCLUDED_CODES)
+            f[7] in wanted
+            or f[7] in STATION_CODES
+            or (f[6] == "P" and f[7] not in DISTRICT_EXCLUDED_CODES)
         )
     )
     path = Path(path)
@@ -713,11 +731,18 @@ def _is_district(f: list[str], place_ids) -> bool:
 
 def read_geonames_all(path, place_ids=frozenset()):
     """One streaming pass over allCountries: (country entity rows, notable
-    listed features, famous districts)."""
-    countries, notable, districts, sections = [], [], [], []
+    listed features, famous districts, PPLX/seat sections, ground-transport
+    stations)."""
+    countries, notable, districts, sections, stations = [], [], [], [], []
     for f in _iter_geonames_all(path):
         if f[7] in COUNTRY_FEATURE_CODES:
             countries.append(f)
+            continue
+        kind = STATION_CODES.get(f[7])
+        if kind:
+            stations.append(
+                (f[0], kind, f[1], f[2], f[8], f[10], float(f[4]), float(f[5]))
+            )
             continue
         if f[6] == "P" and (f[7] == "PPLX" or f[7] in NAMESAKE_SEAT_CODES):
             sections.append(
@@ -748,7 +773,7 @@ def read_geonames_all(path, place_ids=frozenset()):
                 population=_int(f[14]),
             )
         )
-    return countries, notable, districts, sections
+    return countries, notable, districts, sections, stations
 
 
 def district_keeps_name(k: int, b: int, t: int) -> bool:
@@ -891,6 +916,7 @@ class BuildResult:
     admin1: list[tuple[str, str, str]] = field(default_factory=list)
     countries: list[tuple[str, str, list[str], list[str]]] = field(default_factory=list)
     features: dict[str, dict] = field(default_factory=dict)
+    stations: list[dict] = field(default_factory=list)
     report: list[str] = field(default_factory=list)
 
 
@@ -1136,11 +1162,30 @@ def build(
     result.airports = dict(sorted(airports.items()))
     result.places = dict(sorted(result.places.items(), key=lambda kv: _int(kv[0])))
 
-    country_rows, notable, districts, sections = (
+    country_rows, notable, districts, sections, raw_stations = (
         read_geonames_all(all_path, {p.geonameid for p in places if p.population})
         if all_path
-        else ([], [], [], [])
+        else ([], [], [], [], [])
     )
+    # Keep only stations within reach of a populated place (fast grid lookup
+    # via place_index); sorted by id for deterministic output.
+    result.stations = [
+        {
+            "station_id": sid,
+            "source": "geonames",
+            "kind": kind,
+            "name": name,
+            "ascii": ascii_name,
+            "country_code": cc,
+            "admin1": admin1,
+            "lat": lat,
+            "lng": lng,
+        }
+        for sid, kind, name, ascii_name, cc, admin1, lat, lng in sorted(
+            raw_stations, key=lambda s: _int(s[0])
+        )
+        if place_index.within(lat, lng, STATION_REACH_KM)
+    ]
     contested = contested_names(districts, sections)
     official = {fold_place(n): c for c, n in oa_countries.items()}
     official.update(
@@ -1467,6 +1512,24 @@ def write_outputs(result: BuildResult, out_dir: Path) -> None:
         ((c, n, "|".join(names), "|".join(q)) for c, n, names, q in result.countries),
     )
     (out_dir / "countries.csv").write_bytes(countries.encode("utf-8"))
+    stations = _csv_text(
+        STATION_COLUMNS,
+        (
+            [
+                s["station_id"],
+                s["source"],
+                s["kind"],
+                s["name"],
+                s["ascii"],
+                s["country_code"],
+                s["admin1"],
+                _coord(s["lat"]),
+                _coord(s["lng"]),
+            ]
+            for s in result.stations
+        ),
+    )
+    _write_gzip(out_dir / "stations.csv.gz", stations)
 
 
 def _summary(result: BuildResult, seconds: float) -> list[str]:
@@ -1488,6 +1551,9 @@ def _summary(result: BuildResult, seconds: float) -> list[str]:
         f"{FEATURE_LOW_NOTABILITY} for {', '.join(sorted(FEATURE_LOW_CODES))}; "
         f"districts {sum(f['feature_code'] not in FEATURE_CODES for f in result.features.values())}; "
         f"contested names {sum(len(f['contested']) for f in result.features.values())})",
+        f"stations: {len(result.stations)} "
+        f"(rail {sum(s['kind'] == 'rail' for s in result.stations)}, "
+        f"bus {sum(s['kind'] == 'bus' for s in result.stations)})",
         f"generated in {seconds:.1f} s",
         "",
     ]
