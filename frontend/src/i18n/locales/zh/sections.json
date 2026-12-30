@@ -173,7 +173,8 @@
     "removeLayover": "移除中转",
     "shopping": "购物（{{count}}）",
     "gastronomy": "美食（{{count}}）",
-    "insurance": "保险（{{count}}）"
+    "insurance": "保险（{{count}}）",
+    "transport": "如何前往 ({{count}})"
   },
   "emergency": {
     "disclaimer": "出行前请核实所有信息——内容可能已过时。抵达后请向酒店礼宾部确认。",

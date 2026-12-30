@@ -111,6 +111,10 @@
     "insurance": {
       "label": "旅行保险",
       "badge": "保险"
+    },
+    "transport": {
+      "label": "如何前往",
+      "badge": "交通"
     }
   },
   "interests": {
@@ -854,5 +858,13 @@
     "getQuote": "获取报价",
     "viewPlan": "查看方案",
     "findOnline": "在线查找"
+  },
+  "howToGetThere": {
+    "estimated": "估算",
+    "live": "实时",
+    "direct": "直达",
+    "transfers": "换乘",
+    "carbonUnit": "千克 CO₂e",
+    "nearestStation": "最近车站"
   }
 }

@@ -111,6 +111,10 @@
     "insurance": {
       "label": "Assurance voyage",
       "badge": "Assurance"
+    },
+    "transport": {
+      "label": "Comment s'y rendre",
+      "badge": "Transport"
     }
   },
   "interests": {
@@ -894,5 +898,13 @@
     "getQuote": "Obtenir un devis",
     "viewPlan": "Voir la formule",
     "findOnline": "Rechercher en ligne"
+  },
+  "howToGetThere": {
+    "estimated": "Estimé",
+    "live": "En direct",
+    "direct": "Direct",
+    "transfers": "correspondances",
+    "carbonUnit": "kg CO₂e",
+    "nearestStation": "Gare la plus proche"
   }
 }
