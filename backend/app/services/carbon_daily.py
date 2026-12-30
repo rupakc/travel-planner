@@ -68,6 +68,7 @@ import re
 from datetime import date, timedelta
 
 from . import carbon
+from .transport_carbon import cheapest_option
 
 logger = logging.getLogger(__name__)
 
@@ -260,7 +261,7 @@ def _day_index(days_dates: list, offset: int, when: date | None, count: int) -> 
     return max(0, min(count - 1, offset))
 
 
-def _compute(itinerary: dict, request, flights) -> None:
+def _compute(itinerary: dict, request, flights, transport=None) -> None:
     days = [d for d in (itinerary.get("days") or []) if isinstance(d, dict)][:MAX_DAYS]
     if not days:
         return
@@ -326,6 +327,30 @@ def _compute(itinerary: dict, request, flights) -> None:
             bd[i]["flights"] += kg
             if label:
                 notes[i].append(label)
+
+    # ── ground transport on travel days (only when no flight was counted)
+    # The chosen ground mode's own CO2e (a party total from transport_carbon)
+    # replaces the empty flights contribution; it lands in the transport
+    # bucket, the same place the auto-rail inter-city move does.
+    if transport and not _picks(flights):
+        t_legs = [t for t in (transport.get("legs") or []) if isinstance(t, dict)]
+        for idx, t_leg in enumerate(t_legs[:20]):
+            opt = cheapest_option(t_leg)
+            if not opt:
+                continue
+            kg = opt.get("carbon_kg")
+            if not isinstance(kg, (int, float)) or isinstance(kg, bool) or kg <= 0:
+                continue
+            off = starts[idx] if idx < len(starts) else 0
+            if 0 < idx < len(cities):
+                covered_moves.add(idx)  # don't also add an auto-rail estimate
+            when = dep + timedelta(days=off) if dep else None
+            i = _day_index(dates, off, when, len(days))
+            bd[i]["transport"] += float(kg)
+            mode = opt.get("mode") or "ground"
+            notes[i].append(
+                f"{t_leg.get('from') or '?'}–{t_leg.get('to') or '?'} by {mode}"
+            )
 
     # ── stays, local transport, activities, moves between cities
     rooms = max(1, math.ceil(n * a["rooms_per_traveller"]))
@@ -413,14 +438,20 @@ def _compute(itinerary: dict, request, flights) -> None:
     itinerary["carbon_total_kg"] = round(total, 1)
 
 
-def attach_daily_carbon(itinerary: dict, request, flights: dict | None = None) -> dict:
+def attach_daily_carbon(
+    itinerary: dict, request, flights: dict | None = None, transport: dict | None = None
+) -> dict:
     """Add ``carbon`` to every day and ``carbon_total_kg`` to ``itinerary``
     (in place; also returned). Never raises: on any unexpected error the
-    itinerary comes back without the carbon fields."""
+    itinerary comes back without the carbon fields.
+
+    ``transport`` is the optional transport section (``{"legs": [...]}``); its
+    cheapest option per leg contributes ground CO2e **only when no flight is
+    counted** (flights deselected), so a flight-bearing trip is unchanged."""
     if not isinstance(itinerary, dict) or not isinstance(itinerary.get("days"), list):
         return itinerary
     try:
-        _compute(itinerary, request, flights)
+        _compute(itinerary, request, flights, transport)
     except Exception:
         logger.warning("carbon_daily_failed", exc_info=True)
         for d in itinerary.get("days") or []:

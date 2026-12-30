@@ -828,3 +828,157 @@ def test_route_answers_whether_a_replan_met_its_targets(client, monkeypatch):
     assert "target_check" not in client.post("/api/carbon/trip", json=body).json()
     bad = {**body, "previous_total_kg": -1}
     assert client.post("/api/carbon/trip", json=bad).status_code == 422
+
+
+# ── Phase 4b: ground transport feeds the trip total (flights deselected) ─────
+
+
+def _cat(out, key):
+    return next(c for c in out["categories"] if c["key"] == key)["kg"]
+
+
+def _transport_section(*options_per_leg, frm="London", to="Paris"):
+    return {
+        "legs": [
+            {"from": frm, "to": to, "options": list(opts)} for opts in options_per_leg
+        ]
+    }
+
+
+def test_ground_only_results_transport_feeds_ground_category():
+    out = carbon.compute(
+        {
+            "search": TRIP,
+            "results": {
+                "flights": {"results": []},
+                "transport": _transport_section(
+                    [
+                        {"mode": "car", "price": {"amount": 120}, "carbon_kg": 30.0},
+                        {"mode": "train", "price": {"amount": 90}, "carbon_kg": 12.0},
+                    ]
+                ),
+            },
+        }
+    )
+    assert _cat(out, "flights") == 0.0
+    tl = lines(out, "transport_leg")
+    assert len(tl) == 1 and tl[0]["kg"] == 12.0  # cheapest (train) option
+    assert tl[0]["category"] == "ground"
+
+
+def test_ground_only_selections_transport_feeds_ground_category():
+    out = carbon.compute(
+        {
+            "search": TRIP,
+            "selections": {
+                "transport": [
+                    {
+                        "from": "London",
+                        "to": "Paris",
+                        "mode": "train",
+                        "price": {"amount": 90},
+                        "carbon_kg": 12.0,
+                    }
+                ]
+            },
+        }
+    )
+    assert _cat(out, "flights") == 0.0
+    assert [ln["kg"] for ln in lines(out, "transport_leg")] == [12.0]
+
+
+def test_ground_transport_ignored_when_flights_present():
+    flights = [{"price_usd": 100, "outbound": leg("LHR", "CDG")}]
+    base = carbon.compute(
+        {"search": TRIP, "results": {"flights": {"results": flights}}}
+    )
+    with_t = carbon.compute(
+        {
+            "search": TRIP,
+            "results": {
+                "flights": {"results": flights},
+                "transport": _transport_section(
+                    [{"mode": "train", "price": {"amount": 90}, "carbon_kg": 999.0}]
+                ),
+            },
+        }
+    )
+    assert not lines(with_t, "transport_leg")
+    assert with_t["total_kg"] == base["total_kg"]
+
+
+def test_multi_city_ground_leg_not_double_counted_by_intercity():
+    out = carbon.compute(
+        {
+            "search": {**TRIP, "num_travelers": 1, "destinations": ["Paris", "Lyon"]},
+            "results": {
+                "flights": {"results": []},
+                "transport": {
+                    "legs": [
+                        {
+                            "from": "London",
+                            "to": "Paris",
+                            "options": [
+                                {
+                                    "mode": "train",
+                                    "price": {"amount": 50},
+                                    "carbon_kg": 8.0,
+                                }
+                            ],
+                        },
+                        {
+                            "from": "Paris",
+                            "to": "Lyon",
+                            "options": [
+                                {
+                                    "mode": "train",
+                                    "price": {"amount": 40},
+                                    "carbon_kg": 6.0,
+                                }
+                            ],
+                        },
+                    ]
+                },
+            },
+        }
+    )
+    # Paris–Lyon came from the transport section, so no auto-rail intercity line
+    assert not lines(out, "intercity")
+    assert sorted(ln["kg"] for ln in lines(out, "transport_leg")) == [6.0, 8.0]
+
+
+def test_multi_city_partial_selections_transport_not_double_counted():
+    # The user kept only the 2nd leg in their plan; the Paris–Lyon hop must be
+    # counted once (not also estimated by the auto-rail intercity fallback).
+    out = carbon.compute(
+        {
+            "search": {**TRIP, "num_travelers": 1, "destinations": ["Paris", "Lyon"]},
+            "selections": {
+                "transport": [
+                    {
+                        "from": "Paris",
+                        "to": "Lyon",
+                        "mode": "train",
+                        "price": {"amount": 40},
+                        "carbon_kg": 6.0,
+                    }
+                ]
+            },
+        }
+    )
+    assert not lines(out, "intercity")
+    assert [ln["kg"] for ln in lines(out, "transport_leg")] == [6.0]
+
+
+def test_malformed_transport_option_does_not_crash_compute():
+    out = carbon.compute(
+        {
+            "search": TRIP,
+            "results": {
+                "flights": {"results": []},
+                "transport": {"legs": [{"from": "A", "to": "B", "options": ["bogus"]}]},
+            },
+        }
+    )
+    assert out["total_kg"] >= 0  # no exception, no transport_leg from junk
+    assert not lines(out, "transport_leg")

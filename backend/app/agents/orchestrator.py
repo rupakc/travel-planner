@@ -204,11 +204,16 @@ async def _post_process(
     return _merge_images(imaged, verified)
 
 
-def _with_daily_carbon(itinerary, request, flights) -> dict:
+def _with_daily_carbon(itinerary, request, flights, transport=None) -> dict:
     """Attach the deterministic per-day CO2e estimate (``day.carbon``) to an
-    itinerary before it streams. ``attach_daily_carbon`` never raises."""
+    itinerary before it streams. ``attach_daily_carbon`` never raises.
+
+    ``transport`` (the transport section) feeds ground CO2e onto the travel
+    days only when flights are deselected; a flight-bearing trip is unchanged."""
     if isinstance(itinerary, dict) and itinerary.get("days"):
-        carbon_daily.attach_daily_carbon(itinerary, request, flights=flights)
+        carbon_daily.attach_daily_carbon(
+            itinerary, request, flights=flights, transport=transport
+        )
     return itinerary
 
 
@@ -326,7 +331,19 @@ class TravelOrchestrator:
             },
         )
         itinerary, stress_test = outcome.itinerary, outcome.stress
-        itinerary = _with_daily_carbon(itinerary, request, flights)
+
+        # Transport (additive): only when a ground mode was requested, so the
+        # default search is byte-for-byte unchanged. Computed before the daily
+        # carbon so a ground-only trip can feed its CO2e onto the travel days.
+        transport = None
+        if _wants_transport(request):
+            try:
+                transport = (await self.transport.run(request)) or {"legs": []}
+            except Exception as e:  # noqa: BLE001 — never break the search
+                logger.error(f"Transport agent failed: {e}")
+                transport = {"error": str(e)}
+
+        itinerary = _with_daily_carbon(itinerary, request, flights, transport=transport)
 
         out = {
             "stress_test": stress_test,
@@ -348,14 +365,8 @@ class TravelOrchestrator:
         }
         if facts is not None:
             out["facts"] = safe(facts, {"places": []})
-        # Transport (additive): only when a ground mode was requested, so the
-        # default search is byte-for-byte unchanged.
-        if _wants_transport(request):
-            try:
-                out["transport"] = (await self.transport.run(request)) or {"legs": []}
-            except Exception as e:  # noqa: BLE001 — never break the search
-                logger.error(f"Transport agent failed: {e}")
-                out["transport"] = {"error": str(e)}
+        if transport is not None:
+            out["transport"] = transport
         # Coverage safety net (parity with the streaming path): flag multi-city
         # stops that came back empty on each per-city list section.
         for _sec in _MULTI_CITY_LIST_SECTIONS:
@@ -1055,7 +1066,7 @@ class TravelOrchestrator:
                 itinerary = self._build_fallback_itinerary(
                     request, results.get("activities", {}), results.get("hotels", {})
                 )
-                yield f"data: {json.dumps({'type': 'itinerary', 'data': _attach_verification('itinerary', _with_daily_carbon(itinerary, request, results.get('flights')), request)})}\n\n"
+                yield f"data: {json.dumps({'type': 'itinerary', 'data': _attach_verification('itinerary', _with_daily_carbon(itinerary, request, results.get('flights'), transport=results.get('transport')), request)})}\n\n"
                 itinerary_done = True
                 yield f"data: {json.dumps({'type': 'agent_status', 'agent': 'stress_test', 'status': 'searching'})}\n\n"
                 start_stress_test(itinerary)
@@ -1106,7 +1117,7 @@ class TravelOrchestrator:
                         results.get("activities", {}),
                         results.get("hotels", {}),
                     )
-                yield f"data: {json.dumps({'type': 'itinerary', 'data': _attach_verification('itinerary', _with_daily_carbon(itinerary, request, results.get('flights')), request)})}\n\n"
+                yield f"data: {json.dumps({'type': 'itinerary', 'data': _attach_verification('itinerary', _with_daily_carbon(itinerary, request, results.get('flights'), transport=results.get('transport')), request)})}\n\n"
                 itinerary_done = True
                 yield f"data: {json.dumps({'type': 'agent_status', 'agent': 'stress_test', 'status': 'searching'})}\n\n"
                 start_stress_test(itinerary)
@@ -1120,7 +1131,7 @@ class TravelOrchestrator:
                         # The plan was revised to fix high-risk findings: the
                         # improved itinerary replaces the first one (same
                         # event type; the UI swaps it in) before its audit.
-                        yield f"data: {json.dumps({'type': 'itinerary', 'data': _attach_verification('itinerary', _with_daily_carbon(outcome.itinerary, request, results.get('flights')), request)})}\n\n"
+                        yield f"data: {json.dumps({'type': 'itinerary', 'data': _attach_verification('itinerary', _with_daily_carbon(outcome.itinerary, request, results.get('flights'), transport=results.get('transport')), request)})}\n\n"
                 except Exception as e:
                     logger.warning(f"Stress test agent failed: {e}")
                     stress_result = {"error": str(e)}

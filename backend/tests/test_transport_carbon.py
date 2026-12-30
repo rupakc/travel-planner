@@ -1,7 +1,7 @@
 """option_carbon_kg — Phase 3 Task 4 (per-leg CO2e from DESNZ ground factors)."""
 
 from app.services.carbon import factors
-from app.services.transport_carbon import option_carbon_kg
+from app.services.transport_carbon import cheapest_option, option_carbon_kg
 
 
 def _ground(key):
@@ -42,3 +42,42 @@ def test_unknown_mode_returns_none():
 def test_no_distance_returns_none():
     assert option_carbon_kg("train", None) == (None, None)
     assert option_carbon_kg("train", 0.0) == (None, None)
+
+
+# --- Phase 4b Task 1: cheapest_option(leg) ---
+
+
+def test_cheapest_option_picks_min_price_amount():
+    leg = {
+        "options": [
+            {"mode": "car", "price": {"amount": 120, "currency": "USD"}},
+            {"mode": "train", "price": {"amount": 90, "currency": "USD"}},
+            {"mode": "bus", "price": {"amount": 110, "currency": "USD"}},
+        ]
+    }
+    assert cheapest_option(leg)["mode"] == "train"
+
+
+def test_cheapest_option_unpriced_falls_back_to_first():
+    leg = {
+        "options": [
+            {"mode": "mixed", "price": {"amount": None, "currency": "USD"}},
+            {"mode": "car", "price": {"amount": 0, "currency": "USD"}},
+        ]
+    }
+    assert cheapest_option(leg)["mode"] == "mixed"
+
+
+def test_cheapest_option_no_options_returns_none():
+    assert cheapest_option({"options": []}) is None
+    assert cheapest_option({}) is None
+
+
+def test_cheapest_option_skips_non_dict_options():
+    leg = {
+        "options": [
+            "bogus",
+            {"mode": "train", "price": {"amount": 90}, "carbon_kg": 12.0},
+        ]
+    }
+    assert cheapest_option(leg)["mode"] == "train"
