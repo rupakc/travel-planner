@@ -95,7 +95,7 @@ python3 -I backend/scripts/build_place_data.py \
 1. Run `pytest tests/test_build_place_data.py` from `backend/` to spot-check the data.
 2. Commit the six files. The total must stay ≤ 10 MB (`features.csv.gz` ≤ 3 MB, `stations.csv.gz` ≤ 1.5 MB). The current snapshot is about 9.5 MB.
 
-   To refresh only the station layer (reusing the committed `places.csv.gz` for the reach filter, leaving the rest of the dataset byte-identical), download GeoNames `allCountries.zip` and run `build_stations_only(all_path, places_csv_gz)` → `write_stations_file(stations, out_dir)` from `build_place_data.py`; only `download.geonames.org` is needed.
+   To refresh only the station layer, download GeoNames `allCountries.zip` and run `build_stations_only(all_path, places_csv_gz)` → `write_stations_file(stations, out_dir)` from `build_place_data.py`; only `download.geonames.org` is needed. This leaves the other five files untouched and rewrites only `stations.csv.gz`. It builds the reach-filter index from the committed `places.csv.gz` (5-decimal-rounded coords, PPLX/PPLH/… excluded), so for a station sitting almost exactly on the 30 km reach boundary near one of those place types its inclusion can differ by a hair from a full `build()` (which filters against full-precision `cities1000`). Each path is deterministic; the difference is sub-meter and affects essentially no rows.
 
 ## Conflict report (2026-10-29 / 2026-10-30 snapshot)
 

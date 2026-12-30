@@ -4549,12 +4549,13 @@ def seed(data_dir: Path = PLACE_DATA_DIR, curated=AIRPORTS) -> bool:
         )
     logger.info(
         "Seeded place data (version %s): %d airports, %d places, %d names, "
-        "%d features, %d admin1 in %.2f s",
+        "%d features, %d stations, %d admin1 in %.2f s",
         version,
         len(airports),
         len(places),
         len(names),
         len(features),
+        len(stations),
         len(admin1),
         time.perf_counter() - started,
     )

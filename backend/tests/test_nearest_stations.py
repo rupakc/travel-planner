@@ -5,7 +5,6 @@ seeded from small fixtures (shared with test_place_data_seeding)."""
 import pytest
 
 from app.db import database, places_db, seed_airports
-from app.db.database import get_connection
 from tests.test_place_data_seeding import _write_data, _write_stations
 
 
@@ -69,12 +68,31 @@ def test_unseeded_db_returns_empty_not_error(tmp_path, monkeypatch):
     assert places_db.nearest_stations(52.5, 13.4) == []
 
 
-def test_lookup_uses_the_coordinate_index(seeded):
-    with get_connection() as conn:
-        plan = conn.execute(
-            "EXPLAIN QUERY PLAN SELECT station_id FROM stations"
-            " WHERE lat BETWEEN ? AND ? AND lng BETWEEN ? AND ?",
-            (52.0, 53.0, 13.0, 14.0),
-        ).fetchall()
+def test_lookup_uses_the_coordinate_index(seeded, monkeypatch):
+    # Capture the EXACT query nearest_stations issues (not a hand-written
+    # stand-in) and prove the planner uses the coordinate index for it, so a
+    # rewrite into a full-table scan would fail this test. "Blazingly fast."
+    import contextlib
+
+    real_get_connection = places_db.get_connection
+    seen: list[str] = []
+
+    @contextlib.contextmanager
+    def recording():
+        with real_get_connection() as conn:
+            conn.set_trace_callback(seen.append)
+            try:
+                yield conn
+            finally:
+                conn.set_trace_callback(None)
+
+    monkeypatch.setattr(places_db, "get_connection", recording)
+    places_db.nearest_stations(52.52, 13.41, kind="rail")
+
+    station_sql = [s for s in seen if "FROM stations" in s]
+    assert station_sql, f"nearest_stations issued no stations query; saw {seen}"
+    with real_get_connection() as conn:
+        plan = conn.execute("EXPLAIN QUERY PLAN " + station_sql[0]).fetchall()
     detail = " ".join(str(r["detail"]) for r in plan)
     assert "idx_stations_lat_lng" in detail, detail
+    assert "SCAN stations" not in detail, detail

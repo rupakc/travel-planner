@@ -15,7 +15,7 @@
 - **Never invent data** (CONSTITUTION §3): station rows come only from GeoNames; attribution preserved (CC BY 4.0).
 - **Zero regressions / zero breaking changes** (owner, D1): with `transport_modes` unset and no new client, every existing endpoint returns byte-compatible results. The only change to an existing response is an **additive** `kind` field.
 - **Blazingly fast** (owner, D2): resolution is local SQLite only (no network), bounding-box pre-filter + `(lat,lng)` index, same pattern as `nearest_place`.
-- **Committed data budget:** total `backend/app/db/data/` must stay **≤ 9 MB**; `stations.csv.gz` gets a **≤ 1.5 MB** sub-budget (enforced by a test). Stations are filtered to those within reach of a populated place and carry minimal columns.
+- **Committed data budget:** total `backend/app/db/data/` must stay **≤ 10 MB** (raised from 9 MB during execution: the five pre-existing files already sum to ~8.02 MB, so a ≤ 9 MB total is infeasible once the ≤ 1.5 MB station layer lands; actual snapshot is ~9.5 MB and stays lean — owner-acked deviation); `stations.csv.gz` gets a **≤ 1.5 MB** sub-budget (enforced by a test). Stations are filtered to those within reach of a populated place and carry minimal columns.
 - **Generator determinism:** byte-identical output for identical inputs (sorted rows, gzip mtime 0), stdlib only, runs under `python3 -I`.
 - **Place data is generated** (CONSTITUTION): never hand-edit `data/*`; only the generator writes `stations.csv.gz`. README attribution updated.
 - **Licence:** GeoNames CC BY 4.0 only in Phase 1 (owner D3: GeoNames-first). No ODbL data in this phase.
@@ -50,7 +50,7 @@ Inputs/failure modes the tests below must exercise deliberately (most-likely-to-
 - [ ] **Step 2: Run it, verify it fails** — `cd backend && python3 -m pytest tests/test_build_place_data.py::test_stations_within_reach_and_budget -v` → FAIL (no station output yet).
 - [ ] **Step 3: Implement** — add `STATION_CODES = frozenset({"RSTN","BUSTN"})` and `STATION_REACH_KM = 30.0`; include `STATION_CODES` in the `wanted` set in `stream_all_countries`; collect station rows (id, kind from code, name, ascii, cc, admin1, lat, lng); after places are indexed, **drop any station farther than `STATION_REACH_KM` from the nearest populated place** (reuse `GeoIndex`); sort deterministically; write `stations.csv.gz` via `_write_gzip`. `RSTN`→`rail`, `BUSTN`→`bus`.
 - [ ] **Step 4: Run it, verify it passes** — same command → PASS.
-- [ ] **Step 5: Regenerate the real artifact** against the committed snapshot inputs; confirm `stations.csv.gz` ≤ 1.5 MB and total `data/` ≤ 9 MB (print sizes). Update `README.md` (file row, the GeoNames attribution already covers it — add `stations.csv.gz` to the modified-data list and the `_DATA_FILES`/regenerate section) and the conflict-report totals line.
+- [ ] **Step 5: Regenerate the real artifact** against the committed snapshot inputs; confirm `stations.csv.gz` ≤ 1.5 MB and total `data/` ≤ 10 MB (print sizes). Update `README.md` (file row, the GeoNames attribution already covers it — add `stations.csv.gz` to the modified-data list and the `_DATA_FILES`/regenerate section) and the conflict-report totals line.
 - [ ] **Step 6: Commit** — `git add backend/scripts/build_place_data.py backend/app/db/data/stations.csv.gz backend/app/db/data/README.md backend/tests/test_build_place_data.py && git commit`.
 
 ### Task 2: `stations` + `station_names` tables & seeding
@@ -111,7 +111,7 @@ Inputs/failure modes the tests below must exercise deliberately (most-likely-to-
 
 - [ ] `cd backend && python3 -m pytest -q` — full suite green.
 - [ ] `ruff check backend/` — clean.
-- [ ] `du -sh backend/app/db/data && ls -la backend/app/db/data/stations.csv.gz` — total ≤ 9 MB, stations ≤ 1.5 MB.
+- [ ] `du -sh backend/app/db/data && ls -la backend/app/db/data/stations.csv.gz` — total ≤ 10 MB, stations ≤ 1.5 MB.
 - [ ] Manual smoke: seed a fresh DB, call `nearest_stations()` for Interlaken (no airport) → returns its rail station; `/api/airports/search?q=tokyo` → airports only, each with `kind:"airport"`.
 - [ ] **Elephant 🐘 + Goldfish 🐠 whole-branch review** (fresh reviewer) per the spec's standing gate, then PR → merge (auto-deploys; backend-only, no SPA change).
 
