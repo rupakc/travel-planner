@@ -38,6 +38,7 @@ from .shopping_agent import ShoppingAgent
 from .sim_agent import SimAgent
 from .stress_test_agent import StressTestAgent
 from .tips_agent import TipsAgent
+from .transport_agent import TransportAgent
 from .travel_ease_agent import TravelEaseAgent
 from .visa_agent import VisaAgent
 from .walking_tours_agent import WalkingToursAgent
@@ -47,6 +48,18 @@ logger = logging.getLogger(__name__)
 
 # Sections whose first AI yield is followed by a URL-enrichment re-yield
 _ENRICH_PENDING = {"hotels", "activities", "places_to_see", "shopping", "gastronomy"}
+
+
+def _wants_transport(request: TravelSearchRequest) -> bool:
+    """True when the search asks for a non-flight (ground) transport mode.
+
+    The transport section is PURELY ADDITIVE: it is built, announced and
+    streamed only when this is true, so a default search (no transport_modes,
+    or flights only) behaves exactly as before — zero regression.
+    """
+    return any(m != "flight" for m in (getattr(request, "transport_modes", None) or []))
+
+
 # Per-city list sections: on a multi-city trip each should cover every stop, so
 # the coverage safety net (services/coverage.py) flags any stop that came back
 # empty by attaching an additive `missing_cities` list. NOT insurance (one
@@ -202,6 +215,7 @@ class TravelOrchestrator:
         self.sim = SimAgent(agents_dir)
         self.tips = TipsAgent(agents_dir)
         self.getting_around = GettingAroundAgent(agents_dir)
+        self.transport = TransportAgent(agents_dir)
         self.forex = ForexAgent(agents_dir)
         self.places = PlacesAgent(agents_dir)
         self.shopping = ShoppingAgent(agents_dir)
@@ -323,6 +337,14 @@ class TravelOrchestrator:
         }
         if facts is not None:
             out["facts"] = safe(facts, {"places": []})
+        # Transport (additive): only when a ground mode was requested, so the
+        # default search is byte-for-byte unchanged.
+        if _wants_transport(request):
+            try:
+                out["transport"] = (await self.transport.run(request)) or {"legs": []}
+            except Exception as e:  # noqa: BLE001 — never break the search
+                logger.error(f"Transport agent failed: {e}")
+                out["transport"] = {"error": str(e)}
         # Coverage safety net (parity with the streaming path): flag multi-city
         # stops that came back empty on each per-city list section.
         for _sec in _MULTI_CITY_LIST_SECTIONS:
@@ -530,8 +552,11 @@ class TravelOrchestrator:
             get_static_getting_around,
             get_static_sim,
             get_static_tips,
+            get_static_transport,
             get_static_visa,
         )
+
+        wants_transport = _wants_transport(request)
 
         # ── Phase 0: Instant static results ──────────────────────────────
         static_visa = get_static_visa(request)
@@ -550,6 +575,10 @@ class TravelOrchestrator:
             yield f"data: {json.dumps({'type': 'getting_around', 'data': _attach_verification('getting_around', static_getting_around, request, source='static'), 'source': 'static'})}\n\n"
         if static_forex:
             yield f"data: {json.dumps({'type': 'forex', 'data': _attach_verification('forex', static_forex, request, source='static'), 'source': 'static'})}\n\n"
+        # Transport (additive): instant station-level skeleton, ground modes only.
+        # No verification chip (derived/estimate data — honest-label rules).
+        if wants_transport:
+            yield f"data: {json.dumps({'type': 'transport', 'data': get_static_transport(request), 'source': 'static'})}\n\n"
 
         confidence = get_confidence_score(request)
         if confidence:
@@ -564,26 +593,30 @@ class TravelOrchestrator:
         )
 
         # Notify frontend that AI agents are starting
-        for name in [
-            "flights",
-            "weather",
-            "hotels",
-            "activities",
-            "places_to_see",
-            "shopping",
-            "gastronomy",
-            "insurance",
-            "walking_tours",
-            "events",
-            "visa",
-            "sim",
-            "tips",
-            "emergency_card",
-            "getting_around",
-            "forex",
-            "packing_list",
-            "pricing_advisor",
-        ] + (["facts"] if self._facts_agent() is not None else []):
+        for name in (
+            [
+                "flights",
+                "weather",
+                "hotels",
+                "activities",
+                "places_to_see",
+                "shopping",
+                "gastronomy",
+                "insurance",
+                "walking_tours",
+                "events",
+                "visa",
+                "sim",
+                "tips",
+                "emergency_card",
+                "getting_around",
+                "forex",
+                "packing_list",
+                "pricing_advisor",
+            ]
+            + (["facts"] if self._facts_agent() is not None else [])
+            + (["transport"] if wants_transport else [])
+        ):
             yield f"data: {json.dumps({'type': 'agent_status', 'agent': name, 'status': 'searching'})}\n\n"
 
         # ── Phase 1: Parallel AI agents (fast — no web searches) ────────
@@ -632,6 +665,10 @@ class TravelOrchestrator:
             "getting_around": self.getting_around,
             "forex": self.forex,
         }
+        # Transport (additive): joins the Phase-1 fan-out only when a ground
+        # mode was requested, so the default agent set is unchanged.
+        if wants_transport:
+            phase1_agents["transport"] = self.transport
 
         phase1_tasks = [
             asyncio.create_task(run_agent(name, agent.run(request)))
@@ -674,6 +711,9 @@ class TravelOrchestrator:
             "getting_around",
             "forex",
             "emergency_card",
+            # Transport carries a Phase-0 station skeleton; retain it if the AI
+            # errors. Only ever in the agent set when a ground mode is wanted.
+            "transport",
         }
 
         # Sections whose earlier yield (crawler facts) survives an AI error

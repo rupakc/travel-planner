@@ -39,7 +39,15 @@ _REFERENCE_SECTIONS = {"sim", "tips", "getting_around", "forex"}
 # check against — so they carry no verification chip at all. verify_section
 # returns None for them; attach_verification then leaves the section without a
 # `verification` key and both clients render no chip.
-_DERIVED_SECTIONS = {"itinerary", "packing_list", "pricing_advisor", "stress_test"}
+_DERIVED_SECTIONS = {
+    "itinerary",
+    "packing_list",
+    "pricing_advisor",
+    "stress_test",
+    # Transport options are labelled estimates (or a live route) — honest-label
+    # rules: no "Verified" chip on the section (derived/estimate data).
+    "transport",
+}
 _EMERGENCY_FIELDS = ("police", "ambulance", "fire")
 # Central banks publish their own rates; anyone else republishes them
 _CENTRAL_BANK_IDS = frozenset({"ecb-eurofxref"})

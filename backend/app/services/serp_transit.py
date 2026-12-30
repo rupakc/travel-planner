@@ -17,7 +17,8 @@ import httpx
 
 from ..core import paid_usage
 from ..schemas.request import TravelSearchRequest
-from .serp_flights import SERP_URL, SerpAPIError, get_serp_client
+from . import serp_flights
+from .serp_flights import SerpAPIError, get_serp_client
 from .transport_legs import leg_points
 
 logger = logging.getLogger(__name__)
@@ -35,7 +36,9 @@ async def _call(params: dict) -> dict:
     """One SerpAPI request. Raises SerpAPIError on HTTP error or timeout."""
     t0 = time.monotonic()
     try:
-        resp = await get_serp_client().get(SERP_URL, params=params)
+        # Reference SERP_URL on the module (not a captured binding) so the
+        # fake-SerpAPI launcher's patch of serp_flights.SERP_URL redirects us too.
+        resp = await get_serp_client().get(serp_flights.SERP_URL, params=params)
     except httpx.TimeoutException as exc:
         raise SerpAPIError(f"SerpAPI timeout: {exc}") from exc
     except httpx.RequestError as exc:
