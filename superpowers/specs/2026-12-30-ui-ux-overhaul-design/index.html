@@ -2039,20 +2039,54 @@ the search. In this design there is one object:</p>
    order: relevance, best value; no new ranking). "See all 14" opens it in place. Filters use one grammar
    everywhere: chips, a sheet with "Show N results", applied filters as removable chips. Multi-city trips
    repeat the answer line per city. The Tripadvisor card stays what it is: on demand, in its own card, in
-   Tripadvisor's order, never summarised, counted or indexed.</li>
-<li><strong>Cards.</strong> Tapping a card opens its detail. Two visible actions: Add to plan (becomes Added ✓ with Undo)
-   and Book, which opens the item's real provider link, named. Watch price and layover details move into
-   the detail sheet.</li>
-<li><strong>Item detail</strong> is a bottom sheet on phones and a side panel on wide screens. One sheet at a time;
-   system Back closes it.</li>
-<li><strong>Day strip</strong> in the itinerary: dragging across days moves the map and redraws that day's route.</li>
-<li><strong>My Plan pill.</strong> On a plan screen the bottom tab bar gives way to one bar: "My Plan · 7 items · $2,140 by
-   estimates · 2 decisions left". It opens the plan drawer (selections, cost, trust summary, export, watch,
-   share). This is Android's <code>PlanBar</code>, brought to web and iOS. Toasts and celebration overlays sit above it.</li>
-<li><strong>While it streams.</strong> The verdict writes itself clause by clause as agents finish, "needs you" cards
-   arrive, section dots settle, and one line names what is being checked. Every part reserves its space, so
-   nothing jumps. A first clause appears with the instant static data, so the wait starts with an answer.</li>
+   Tripadvisor's order, never summarised, counted or indexed.
+   <strong>Where every one of today's sections lives.</strong> Nothing is removed, renamed or moved to another screen.
+   All of them stay on the one plan page, in today's three groups and today's order; the groups stop being
+   tabs you switch between and become labelled runs of one page. Each is one tap away from the section
+   row, and each shows its answer while closed.</li>
 </ol>
+<table>
+<thead>
+<tr>
+<th>Run</th>
+<th>Sections, in order</th>
+<th>What the Brief shows from it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Discover</strong></td>
+<td>Travel Ease, Remix, Flights, Weather, Stays, Activities, Places to see (with the Tripadvisor card after it), Shopping, Gastronomy, Free walking tours, What's on (events)</td>
+<td>Flight and stay decisions under "needs you"; weather in the verdict or the glance row</td>
+</tr>
+<tr>
+<td><strong>Itinerary Studio</strong></td>
+<td>The day-by-day timeline with its map, Trip Optimization (the health check), Best-value package, Budget planner, Carbon footprint and planner</td>
+<td>Budget verdict, overpacked or risky days under "needs you", carbon in the glance row</td>
+</tr>
+<tr>
+<td><strong>Logistics &amp; Wallet</strong></td>
+<td>Visa, SIM, Tips, Place facts, Emergency card, Getting around (with car rental and airport transfers), Currency and forex, Insurance, Packing list</td>
+<td>Visa verdict and deadline, SIM and getting around in the glance row</td>
+</tr>
+</tbody>
+</table>
+<p>The section row is one scrolling row holding all of these, with the three run names as dividers; on a
+   phone about four chips show at once and the rest scroll, and typing a section's name in the bar jumps
+   to it. Today's wallet summary chips (visa, currency, eSIM, emergency number) become part of the
+   glance row and are links. On a saved trip the same page is the trip's Plan tab.
+5. <strong>Cards.</strong> Tapping a card opens its detail. Two visible actions: Add to plan (becomes Added ✓ with Undo)
+   and Book, which opens the item's real provider link, named. Watch price and layover details move into
+   the detail sheet.
+6. <strong>Item detail</strong> is a bottom sheet on phones and a side panel on wide screens. One sheet at a time;
+   system Back closes it.
+7. <strong>Day strip</strong> in the itinerary: dragging across days moves the map and redraws that day's route.
+8. <strong>My Plan pill.</strong> On a plan screen the bottom tab bar gives way to one bar: "My Plan · 7 items · $2,140 by
+   estimates · 2 decisions left". It opens the plan drawer (selections, cost, trust summary, export, watch,
+   share). This is Android's <code>PlanBar</code>, brought to web and iOS. Toasts and celebration overlays sit above it.
+9. <strong>While it streams.</strong> The verdict writes itself clause by clause as agents finish, "needs you" cards
+   arrive, section dots settle, and one line names what is being checked. Every part reserves its space, so
+   nothing jumps. A first clause appears with the instant static data, so the wait starts with an answer.</p>
 <p>Sticky budget on a 360 px phone: the one-line header (which carries the bar's search icon), the section row,
 and the pill. The app's top bar and any banner scroll away on a plan screen. Nothing else sticks.</p>
 <h3 id="54-one-planning-surface">5.4 One planning surface</h3>

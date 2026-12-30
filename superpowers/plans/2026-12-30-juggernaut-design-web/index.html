@@ -1,0 +1,2124 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="AI-powered travel planning with multi-agent orchestration — flights, hotels, activities, visa, SIM, itineraries, destination discovery, and more">
+      
+      
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>juggernaut-design, web foundation (Phase 0A) Implementation Plan - Travel Planner — Developer Docs</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/_mkdocstrings.css">
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#juggernaut-design-web-foundation-phase-0a-implementation-plan" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="Travel Planner — Developer Docs" class="md-header__button md-logo" aria-label="Travel Planner — Developer Docs" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Travel Planner — Developer Docs
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              juggernaut-design, web foundation (Phase 0A) Implementation Plan
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal"  aria-hidden="true"  type="radio" name="__palette" id="__palette_0">
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/rupakc/travel-planner" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../Home/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../Setup-and-Installation/" class="md-tabs__link">
+          
+  
+  
+  Getting started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../Trip-Planning-Features/" class="md-tabs__link">
+          
+  
+  
+  Using the app
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../Architecture/" class="md-tabs__link">
+          
+  
+  
+  Internals
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../Testing-and-CI/" class="md-tabs__link">
+          
+  
+  
+  Operations
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+  
+
+<nav class="md-nav md-nav--primary md-nav--lifted md-nav--integrated" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="Travel Planner — Developer Docs" class="md-nav__button md-logo" aria-label="Travel Planner — Developer Docs" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Travel Planner — Developer Docs
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/rupakc/travel-planner" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Home/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Getting started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Setup-and-Installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Setup and Installation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using the app
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Using the app
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Trip-Planning-Features/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Trip Planning Features
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Tripadvisor/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tripadvisor Ratings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Travel-Impact-Model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flight Emissions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Carbon-Footprint/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Carbon Footprint
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Crawler-Data/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Crawler Data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Verification-Badges/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Verification Badges
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Place-Facts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Place Facts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Layover-Details/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Layover Details
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Map-Tiles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Map Tiles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Multi-City-Trips/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-City Trips
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Chat-Assistant/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Chat Assistant
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Copilot-Tools/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Trip Co-pilot Tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Personalization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Personalization
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Sharing-and-Plans/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sharing and Plans
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Privacy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Privacy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Feature-Parity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Feature Parity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Internals
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Internals
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Agent-System/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent System
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Verification-Architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Verification Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Place-and-Airport-Data/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Place and Airport Data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Frontend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Frontend
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Theming/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Theming
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Internationalization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Internationalization
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Telemetry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Telemetry
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../API-Reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Accounts-API/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Accounts API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Trips-API/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Trips API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Alerts-API/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Alerts API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Sharing-API/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sharing API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Social-API/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Social and Play API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Notifications-API/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Notifications API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Operations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Testing-and-CI/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing and CI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Deployment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deployment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Deployment-GCP/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deployment on GCP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../Changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="juggernaut-design-web-foundation-phase-0a-implementation-plan">juggernaut-design, web foundation (Phase 0A) Implementation Plan</h1>
+<blockquote>
+<p><strong>For agentic workers:</strong> REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (<code>- [ ]</code>) syntax for tracking.</p>
+</blockquote>
+<p><strong>Goal:</strong> Give Argonaut its own design system, juggernaut-design: a full token set generated from one file, a version 1 web component library documented and tested in Storybook, lint rules that keep app code on it, a new-look switch, and one real screen (sign-in) moved onto it as proof.</p>
+<p><strong>Architecture:</strong> Tokens stay in <code>frontend/design/tokens.json</code> (both native repos pin that path) and gain non-colour groups; <code>frontend/scripts/build-tokens.mjs</code> emits them as CSS variables and Tailwind reads them. Components live in <code>frontend/juggernaut-design/</code>, inside the web app's folder so the production image and the deploy's build-inputs hash need no change. Storybook is a development tool built in CI and published beside the developer docs; it never ships in the app.</p>
+<p><strong>Tech Stack:</strong> React 18, Vite 6, Tailwind 3.4, Vitest 4 + Testing Library (existing), <code>clsx</code> (already a dependency, unused), lucide-react (existing icons), Storybook with the React + Vite framework, Playwright for picture tests. Node 20 in CI.</p>
+<p><strong>Spec:</strong> <code>docs/superpowers/specs/2026-12-30-ui-ux-overhaul-design.md</code> (§5.7 and Phase 0 of §9; §6 and §8 for the rules and the switch).</p>
+<h2 id="scope">Scope</h2>
+<p>Phase 0 of the spec spans three repositories and one non-engineering track. This plan is the main-repository part. The rest follows from it:</p>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Where</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>0A (this plan)</strong></td>
+<td><code>travel-planner</code></td>
+<td>now</td>
+</tr>
+<tr>
+<td>0B Android: generate the full token set, bring <code>Tp*</code> to the specs, add Sheet/Dialog/Toast/PlanPill, add a JVM screenshot tool, gallery screen, sign-in proof</td>
+<td><code>travel-planner-android</code></td>
+<td>its own plan, after Task 2 merges (it needs the token file)</td>
+</tr>
+<tr>
+<td>0C iOS: generate the full token set in place of the hand-written files</td>
+<td><code>travel-planner-ios</code></td>
+<td>its own plan, after Task 2 merges</td>
+</tr>
+<tr>
+<td>Owner track: mockups, five user sessions, visual direction</td>
+<td>design canvas</td>
+<td>in parallel; its outcome changes token <strong>values</strong> in one file, not this plan's structure</td>
+</tr>
+</tbody>
+</table>
+<p>Token values below are starting values taken from what Android and web already use. The visual-direction decision may change them; nothing else in this plan depends on the exact numbers.</p>
+<h2 id="global-constraints">Global Constraints</h2>
+<ul>
+<li>Additive only. The app and the SPA deploy independently: the SPA must work against a backend with no <code>features.ui_level</code>, and absent means today's UI.</li>
+<li><code>frontend/design/tokens.json</code> keeps its path and its existing keys (<code>palette</code>, <code>dark</code>, <code>semantic</code>) unchanged in shape. Android reads <code>tokens["palette"]</code> and <code>tokens["dark"]</code>; new top-level keys must not break <code>tools/web-sync/gen_tokens.py</code> or iOS <code>tools/gen_tokens.py</code>.</li>
+<li><code>src/theme/tokens.css</code> is generated, never hand-edited. <code>tokens.test.js</code> asserts the committed file equals the generator's output.</li>
+<li>Every user-visible string is an i18n key present in all 7 languages (<code>en es de fr hi zh bn</code>); <code>src/i18n/catalog.test.js</code> fails otherwise. Components take already-translated strings as props and add no strings of their own, except accessibility labels, which go in a new <code>jg</code> namespace.</li>
+<li>Interactive elements carry <code>data-tid</code>; existing <code>data-tid</code> names are never renamed.</li>
+<li>CSP is <code>script-src 'self'</code>: no inline scripts in anything that ships. Storybook does not ship.</li>
+<li>Verification badges are positive-only (spec §6): the Badge component renders only <code>verified</code>, <code>official</code>, <code>live</code>, <code>found-online</code>, <code>estimate</code>; it has no negative or traffic-light variant.</li>
+<li>No animation library, no Lottie. All motion ends immediately under <code>prefers-reduced-motion: reduce</code>.</li>
+<li>Touch targets at least 44 px. Text contrast at least 4.5:1 in both themes.</li>
+<li>Layout uses logical properties (<code>ps-*</code>, <code>pe-*</code>, <code>ms-*</code>, <code>me-*</code>, <code>start-*</code>, <code>end-*</code>), never left/right.</li>
+<li>Lint: <code>npx eslint src/ juggernaut-design/ --max-warnings 0</code>. Tests: <code>npm test</code> (on Node 20.18 prefix <code>NODE_OPTIONS=--experimental-require-module</code>).</li>
+<li>No model identifier in commits, code comments or docs.</li>
+</ul>
+<h2 id="review-focus">Review Focus</h2>
+<ol>
+<li><strong>Long and non-Latin labels</strong> (German, Hindi, Bengali) in Button, Tabs, BottomTabs and Chip: text wraps or the row scrolls; nothing is clipped or truncated to an ellipsis without a full accessible name. Tests in Tasks 4 and 7.</li>
+<li><strong>Keyboard-only use of Sheet and Dialog:</strong> focus moves in on open, Tab stays inside, Escape and the browser Back button close, focus returns to the opener; opening a second overlay closes the first instead of stacking. Tests in Task 8.</li>
+<li><strong>A backend or browser that cannot answer:</strong> no <code>features.ui_level</code>, <code>/api/config</code> failing, or <code>localStorage</code> throwing (private mode) all mean today's UI, never a blank or half-new screen. Tests in Task 11.</li>
+<li><strong>Reduced motion and 200 % text size:</strong> no component depends on an animation finishing to become visible or usable; at 200 % root font size nothing overlaps or loses its control. Tests in Tasks 8 and 9, picture cases in Task 10.</li>
+<li><strong>Dark theme for the new semantic colours:</strong> every new semantic pair meets 4.5:1 in both modes. Test in Task 2.</li>
+</ol>
+<hr />
+<h2 id="file-structure">File structure</h2>
+<pre><code>frontend/
+  design/tokens.json                    + scale groups, + semantic colours (Task 2)
+  scripts/build-tokens.mjs              emits --jg-* variables (Task 2)
+  tailwind.config.js                    reads the scale groups; content includes juggernaut-design (Tasks 2, 3)
+  .storybook/main.js, preview.jsx       Storybook config, theme and language toolbar (Tasks 1, 10)
+  eslint-rules/jg-only.js               the &quot;stay on the system&quot; rule (Task 12)
+  eslint.jg-files.json                  list of app files already migrated (Task 12)
+  juggernaut-design/
+    README.md, CHANGELOG.md, VERSION    what it is, how to add a component, version (Tasks 1, 14)
+    index.js                            the only import surface for app code
+    lib/cx.js, lib/useOverlay.js, lib/layers.js
+    &lt;Component&gt;/&lt;Component&gt;.jsx         one folder per component
+    &lt;Component&gt;/&lt;Component&gt;.test.jsx
+    &lt;Component&gt;/&lt;Component&gt;.stories.jsx
+    &lt;Component&gt;/&lt;Component&gt;.spec.md     the cross-platform specification
+    native-map.md                       web name ↔ Android Tp* ↔ iOS V*
+    pictures/                           picture-test runner and CI-recorded baselines (Task 10)
+  src/hooks/useUiLevel.js               the new-look switch (Task 11)
+  src/pages/LoginPageJg.jsx             proof screen (Task 13)
+backend/app/core/config.py, api/routes/client_config.py   ui_level (Task 11)
+.github/workflows/ci.yml, docs.yml, design-pictures.yml   (Tasks 1, 10)
+docs/Design-System.md                   developer page (Task 14)
+</code></pre>
+<p>Every component spec file (<code>*.spec.md</code>) has exactly these headings, so Android and iOS can implement from it: <code>Purpose</code>, <code>Anatomy</code>, <code>Variants</code>, <code>States</code>, <code>Behaviour</code>, <code>Accessibility</code>, <code>Tokens used</code>, <code>Telemetry name</code>, <code>Native counterparts</code>.</p>
+<hr />
+<h3 id="task-1-storybook-trial-and-skeleton-decision-gate">Task 1: Storybook trial and skeleton (decision gate)</h3>
+<p>Proves Storybook runs on the current toolchain before anything depends on it. If Step 4 cannot be made to pass, stop and report; do not continue to later tasks.</p>
+<p><strong>Files:</strong>
+- Create: <code>frontend/.storybook/main.js</code>, <code>frontend/.storybook/preview.jsx</code>
+- Create: <code>frontend/juggernaut-design/README.md</code>, <code>CHANGELOG.md</code>, <code>VERSION</code> (<code>0.1.0</code>), <code>index.js</code>, <code>lib/cx.js</code>, <code>lib/cx.test.js</code>
+- Create: <code>frontend/juggernaut-design/Trial/Trial.stories.jsx</code> (deleted in Task 4)
+- Modify: <code>frontend/package.json</code> (scripts <code>storybook</code>, <code>storybook:build</code>; dev dependencies), <code>frontend/tailwind.config.js</code> (content), <code>.github/workflows/ci.yml</code></p>
+<p><strong>Interfaces:</strong>
+- Produces: <code>cx(...parts): string</code> (re-export of <code>clsx</code>); <code>npm run storybook:build</code> writing <code>frontend/storybook-static/</code>; Storybook toolbar globals <code>theme</code> (<code>light|dark</code>) and <code>locale</code> (<code>en|de|hi|bn</code>).</p>
+<ul>
+<li>[ ] <strong>Step 1:</strong> Write <code>lib/cx.test.js</code>: <code>cx('a', false &amp;&amp; 'b', ['c'])</code> equals <code>'a c'</code>. Run <code>npx vitest run juggernaut-design/lib/cx.test.js</code>; expect FAIL (module missing).</li>
+<li>[ ] <strong>Step 2:</strong> Create <code>lib/cx.js</code> re-exporting <code>clsx</code>; re-run; expect PASS.</li>
+<li>[ ] <strong>Step 3:</strong> Install Storybook's React + Vite framework and its accessibility and interaction-test addons as dev dependencies at the newest release that supports Vite 6 and Node 20 and is at least two weeks old; pin exact versions. <code>main.js</code>: stories glob <code>../juggernaut-design/**/*.stories.jsx</code>. <code>preview.jsx</code>: import <code>../src/index.css</code>; a decorator that sets <code>document.documentElement.classList.toggle('dark', theme === 'dark')</code>; a decorator that calls the app's i18n <code>changeLanguage(locale)</code> and waits for the lazy language chunk before rendering. Add <code>./juggernaut-design/**/*.{js,jsx}</code> to Tailwind <code>content</code>.</li>
+<li>[ ] <strong>Step 4:</strong> Write <code>Trial.stories.jsx</code> rendering <code>&lt;button class="bg-teal-700 text-white font-display"&gt;Plan my trip&lt;/button&gt;</code> plus a translated string from an existing namespace. Run <code>npm run storybook:build</code>. Expected: exit 0; open the built story with Playwright at both themes and <code>hi</code>: teal background present, text in Sora, the Hindi string rendered (not the key).</li>
+<li>[ ] <strong>Step 5:</strong> <code>ci.yml</code>: change the lint step to <code>npx eslint src/ juggernaut-design/ --max-warnings 0</code>; add job <code>design-system</code> (Node 20, <code>npm ci</code>, <code>npm run storybook:build</code>, upload <code>storybook-static</code> as an artifact named <code>storybook</code>, 3-day retention). Confirm <code>npm run build</code> output is unchanged in size apart from noise (Storybook must not enter the app bundle).</li>
+<li>[ ] <strong>Step 6:</strong> <code>README.md</code>: what juggernaut-design is, the folder layout, the spec headings, and "how to add a component" (spec, component, test, stories, native-map row, CHANGELOG line). Commit: <code>add juggernaut-design skeleton and Storybook</code>.</li>
+</ul>
+<hr />
+<h3 id="task-2-the-full-token-set">Task 2: The full token set</h3>
+<p><strong>Files:</strong>
+- Modify: <code>frontend/design/tokens.json</code>, <code>frontend/scripts/build-tokens.mjs</code>, <code>frontend/tailwind.config.js</code>, <code>frontend/src/theme/tokens.css</code> (regenerated), <code>frontend/src/theme/tokens.test.js</code>
+- Modify: <code>docs/Theming.md</code></p>
+<p><strong>Interfaces:</strong>
+- Produces: CSS variables and Tailwind utilities below. Exports from <code>build-tokens.mjs</code>: existing ones unchanged, plus <code>SCALE_GROUPS: string[]</code>.</p>
+<p>Add to <code>tokens.json</code> (existing keys untouched):</p>
+<pre><code class="language-json">&quot;scale&quot;: {
+  &quot;space&quot;:  {&quot;0&quot;: 0, &quot;1&quot;: 4, &quot;2&quot;: 8, &quot;3&quot;: 12, &quot;4&quot;: 16, &quot;6&quot;: 24, &quot;8&quot;: 32, &quot;12&quot;: 48},
+  &quot;radius&quot;: {&quot;sm&quot;: 8, &quot;md&quot;: 12, &quot;lg&quot;: 24, &quot;pill&quot;: 999},
+  &quot;type&quot;: {
+    &quot;display&quot;: {&quot;size&quot;: 30, &quot;line&quot;: 36, &quot;weight&quot;: 700, &quot;family&quot;: &quot;display&quot;},
+    &quot;title&quot;:   {&quot;size&quot;: 22, &quot;line&quot;: 28, &quot;weight&quot;: 700, &quot;family&quot;: &quot;display&quot;},
+    &quot;heading&quot;: {&quot;size&quot;: 17, &quot;line&quot;: 24, &quot;weight&quot;: 600, &quot;family&quot;: &quot;display&quot;},
+    &quot;body&quot;:    {&quot;size&quot;: 16, &quot;line&quot;: 24, &quot;weight&quot;: 400, &quot;family&quot;: &quot;sans&quot;},
+    &quot;body-sm&quot;: {&quot;size&quot;: 14, &quot;line&quot;: 20, &quot;weight&quot;: 400, &quot;family&quot;: &quot;sans&quot;},
+    &quot;label&quot;:   {&quot;size&quot;: 13, &quot;line&quot;: 18, &quot;weight&quot;: 600, &quot;family&quot;: &quot;sans&quot;},
+    &quot;caption&quot;: {&quot;size&quot;: 12, &quot;line&quot;: 16, &quot;weight&quot;: 500, &quot;family&quot;: &quot;sans&quot;}
+  },
+  &quot;elevation&quot;: {&quot;0&quot;: &quot;none&quot;, &quot;1&quot;: &quot;0 1px 2px rgb(0 0 0 / 0.06)&quot;, &quot;2&quot;: &quot;0 4px 12px rgb(0 0 0 / 0.10)&quot;, &quot;3&quot;: &quot;0 12px 32px rgb(0 0 0 / 0.16)&quot;},
+  &quot;motion&quot;: {&quot;quick&quot;: 120, &quot;base&quot;: 200, &quot;slow&quot;: 320, &quot;ease&quot;: &quot;cubic-bezier(0.2, 0, 0, 1)&quot;, &quot;ease-exit&quot;: &quot;cubic-bezier(0.4, 0, 1, 1)&quot;},
+  &quot;haptic&quot;: [&quot;tick&quot;, &quot;select&quot;, &quot;success&quot;],
+  &quot;breakpoint&quot;: {&quot;phone&quot;: 0, &quot;tablet&quot;: 640, &quot;desktop&quot;: 1024, &quot;wide&quot;: 1440},
+  &quot;layer&quot;: {&quot;base&quot;: 0, &quot;sticky&quot;: 10, &quot;nav&quot;: 20, &quot;sheet&quot;: 40, &quot;dialog&quot;: 50, &quot;toast&quot;: 60, &quot;overlay&quot;: 100},
+  &quot;touch&quot;: 44
+}
+</code></pre>
+<p>and to <code>semantic</code>: <code>"primary": "teal-700"</code>, <code>"on-primary": "white"</code>, <code>"surface-sunken": "gray-100"</code>, <code>"danger": "red-700"</code>, <code>"success": "emerald-700"</code>.</p>
+<p>Generated names: <code>--jg-space-4: 16px</code>, <code>--jg-radius-md: 12px</code>, <code>--jg-type-body-size: 1rem</code> (sizes and line heights in rem, px ÷ 16, so text scaling works), <code>--jg-elevation-2</code>, <code>--jg-motion-base: 200ms</code>, <code>--jg-ease</code>, <code>--jg-layer-sheet: 40</code>, <code>--jg-touch: 44px</code>. Scale variables go in <code>:root</code> only (they do not change with theme). Tailwind: <code>spacing</code> gains <code>jg-1…jg-12</code>; <code>borderRadius</code> <code>jg-sm|md|lg|pill</code>; <code>fontSize</code> <code>jg-display…jg-caption</code> as <code>[size, {lineHeight, fontWeight}]</code>; <code>boxShadow</code> <code>jg-1…3</code>; <code>transitionDuration</code> <code>jg-quick|base|slow</code>; <code>transitionTimingFunction</code> <code>jg</code>, <code>jg-exit</code>; <code>zIndex</code> <code>jg-sticky…jg-overlay</code>; <code>minHeight</code>/<code>minWidth</code> <code>jg-touch</code>; <code>screens</code> gains <code>tablet</code>, <code>desktop</code>, <code>wide</code> (Tailwind's own <code>sm…2xl</code> stay). Semantic colours: <code>bg-primary</code>, <code>text-on-primary</code>, <code>bg-surface-sunken</code>, <code>text-danger</code>, <code>text-success</code>.</p>
+<ul>
+<li>[ ] <strong>Step 1: Write failing tests</strong> in <code>tokens.test.js</code>:</li>
+<li><code>buildCss(tokens)</code> contains <code>--jg-space-4: 16px;</code>, <code>--jg-type-body-size: 1rem;</code>, <code>--jg-type-caption-size: 0.75rem;</code>, <code>--jg-motion-base: 200ms;</code>, <code>--jg-layer-dialog: 50;</code>, <code>--jg-touch: 44px;</code> exactly once each, inside <code>:root</code> and not inside <code>html.dark</code>.</li>
+<li>No type size is below 12 px.</li>
+<li><code>tailwindConfig.theme.extend.spacing['jg-4']</code> is <code>var(--jg-space-4)</code>; <code>screens.tablet</code> is <code>640px</code>.</li>
+<li>Contrast (existing <code>contrast()</code> helper), light and dark: <code>on-primary</code> on <code>primary</code> ≥ 4.5; <code>danger</code> on <code>surface-raised</code> ≥ 4.5; <code>success</code> on <code>surface-raised</code> ≥ 4.5; <code>text</code> on <code>surface-sunken</code> ≥ 4.5.</li>
+<li><code>SEMANTIC</code> contains the five new names.</li>
+<li>A <code>scale</code> group with an unknown shape (for example a string where a number is expected) makes <code>buildCss</code> throw with the group and key in the message.</li>
+<li>[ ] <strong>Step 2:</strong> Run <code>npx vitest run src/theme/tokens.test.js</code>; expect the new tests to FAIL.</li>
+<li>[ ] <strong>Step 3:</strong> Extend <code>tokens.json</code>, <code>build-tokens.mjs</code> and <code>tailwind.config.js</code> as above. If a dark-mode contrast test fails, the semantic reference for that name may differ per mode: allow <code>semantic</code> values to be either a string or <code>{"light": ref, "dark": ref}</code> and use that for the failing name only. Run <code>npm run tokens</code>.</li>
+<li>[ ] <strong>Step 4:</strong> Run <code>npm test</code>; expect PASS, including the existing "committed tokens.css is exactly what the generator writes" test and every existing theme test.</li>
+<li>[ ] <strong>Step 5: Native generators still accept the file.</strong> With local clones of both native repos, point each generator's check at this branch's <code>tokens.json</code> (Android: <code>python3 tools/web-sync/test_gen_tokens.py</code> with the file copied over its fixture source; iOS: <code>python3 tools/gen_tokens.py</code> against it). Expected: both produce the same colour output as before. Record the two commands and results in the PR description. If either fails, the new keys move under a sibling file <code>frontend/design/tokens.scale.json</code> and Steps 1 to 4 are adjusted to read both.</li>
+<li>[ ] <strong>Step 6:</strong> <code>docs/Theming.md</code>: a "Scale tokens" section listing the groups and the generated names. Commit: <code>extend design tokens beyond colour</code>.</li>
+</ul>
+<hr />
+<h3 id="task-3-component-conventions-and-overlay-plumbing">Task 3: Component conventions and overlay plumbing</h3>
+<p><strong>Files:</strong>
+- Create: <code>frontend/juggernaut-design/lib/layers.js</code>, <code>lib/useOverlay.js</code>, <code>lib/useOverlay.test.jsx</code>, <code>lib/useReducedMotion.js</code>
+- Create: <code>frontend/src/i18n/locales/&lt;7 langs&gt;/jg.json</code>
+- Modify: <code>frontend/vite.config.js</code> (alias <code>@jg</code> → <code>./juggernaut-design/index.js</code>, in both <code>resolve.alias</code> and the Vitest config), <code>frontend/juggernaut-design/index.js</code></p>
+<p><strong>Interfaces:</strong>
+- Produces:
+  - <code>useOverlay({open, onClose, kind}) → {containerProps, titleId}</code> where <code>kind</code> is <code>'sheet'|'dialog'</code>. One overlay at a time across the app: opening one calls the previous one's <code>onClose</code>. Traps Tab, closes on Escape, pushes one history entry on open and closes on <code>popstate</code>, restores focus to the element focused at open, sets <code>inert</code> on the app root while open, locks body scroll.
+  - <code>useReducedMotion() → boolean</code> (live <code>matchMedia</code>).
+  - i18n keys <code>jg:close</code>, <code>jg:back</code>, <code>jg:loading</code>, <code>jg:clear</code>, <code>jg:more</code>.</p>
+<ul>
+<li>[ ] <strong>Step 1: Failing tests</strong> <code>useOverlay.test.jsx</code> (Review Focus 2): focus enters the container on open; Tab from the last focusable goes to the first; Escape calls <code>onClose</code>; <code>window.history.back()</code> calls <code>onClose</code>; after close, focus is on the opener; opening B while A is open calls A's <code>onClose</code> exactly once; unmounting while open restores scroll and <code>inert</code>.</li>
+<li>[ ] <strong>Step 2:</strong> Run; expect FAIL. Implement the three lib files; run; expect PASS.</li>
+<li>[ ] <strong>Step 3:</strong> Add the <code>jg</code> namespace in all 7 languages; run <code>npx vitest run src/i18n/catalog.test.js</code>; expect PASS.</li>
+<li>[ ] <strong>Step 4:</strong> Commit: <code>add overlay plumbing and conventions for juggernaut-design</code>.</li>
+</ul>
+<p><strong>Conventions every component task below follows</strong> (not repeated per task):
+- Props: <code>className</code> is not accepted (variants only); <code>tid</code> sets <code>data-tid</code>; children or explicit string props carry text, already translated.
+- Styling: Tailwind classes built with <code>cx</code>, using only semantic colours and <code>jg-*</code> scale utilities.
+- Each component ships its <code>.spec.md</code>, <code>.test.jsx</code>, <code>.stories.jsx</code> (one story per variant and per state, plus one <code>LongText</code> story using German and Hindi sample strings), an <code>index.js</code> export, a <code>native-map.md</code> row, and a <code>CHANGELOG.md</code> line.
+- Each test file includes: renders the right element role; <code>tid</code> lands on the interactive element; keyboard activation; the disabled and loading states do not fire handlers; an axe check with no violations.</p>
+<hr />
+<h3 id="task-4-actions-button-iconbutton-chip">Task 4: Actions — Button, IconButton, Chip</h3>
+<p><strong>Files:</strong> <code>frontend/juggernaut-design/{Button,IconButton,Chip}/…</code>; delete <code>Trial/</code>.</p>
+<p><strong>Interfaces (Produces):</strong>
+- <code>Button({variant: 'primary'|'secondary'|'quiet'|'danger', size: 'md'|'lg', loading, disabled, iconStart, fullWidth, as: 'button'|'a', href, onClick, tid, children})</code>. <code>as="a"</code> with an <code>http(s)</code> href sets <code>target="_blank" rel="noopener noreferrer"</code>; any other scheme renders a disabled button (never a guessed link).
+- <code>IconButton({icon, label, variant: 'quiet'|'filled', onClick, tid})</code>: <code>label</code> is required and becomes <code>aria-label</code>.
+- <code>Chip({selected, onClick, onRemove, iconStart, tid, children})</code>: a toggle (<code>aria-pressed</code>) when <code>onClick</code> is given; a removable filter chip when <code>onRemove</code> is given (remove control is its own 44 px button labelled <code>jg:clear</code> + the chip text).</p>
+<ul>
+<li>[ ] <strong>Step 1: Failing tests</strong>, beyond the shared set: Button <code>loading</code> sets <code>aria-busy</code> and keeps its width; <code>as="a"</code> with <code>javascript:alert(1)</code> renders no anchor; minimum height is <code>jg-touch</code>; a 40-character German label wraps to two lines without clipping (assert <code>scrollWidth &lt;= clientWidth</code> in the story's container at 360 px via the picture runner in Task 10, and here that no <code>truncate</code>/<code>overflow-hidden</code> class is present). IconButton without <code>label</code> throws in development. Chip <code>onRemove</code> does not fire <code>onClick</code>.</li>
+<li>[ ] <strong>Step 2:</strong> Run; FAIL. Implement; run; PASS.</li>
+<li>[ ] <strong>Step 3:</strong> Stories and specs. <code>npm run storybook:build</code>; expect exit 0. Commit: <code>add Button, IconButton and Chip</code>.</li>
+</ul>
+<hr />
+<h3 id="task-5-surfaces-and-rows-card-listrow-sectionheader-badge-pricetext">Task 5: Surfaces and rows — Card, ListRow, SectionHeader, Badge, PriceText</h3>
+<p><strong>Files:</strong> <code>frontend/juggernaut-design/{Card,ListRow,SectionHeader,Badge,PriceText}/…</code></p>
+<p><strong>Interfaces (Produces):</strong>
+- <code>Card({as, padding: 'sm'|'md', interactive, onClick, tid, children})</code>: <code>interactive</code> renders a <code>button</code>-role element with a focus ring.
+- <code>ListRow({title, subtitle, start, end, href, onClick, tid})</code>: one row, min height <code>jg-touch</code> + 8; chevron only when navigable.
+- <code>SectionHeader({title, answer, badge, loading, open, onToggle, count, tid})</code>: the answer-first header from spec §5.3: <code>title</code>, a one-line <code>answer</code>, an optional <code>&lt;Badge&gt;</code>, a quiet loading dot while <code>loading</code>, and a "See all {count}" toggle wired to <code>aria-expanded</code>/<code>aria-controls</code>. No colour-coded status.
+- <code>Badge({kind: 'verified'|'official'|'live'|'found-online'|'estimate', label, asOf})</code>: <code>kind</code> outside that list renders nothing.
+- <code>PriceText({amount, currency, basis: 'total'|'per-person'|'per-night', estimate, unknown})</code>: uses <code>src/i18n/format.js</code> <code>fmtCurrency</code>; <code>unknown</code> renders the translated "price unknown" text passed as <code>children</code>, never <code>0</code>.</p>
+<ul>
+<li>[ ] <strong>Step 1: Failing tests:</strong> Badge with <code>kind="unverified"</code>, <code>"partial"</code>, <code>"conflict"</code> or <code>"pending"</code> renders nothing (positive-only rule); <code>official</code> shows <code>asOf</code> formatted with <code>fmtDate</code>. PriceText with <code>unknown</code> never renders a digit; with <code>estimate</code> renders the estimate label next to the amount; <code>amount={0}</code> with <code>unknown={false}</code> renders the formatted zero. SectionHeader: toggle flips <code>aria-expanded</code>; with <code>loading</code> and no <code>answer</code> shows the loading text from <code>jg:loading</code>. ListRow with neither <code>href</code> nor <code>onClick</code> is not focusable.</li>
+<li>[ ] <strong>Step 2:</strong> Run; FAIL. Implement; PASS. Stories, specs. Commit: <code>add Card, ListRow, SectionHeader, Badge and PriceText</code>.</li>
+</ul>
+<hr />
+<h3 id="task-6-inputs-textfield-bar">Task 6: Inputs — TextField, Bar</h3>
+<p><strong>Files:</strong> <code>frontend/juggernaut-design/{TextField,Bar}/…</code></p>
+<p><strong>Interfaces (Produces):</strong>
+- <code>TextField({id, label, value, onChange, type, hint, error, required, iconStart, tid})</code>: visible <code>&lt;label for&gt;</code>; <code>error</code> sets <code>aria-invalid</code> and is linked with <code>aria-describedby</code>; input font size is 16 px (prevents iOS zoom).
+- <code>Bar({value, onChange, onSubmit, placeholder, groups, onPick, size: 'lg'|'compact', tid})</code>, the single ask-or-jump input (spec §5.1), presentational only in this plan. <code>groups</code> is <code>[{id, label, items: [{id, title, subtitle}]}]</code>; it renders as a combobox (<code>role="combobox"</code>, <code>aria-expanded</code>, <code>aria-activedescendant</code>) with a listbox of grouped options. <code>onPick(groupId, item)</code>; Enter with no highlighted item calls <code>onSubmit(value)</code>.</p>
+<ul>
+<li>[ ] <strong>Step 1: Failing tests:</strong> TextField error wiring; label click focuses input. Bar: ArrowDown/ArrowUp move across group boundaries; Home/End; Enter picks the highlighted item; Enter with none highlighted submits the text; Escape closes the list and keeps the text; an empty <code>groups</code> renders no listbox; group labels are not selectable options.</li>
+<li>[ ] <strong>Step 2:</strong> Run; FAIL. Implement; PASS. Stories (Bar with the spec's "visa" example data), specs. Commit: <code>add TextField and Bar</code>.</li>
+</ul>
+<hr />
+<h3 id="task-7-navigation-tabs-topbar-bottomtabs">Task 7: Navigation — Tabs, TopBar, BottomTabs</h3>
+<p><strong>Files:</strong> <code>frontend/juggernaut-design/{Tabs,TopBar,BottomTabs}/…</code></p>
+<p><strong>Interfaces (Produces):</strong>
+- <code>Tabs({variant: 'navigation'|'section'|'filter', items: [{id, label, icon?, count?, loading?, disabled?}], value, onChange, label, tid})</code>. The three sanctioned styles from spec §5.7. <code>navigation</code> and <code>filter</code>: <code>role="tablist"</code>, roving tabindex, arrow keys. <code>section</code>: a horizontally scrolling <code>nav</code> of links with <code>aria-current</code>, optional run labels via items <code>{type: 'label', label}</code>, and the active item scrolled into view.
+- <code>TopBar({title, subtitle, onBack, actions, collapsed, tid})</code>.
+- <code>BottomTabs({items: [{id, label, icon, badge?}], value, onChange, tid})</code>: at most 5 items (throws in development above 5); labels never truncate: font is <code>jg-caption</code> and a label that does not fit wraps to a second line.</p>
+<ul>
+<li>[ ] <strong>Step 1: Failing tests</strong> (Review Focus 1): Tabs arrow keys wrap and skip disabled items; <code>section</code> variant marks exactly one <code>aria-current</code>; BottomTabs with 6 items throws; BottomTabs renders the full Hindi label text for "सूचनाएँ और निगरानी" with no <code>truncate</code> class; each tab's hit area min height is <code>jg-touch</code>; a <code>badge</code> number is included in the accessible name.</li>
+<li>[ ] <strong>Step 2:</strong> Run; FAIL. Implement; PASS. Stories include the four-tab set from the spec (Home, Trips, Inbox, You) in en, de, hi, bn. Specs. Commit: <code>add Tabs, TopBar and BottomTabs</code>.</li>
+</ul>
+<hr />
+<h3 id="task-8-overlays-sheet-dialog-toast">Task 8: Overlays — Sheet, Dialog, Toast</h3>
+<p><strong>Files:</strong> <code>frontend/juggernaut-design/{Sheet,Dialog,Toast}/…</code></p>
+<p><strong>Interfaces:</strong>
+- Consumes: <code>useOverlay</code>, <code>useReducedMotion</code> (Task 3).
+- Produces:
+  - <code>Sheet({open, onClose, title, side: 'bottom'|'end', children, footer, tid})</code>: bottom sheet below the <code>tablet</code> breakpoint, side panel from it (<code>side</code> overrides). Always has a visible close button. z-index <code>jg-sheet</code>.
+  - <code>Dialog({open, onClose, title, children, actions, tone: 'default'|'danger', tid})</code>: <code>role="dialog"</code> or <code>alertdialog</code> for <code>danger</code>. z-index <code>jg-dialog</code>.
+  - <code>ToastProvider</code>, <code>useToast() → {show({message, action?: {label, onClick}, tone?})}</code>: one polite live region, z-index <code>jg-toast</code>, auto-dismiss after 6 s unless it has an action (then 10 s), pauses on hover and focus.</p>
+<ul>
+<li>[ ] <strong>Step 1: Failing tests</strong> (Review Focus 2 and 4): Sheet and Dialog get <code>aria-modal</code>, are labelled by their title, and close via close button, Escape and Back; opening a Dialog while a Sheet is open closes the Sheet; with reduced motion on, the open element has no transition class and is visible on the first frame; content is in the DOM and visible immediately on open (no dependence on <code>animationend</code>). Toast: message announced in a <code>role="status"</code> region; action button reachable by keyboard; a second toast replaces the first.</li>
+<li>[ ] <strong>Step 2:</strong> Run; FAIL. Implement; PASS. Stories, specs. Commit: <code>add Sheet, Dialog and Toast</code>.</li>
+</ul>
+<hr />
+<h3 id="task-9-status-skeleton-emptystate-errorstate-progressring-planpill">Task 9: Status — Skeleton, EmptyState, ErrorState, ProgressRing, PlanPill</h3>
+<p><strong>Files:</strong> <code>frontend/juggernaut-design/{Skeleton,EmptyState,ErrorState,ProgressRing,PlanPill}/…</code></p>
+<p><strong>Interfaces (Produces):</strong>
+- <code>Skeleton({shape: 'line'|'block'|'circle', width, height, lines})</code>: <code>aria-hidden</code>; shimmer off under reduced motion.
+- <code>EmptyState({title, body, action: {label, onClick}, media})</code> and <code>ErrorState({title, body, onRetry, retryLabel})</code>: <code>ErrorState</code> uses <code>role="alert"</code>.
+- <code>ProgressRing({value, max, label, size})</code>: <code>role="img"</code> with <code>aria-label</code> = <code>label</code>; clamps <code>value</code> to <code>0…max</code>; <code>max={0}</code> renders an empty ring, not <code>NaN</code>.
+- <code>PlanPill({count, totalText, statusText, onOpen, tid})</code>: the sticky bottom bar from spec §5.3; one button, full width, min height 56 px, z-index <code>jg-nav</code>; <code>count={0}</code> renders nothing.</p>
+<ul>
+<li>[ ] <strong>Step 1: Failing tests:</strong> ProgressRing with <code>value &gt; max</code>, negative <code>value</code>, and <code>max = 0</code>; PlanPill with <code>count = 0</code> renders nothing and with a long <code>totalText</code> wraps rather than clips; ErrorState retry fires once per click; Skeleton has no animation class under reduced motion (Review Focus 4).</li>
+<li>[ ] <strong>Step 2:</strong> Run; FAIL. Implement; PASS. Stories, specs. Commit: <code>add status components and PlanPill</code>.</li>
+</ul>
+<hr />
+<h3 id="task-10-storybook-matrix-picture-tests-and-publishing">Task 10: Storybook matrix, picture tests and publishing</h3>
+<p><strong>Files:</strong>
+- Create: <code>frontend/juggernaut-design/pictures/run.mjs</code>, <code>pictures/cases.json</code>, <code>pictures/baseline/</code> (CI-recorded), <code>frontend/juggernaut-design/Patterns/*.stories.jsx</code>
+- Create: <code>.github/workflows/design-pictures.yml</code>
+- Modify: <code>.github/workflows/ci.yml</code> (<code>design-system</code> job), <code>.github/workflows/docs.yml</code>, <code>frontend/package.json</code> (script <code>pictures</code>, dev dependency Playwright, pinned)</p>
+<p><strong>Interfaces:</strong>
+- Consumes: built <code>storybook-static/</code>.
+- Produces: <code>npm run pictures -- --check|--record</code>; published site path <code>/storybook/</code> beside the docs.</p>
+<ul>
+<li>[ ] <strong>Step 1: Pattern stories</strong> composed only from Tasks 4 to 9 with the spec's sample content: the verdict, a "needs you" card, an answer-first section (closed and open), filter chips with their Sheet, a readiness step, the four-tab shell.</li>
+<li>[ ] <strong>Step 2: <code>cases.json</code></strong> caps the matrix: every story once at 390 px, light, English. Additionally dark for every story; 360 px + German, Hindi and Bengali for Button, Chip, Tabs, BottomTabs, SectionHeader, PlanPill and the patterns; 1440 px for Sheet, Dialog, TopBar and the patterns; one case per component at 200 % root font size (Review Focus 4).</li>
+<li>[ ] <strong>Step 3: <code>run.mjs</code>:</strong> serves <code>storybook-static</code>, opens each case's story iframe with Playwright, waits for fonts, asserts no element inside the story root has <code>scrollWidth &gt; clientWidth + 1</code> unless it is marked <code>data-scrolls</code> (catches clipped long text, Review Focus 1), runs axe on the story, then compares a screenshot with <code>baseline/</code> at a 0.1 % pixel threshold. <code>--record</code> writes baselines instead.</li>
+<li>[ ] <strong>Step 4:</strong> <code>design-pictures.yml</code>: <code>workflow_dispatch</code> only; runs in a pinned Playwright container with Noto Devanagari and Bengali fonts installed; runs <code>npm run pictures -- --record</code> and opens a pull request with the changed baselines. Baselines are never recorded on a developer machine.</li>
+<li>[ ] <strong>Step 5:</strong> <code>ci.yml</code> <code>design-system</code> job: same container; after the Storybook build runs Storybook's interaction tests and <code>npm run pictures -- --check</code>; uploads a diff artifact on failure. First run: dispatch the record workflow once, merge its baselines.</li>
+<li>[ ] <strong>Step 6:</strong> <code>docs.yml</code>: add <code>frontend/juggernaut-design/**</code>, <code>frontend/.storybook/**</code>, <code>frontend/design/**</code> to the pull-request path filter; in <code>build</code>, add Node 20, <code>npm ci</code>, <code>npm run storybook:build</code> in <code>frontend</code>, and copy <code>frontend/storybook-static</code> to <code>site/storybook</code> before the upload. The <code>publish</code> job is unchanged (it still installs nothing).</li>
+<li>[ ] <strong>Step 7:</strong> Verify locally: <code>mkdocs build &amp;&amp; cp -r frontend/storybook-static site/storybook</code>, serve <code>site/</code>, open <code>/storybook/</code> with Playwright; a component story renders. Commit: <code>test and publish the juggernaut-design Storybook</code>.</li>
+</ul>
+<hr />
+<h3 id="task-11-the-new-look-switch">Task 11: The new-look switch</h3>
+<p><strong>Files:</strong>
+- Modify: <code>backend/app/core/config.py</code>, <code>backend/app/api/routes/client_config.py</code>, <code>backend/tests/test_client_config.py</code>, <code>docs/Configuration.md</code>
+- Create: <code>frontend/src/hooks/useUiLevel.js</code>, <code>frontend/src/hooks/useUiLevel.test.js</code>
+- Modify: <code>backend/app/telemetry/registry.py</code>, <code>docs/Telemetry.md</code></p>
+<p><strong>Interfaces:</strong>
+- Produces:
+  - Setting <code>ui_level: int = 0</code> (env <code>UI_LEVEL</code>, clamped to 0–8); <code>/api/config</code> → <code>features.ui_level</code> (int).
+  - <code>uiLevelState(config, override) → {level: number, source: 'config'|'override'|'off'}</code> and <code>useUiLevel() → {level, loaded, atLeast(n): boolean}</code>. Override key <code>tp_ui</code> in localStorage: a number string sets the level for this browser; <code>"0"</code> forces today's UI. Mirrors <code>useWorkspace.js</code>.
+  - Telemetry event <code>ui_shell</code> with props <code>level</code> (int 0–8) and <code>source</code> (enum), emitted once per page load after <code>/api/config</code> answers.
+- Level meaning: <code>1</code> = juggernaut-design foundation screens (this plan's proof screen); from <code>3</code> up the number is the spec's phase number (3 = answer-first plan, 5 = new shell). Phases 1 and 2 show nothing new, so 1 is free for the foundation.</p>
+<ul>
+<li>[ ] <strong>Step 1: Failing backend tests:</strong> default config has <code>features.ui_level == 0</code>; <code>UI_LEVEL=3</code> → <code>3</code>; <code>UI_LEVEL=99</code> → <code>8</code>; <code>UI_LEVEL=-1</code> → <code>0</code>. Run <code>cd backend &amp;&amp; python3 -m pytest -q tests/test_client_config.py</code>; FAIL. Implement; PASS.</li>
+<li>[ ] <strong>Step 2: Failing frontend tests</strong> (Review Focus 3): the override works the way <code>tp_journey</code> does (it is how a phase is opt-in before it is default): no server value + no override → 0; no server value + override <code>"1"</code> → 1, source <code>override</code>; server 3 + override <code>"0"</code> → 0; server 3 + override <code>"abc"</code> → 3; <code>localStorage.getItem</code> throwing → server value; <code>/api/config</code> not loaded → <code>atLeast(1)</code> is false.</li>
+<li>[ ] <strong>Step 3:</strong> Run; FAIL. Implement <code>useUiLevel.js</code>; PASS.</li>
+<li>[ ] <strong>Step 4:</strong> Add <code>ui_shell</code> to the registry following the existing shell event's pattern, list it in <code>docs/Telemetry.md</code> (the registry test requires it), document <code>UI_LEVEL</code> in <code>docs/Configuration.md</code>. Run <code>python3 -m pytest -q</code> in <code>backend</code>; PASS. Commit: <code>add the ui_level switch</code>.</li>
+</ul>
+<hr />
+<h3 id="task-12-lint-rule-stay-on-the-system">Task 12: Lint rule — stay on the system</h3>
+<p><strong>Files:</strong>
+- Create: <code>frontend/eslint-rules/jg-only.js</code>, <code>frontend/eslint-rules/jg-only.test.js</code>, <code>frontend/eslint.jg-files.json</code> (<code>[]</code> initially)
+- Modify: <code>frontend/eslint.config.js</code></p>
+<p><strong>Interfaces:</strong>
+- Produces: ESLint rule <code>jg/only</code>, applied to <code>juggernaut-design/**</code> and to every file listed in <code>eslint.jg-files.json</code>. It reports, in JSX <code>className</code> strings and <code>cx()</code> arguments: arbitrary text sizes (<code>text-[…]</code>), raw palette families (<code>gray-</code>, <code>slate-</code>, <code>stone-</code>, <code>teal-</code>, <code>red-</code>, <code>emerald-</code>, … every name in <code>FAMILIES</code>) in colour utilities, Tailwind's own <code>rounded-*</code>, <code>shadow-*</code>, <code>z-*</code> and <code>duration-*</code> where a <code>jg-*</code> equivalent exists, physical <code>pl-/pr-/ml-/mr-/left-/right-</code>; and any JSX attribute <code>role="dialog"</code> or <code>role="alertdialog"</code> outside <code>juggernaut-design/</code>.</p>
+<ul>
+<li>[ ] <strong>Step 1: Failing tests</strong> with ESLint's <code>RuleTester</code>: each forbidden class reports once with a message naming the replacement (<code>text-[11px]</code> → "use text-jg-caption"); allowed: <code>bg-surface</code>, <code>text-text-muted</code>, <code>p-jg-4</code>, <code>rounded-jg-md</code>, <code>ps-jg-4</code>; a file not in the list is not checked.</li>
+<li>[ ] <strong>Step 2:</strong> Run; FAIL. Implement; wire into <code>eslint.config.js</code>; PASS. Run <code>npx eslint src/ juggernaut-design/ --max-warnings 0</code>; fix any report inside <code>juggernaut-design/</code>.</li>
+<li>[ ] <strong>Step 3:</strong> Commit: <code>add the juggernaut-design lint rule</code>.</li>
+</ul>
+<hr />
+<h3 id="task-13-proof-screen-sign-in-on-juggernaut-design">Task 13: Proof screen — sign-in on juggernaut-design</h3>
+<p><strong>Files:</strong>
+- Create: <code>frontend/src/pages/LoginPageJg.jsx</code>, <code>frontend/src/pages/LoginPageJg.test.jsx</code>
+- Modify: <code>frontend/src/App.jsx</code> (route <code>/login</code> renders <code>LoginPageJg</code> when <code>useUiLevel().atLeast(1)</code>, else <code>LoginPage</code>), <code>frontend/eslint.jg-files.json</code> (add the new file), <code>docs/Feature-Parity.md</code></p>
+<p><strong>Interfaces:</strong>
+- Consumes: <code>Button</code>, <code>TextField</code>, <code>Card</code>, <code>ErrorState</code>/inline error, <code>useUiLevel</code>; the same auth calls, i18n keys and <code>data-tid</code> names as <code>LoginPage.jsx</code>.</p>
+<ul>
+<li>[ ] <strong>Step 1: Failing tests:</strong> every <code>data-tid</code> present in <code>LoginPage.jsx</code> is present in <code>LoginPageJg</code> (read the list from the old file in the test, so a later addition to either is caught); submitting calls the same login function with the same arguments; a failed login shows the server's message; social buttons render exactly as the existing <code>SocialSignInButtons</code> component decides; the language and theme controls are present (spec §5.1 keeps them on sign-in pages); with level 0 the route renders the old page (existing <code>LoginPage.test.jsx</code> stays green, untouched).</li>
+<li>[ ] <strong>Step 2:</strong> Run; FAIL. Implement <code>LoginPageJg.jsx</code> from juggernaut-design components only (the lint rule now applies to it); wire the route. PASS.</li>
+<li>[ ] <strong>Step 3: Headless-browser verification</strong> (constitution, principle 5): run the frontend with the mocked API, set <code>localStorage.tp_ui = "1"</code>, screenshot <code>/login</code> at 360 × 640 and 1440 × 900, light and dark, English and Hindi; confirm no clipped text, visible focus ring on Tab, and that removing the override shows the old page. Attach the screenshots to the PR.</li>
+<li>[ ] <strong>Step 4:</strong> <code>docs/Feature-Parity.md</code>: add a "juggernaut-design sign-in" row (web: behind <code>ui_level ≥ 1</code>; Android and iOS: pending 0B/0C). Commit: <code>move sign-in onto juggernaut-design behind ui_level</code>.</li>
+</ul>
+<hr />
+<h3 id="task-14-documentation-and-hand-off-to-the-native-plans">Task 14: Documentation and hand-off to the native plans</h3>
+<p><strong>Files:</strong>
+- Create: <code>docs/Design-System.md</code>; Modify: <code>mkdocs.yml</code> (nav, under the developer section), <code>CLAUDE.md</code> (Frontend section: a juggernaut-design paragraph and the lint/test commands), <code>frontend/juggernaut-design/native-map.md</code>, <code>CHANGELOG.md</code>, <code>VERSION</code> (<code>1.0.0</code>)</p>
+<ul>
+<li>[ ] <strong>Step 1:</strong> <code>docs/Design-System.md</code>: what juggernaut-design is; the three layers; where things live; the link to <code>/storybook/</code>; the definition of done for a component (spec §5.7); how versions and native pins work (a native repo records the juggernaut-design version its pinned web commit carries; a change that alters a native screen is flagged in the changelog); the <code>ui_level</code> table.</li>
+<li>[ ] <strong>Step 2:</strong> <code>native-map.md</code> complete for all 21 components: web name, Android name (existing <code>Tp*</code> or "to build in 0B"), iOS name (existing <code>V*</code>/unprefixed or "to build").</li>
+<li>[ ] <strong>Step 3:</strong> Run <code>mkdocs build --strict</code>; expect no warnings. Run the full gates: <code>npm test</code>, <code>npx eslint src/ juggernaut-design/ --max-warnings 0</code>, <code>npm run build</code>, <code>npm run storybook:build</code>, <code>cd backend &amp;&amp; python3 -m pytest -q</code>, <code>ruff check backend/</code>. All pass.</li>
+<li>[ ] <strong>Step 4:</strong> Commit: <code>document juggernaut-design 1.0</code>. Then write the 0B (Android) and 0C (iOS) plans from the specs and <code>native-map.md</code>.</li>
+</ul>
+<hr />
+<h2 id="exit-check-against-the-spec-phase-0-57">Exit check against the spec (Phase 0, §5.7)</h2>
+<table>
+<thead>
+<tr>
+<th>Spec criterion</th>
+<th>Covered by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Storybook trial first</td>
+<td>Task 1</td>
+</tr>
+<tr>
+<td>Full token set generates on web; native generators unaffected</td>
+<td>Task 2 (native generation itself: plans 0B, 0C)</td>
+</tr>
+<tr>
+<td>Version 1 components on web in Storybook</td>
+<td>Tasks 4 to 9</td>
+</tr>
+<tr>
+<td>Picture tests, accessibility checks, capped matrix, pinned fonts</td>
+<td>Task 10</td>
+</tr>
+<tr>
+<td>Storybook published beside the docs, never shipped</td>
+<td>Tasks 1, 10</td>
+</tr>
+<tr>
+<td>Lint rules on</td>
+<td>Task 12</td>
+</tr>
+<tr>
+<td>New-look switch</td>
+<td>Task 11</td>
+</tr>
+<tr>
+<td>One real screen as proof, behind the switch</td>
+<td>Task 13</td>
+</tr>
+<tr>
+<td>Ownership, versions, mapping table</td>
+<td>Task 14</td>
+</tr>
+<tr>
+<td>Android match, Android screenshot tool, iOS tokens</td>
+<td>plans 0B and 0C</td>
+</tr>
+<tr>
+<td>Mockups, user sessions, visual direction</td>
+<td>owner track</td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.tabs", "navigation.sections", "toc.integrate"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
