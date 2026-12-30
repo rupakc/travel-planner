@@ -286,6 +286,7 @@ EXPECTED_BUCKETS = {
     ("POST", "/api/sim"): "light_ai",
     ("POST", "/api/tips"): "light_ai",
     ("POST", "/api/getting-around"): "light_ai",
+    ("POST", "/api/transport"): "light_ai",
     ("POST", "/api/forex"): "light_ai",
     ("POST", "/api/itinerary"): "light_ai",
     ("POST", "/api/events"): "light_ai",
