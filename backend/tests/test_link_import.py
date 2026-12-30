@@ -3,6 +3,7 @@ POST /api/import/extract endpoint. Anthropic, Serper and the web are mocked."""
 
 import asyncio
 import base64
+import contextlib
 import io
 import json
 import re
@@ -1563,3 +1564,414 @@ async def test_anthropic_provider_refuses_a_video_block(monkeypatch):
         await llm.generate(
             [{"role": "user", "content": [{"type": "video", "source": {}}]}]
         )
+
+
+# ── TikTok video download path (OFF by default) ──────────────────────────────
+
+TIKTOK_URL = "https://www.tiktok.com/@traveler/video/7412345678901234567"
+
+
+@pytest.fixture
+def tiktok_download(monkeypatch):
+    """Gemini provider + TikTok download switched on with a staging bucket."""
+    monkeypatch.setattr(settings, "llm_provider", "gemini")
+    monkeypatch.setattr(settings, "import_video_download_enabled", True)
+    monkeypatch.setattr(settings, "import_video_bucket", "voyager-import-video")
+
+
+def _fake_staged(uri, calls=None):
+    @contextlib.asynccontextmanager
+    async def _cm(url, bucket):
+        if calls is not None:
+            calls.append({"url": url, "bucket": bucket})
+        yield uri
+
+    return _cm
+
+
+def _tiktok_caption_content():
+    return LinkContent(
+        url=TIKTOK_URL,
+        final_url=TIKTOK_URL,
+        title="Tokyo food tour",
+        site_name="TikTok",
+        description="Senso-ji and Shibuya in Tokyo, Japan",
+        author="@traveler",
+        favicon_url="https://www.tiktok.com/favicon.ico",
+        text="Senso-ji and Shibuya in Tokyo, Japan",
+    )
+
+
+def test_stream_tiktok_download_full_understanding(
+    client, admin_headers, agent, tiktok_download
+):
+    # Download succeeds → the clip is staged in GCS and read by Gemini (the
+    # agent gets the gs:// URI), yielding a watched video preview.
+    agent.run.return_value = clean_extraction(
+        {"places": [_place("Senso-ji", "Tokyo", country="Japan")]}, source_text=None
+    )
+    staged = []
+    with patch(
+        "app.api.routes.link_import.staged_tiktok_video",
+        _fake_staged("gs://voyager-import-video/x.mp4", staged),
+    ):
+        r = client.post(
+            "/api/import/extract/stream",
+            json={"url": TIKTOK_URL},
+            headers=admin_headers,
+        )
+    assert r.status_code == 200, r.text
+    frames = _frames(r)
+    assert _stages(frames) == ["reading", "watching", "finding", "mapping"]
+    preview = next(f for f in frames if f["type"] == "preview")["data"]
+    video = preview["source"]["video"]
+    assert video["platform"] == "tiktok" and video["content_read"] == "video"
+    assert preview["source"]["site_name"] == "TikTok"
+    # Gemini got the staged gs:// URI, never the raw TikTok URL.
+    assert agent.run.await_args.kwargs["video_url"] == "gs://voyager-import-video/x.mp4"
+    assert staged == [{"url": TIKTOK_URL, "bucket": "voyager-import-video"}]
+
+
+def test_stream_tiktok_download_blocked_falls_back_to_caption(
+    client, admin_headers, agent, tiktok_download
+):
+    # Staging yields None (download blocked / rate-limited / too big / staging
+    # failed) → honest caption fallback via the TikTok oEmbed path, not an error
+    # frame, and the agent is never asked to read a video.
+    agent.run.return_value = clean_extraction(
+        {"places": [_place("Senso-ji", "Tokyo", country="Japan")]}, source_text=None
+    )
+    with (
+        patch(
+            "app.api.routes.link_import.staged_tiktok_video",
+            _fake_staged(None),
+        ),
+        patch(
+            "app.api.routes.link_import.read_link",
+            AsyncMock(return_value=_tiktok_caption_content()),
+        ),
+    ):
+        r = client.post(
+            "/api/import/extract/stream",
+            json={"url": TIKTOK_URL},
+            headers=admin_headers,
+        )
+    assert r.status_code == 200, r.text
+    frames = _frames(r)
+    stages = _stages(frames)
+    assert "watching" in stages and "understanding" in stages  # tried, then fell back
+    preview = next(f for f in frames if f["type"] == "preview")["data"]
+    assert preview["source"]["video"]["content_read"] == "caption"
+    assert preview["source"]["video"]["platform"] == "tiktok"
+    assert any(p["name"] == "Senso-ji" for p in preview["places"])
+    # No video_url was ever passed (staging gave no URI).
+    assert all("video_url" not in c.kwargs for c in agent.run.await_args_list)
+
+
+def test_stream_tiktok_download_off_never_downloads(
+    client, admin_headers, agent, monkeypatch
+):
+    # Flag OFF (default) on a video-capable provider → no download attempt,
+    # straight to the caption path.
+    monkeypatch.setattr(settings, "llm_provider", "gemini")
+    monkeypatch.setattr(settings, "import_video_download_enabled", False)
+    monkeypatch.setattr(settings, "import_video_bucket", "voyager-import-video")
+    agent.run.return_value = clean_extraction(
+        {"places": [_place("Senso-ji", "Tokyo", country="Japan")]}, source_text=None
+    )
+    calls = []
+    with (
+        patch(
+            "app.api.routes.link_import.staged_tiktok_video",
+            _fake_staged(None, calls),
+        ),
+        patch(
+            "app.api.routes.link_import.read_link",
+            AsyncMock(return_value=_tiktok_caption_content()),
+        ),
+    ):
+        r = client.post(
+            "/api/import/extract/stream",
+            json={"url": TIKTOK_URL},
+            headers=admin_headers,
+        )
+    assert r.status_code == 200, r.text
+    assert calls == []  # the download+stage path was never entered
+    assert "watching" not in _stages(_frames(r))
+
+
+def test_stream_tiktok_download_on_but_no_bucket_never_downloads(
+    client, admin_headers, agent, monkeypatch
+):
+    # Flag ON but no staging bucket configured → download path stays off.
+    monkeypatch.setattr(settings, "llm_provider", "gemini")
+    monkeypatch.setattr(settings, "import_video_download_enabled", True)
+    monkeypatch.setattr(settings, "import_video_bucket", "")
+    agent.run.return_value = clean_extraction(
+        {"places": [_place("Senso-ji", "Tokyo", country="Japan")]}, source_text=None
+    )
+    calls = []
+    with (
+        patch(
+            "app.api.routes.link_import.staged_tiktok_video",
+            _fake_staged(None, calls),
+        ),
+        patch(
+            "app.api.routes.link_import.read_link",
+            AsyncMock(return_value=_tiktok_caption_content()),
+        ),
+    ):
+        r = client.post(
+            "/api/import/extract/stream",
+            json={"url": TIKTOK_URL},
+            headers=admin_headers,
+        )
+    assert r.status_code == 200, r.text
+    assert calls == []  # the download+stage path was never entered
+    assert "watching" not in _stages(_frames(r))
+
+
+def test_stream_tiktok_download_anthropic_provider_never_downloads(
+    client, admin_headers, agent, monkeypatch
+):
+    # No video-capable provider (Anthropic) → download path off even with the
+    # flag and bucket set.
+    monkeypatch.setattr(settings, "llm_provider", "anthropic")
+    monkeypatch.setattr(settings, "import_video_download_enabled", True)
+    monkeypatch.setattr(settings, "import_video_bucket", "voyager-import-video")
+    agent.run.return_value = clean_extraction(
+        {"places": [_place("Senso-ji", "Tokyo", country="Japan")]}, source_text=None
+    )
+    calls = []
+    with (
+        patch(
+            "app.api.routes.link_import.staged_tiktok_video",
+            _fake_staged(None, calls),
+        ),
+        patch(
+            "app.api.routes.link_import.read_link",
+            AsyncMock(return_value=_tiktok_caption_content()),
+        ),
+    ):
+        r = client.post(
+            "/api/import/extract/stream",
+            json={"url": TIKTOK_URL},
+            headers=admin_headers,
+        )
+    assert r.status_code == 200, r.text
+    assert calls == []  # the download+stage path was never entered
+
+
+def test_stream_instagram_never_downloads_stays_blocked(
+    client, admin_headers, agent, monkeypatch
+):
+    # Instagram is intentionally excluded from the download path: even with the
+    # flag + bucket on a video-capable provider it stays the honest
+    # blocked_source error (screenshot/caption fallback).
+    monkeypatch.setattr(settings, "llm_provider", "gemini")
+    monkeypatch.setattr(settings, "import_video_download_enabled", True)
+    monkeypatch.setattr(settings, "import_video_bucket", "voyager-import-video")
+    calls = []
+    with patch(
+        "app.api.routes.link_import.staged_tiktok_video", _fake_staged(None, calls)
+    ):
+        r = client.post(
+            "/api/import/extract/stream",
+            json={"url": "https://www.instagram.com/reel/abc/"},
+            headers=admin_headers,
+        )
+    assert r.status_code == 200, r.text
+    assert calls == []  # the download+stage path was never entered
+    errors = [f for f in _frames(r) if f["type"] == "error"]
+    assert len(errors) == 1 and errors[0]["error_code"] == "blocked_source"
+
+
+def test_stream_tiktok_download_consumes_the_video_bucket(
+    client, agent, tiktok_download, monkeypatch
+):
+    # A real TikTok download attempt draws on the tighter import_video bucket
+    # (here 1): the second one is a clean 429 before the stream opens, while a
+    # plain-text import still succeeds (shared `import` bucket).
+    headers = _verified_user_headers()
+    monkeypatch.setattr(settings, "rate_limit_enabled", True)
+    monkeypatch.setattr(settings, "rate_limit_import_video", 1)
+    agent.run.return_value = clean_extraction(
+        {"places": [_place("Senso-ji", "Tokyo", country="Japan")]}, source_text=None
+    )
+    try:
+        with patch(
+            "app.api.routes.link_import.staged_tiktok_video",
+            _fake_staged("gs://voyager-import-video/x.mp4"),
+        ):
+            v1 = client.post(
+                "/api/import/extract/stream",
+                json={"url": TIKTOK_URL},
+                headers=headers,
+            )
+            v2 = client.post(
+                "/api/import/extract/stream",
+                json={"url": TIKTOK_URL + "8"},
+                headers=headers,
+            )
+        assert v1.status_code == 200
+        assert v2.status_code == 429  # second video attempt: throttled up front
+        assert "Retry-After" in v2.headers
+        # A plain-text import is unaffected by the exhausted video bucket.
+        t = client.post(
+            "/api/import/extract/stream",
+            json={"text": "Lisbon: Belém Tower"},
+            headers=headers,
+        )
+        assert t.status_code == 200
+    finally:
+        from app.core.rate_limit import limiter
+
+        limiter._hits.clear()
+
+
+def test_gemini_contents_builds_a_gcs_video_part():
+    # A downloaded clip reaches Vertex as a gs:// file_data URI (same path as a
+    # YouTube file_uri) with the clip end-offset applied.
+    from app.core import llm
+
+    contents = llm._gemini_contents(
+        [
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "video",
+                        "source": {
+                            "file_uri": "gs://voyager-import-video/x.mp4",
+                            "mime_type": "video/mp4",
+                            "clip_seconds": 300,
+                        },
+                    },
+                    {"type": "text", "text": "watch it"},
+                ],
+            }
+        ]
+    )
+    part = contents[0].parts[0]
+    assert part.file_data.file_uri == "gs://voyager-import-video/x.mp4"
+    assert part.video_metadata.end_offset == "300s"
+
+
+# ── video_download service (yt-dlp + GCS staging, both stubbed) ──────────────
+
+
+def _fake_yt_dlp(monkeypatch, on_download):
+    """Install a fake ``yt_dlp`` module whose YoutubeDL.download calls
+    ``on_download(opts, urls)`` (so a test can write a file and/or drive the
+    progress hook)."""
+
+    class FakeYDL:
+        def __init__(self, opts):
+            self.opts = opts
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def download(self, urls):
+            on_download(self.opts, urls)
+
+    monkeypatch.setitem(
+        __import__("sys").modules, "yt_dlp", type("m", (), {"YoutubeDL": FakeYDL})
+    )
+
+
+def test_download_blocking_returns_path(monkeypatch, tmp_path):
+    from app.services import video_download
+
+    def ok(opts, urls):
+        (tmp_path / "clip.mp4").write_bytes(b"\x00\x01video")
+
+    _fake_yt_dlp(monkeypatch, ok)
+    path = video_download._download_blocking(TIKTOK_URL, str(tmp_path), 1000, 60.0)
+    assert path == str(tmp_path / "clip.mp4")
+
+
+def test_download_blocking_over_cap_returns_none(monkeypatch, tmp_path):
+    from app.services import video_download
+
+    def big(opts, urls):
+        (tmp_path / "clip.mp4").write_bytes(b"x" * 50)
+
+    _fake_yt_dlp(monkeypatch, big)
+    # The file on disk (50 bytes) exceeds max_bytes (10) → rejected without
+    # reading it into memory.
+    assert (
+        video_download._download_blocking(TIKTOK_URL, str(tmp_path), 10, 60.0) is None
+    )
+
+
+def test_download_blocking_deadline_hook_stops_the_thread(monkeypatch, tmp_path):
+    from app.services import video_download
+
+    # yt-dlp calls the progress hook; with deadline 0 the first call (elapsed>0)
+    # raises _DownloadAborted inside the worker, which is caught → None. This is
+    # how the download bounds its own runtime instead of lingering.
+    def trickle(opts, urls):
+        opts["progress_hooks"][0]({"downloaded_bytes": 1})
+        (tmp_path / "clip.mp4").write_bytes(b"late")  # never reached
+
+    _fake_yt_dlp(monkeypatch, trickle)
+    assert (
+        video_download._download_blocking(TIKTOK_URL, str(tmp_path), 1000, 0.0) is None
+    )
+
+
+async def test_staged_tiktok_video_uploads_then_deletes(monkeypatch, tmp_path):
+    from google.cloud import storage
+
+    from app.services import video_download
+
+    async def fake_download(url, dest_dir, max_bytes, deadline_s):
+        return str(tmp_path / "clip.mp4")
+
+    # staged_tiktok_video calls _download_blocking via asyncio.to_thread; patch
+    # the blocking fn to just return a path.
+    monkeypatch.setattr(
+        video_download,
+        "_download_blocking",
+        lambda url, d, m, dl: str(tmp_path / "clip.mp4"),
+    )
+    events = []
+
+    class FakeBlob:
+        def __init__(self, name):
+            self.name = name
+
+        def upload_from_filename(self, filename, content_type):
+            events.append(("upload", self.name, filename, content_type))
+
+        def delete(self):
+            events.append(("delete", self.name))
+
+    class FakeBucket:
+        def blob(self, name):
+            return FakeBlob(name)
+
+    class FakeClient:
+        def bucket(self, name):
+            return FakeBucket()
+
+    monkeypatch.setattr(storage, "Client", FakeClient)
+    async with video_download.staged_tiktok_video(TIKTOK_URL, "b") as uri:
+        assert uri.startswith("gs://b/import-video/")
+    kinds = [e[0] for e in events]
+    assert kinds == ["upload", "delete"]  # streamed from file, then cleaned up
+    assert events[0][2] == str(tmp_path / "clip.mp4")  # upload_from_filename(path)
+
+
+async def test_staged_tiktok_video_download_none_yields_none(monkeypatch):
+    from app.services import video_download
+
+    monkeypatch.setattr(
+        video_download, "_download_blocking", lambda url, d, m, dl: None
+    )
+    async with video_download.staged_tiktok_video(TIKTOK_URL, "b") as uri:
+        assert uri is None
