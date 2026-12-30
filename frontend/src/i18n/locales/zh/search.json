@@ -135,7 +135,8 @@
       "videoLive": "我们无法读取直播视频。请在结束后重试，或粘贴文字说明。",
       "videoPrivate": "此视频为私密视频，我们无法读取。请粘贴其文字说明，或添加截图。",
       "aiLimit": "本月的 AI 用量已达上限。请稍后再试。",
-      "interrupted": "读取时连接中断。请重试。"
+      "interrupted": "读取时连接中断。请重试。",
+      "rateLimited": "你的请求太多了，请稍等片刻后再试。"
     },
     "file": {
       "heic": "暂不支持读取 iPhone 的 HEIC 照片——请改用截图（截图是 PNG 格式），或导出为 JPEG。",
@@ -154,7 +155,9 @@
       "working": "处理中…"
     },
     "video": {
-      "captionOnly": "我们无法观看此视频，因此会读取其文字说明。添加截图可获得最佳效果：",
+      "captionOnly": "我们无法观看此视频，因此会读取其文字说明。添加截图可获得最佳效果。",
+      "addScreenshot": "添加截图",
+      "cap": "正在读取前 5 分钟…",
       "youtube": "我们会观看此视频。若较长，则读取前 5 分钟。",
       "youtubeCaption": "我们会读取此视频的字幕和说明。",
       "privacy": "我们将视频发送给 Google 的 AI 来读取——不会存储它。"
@@ -350,6 +353,9 @@
     "plan_other": "规划这趟旅行（{{count}} 个地点）",
     "watchAt": "在 {{time}} 观看",
     "watchAtAria": "在 {{time}} 观看 {{name}}（打开视频）",
+    "watch": "观看",
+    "watchAria": "观看 {{name}}（打开视频）",
+    "planEmpty": "勾选一个地点开始",
     "quoteSpoken": "口述",
     "quoteCaption": "文字说明",
     "unsure": "有 {{count}} 处不确定——点按以加入",
@@ -365,6 +371,8 @@
       "title": "这次没有找到地点",
       "body": "我们读取了内容，但未能找出可用来规划的具体地点。",
       "bodyVideo": "我们观看了视频，但未能找出可用来规划的具体地点。",
+      "bodyCaption": "我们读取了文字说明，但未能找出可用来规划的具体地点。",
+      "bodyScreenshot": "我们读取了你的截图，但未能找出可用来规划的具体地点。",
       "paste": "粘贴文字说明或文本",
       "another": "试试其他链接",
       "manual": "自己来规划",

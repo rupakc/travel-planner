@@ -36,6 +36,17 @@ function videoReadLabel(t, contentRead) {
   return t('preview.video.readCaption')
 }
 
+// Empty-state body: say exactly how we read the source — "watched the video"
+// only when we really watched it, else "read the caption/screenshot/it" —
+// mirroring videoReadLabel so we never over-claim (spec §1 honesty).
+function emptyBodyKey(source) {
+  if (!source.video) return 'preview.empty.body'
+  const read = source.video.content_read
+  if (read === 'video') return 'preview.empty.bodyVideo'
+  if (read === 'screenshot') return 'preview.empty.bodyScreenshot'
+  return 'preview.empty.bodyCaption'
+}
+
 function SourceCard({ source, placeCount }) {
   const { t } = useTranslation('search')
   const href = safeUrl(source.url)
@@ -92,7 +103,11 @@ function PlaceRow({ place, number, stops, onChange, videoUrl = null, contentRead
   const [draftName, setDraftName] = useState(place.name)
   const { icon: Icon, color, labelKey } = kindOf(place.kind)
   const label = t(labelKey)
-  const watchHref = place.timestamp != null && videoUrl ? videoTimestampLink(videoUrl, place.timestamp) : null
+  // A real seek link (standard YouTube only) → "Watch at m:ss". When the
+  // platform can't seek (Shorts, TikTok, Instagram) fall back to a plain
+  // "Watch" link so the time is never shown for a link that won't seek.
+  const seekHref = place.timestamp != null && videoUrl ? videoTimestampLink(videoUrl, place.timestamp) : null
+  const watchHref = seekHref || (place.timestamp != null ? videoUrl : null)
   const save = () => {
     const name = draftName.trim()
     if (name) onChange({ name })
@@ -136,9 +151,11 @@ function PlaceRow({ place, number, stops, onChange, videoUrl = null, contentRead
             : <span className="text-[11px] text-gray-400" title={t('preview.approximateTitle')}>{t('preview.approximate')}</span>}
           {watchHref && (
             <a data-tid="search.import-watch" href={watchHref} target="_blank" rel="noopener noreferrer"
-              aria-label={t('preview.watchAtAria', { name: place.name, time: formatTimestamp(place.timestamp) })}
+              aria-label={seekHref
+                ? t('preview.watchAtAria', { name: place.name, time: formatTimestamp(place.timestamp) })
+                : t('preview.watchAria', { name: place.name })}
               className="inline-flex items-center gap-0.5 text-[11px] font-medium text-teal-700 hover:underline">
-              <PlayCircle size={12} /> {t('preview.watchAt', { time: formatTimestamp(place.timestamp) })}
+              <PlayCircle size={12} /> {seekHref ? t('preview.watchAt', { time: formatTimestamp(place.timestamp) }) : t('preview.watch')}
             </a>
           )}
         </div>
@@ -231,7 +248,7 @@ function UnresolvedRow({ place, stops, token, onPick, onPlaced }) {
  * nights per stop, and the usual trip fields. onPlan({form, stops,
  * placeCount}) hands the result to the Search page's normal search.
  */
-export default function ImportPreview({ preview, form, today, token, onPlan, onStartOver, onManual = null }) {
+export default function ImportPreview({ preview, form, today, token, onPlan, onStartOver, onManual = null, onPasteText = null }) {
   const { t } = useTranslation('search')
   const { config } = useClientConfig()
   // Confidence auto-untick: the live threshold from /config, or null (older
@@ -245,8 +262,9 @@ export default function ImportPreview({ preview, form, today, token, onPlan, onS
   const source = preview.source || {}
   const videoUrl = source.video ? safeUrl(source.url) : null
   const contentRead = source.video?.content_read || null
-  // Gentle "unsure about N" summary — low-confidence places the model flagged.
-  const unsureCount = draft.places.filter((p) => p.lowConfidence).length
+  // Gentle "unsure about N" summary — only the low-confidence places still
+  // unticked, so it counts down as the traveller ticks them back in (→ 0 hides).
+  const unsureCount = draft.places.filter((p) => p.lowConfidence && !p.selected).length
 
   const includedStops = draft.stops.filter((s) => s.included)
   const nights = includedStops.reduce((n, s) => n + Math.max(1, s.nights || 1), 0)
@@ -307,10 +325,10 @@ export default function ImportPreview({ preview, form, today, token, onPlan, onS
       <div className="space-y-5" aria-labelledby="import-empty-title">
         <div className="rounded-2xl bg-gradient-to-br from-amber-50 via-orange-50/60 to-white p-5 ring-1 ring-amber-200/70 sm:p-6">
           <div className="flex items-start gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-700"><HelpCircle size={20} /></span>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-700"><HelpCircle size={20} aria-hidden="true" /></span>
             <div className="min-w-0">
               <h2 id="import-empty-title" className="font-display text-xl font-bold text-gray-900 sm:text-2xl">{t('preview.empty.title')}</h2>
-              <p className="mt-1 text-sm text-gray-600">{source.video ? t('preview.empty.bodyVideo') : t('preview.empty.body')}</p>
+              <p className="mt-1 text-sm text-gray-600">{t(emptyBodyKey(source))}</p>
             </div>
           </div>
           <div className="mt-4"><SourceCard source={source} placeCount={0} /></div>
@@ -321,7 +339,7 @@ export default function ImportPreview({ preview, form, today, token, onPlan, onS
           <li className="flex items-start gap-2"><PencilLine size={15} className="mt-0.5 shrink-0 text-amber-600" />{t('preview.empty.tipManual')}</li>
         </ul>
         <div className="flex flex-col gap-2 sm:flex-row">
-          <button type="button" onClick={onStartOver} data-tid="search.import-empty-paste"
+          <button type="button" onClick={onPasteText || onStartOver} data-tid="search.import-empty-paste"
             className={`${emptyBtn} flex-1 bg-gradient-to-r from-teal-600 to-teal-700 text-white ring-teal-700 hover:from-teal-700 hover:to-teal-800 focus-visible:ring-teal-400`}>
             <ClipboardPaste size={16} /> {t('preview.empty.paste')}
           </button>
@@ -485,7 +503,7 @@ export default function ImportPreview({ preview, form, today, token, onPlan, onS
           </button>
           <button type="submit" disabled={!canPlan} data-tid="search.import-plan"
             className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-teal-600 to-teal-700 px-6 py-3.5 text-base font-semibold text-white shadow-lg transition-all hover:from-teal-700 hover:to-teal-800 hover:shadow-xl active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none">
-            <Sparkles size={18} /> {t('preview.plan', { count: placeCount })}
+            <Sparkles size={18} /> {selectedTotal === 0 ? t('preview.planEmpty') : t('preview.plan', { count: placeCount })}
           </button>
         </div>
       </div>

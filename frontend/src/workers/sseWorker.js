@@ -17,7 +17,10 @@ self.onmessage = async ({ data: { url, body, headers } }) => {
       // The page translates `code` (workers have no i18n) and reports a
       // 401 session_revoked with the token it sent.
       const { status, code, detail } = await responseErrorInfo(response)
-      self.postMessage({ type: '__error', message: detail || `HTTP ${status}`, code, status })
+      // `detail` (nullable) is the server's own message; `message` keeps the
+      // `HTTP <status>` fallback for callers that only read it. Consumers that
+      // want friendly copy when the server said nothing read `detail`.
+      self.postMessage({ type: '__error', message: detail || `HTTP ${status}`, detail: detail || null, code, status })
       return
     }
     const reader = response.body.getReader()

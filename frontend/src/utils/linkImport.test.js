@@ -66,11 +66,19 @@ describe('importErrorView', () => {
     expect(importErrorView(axiosErr(422, { code: 'no_places', message: 'm' })).actions).toEqual(['text'])
   })
 
-  it('shows the rate-limit detail as-is', () => {
+  it('shows the rate-limit detail as-is and offers a retry', () => {
     const v = importErrorView(axiosErr(429, 'Too many requests — please wait 30 seconds and try again.'))
     expect(v.code).toBe('rate_limited')
     expect(v.message).toBe('Too many requests — please wait 30 seconds and try again.')
-    expect(v.actions).toEqual([])
+    expect(v.actions).toEqual(['retry'])
+  })
+
+  it('gives friendly rate-limit copy when the server sent no message', () => {
+    const v = importErrorView(axiosErr(429, null))
+    expect(v.code).toBe('rate_limited')
+    expect(v.message).toBeTruthy()
+    expect(v.message).not.toBe('')
+    expect(v.actions).toEqual(['retry'])
   })
 
   it('shows a too-big upload detail as-is', () => {
@@ -268,13 +276,17 @@ describe('formatTimestamp', () => {
 })
 
 describe('videoTimestampLink', () => {
-  it('adds ?t=<s>s for YouTube', () => {
+  it('adds ?t=<s>s for a standard YouTube watch/youtu.be link', () => {
     expect(videoTimestampLink('https://youtu.be/abc', 84)).toBe('https://youtu.be/abc?t=84s')
     expect(videoTimestampLink('https://www.youtube.com/watch?v=abc', 84)).toBe('https://www.youtube.com/watch?v=abc&t=84s')
   })
-  it('falls back to the plain URL for other platforms and 0', () => {
-    expect(videoTimestampLink('https://www.tiktok.com/@u/video/1', 30)).toBe('https://www.tiktok.com/@u/video/1')
-    expect(videoTimestampLink('https://youtu.be/abc', 0)).toBe('https://youtu.be/abc')
+  it('returns null when it cannot produce a real seek', () => {
+    // Shorts ?t= is unreliable, TikTok/Instagram have no deep seek, and a 0
+    // offset is not a seek → null, so the UI shows a plain "Watch" instead.
+    expect(videoTimestampLink('https://youtube.com/shorts/xyz', 30)).toBeNull()
+    expect(videoTimestampLink('https://www.tiktok.com/@u/video/1', 30)).toBeNull()
+    expect(videoTimestampLink('https://www.instagram.com/reel/abc/', 30)).toBeNull()
+    expect(videoTimestampLink('https://youtu.be/abc', 0)).toBeNull()
   })
   it('refuses a non-http(s) link', () => {
     expect(videoTimestampLink('javascript:alert(1)', 10)).toBeNull()
@@ -326,6 +338,15 @@ describe('importStreamErrorView', () => {
     expect(importStreamErrorView('interrupted').code).toBe('interrupted')
     expect(importStreamErrorView('no_places').actions).toEqual(['text'])
     expect(importStreamErrorView().code).toBe('unknown')
+  })
+  it('maps a rate limit to a retryable card, friendly copy when message-less', () => {
+    const withMsg = importStreamErrorView('rate_limited', 'Please wait 30 seconds')
+    expect(withMsg.code).toBe('rate_limited')
+    expect(withMsg.message).toBe('Please wait 30 seconds')
+    expect(withMsg.actions).toEqual(['retry'])
+    const noMsg = importStreamErrorView('rate_limited')
+    expect(noMsg.message).toBeTruthy()
+    expect(noMsg.actions).toEqual(['retry'])
   })
 })
 

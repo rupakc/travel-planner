@@ -72,4 +72,37 @@ describe('ImportPreview — video', () => {
     render({ ...VIDEO, places: [], unresolved: [] }, { onManual: vi.fn() })
     expect(tid('search.import-empty-manual')).toBeTruthy()
   })
+
+  it('tells the empty-state body honestly from how we read the source (item 1)', () => {
+    const withRead = (content_read) => ({
+      ...VIDEO, places: [], unresolved: [],
+      source: { ...VIDEO.source, video: { ...VIDEO.source.video, content_read } },
+    })
+    render(withRead('video'))
+    expect(container.textContent).toContain('watched the video')
+    render(withRead('caption'))
+    expect(container.textContent).toContain('read the caption')
+    render(withRead('screenshot'))
+    expect(container.textContent).toContain('read your screenshot')
+    // No video block → the generic "read it", never a video claim.
+    render({ title: 'Blog', source: { kind: 'url', url: 'https://x.example/a' }, destinations: [], places: [], unresolved: [] })
+    expect(container.textContent).not.toContain('watched the video')
+    expect(container.textContent).toContain("couldn't pick out")
+  })
+
+  it('shows a plain "Watch" (no misleading time) when the link cannot seek (item 8)', () => {
+    render({
+      ...VIDEO,
+      source: {
+        kind: 'url', url: 'https://youtube.com/shorts/xyz', site_name: 'YouTube',
+        video: { platform: 'youtube', kind: 'shorts', content_read: 'video', duration_seconds: 45, clipped: false, clip_seconds: 300 },
+      },
+      places: [{ id: 'p1', name: 'Trevi', kind: 'sight', city: 'Rome', destination: 'Rome, Italy', confidence: 0.9, timestamp: 20 }],
+    })
+    const watch = tid('search.import-watch')
+    expect(watch).toBeTruthy()
+    expect(watch.getAttribute('href')).toBe('https://youtube.com/shorts/xyz') // no ?t= seek
+    expect(watch.textContent).not.toMatch(/\d:\d\d/)       // no "0:20"
+    expect(watch.textContent).toContain('Watch')
+  })
 })

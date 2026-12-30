@@ -193,7 +193,7 @@ export default function ImportPanel({ token, onPreview, seed = null, extractor =
     }
   }, [busy, cancel])
 
-  // Deep link / page-level drop
+  // Deep link / page-level drop / paste-ready request from the empty state
   useEffect(() => {
     if (!seed) return
     if (seed.files?.length) addFiles(seed.files)
@@ -201,6 +201,9 @@ export default function ImportPanel({ token, onPreview, seed = null, extractor =
       setText(seed.url)
       if (seed.autoStart) start({ url: seed.url }, 'url')
     }
+    // Land the traveller in a paste-ready state (empty state's "Paste the
+    // caption or text") — focus the textarea, distinct from "Try another link".
+    if (seed.focus) setTimeout(() => textRef.current?.focus(), 0)
   }, [seed?.nonce])
 
   const runAction = (action) => {
@@ -235,7 +238,11 @@ export default function ImportPanel({ token, onPreview, seed = null, extractor =
       ? seen.map((s) => t(`import.stage.${s}`, { defaultValue: t('import.stage.working') }))
       : [t(`import.steps.${busy.kind}`), t('import.steps.find'), t('import.steps.map')]
     const activeIndex = streaming ? steps.length - 1 : step
-    const typicalKey = streaming ? 'import.typical.stream' : `import.typical.${busy.kind}`
+    // Only a URL/video import can take the long streaming time; a text/image
+    // paste is fast, so keep its per-kind "Usually 5–10 seconds" copy (spec §3).
+    const typicalKey = streaming && busy.kind === 'url' ? 'import.typical.stream' : `import.typical.${busy.kind}`
+    // Remind about the 5-min cap only while streaming a YouTube video we'll watch.
+    const youtubeVideo = streaming && videoOn && busy.kind === 'url' && videoPlatform?.platform === 'youtube'
     return (
       <div className="space-y-5">
         <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-5 sm:p-6">
@@ -258,6 +265,9 @@ export default function ImportPanel({ token, onPreview, seed = null, extractor =
             })}
           </ol>
           <p className="sr-only" aria-live="polite">{steps[activeIndex]}…</p>
+          {youtubeVideo && (
+            <p data-tid="search.import-video-cap" className="mt-3 text-xs text-amber-900/70">{t('import.video.cap')}</p>
+          )}
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-amber-200/70 pt-4">
             <p className="text-xs text-amber-900/80 tabular-nums">{t(typicalKey)}{elapsed > 0 ? t('import.elapsed', { seconds: elapsed }) : ''}</p>
             <button type="button" onClick={cancel} data-tid="search.import-cancel"
@@ -325,13 +335,13 @@ export default function ImportPanel({ token, onPreview, seed = null, extractor =
           <Film size={14} className="mt-0.5 shrink-0 text-amber-600" aria-hidden="true" />
           <div className="space-y-1">
             {captionOnly ? (
-              <p>
-                {t('import.video.captionOnly')}{' '}
+              <>
+                <p>{t('import.video.captionOnly')}</p>
                 <button type="button" data-tid="search.import-video-screenshot" onClick={() => fileRef.current?.click()}
                   className="font-semibold underline underline-offset-2 hover:text-amber-950">
-                  {t('import.actions.images')}
+                  {t('import.video.addScreenshot')}
                 </button>
-              </p>
+              </>
             ) : videoOn ? (
               <>
                 <p>{t('import.video.youtube')}</p>

@@ -75,20 +75,23 @@ export function formatTimestamp(seconds) {
 }
 
 /**
- * A link that opens the video at `seconds`: YouTube gets `?t=<s>s` (seek);
- * every other platform falls back to the plain URL (no reliable deep seek).
- * Null when `url` isn't an http(s) link.
+ * A link that opens the video at `seconds`, or null when there is no reliable
+ * deep seek. Only a standard YouTube watch/`youtu.be` link with a positive
+ * offset gets `?t=<s>s`; Shorts `?t=` is unreliable, and every other platform
+ * (TikTok/Instagram) has no seek — all return null so the UI never shows a
+ * misleading "Watch at m:ss" for a link that won't actually seek. Null too when
+ * `url` isn't an http(s) link.
  */
 export function videoTimestampLink(url, seconds) {
   const u = httpUrl(url)
   if (!u) return null
   const s = Math.max(0, Math.floor(Number(seconds) || 0))
   const plat = detectVideoPlatform(url)
-  if (plat?.platform === 'youtube' && s > 0) {
+  if (plat?.platform === 'youtube' && plat.kind === 'video' && s > 0) {
     u.searchParams.set('t', `${s}s`)
     return u.toString()
   }
-  return u.toString()
+  return null
 }
 
 // Default auto-untick threshold; the live value comes from /config so backend,
@@ -103,6 +106,7 @@ export function lowConfidenceThreshold(config) {
 
 const FRIENDLY = {
   network: () => tt('import.err.network'),
+  rate_limited: () => tt('import.err.rateLimited'),
   unknown: () => tt('import.err.unknown'),
 }
 // What the error card offers: switch to pasted text / screenshots, or retry.
@@ -127,6 +131,7 @@ const ACTIONS = {
   ai_limit: [],
   ai_billing: [],
   interrupted: ['retry', 'text'],
+  rate_limited: ['retry'],
   network: ['retry'],
   unknown: ['retry'],
 }
@@ -141,6 +146,7 @@ const STREAM_FRIENDLY = {
   ai_limit: () => tt('import.err.aiLimit'),
   ai_billing: () => tt('import.err.aiLimit'),
   interrupted: () => tt('import.err.interrupted'),
+  rate_limited: () => tt('import.err.rateLimited'),
   network: () => tt('import.err.network'),
 }
 
@@ -164,8 +170,15 @@ export function importErrorView(err) {
   if (detail && typeof detail === 'object' && detail.code) {
     return { code: detail.code, message: detail.message || FRIENDLY.unknown(), actions: ACTIONS[detail.code] || [] }
   }
-  if (res.status === 429 && typeof detail === 'string') {
-    return { code: 'rate_limited', message: detail, actions: [] }
+  if (res.status === 429) {
+    // The server's wait-time message when it sent one, else friendly copy; a
+    // retry is always offered (spec §3 honesty — never a dead "Something went
+    // wrong" for a plain rate limit).
+    return {
+      code: 'rate_limited',
+      message: typeof detail === 'string' && detail.trim() ? detail : FRIENDLY.rate_limited(),
+      actions: ACTIONS.rate_limited,
+    }
   }
   if (res.status === 413) {
     return {

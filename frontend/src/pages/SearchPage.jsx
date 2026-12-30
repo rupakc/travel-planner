@@ -614,6 +614,7 @@ export default function SearchPage() {
               preview={importPreview} form={form} today={today} token={token}
               onPlan={handleImportPlan}
               onManual={() => { setImportPreview(null); setImportSeed(null); setMode('known') }}
+              onPasteText={() => { setImportPreview(null); setImportSeed({ focus: true, nonce: Date.now() }) }}
               onStartOver={() => { setImportPreview(null); setImportSeed(null) }} />
           ) : (
             <div className="space-y-4">

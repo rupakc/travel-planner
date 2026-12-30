@@ -445,9 +445,13 @@ export function streamImport(body, { onStage, onPreview, onError, signal, token 
         else fail(importStreamErrorView('interrupted'))
         break
       case '__error':
-        // A non-2xx before the stream opened (worker reports {status, code}).
-        if (data.status === 429 && data.message) fail({ code: 'rate_limited', message: data.message, actions: [] })
-        else fail(importStreamErrorView(data.code, data.message))
+        // A failure before the stream opened. The worker reports {status, code,
+        // detail} for a non-2xx response, or only {message} when `fetch` itself
+        // threw (no status/code) — that's a connection failure, so show the
+        // friendly network card, never a raw "Failed to fetch".
+        if (data.status === 429) fail(importStreamErrorView('rate_limited', data.detail))
+        else if (data.code || data.status) fail(importStreamErrorView(data.code, data.detail))
+        else fail(importStreamErrorView('network'))
         break
       default: break
     }

@@ -137,7 +137,8 @@
       "videoLive": "Ein Live-Video können wir nicht lesen. Versuche es nach dem Ende erneut oder füge die Beschreibung ein.",
       "videoPrivate": "Dieses Video ist privat, daher können wir es nicht lesen. Füge seine Beschreibung ein oder einen Screenshot hinzu.",
       "aiLimit": "Das KI-Limit für diesen Monat ist erreicht. Bitte versuche es später erneut.",
-      "interrupted": "Die Verbindung wurde beim Lesen unterbrochen. Bitte versuche es erneut."
+      "interrupted": "Die Verbindung wurde beim Lesen unterbrochen. Bitte versuche es erneut.",
+      "rateLimited": "Du hast viele Anfragen gestellt. Bitte warte einen Moment und versuche es erneut."
     },
     "file": {
       "heic": "iPhone-HEIC-Fotos können noch nicht gelesen werden – mache stattdessen einen Screenshot (Screenshots sind PNG) oder exportiere als JPEG.",
@@ -156,7 +157,9 @@
       "working": "Wird bearbeitet…"
     },
     "video": {
-      "captionOnly": "Wir können dieses Video nicht ansehen und lesen daher seine Beschreibung. Füge für das beste Ergebnis einen Screenshot hinzu:",
+      "captionOnly": "Wir können dieses Video nicht ansehen und lesen daher seine Beschreibung. Füge für das beste Ergebnis einen Screenshot hinzu.",
+      "addScreenshot": "Screenshot hinzufügen",
+      "cap": "Wir lesen die ersten 5 Minuten…",
       "youtube": "Wir sehen uns dieses Video an. Bei einem langen lesen wir die ersten 5 Minuten.",
       "youtubeCaption": "Wir lesen die Untertitel und die Beschreibung dieses Videos.",
       "privacy": "Wir senden das Video zum Lesen an die KI von Google — wir speichern es nicht."
@@ -360,6 +363,9 @@
     "plan_other": "Reise planen ({{count}} Orte)",
     "watchAt": "Ansehen bei {{time}}",
     "watchAtAria": "{{name}} bei {{time}} ansehen (öffnet das Video)",
+    "watch": "Ansehen",
+    "watchAria": "{{name}} ansehen (öffnet das Video)",
+    "planEmpty": "Wähle einen Ort, um zu starten",
     "quoteSpoken": "gesprochen",
     "quoteCaption": "Beschreibung",
     "unsure": "Unsicher bei {{count}} — zum Hinzufügen tippen",
@@ -375,6 +381,8 @@
       "title": "Diesmal keine Orte",
       "body": "Wir haben es gelesen, konnten aber keine konkreten Orte zum Planen finden.",
       "bodyVideo": "Wir haben das Video angesehen, konnten aber keine konkreten Orte zum Planen finden.",
+      "bodyCaption": "Wir haben die Beschreibung gelesen, konnten aber keine konkreten Orte zum Planen finden.",
+      "bodyScreenshot": "Wir haben deinen Screenshot gelesen, konnten aber keine konkreten Orte zum Planen finden.",
       "paste": "Beschreibung oder Text einfügen",
       "another": "Anderen Link versuchen",
       "manual": "Selbst planen",

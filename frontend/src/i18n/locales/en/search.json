@@ -137,7 +137,8 @@
       "videoLive": "We can't read a live video. Try again once it has ended, or paste the caption.",
       "videoPrivate": "This video is private, so we can't read it. Paste its caption, or add a screenshot.",
       "aiLimit": "The AI limit for this month has been reached. Please try again later.",
-      "interrupted": "The connection dropped while reading. Please try again."
+      "interrupted": "The connection dropped while reading. Please try again.",
+      "rateLimited": "You've made a lot of requests. Please wait a moment and try again."
     },
     "file": {
       "heic": "iPhone HEIC photos can't be read yet — take a screenshot instead (screenshots are PNG), or export it as JPEG.",
@@ -156,7 +157,9 @@
       "working": "Working…"
     },
     "video": {
-      "captionOnly": "We can't watch this video, so we'll read its caption. Add a screenshot for the best result:",
+      "captionOnly": "We can't watch this video, so we'll read its caption. Add a screenshot for the best result.",
+      "addScreenshot": "Add a screenshot",
+      "cap": "Reading the first 5 minutes…",
       "youtube": "We'll watch this video. For a long one, we read the first 5 minutes.",
       "youtubeCaption": "We'll read this video's captions and description.",
       "privacy": "We send the video to Google's AI to read it — we don't store it."
@@ -360,6 +363,9 @@
     "plan_other": "Plan this trip ({{count}} places)",
     "watchAt": "Watch at {{time}}",
     "watchAtAria": "Watch {{name}} at {{time}} (opens the video)",
+    "watch": "Watch",
+    "watchAria": "Watch {{name}} (opens the video)",
+    "planEmpty": "Tick a place to start",
     "quoteSpoken": "spoken",
     "quoteCaption": "caption",
     "unsure": "Unsure about {{count}} — tap to include",
@@ -374,7 +380,9 @@
     "empty": {
       "title": "No places this time",
       "body": "We read it, but couldn't pick out any specific places to plan around.",
-      "bodyVideo": "We read the video, but couldn't pick out any specific places to plan around.",
+      "bodyVideo": "We watched the video, but couldn't pick out any specific places to plan around.",
+      "bodyCaption": "We read the caption, but couldn't pick out any specific places to plan around.",
+      "bodyScreenshot": "We read your screenshot, but couldn't pick out any specific places to plan around.",
       "paste": "Paste the caption or text",
       "another": "Try another link",
       "manual": "Plan it yourself",

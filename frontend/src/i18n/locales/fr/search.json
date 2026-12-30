@@ -139,7 +139,8 @@
       "videoLive": "Nous ne pouvons pas lire une vidéo en direct. Réessayez une fois terminée ou collez la légende.",
       "videoPrivate": "Cette vidéo est privée, nous ne pouvons donc pas la lire. Collez sa légende ou ajoutez une capture d'écran.",
       "aiLimit": "La limite d'IA de ce mois est atteinte. Veuillez réessayer plus tard.",
-      "interrupted": "La connexion a été interrompue pendant la lecture. Veuillez réessayer."
+      "interrupted": "La connexion a été interrompue pendant la lecture. Veuillez réessayer.",
+      "rateLimited": "Vous avez fait beaucoup de requêtes. Patientez un instant puis réessayez."
     },
     "file": {
       "heic": "Les photos HEIC de l’iPhone ne sont pas encore lisibles : faites plutôt une capture d’écran (au format PNG) ou exportez en JPEG.",
@@ -158,7 +159,9 @@
       "working": "En cours…"
     },
     "video": {
-      "captionOnly": "Nous ne pouvons pas regarder cette vidéo, nous lirons donc sa légende. Ajoutez une capture d'écran pour un meilleur résultat :",
+      "captionOnly": "Nous ne pouvons pas regarder cette vidéo, nous lirons donc sa légende. Ajoutez une capture d'écran pour un meilleur résultat.",
+      "addScreenshot": "Ajouter une capture d'écran",
+      "cap": "Lecture des 5 premières minutes…",
       "youtube": "Nous allons regarder cette vidéo. Si elle est longue, nous lisons les 5 premières minutes.",
       "youtubeCaption": "Nous lirons les sous-titres et la description de cette vidéo.",
       "privacy": "Nous envoyons la vidéo à l'IA de Google pour la lire — nous ne la conservons pas."
@@ -370,6 +373,9 @@
     "plan_many": "Planifier ce voyage ({{count}} lieux)",
     "watchAt": "Voir à {{time}}",
     "watchAtAria": "Voir {{name}} à {{time}} (ouvre la vidéo)",
+    "watch": "Regarder",
+    "watchAria": "Voir {{name}} (ouvre la vidéo)",
+    "planEmpty": "Cochez un lieu pour commencer",
     "quoteSpoken": "dit",
     "quoteCaption": "légende",
     "unsure": "Incertain pour {{count}} — touchez pour inclure",
@@ -385,6 +391,8 @@
       "title": "Aucun lieu cette fois",
       "body": "Nous l'avons lu, mais n'avons trouvé aucun lieu précis à planifier.",
       "bodyVideo": "Nous avons regardé la vidéo, mais n'avons trouvé aucun lieu précis à planifier.",
+      "bodyCaption": "Nous avons lu la légende, mais n'avons trouvé aucun lieu précis à planifier.",
+      "bodyScreenshot": "Nous avons lu votre capture d'écran, mais n'avons trouvé aucun lieu précis à planifier.",
       "paste": "Coller la légende ou le texte",
       "another": "Essayer un autre lien",
       "manual": "Planifier vous-même",

@@ -55,10 +55,30 @@ describe('streamImport', () => {
     expect(onError).not.toHaveBeenCalled()
   })
 
-  it('surfaces a pre-stream 429 as the rate-limit message', () => {
+  it('surfaces a pre-stream 429 as a retryable rate-limit card', () => {
     const { worker, onError } = start()
-    send(worker, { type: '__error', status: 429, message: 'Too many requests — wait 30s' })
-    expect(onError).toHaveBeenCalledWith({ code: 'rate_limited', message: 'Too many requests — wait 30s', actions: [] })
+    send(worker, { type: '__error', status: 429, detail: 'Too many requests — wait 30s', message: 'Too many requests — wait 30s' })
+    expect(onError).toHaveBeenCalledWith({ code: 'rate_limited', message: 'Too many requests — wait 30s', actions: ['retry'] })
+  })
+
+  it('gives friendly rate-limit copy for a 429 with no server message', () => {
+    const { worker, onError } = start()
+    send(worker, { type: '__error', status: 429, message: 'HTTP 429' })
+    const view = onError.mock.calls[0][0]
+    expect(view.code).toBe('rate_limited')
+    expect(view.message).toBeTruthy()
+    expect(view.message).not.toBe('HTTP 429')
+    expect(view.actions).toEqual(['retry'])
+  })
+
+  it('shows the friendly network card when fetch threw before the stream opened', () => {
+    const { worker, onError } = start()
+    // The worker reports only a message (no status/code) for a thrown fetch.
+    send(worker, { type: '__error', message: 'Failed to fetch' })
+    const view = onError.mock.calls[0][0]
+    expect(view.code).toBe('network')
+    expect(view.message).not.toBe('Failed to fetch')
+    expect(view.actions).toEqual(['retry'])
   })
 
   it('ignores further frames once settled', () => {

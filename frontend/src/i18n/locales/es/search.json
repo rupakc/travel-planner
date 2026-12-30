@@ -139,7 +139,8 @@
       "videoLive": "No podemos leer un vídeo en directo. Inténtalo cuando haya terminado o pega la descripción.",
       "videoPrivate": "Este vídeo es privado, así que no podemos leerlo. Pega su descripción o añade una captura.",
       "aiLimit": "Se ha alcanzado el límite de IA de este mes. Inténtalo de nuevo más tarde.",
-      "interrupted": "La conexión se interrumpió durante la lectura. Inténtalo de nuevo."
+      "interrupted": "La conexión se interrumpió durante la lectura. Inténtalo de nuevo.",
+      "rateLimited": "Has hecho muchas solicitudes. Espera un momento e inténtalo de nuevo."
     },
     "file": {
       "heic": "Las fotos HEIC del iPhone aún no se pueden leer: haz una captura de pantalla (son PNG) o expórtala como JPEG.",
@@ -158,7 +159,9 @@
       "working": "Trabajando…"
     },
     "video": {
-      "captionOnly": "No podemos ver este vídeo, así que leeremos su descripción. Añade una captura para un mejor resultado:",
+      "captionOnly": "No podemos ver este vídeo, así que leeremos su descripción. Añade una captura para un mejor resultado.",
+      "addScreenshot": "Añadir una captura",
+      "cap": "Leyendo los primeros 5 minutos…",
       "youtube": "Veremos este vídeo. Si es largo, leeremos los primeros 5 minutos.",
       "youtubeCaption": "Leeremos los subtítulos y la descripción de este vídeo.",
       "privacy": "Enviamos el vídeo a la IA de Google para leerlo; no lo almacenamos."
@@ -370,6 +373,9 @@
     "plan_many": "Planificar este viaje ({{count}} lugares)",
     "watchAt": "Ver en {{time}}",
     "watchAtAria": "Ver {{name}} en {{time}} (abre el vídeo)",
+    "watch": "Ver",
+    "watchAria": "Ver {{name}} (abre el vídeo)",
+    "planEmpty": "Marca un lugar para empezar",
     "quoteSpoken": "hablado",
     "quoteCaption": "descripción",
     "unsure": "Dudamos de {{count}} — toca para incluir",
@@ -385,6 +391,8 @@
       "title": "Esta vez no hay lugares",
       "body": "Lo leímos, pero no pudimos identificar lugares concretos para planificar.",
       "bodyVideo": "Vimos el vídeo, pero no pudimos identificar lugares concretos para planificar.",
+      "bodyCaption": "Leímos la descripción, pero no pudimos identificar lugares concretos para planificar.",
+      "bodyScreenshot": "Leímos tu captura, pero no pudimos identificar lugares concretos para planificar.",
       "paste": "Pega la descripción o el texto",
       "another": "Prueba otro enlace",
       "manual": "Planifícalo tú mismo",
