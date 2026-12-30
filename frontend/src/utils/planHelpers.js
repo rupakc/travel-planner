@@ -62,8 +62,8 @@ export function generatePlanName(destination, interests = [], departureDate = nu
 // fare and an activity price × travellers, a hotel rate × nights × rooms.
 // A price we do not have is listed as unknown, never counted as 0.
 
-const PART_OF = { flight: 'flights', hotel: 'hotel', activity: 'activities', sim: 'sim' }
-const PART_LABEL = { flights: 'Flights', hotel: 'Hotel', activities: 'Activities', sim: 'SIM / eSIM' }
+const PART_OF = { flight: 'flights', hotel: 'hotel', activity: 'activities', sim: 'sim', transport: 'transport' }
+const PART_LABEL = { flights: 'Flights', hotel: 'Hotel', activities: 'Activities', sim: 'SIM / eSIM', transport: 'Transport' }
 
 /**
  * Everything the cost views need, from one ledger:
@@ -247,6 +247,7 @@ export function countSelections(selections) {
     (selections?.walking_tours?.length || 0) +
     (selections?.sim ? 1 : 0) +
     (selections?.getting_around?.length || 0) +
+    (selections?.transport?.length || 0) +
     (selections?.insurance?.length || 0) +
     (selections?.tips?.length || 0) +
     (selections?.place_facts?.length || 0) +
@@ -276,6 +277,7 @@ export const EMPTY_SELECTIONS = {
   getting_around: [],
   events: [],
   insurance: [],
+  transport: [],
   layovers: [],
   itinerary_notes: {},
   itinerary_edits: {},
@@ -285,12 +287,12 @@ export const EMPTY_SELECTIONS = {
 }
 
 // Plan fields that hold a LIST of items (the rest hold a single item or null).
-const PLAN_LIST_FIELDS = ['activities', 'tips', 'getting_around', 'itinerary_slots', 'places_to_see', 'gastronomy', 'events', 'walking_tours', 'place_facts', 'insurance']
+const PLAN_LIST_FIELDS = ['activities', 'tips', 'getting_around', 'itinerary_slots', 'places_to_see', 'gastronomy', 'events', 'walking_tours', 'place_facts', 'insurance', 'transport']
 // The dedupe key per list field (so the same item is never added twice). A
 // value may be a field name or a function for a composite key — insurance
 // dedupes by provider+name, matching the section's `provider|name` key so two
 // generically-named plans ("Basic") from different providers don't collide.
-const PLAN_ID_KEY = { tips: 'title', itinerary_slots: 'key', walking_tours: 'url', place_facts: 'id', insurance: (it) => `${it?.provider || ''}|${it?.name || ''}` }
+const PLAN_ID_KEY = { tips: 'title', itinerary_slots: 'key', walking_tours: 'url', place_facts: 'id', insurance: (it) => `${it?.provider || ''}|${it?.name || ''}`, transport: (it) => `${it?.from || ''}|${it?.to || ''}|${it?.mode || ''}` }
 const idOf = (field, item) => {
   const k = PLAN_ID_KEY[field] || 'name'
   return typeof k === 'function' ? k(item) : (item || {})[k]

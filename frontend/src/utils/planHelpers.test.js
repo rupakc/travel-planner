@@ -314,3 +314,26 @@ describe('from the independent review', () => {
     })
   })
 })
+
+// ── Phase 4c: a ground transport selection ─────────────────────────────────
+describe('transport selection in My Plan', () => {
+  const topt = (amount, per = 'party') => ({
+    from: 'London', to: 'Paris', mode: 'train',
+    price: { amount, currency: 'USD', per, basis: 'estimate' },
+  })
+
+  it('countSelections counts a transport item', () => {
+    expect(countSelections({ ...EMPTY_SELECTIONS, transport: [topt(90)] })).toBe(1)
+  })
+
+  it('computePlanCost includes a transport selection', () => {
+    expect(computePlanCost({ transport: [topt(90)] })).toBe(90)
+  })
+
+  it('planCostDetail shows a Transport cost part', () => {
+    const detail = planCostDetail({ transport: [topt(90)] })
+    const part = detail.parts.find((p) => p.key === 'transport')
+    expect(part).toBeTruthy()
+    expect(part.amount).toBe(90)
+  })
+})
