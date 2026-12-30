@@ -1800,10 +1800,10 @@
 
 
 <h1 id="argonaut-uiux-overhaul-the-answer-first-everything-else-one-tap-away-program-design">Argonaut UI/UX overhaul: the answer first, everything else one tap away (program design)</h1>
-<p>Status: <strong>draft 4 for owner review, 2026-12-30.</strong> Nothing here is built. Earlier drafts went through four
+<p>Status: <strong>draft 5 for owner review, 2026-12-30.</strong> Nothing here is built. Earlier drafts went through four
 independent reviews (a task walkthrough, a buildability check against the code, a sceptic, and a second
 fresh-eyes pass on the revision); §12 records what they changed. Draft 4 adds the owner's direction that our
-own design system, <strong>juggernaut-design</strong>, is the prerequisite and first step (§5.7, Phase 0). Each phase in §9 gets its own implementation plan (<code>docs/superpowers/plans/</code>) and its own PRs.
+own design system, <strong>juggernaut-design</strong>, is the prerequisite and first step (§5.7, Phase 0). Draft 5 applies the owner's feedback on the clickable prototype: the plan is browsed one section at a time with a rail instead of one long scroll, the search form keeps multiple stops, the look follows the food-delivery pattern in orange, and mobile and web are designed as two layouts (§5.2, §5.3, §5.7). Each phase in §9 gets its own implementation plan (<code>docs/superpowers/plans/</code>) and its own PRs.
 Decisions marked <strong>[call]</strong> are mine and open to correction; §10 lists the ones only the owner can make.</p>
 <h2 id="1-intent">1. Intent</h2>
 <p>Argonaut can do more than any planner we looked at, and the UI hides it. This program rearranges what exists
@@ -2065,6 +2065,8 @@ visibility keeps governing Home cards and search modes only.</p>
 <ol>
 <li><strong>The bar</strong> (above).</li>
 <li><strong>The short form.</strong> From (last used, else nearest airport if location is already granted), To, dates.
+   <strong>Add a stop</strong> adds further destinations with nights per stop (today's multi-city, up to five), and the
+   form shows the resulting route in one line. Round trip or one way sits with the travellers line.
    Travellers and nationality come from the saved profile as one editable line ("2 travellers · Indian
    passport"). Budget, interests, pace, permits, visas and the two dials sit under <strong>Trip style</strong>, collapsed,
    showing a one-line summary of the saved values. The submit button stays visible above the keyboard.
@@ -2136,14 +2138,22 @@ the search. In this design there is one object:</p>
    The verdict and "needs you" rules are written once as a shared rule table with worked cases
    (<code>backend/tests/fixtures/brief/cases.json</code>), and web, Android and iOS run the same cases, the way the
    money ledger does. No verdict is colour-coded as good or bad; verification stays positive-only.</li>
-<li><strong>The section row</strong>, the only sticky row besides the header: one scrolling chip row of all sections in
-   three labelled runs, keeping today's names (Discover · Itinerary Studio · Logistics &amp; Wallet). It follows the
-   scroll, shows a quiet dot while a section is still loading, and tapping a chip scrolls to that section
-   and opens it. The three workspace tabs become these runs on one page; Itinerary Studio keeps its
-   map-and-timeline layout as the middle run. Until Phase 5, "needs you" cards link to sections of the plan;
-   from Phase 5 a to-do such as the visa deadline links to the trip's Prep.</li>
-<li><strong>Answer-first sections.</strong> Closed, a section shows its one-line answer and its top three picks (existing
-   order: relevance, best value; no new ranking). "See all 14" opens it in place. Filters use one grammar
+<li><strong>Getting around the plan: one section at a time.</strong> The plan is not one long page. It opens on the
+   Brief, and under the Brief sits a grid of section tiles in three labelled groups, keeping today's names
+   (Discover · Itinerary Studio · Logistics &amp; Wallet). A tile shows a quiet dot while its section is
+   loading and a count once something from it is in My Plan. Tapping a tile opens that section on its own.
+   Inside a section there are three ways to move, and the user always knows where they are:</li>
+<li><strong>The rail.</strong> Every section, in order, stays on screen beside the content: an icon rail on the left on
+     phones (about 78 px, short labels), a full-name list in a left column on web. The current section is
+     marked; "Brief" is the first entry.</li>
+<li><strong>Previous and Next</strong> at the end of every section, naming the neighbour, and a position line at the
+     top ("Discover · 3 of 25").</li>
+<li><strong>Sections</strong> (phones only), a floating button that opens the full list with each section's one-line
+     answer, like a menu.
+   The bar still jumps to any section by name. Until Phase 5, "needs you" cards link to sections of the
+   plan; from Phase 5 a to-do such as the visa deadline links to the trip's Prep.</li>
+<li><strong>Answer-first sections.</strong> A section opens with its one-line answer, then its items in the existing
+   order (relevance, best value; no new ranking). Filters use one grammar
    everywhere: chips, a sheet with "Show N results", applied filters as removable chips. Multi-city trips
    repeat the answer line per city. The Tripadvisor card stays what it is: on demand, in its own card, in
    Tripadvisor's order, never summarised, counted or indexed.
@@ -2178,10 +2188,9 @@ the search. In this design there is one object:</p>
 </tr>
 </tbody>
 </table>
-<p>The section row is one scrolling row holding all of these, with the three run names as dividers; on a
-   phone about four chips show at once and the rest scroll, and typing a section's name in the bar jumps
-   to it. Today's wallet summary chips (visa, currency, eSIM, emergency number) become part of the
-   glance row and are links. On a saved trip the same page is the trip's Plan tab.
+<p>Today's wallet summary chips (visa, currency, eSIM, emergency number) become part of the glance row
+   and are links. On a saved trip the same page is the trip's Plan tab. On a multi-stop trip each section
+   carries a chip per city and shows that city's results.
 5. <strong>Cards.</strong> Tapping a card opens its detail. Two visible actions: Add to plan (becomes Added ✓ with Undo)
    and Book, which opens the item's real provider link, named. Watch price and layover details move into
    the detail sheet.
@@ -2194,8 +2203,9 @@ the search. In this design there is one object:</p>
 9. <strong>While it streams.</strong> The verdict writes itself clause by clause as agents finish, "needs you" cards
    arrive, section dots settle, and one line names what is being checked. Every part reserves its space, so
    nothing jumps. A first clause appears with the instant static data, so the wait starts with an answer.</p>
-<p>Sticky budget on a 360 px phone: the one-line header (which carries the bar's search icon), the section row,
-and the pill. The app's top bar and any banner scroll away on a plan screen. Nothing else sticks.</p>
+<p>Fixed on a 360 px phone: the one-line header (which carries the bar's search icon), the section rail while
+a section is open, and the pill. On web the plan is three columns: section list, content, and My Plan
+always visible on the right (the pill is not needed there); item detail opens as a side panel. The app's top bar and any banner scroll away on a plan screen. Nothing else sticks.</p>
 <h3 id="54-one-planning-surface">5.4 One planning surface</h3>
 <p>The co-pilot sheet and the full-screen chat read and write the same plan state as the plan screen. A change
 shows as a card in the chat ("Swapped Day 2 afternoon: teamLab → Senso-ji · Undo · View") and the plan
@@ -2332,8 +2342,13 @@ without rework; none of today's seven needs it.</p>
 </ul>
 <p><strong>Look, motion and imagery</strong> (decided in Phase 0 from mockups, then recorded as tokens and stories):</p>
 <ul>
-<li>Keep teal and coral; one icon set, no emoji in labels; a route-line motif shared by the Brief, trip cards
-  and the recap; wide screens use their width (two-pane plan, grid Home).</li>
+<li><strong>Owner direction (2026-12-30): the look and navigation follow the food-delivery pattern users already
+  know (Swiggy, Instamart).</strong> Orange as the brand colour on white and light grey, green for add and plan
+  actions, bold type, round category tiles on Home, section tiles and a category rail in the plan, item
+  cards with an ADD button over the picture, and My Plan as a cart bar with a budget meter. We borrow the
+  pattern, never another company's logo, artwork or name. Button and text colours are tuned so contrast
+  stays at 4.5:1, which means a deeper orange than the reference apps use.</li>
+<li>One icon set, no emoji in labels; wide screens use their width (three-column plan, grid Home).</li>
 <li>Destination photos appear only where the real-image pipeline is switched on and returns one; otherwise the
   trip map is the hero. No stock, generated or placeholder art.</li>
 <li>Motion and haptics are short, off under reduced-motion, and native to each platform with no animation
@@ -2389,7 +2404,7 @@ duration.</p>
 <td>Registry and <code>docs/Telemetry.md</code> updated together</td>
 </tr>
 <tr>
-<td>New telemetry events for the Brief, section row, bar and pill; the Brief rule-table fixture</td>
+<td>New telemetry events for the Brief, section tiles and rail, bar and pill; the Brief rule-table fixture</td>
 <td>1–6</td>
 <td>Closed registry; an older backend drops them silently, which is safe</td>
 </tr>
@@ -2455,7 +2470,7 @@ duration.</p>
 <tr>
 <td>3</td>
 <td>Answer-first plan</td>
-<td>The Brief, the section row, answer-first sections, detail sheet, My Plan pill (on web it takes the tab bar's place on the plan screen, as Android's already does), streaming polish; tabs unchanged</td>
+<td>The Brief, section tiles and rail, answer-first sections, detail sheet, My Plan pill (on web it takes the tab bar's place on the plan screen, as Android's already does), streaming polish; tabs unchanged</td>
 <td>telemetry, fixture</td>
 </tr>
 <tr>
@@ -2597,6 +2612,10 @@ names (existing ones are kept).</p>
 <tr>
 <td>"Same three groups" was untrue; the title over-promised; the performance budget had no number</td>
 <td>Labels kept as they are; tests in §1 restated; numbers set in Phase 1</td>
+</tr>
+<tr>
+<td>Owner feedback on the prototype: the one-page plan scrolls far too long and is hard to move around; multiple stops were missing from the form; the look should follow Swiggy and Instamart; web needs its own design</td>
+<td>Plan browsed one section at a time with a rail, Previous and Next, and a Sections menu; Add a stop in the form; orange food-delivery look; three-column web plan (§5.2, §5.3, §5.7)</td>
 </tr>
 <tr>
 <td>Owner direction after draft 3: build our own design system, juggernaut-design, with Storybook, as the prerequisite</td>
