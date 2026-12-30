@@ -20,7 +20,7 @@ import { allocateDays, cityKey } from './mustInclude'
 const MAX_PRICE = 1_000_000_000
 const SUM_TOLERANCE_CENTS = 100
 const BASES = ['agent', 'estimate', 'factor', 'published', 'observed'] // weakest first
-const KNOWN_KEYS = new Set(['flight', 'flights', 'hotel', 'activities', 'sim', 'itinerary_slots'])
+const KNOWN_KEYS = new Set(['flight', 'flights', 'hotel', 'activities', 'sim', 'transport', 'itinerary_slots'])
 const PLAIN_DECIMAL = /^\d+(\.\d+)?$/
 
 const isInt = (v) => typeof v === 'number' && Number.isInteger(v)
@@ -289,11 +289,29 @@ export function computeTripCost(req) {
     return line('sim', label, toCents(price), 'agent')
   }
 
+  // A chosen ground option (flights deselected). Mirrors the backend
+  // _Ledger.transport_fare: price.per party = whole-party trip total, person =
+  // x travellers; USD only (non-USD -> unknown, never converted); estimate ->
+  // agent, live -> published (never observed).
+  const transport = (o) => {
+    const a = text(o.from), b = text(o.to), mode = text(o.mode) || 'ground'
+    const label = a && b ? `${a}–${b} by ${mode}` : `Transport by ${mode}`
+    const p = isObj(o.price) ? o.price : {}
+    const price = positive(p.amount)
+    const currency = text(p.currency).toUpperCase()
+    if (price === null || (currency && currency !== 'USD')) return miss('transport', label, 'no_price')
+    const basis = p.basis === 'live' ? 'published' : 'agent'
+    if (p.per === 'party') return line('transport', label, toCents(price), basis, { party_total: price, travellers: n })
+    if (young) assume('children_full_price')
+    return line('transport', label, toCents(price) * n, basis, { per_person: price, travellers: n })
+  }
+
   if (sel) {
     if (isObj(sel.flight)) flight(sel.flight)
     dicts(sel.flights).forEach(flight)
     if (isObj(sel.hotel)) hotel(sel.hotel)
     dicts(sel.activities).forEach(activity)
+    dicts(sel.transport).forEach(transport)
     if (isObj(sel.sim)) sim(sel.sim)
     notIncluded = ['meals', 'local_transport']
     for (const [key, value] of Object.entries(sel)) {
