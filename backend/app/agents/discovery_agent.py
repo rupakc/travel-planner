@@ -1,4 +1,4 @@
-from ..schemas.request import DiscoveryRequest
+from ..schemas.request import DiscoveryRequest, wants_flights
 from ..services.party import budget_line, party_size
 from .base_agent import BaseAgent, locale_kw
 from .loader import load_agent_definition
@@ -21,6 +21,28 @@ def _label_costs(result, travellers: int) -> None:
         dest["cost_basis"] = "agent"
         dest["cost_covers"] = "party"
         dest["cost_travelers"] = travellers
+
+
+def _ground_modes(request: DiscoveryRequest) -> list[str]:
+    """Selected ground modes (flight dropped), in the request's order."""
+    return [m for m in (request.transport_modes or []) if m != "flight"]
+
+
+def _apply_ground(result, modes: list[str]) -> None:
+    """Ground-only: a flight duration/label would be dishonest, so drop both and
+    keep the model's overland ``transport_label`` (coerced to a clean string or
+    None). Deterministic, so the honesty holds whatever the model returns."""
+    if not isinstance(result, dict):
+        return
+    for dest in result.get("destinations", []) or []:
+        if not isinstance(dest, dict):
+            continue
+        dest["flight_duration_hours"] = None
+        dest["flight_duration_label"] = None
+        label = dest.get("transport_label")
+        dest["transport_label"] = (
+            label.strip() if isinstance(label, str) and label.strip() else None
+        )
 
 
 class DiscoveryAgent(BaseAgent):
@@ -56,8 +78,26 @@ class DiscoveryAgent(BaseAgent):
             f"estimated_cost_usd_low/high: the whole trip for ALL {travellers} "
             "traveller(s) together, flights included."
         )
+        # Ground-only (flights deselected): price and reach the trip by the
+        # chosen overland mode(s), not flights. Appended only in this case, so a
+        # default (flights) discover prompt is byte-identical to before.
+        modes = _ground_modes(request)
+        ground_only = not wants_flights(request)
+        if ground_only and modes:
+            mode_str = ", ".join(modes)
+            prompt += (
+                f"\n\nTRANSPORT: the traveller will NOT fly — they travel by "
+                f"{mode_str} only. Suggest destinations reachable OVERLAND from "
+                f"{request.origin} by {mode_str}, and base estimated_cost_usd_low/"
+                f"high on {mode_str} travel, NOT flights. Set flight_duration_hours "
+                'and flight_duration_label to null; instead give "transport_label": '
+                f'a short overland-journey note (e.g. "~3h by train from '
+                f'{request.origin}").'
+            )
         result = await self.execute(prompt, **locale_kw(request))
         _label_costs(result, travellers)
+        if ground_only and modes:
+            _apply_ground(result, modes)
 
         # Override LLM visa guesses with authoritative _VISA_TABLE data
         for dest in result.get("destinations", []):
