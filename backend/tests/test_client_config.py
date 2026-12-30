@@ -35,6 +35,8 @@ def test_config_shape(client, monkeypatch):
         "nearby_places": 0,
         "crawler_data": False,
         "carbon": 1,
+        "multimodal_transport": 1,
+        "live_transit": False,
         "place_facts": 1,
         "layover_details": 1,
         "item_images": 0,
@@ -57,6 +59,23 @@ def test_config_shape(client, monkeypatch):
         "create_requires_live_prices": True,
     }
     assert r.headers["cache-control"] == "max-age=300"
+
+
+def test_config_exposes_multimodal_flags(client, monkeypatch):
+    monkeypatch.setattr(settings, "multimodal_transport_enabled", True)
+    monkeypatch.setattr(settings, "serpapi_key", "")
+    feats = client.get("/api/config").json()["features"]
+    assert feats["multimodal_transport"] == 1
+    assert feats["live_transit"] is False
+    # pre-existing keys still present (backward-compatible)
+    for key in ("journey", "carbon", "live_prices"):
+        assert key in feats
+
+
+def test_config_multimodal_flag_reflects_setting(client, monkeypatch):
+    monkeypatch.setattr(settings, "multimodal_transport_enabled", False)
+    feats = client.get("/api/config").json()["features"]
+    assert feats["multimodal_transport"] == 0
 
 
 def test_config_uses_setting_when_set(client, monkeypatch):

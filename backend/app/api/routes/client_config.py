@@ -66,6 +66,10 @@ def client_config(response: Response) -> dict:
             "crawler_data": crawler_client.configured(),
             # Trip carbon footprint, POST /carbon/trip (docs/Carbon-Footprint.md)
             "carbon": 1 if settings.carbon_footprint_enabled else 0,
+            # Multimodal transport mode picker (trains/buses/car) + plumbing;
+            # live_transit = real transit routing available (SerpAPI key present)
+            "multimodal_transport": 1 if settings.multimodal_transport_enabled else 0,
+            "live_transit": bool(settings.serpapi_key),
             # Place facts section + POST /place-facts (docs/Place-Facts.md)
             "place_facts": 1 if settings.place_facts_enabled else 0,
             # Layover Details modal + POST /layover/details (docs/Layover-Details.md)
