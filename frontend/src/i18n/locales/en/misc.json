@@ -124,7 +124,8 @@
       "ease": "Travel Ease",
       "safety": "Safety",
       "english": "English",
-      "daily": "Typical daily spend / person (incl. stay)"
+      "daily": "Typical daily spend / person (incl. stay)",
+      "transport": "Cheapest transport / person"
     },
     "grade": {
       "green": "Easy",
@@ -164,10 +165,20 @@
       "daily": "Our reference daily spend (stay included) for each day only. No flight price was found, so the flight is not in it.",
       "flightStay": "Adds the flight price shown below and a typical hotel rate for the stay. Food, local transport and activities are not in it.",
       "flight": "The flight price shown below only. No stay or daily costs are in it.",
-      "stay": "A typical hotel rate for the stay only. No flight price was found; food, local transport and activities are not in it either."
+      "stay": "A typical hotel rate for the stay only. No flight price was found; food, local transport and activities are not in it either.",
+      "transportDaily": "Adds the transport price shown below and our reference daily spend (stay included) for each day.",
+      "transport": "The transport price shown below only. No stay or daily costs are in it.",
+      "transportStay": "Adds the transport price shown below and a typical hotel rate for the stay. Food, local transport and activities are not in it."
     },
     "byEstimateParty_one": "Budget compared by this estimate, not a fact. About {{amount}} for {{count}} traveller.",
-    "byEstimateParty_other": "Budget compared by this estimate, not a fact. About {{amount}} for all {{count}} travellers."
+    "byEstimateParty_other": "Budget compared by this estimate, not a fact. About {{amount}} for all {{count}} travellers.",
+    "mode": {
+      "train": "Train",
+      "bus": "Bus",
+      "car": "Car",
+      "mixed": "Mixed"
+    },
+    "eachWay": "per person, each way"
   },
   "nearby": {
     "title": "Near me",

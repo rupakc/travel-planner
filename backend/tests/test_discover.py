@@ -155,3 +155,80 @@ def test_discovery_prompt_includes_taste_context():
     req = DiscoveryRequest(**_VALID_PAYLOAD)
     asyncio.run(agent.run(req, taste_context="TASTE-X"))
     assert "TASTE-X" in agent.execute.call_args.args[0]
+
+
+# ── transport_modes threading (Phase 5) ───────────────────────────────────────
+
+
+def test_discovery_request_cleans_transport_modes():
+    from app.schemas.request import DiscoveryRequest, wants_flights
+
+    req = DiscoveryRequest(
+        **{**_VALID_PAYLOAD, "transport_modes": ["train", "train", "boat", "flight"]}
+    )
+    # Deduped, first-seen order, unknowns dropped
+    assert req.transport_modes == ["train", "flight"]
+    assert wants_flights(req) is True
+
+    ground = DiscoveryRequest(**{**_VALID_PAYLOAD, "transport_modes": ["train"]})
+    assert wants_flights(ground) is False
+
+    # Empty normalises to None (today's flights behaviour)
+    default = DiscoveryRequest(**{**_VALID_PAYLOAD, "transport_modes": []})
+    assert default.transport_modes is None
+    assert wants_flights(default) is True
+
+
+def test_discovery_default_prompt_unchanged():
+    """Characterization: without ground modes the prompt carries no transport
+    instruction (byte-identical to today), and flight fields survive."""
+    import asyncio
+
+    from app.agents.discovery_agent import DiscoveryAgent
+    from app.schemas.request import DiscoveryRequest
+
+    agent = DiscoveryAgent.__new__(DiscoveryAgent)
+    agent.execute = AsyncMock(
+        return_value={
+            "destinations": [
+                {"city": "X", "country": "Y", "flight_duration_label": "~8h"}
+            ]
+        }
+    )
+    req = DiscoveryRequest(**_VALID_PAYLOAD)
+    out = asyncio.run(agent.run(req))["destinations"]
+    prompt = agent.execute.call_args.args[0]
+    assert "overland" not in prompt.lower()
+    assert "will not fly" not in prompt.lower()
+    assert out[0]["flight_duration_label"] == "~8h"
+
+
+def test_discovery_ground_only_prompt_and_nulls_flight_fields():
+    import asyncio
+
+    from app.agents.discovery_agent import DiscoveryAgent
+    from app.schemas.request import DiscoveryRequest
+
+    agent = DiscoveryAgent.__new__(DiscoveryAgent)
+    agent.execute = AsyncMock(
+        return_value={
+            "destinations": [
+                {
+                    "city": "Interlaken",
+                    "country": "Switzerland",
+                    "flight_duration_hours": 1.5,
+                    "flight_duration_label": "~1h 30m flight",
+                    "transport_label": "~2h by train from Zürich",
+                }
+            ]
+        }
+    )
+    req = DiscoveryRequest(**{**_VALID_PAYLOAD, "transport_modes": ["train", "bus"]})
+    out = asyncio.run(agent.run(req))["destinations"]
+    prompt = agent.execute.call_args.args[0].lower()
+    assert "overland" in prompt
+    assert "train" in prompt and "bus" in prompt
+    # Flight-specific fields are dropped (a plane label would be dishonest here)
+    assert out[0]["flight_duration_hours"] is None
+    assert out[0]["flight_duration_label"] is None
+    assert out[0]["transport_label"] == "~2h by train from Zürich"

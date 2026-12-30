@@ -10,8 +10,9 @@ import math
 import statistics
 
 from ..agents.static_results import get_destination_daily_cost
-from ..schemas.request import TravelSearchRequest
+from ..schemas.request import TravelSearchRequest, wants_flights
 from . import budget_fit
+from .transport_carbon import cheapest_option
 from .trip_cost import default_rooms
 
 DEFAULT_NIGHTS = 7
@@ -82,6 +83,39 @@ def _summarize_flight(flights: dict | None) -> dict | None:
         "source": fare.get("source") if isinstance(fare.get("source"), str) else None,
         # What price_usd covers: a live fare is for all travellers together
         "price_covers": "party" if fare.get("live_fare") is True else "person",
+    }
+
+
+def _summarize_transport(transport: dict | None) -> dict | None:
+    """The cheapest ground option as the "getting there" cost driver, used
+    when flights are deselected. Compare is single-destination (multi-city is
+    rejected upstream), so there is exactly one origin->destination leg.
+
+    Honest money: a transport price is a labelled estimate; a non-USD price is
+    unknown here (we never guess a conversion) and reported as ``None`` so the
+    estimate stays partial — never counted as $0 (the money ledger)."""
+    legs = _dicts(_obj(transport).get("legs"))
+    if not legs:
+        return None
+    opt = cheapest_option(legs[0])
+    if not isinstance(opt, dict):
+        return None
+    price = _obj(opt.get("price"))
+    amount = _positive(price.get("amount"))
+    currency = price.get("currency")
+    usd = amount if amount is not None and currency in (None, "USD") else None
+    mode = opt.get("mode")
+    basis = price.get("basis")
+    source = opt.get("source")
+    return {
+        "mode": mode if isinstance(mode, str) and mode else None,
+        "price_usd": _round(usd, 2) if usd is not None else None,
+        "currency": currency if isinstance(currency, str) and currency else "USD",
+        # What price_usd covers; mirrors the flight summary so _estimate is uniform
+        "price_covers": "party" if price.get("per") == "party" else "person",
+        "basis": basis if basis in ("estimate", "live") else "estimate",
+        "duration_minutes": _round(_positive(opt.get("duration_minutes"))),
+        "source": source if isinstance(source, str) and source else None,
     }
 
 
@@ -194,7 +228,7 @@ def _rooms(request: TravelSearchRequest) -> int:
     return default_rooms(max(request.num_travelers, 1))
 
 
-def _estimate(request, flight, hotel, daily_cost) -> dict:
+def _estimate(request, flight, hotel, daily_cost, transport=None) -> dict:
     """Per-traveller trip cost estimate.
 
     ``avg_daily_cost_usd`` in static_results._DESTINATION_SCORES is an
@@ -224,6 +258,21 @@ def _estimate(request, flight, hotel, daily_cost) -> dict:
             flight_usd = _round(flight_usd / n, 2)
         # For comparing columns: the same unit whatever the fare's source
         flight["per_person_usd"] = flight_usd
+    # Ground transport is the "getting there" cost when flights are deselected.
+    # A transport option price is one-way, per person; a round trip pays both
+    # ways (one-way trips travel once). Estimates are labelled; a non-USD /
+    # missing price stays None and never becomes $0 (money ledger).
+    transport_usd = None
+    if transport and transport.get("price_usd") is not None:
+        one_way = transport["price_usd"]
+        if transport.get("price_covers") == "party":
+            one_way = one_way / n
+        trips = 1 if request.is_one_way else 2
+        transport_usd = _round(one_way * trips, 2)
+        transport["per_person_usd"] = transport_usd
+    # Flights lead whenever present; ground transport only fills the slot when
+    # flights were deselected (flight is None).
+    getting_there_usd = flight_usd if flight else transport_usd
     nightly = hotel["typical_nightly_usd"] if hotel else None
     # A nightly price is per room; split the party's rooms across travellers.
     stay_usd = (
@@ -234,8 +283,8 @@ def _estimate(request, flight, hotel, daily_cost) -> dict:
     daily_usd = _round(daily_cost * days, 2) if daily_cost is not None else None
     included_in_daily = daily_usd is not None
     lodging_or_daily = daily_usd if included_in_daily else stay_usd
-    parts = [p for p in (flight_usd, lodging_or_daily) if p is not None]
-    partial = flight_usd is None or daily_usd is None
+    parts = [p for p in (getting_there_usd, lodging_or_daily) if p is not None]
+    partial = getting_there_usd is None or daily_usd is None
     total = _round(sum(parts), 2) if parts else None
 
     budget = _positive(request.budget_usd)
@@ -250,6 +299,9 @@ def _estimate(request, flight, hotel, daily_cost) -> dict:
     return {
         "total_usd": total,
         "flight_usd": flight_usd,
+        # The ground "getting there" cost when flights are deselected (else None,
+        # additive for older clients). flight_usd stays the flight slot.
+        "transport_usd": transport_usd,
         "stay_usd": stay_usd,
         "daily_usd": daily_usd,
         "included_in_daily": included_in_daily,
@@ -272,25 +324,42 @@ def summarize_destination(
     visa: dict | None,
     confidence: dict | None,
     visa_verified: bool = False,
+    transport: dict | None = None,
 ) -> dict:
     """Condense raw agent output into the comparison summary.
 
     A ``None`` flights/hotels/weather/visa means that piece failed and is
     reported in ``missing``; empty or junk data simply yields a ``null`` entry.
+
+    ``transport`` is the Phase-5 ground "How to get there" section, passed only
+    when the traveller deselected flights (ground-only). It fills the "getting
+    there" cost slot in place of flights, and ``transport`` (not ``flights``)
+    is the piece tracked in ``missing``. Absent/``None`` (the default, and
+    every flights search) → an additive ``transport: null`` and today's
+    behaviour, byte-for-byte.
     """
     flight = _summarize_flight(flights)
     hotel = _summarize_hotel(hotels)
+    transport_summary = _summarize_transport(transport)
     daily_cost = get_destination_daily_cost(request)
-    pieces = {"flights": flights, "hotels": hotels, "weather": weather, "visa": visa}
+    # The "getting there" piece tracked in `missing` is flights by default, or
+    # ground transport when flights were deselected (so a deselected flights
+    # agent never reads as "couldn't load flights").
+    pieces = {"hotels": hotels, "weather": weather, "visa": visa}
+    if wants_flights(request):
+        pieces = {"flights": flights, **pieces}
+    else:
+        pieces = {"transport": transport, **pieces}
     return {
         "destination": request.destination,
         "label": _label(request, flights, hotels),
         "flight": flight,
+        "transport": transport_summary,
         "hotel": hotel,
         "weather": _summarize_weather(weather),
         "visa": _summarize_visa(visa, visa_verified),
         "ease": _summarize_ease(confidence),
         "daily_cost_usd": daily_cost,
-        "estimate": _estimate(request, flight, hotel, daily_cost),
+        "estimate": _estimate(request, flight, hotel, daily_cost, transport_summary),
         "missing": [name for name, data in pieces.items() if data is None],
     }

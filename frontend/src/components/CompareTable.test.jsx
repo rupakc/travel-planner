@@ -129,6 +129,39 @@ describe('CompareTable', () => {
     expect(madeOf(null)).toBeNull()
   })
 
+  it('madeOf uses the ground transport driver when flights are deselected', () => {
+    expect(madeOf({ transport_usd: 1, included_in_daily: true })).toBe('transportDaily')
+    expect(madeOf({ transport_usd: 1, stay_usd: 2, included_in_daily: false })).toBe('transportStay')
+    expect(madeOf({ transport_usd: 1, stay_usd: null, included_in_daily: false })).toBe('transport')
+    // A flight, when present, still leads over any transport figure
+    expect(madeOf({ flight_usd: 1, transport_usd: 9, included_in_daily: true })).toBe('flightDaily')
+  })
+
+  it('shows exactly one getting-there row: transport (not flight) when flights are deselected', () => {
+    const ground = summary({
+      flight: null,
+      transport: { mode: 'train', price_usd: 60, duration_minutes: 180, per_person_usd: 120, basis: 'estimate', currency: 'USD' },
+      estimate: { total_usd: 1000, transport_usd: 120, flight_usd: null, partial: false, budget_status: 'under', included_in_daily: true },
+    })
+    render([{ destination: 'Interlaken', status: 'done', summary: ground }])
+    const rows = () => [...table().querySelectorAll('tbody tr')]
+    const transportRow = rows().find((r) => r.textContent.includes('Cheapest transport / person'))
+    expect(transportRow).toBeTruthy()
+    expect(transportRow.textContent).toContain('Train')
+    expect(transportRow.textContent).toContain('each way')
+    // ground-only mode drops the inactive flight row entirely — no empty row
+    expect(rows().find((r) => r.textContent.includes('Cheapest flight / person'))).toBeFalsy()
+  })
+
+  it('shows the flight row and NO empty transport row on a normal flights comparison', () => {
+    // The dominant case must stay byte-identical to pre-transport: a flight row,
+    // and no "Cheapest transport / person" row at all (not even an empty one).
+    render([{ destination: 'Tokyo', status: 'done', summary: summary() }])
+    const rows = [...table().querySelectorAll('tbody tr')]
+    expect(rows.find((r) => r.textContent.includes('Cheapest flight / person'))).toBeTruthy()
+    expect(rows.find((r) => r.textContent.includes('Cheapest transport / person'))).toBeFalsy()
+  })
+
   it('the note under the table makes no claim about what a column adds up', () => {
     render([{ destination: 'A', status: 'done', summary: summary() }])
     const note = container.querySelector('[data-testid="compare-estimate-note"]').textContent

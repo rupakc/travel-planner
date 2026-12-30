@@ -123,6 +123,22 @@ MAX_OPTIMIZATIONS = 12
 TRANSPORT_MODES = ("flight", "train", "bus", "car")
 
 
+def clean_transport_modes(v):
+    """Keep only the known modes, first-seen order, deduped; empty → None.
+    A non-list is an error (same posture as ``optimizations``). Shared by
+    ``TravelSearchRequest`` and ``DiscoveryRequest`` so both validate alike."""
+    if v is None:
+        return None
+    if not isinstance(v, list):
+        raise ValueError("transport_modes must be a list")
+    seen, clean = set(), []
+    for item in v:
+        if item in TRANSPORT_MODES and item not in seen:
+            seen.add(item)
+            clean.append(item)
+    return clean or None
+
+
 def wants_flights(request) -> bool:
     """Whether a search should run the flights agent.
 
@@ -364,18 +380,7 @@ class TravelSearchRequest(BaseModel):
     @field_validator("transport_modes", mode="before")
     @classmethod
     def _clean_transport_modes(cls, v):
-        """Keep only the known modes, first-seen order, deduped; empty → None.
-        A non-list is an error (same posture as ``optimizations``)."""
-        if v is None:
-            return None
-        if not isinstance(v, list):
-            raise ValueError("transport_modes must be a list")
-        seen, clean = set(), []
-        for item in v:
-            if item in TRANSPORT_MODES and item not in seen:
-                seen.add(item)
-                clean.append(item)
-        return clean or None
+        return clean_transport_modes(v)
 
     must_include: list[MustIncludePlace] | None = Field(
         None,
@@ -694,6 +699,18 @@ class DiscoveryRequest(BaseModel):
     children: int = Field(default=0, ge=0, le=MAX_TRAVELERS)
     seniors: int = Field(default=0, ge=0, le=MAX_TRAVELERS)
     infants: int = Field(default=0, ge=0, le=MAX_TRAVELERS)
+    transport_modes: list[Literal["flight", "train", "bus", "car"]] | None = Field(
+        None,
+        description="Transport modes to consider (flight/train/bus/car). "
+        "None/empty = flights (today's behaviour). Deduped, first-seen order; "
+        "unknown values dropped. Ground-only suggestions reach overland "
+        "destinations and price ground travel, not flights.",
+    )
+
+    @field_validator("transport_modes", mode="before")
+    @classmethod
+    def _clean_transport_modes(cls, v):
+        return clean_transport_modes(v)
 
     @property
     def num_travelers(self) -> int:
