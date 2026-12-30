@@ -95,7 +95,8 @@
       "flights": "Vuelos",
       "hotel": "Hotel",
       "activities": "Actividades",
-      "sim": "SIM / eSIM"
+      "sim": "SIM / eSIM",
+      "transport": "Transporte"
     },
     "transportNote": "El transporte local no está incluido: las tarifas varían según el viaje.",
     "total": "Total",

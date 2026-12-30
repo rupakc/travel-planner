@@ -426,9 +426,7 @@ class _Ledger:
             return Q.exact(_cents(amount), "USD/trip", basis)
         if self.young:
             self.assume("children_full_price")
-        per_person = Q.exact(
-            _cents(amount), "USD/person", "agent" if basis == "agent" else basis
-        )
+        per_person = Q.exact(_cents(amount), "USD/person", basis)
         return Q.per_trip(per_person, travellers=self.n)
 
     def transport(self, o: dict) -> None:
@@ -768,10 +766,17 @@ def _from_results(led: _Ledger, results: dict) -> None:
                 # Ground-only: the chosen ground mode replaces the flight line.
                 for leg in _transport_legs(results.get("transport")):
                     opt = cheapest_option(leg)
-                    if opt is not None:
-                        led.transport(
-                            opt | {"from": leg.get("from"), "to": leg.get("to")}
+                    if opt is None:
+                        # No option on this hop: unknown, listed, never $0.
+                        led.miss(
+                            "transport",
+                            _Ledger.transport_label(
+                                {"from": leg.get("from"), "to": leg.get("to")}
+                            ),
+                            "no_option",
                         )
+                        continue
+                    led.transport(opt | {"from": leg.get("from"), "to": leg.get("to")})
             else:
                 led.miss("flight", "Flight", "no_results")
     hotels = _section_list(results.get("hotels"))

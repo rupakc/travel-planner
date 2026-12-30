@@ -700,3 +700,16 @@ def test_flights_present_transport_ignored_regression():
     with_t = trip_cost.search_ledger(_request(), res_t, ITIN)
     assert _tlines(with_t) == []
     assert base["lines"] == with_t["lines"] and base["unknown"] == with_t["unknown"]
+
+
+def test_ground_only_optionless_leg_is_listed_unknown_not_silent():
+    # A leg with no options must be listed as unknown (never silently $0),
+    # so the budget can't be called "within" on a missing main cost.
+    res = {
+        "flights": {"results": []},
+        "hotels": HOTELS,
+        "transport": {"legs": [{"from": "A", "to": "B", "options": []}]},
+    }
+    led = trip_cost.search_ledger(_request(budget_usd=100000), res, None)
+    assert any(u["kind"] == "transport" for u in led["unknown"])
+    assert led["budget"]["verdict"] != "within"
