@@ -169,6 +169,29 @@ async def test_serpapi_hit_marks_leg_option_live(monkeypatch):
 
 
 @pytest.mark.anyio
+async def test_options_get_a_carbon_estimate(monkeypatch):
+    from app.db import places_db
+    from app.db.places_db import Place
+
+    coords = {
+        "London, UK": Place(
+            name="London", country_code="GB", airports=(), lat=51.5, lng=-0.12
+        ),
+        "Paris, France": Place(
+            name="Paris", country_code="FR", airports=(), lat=48.85, lng=2.35
+        ),
+    }
+    monkeypatch.setattr(
+        places_db, "resolve_place", lambda text, conn=None: coords.get(text)
+    )
+    agent = _agent()
+    req = TravelSearchRequest(**BASE, transport_modes=["train", "bus"])
+    out = await agent.run(req)
+    for opt in out["legs"][0]["options"]:
+        assert opt["carbon_kg"] is not None and opt["carbon_basis"] == "factor"
+
+
+@pytest.mark.anyio
 async def test_serpapi_error_falls_back_to_estimates(monkeypatch):
     from app.agents import transport_agent as mod
 

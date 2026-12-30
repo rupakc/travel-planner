@@ -1,11 +1,14 @@
 import logging
 
 from ..core.config import settings
+from ..db import places_db
 from ..schemas.request import TravelSearchRequest
 from ..services import serp_transit
 from ..services.party import budget_line
 from ..services.serp_flights import SerpAPIError
+from ..services.transport_carbon import option_carbon_kg
 from ..services.transport_legs import leg_points
+from ..utils.geo import haversine_km
 from .base_agent import ToolAgent, _URLSearchMixin, locale_kw
 from .loader import load_agent_definition
 
@@ -53,7 +56,42 @@ class TransportAgent(ToolAgent, _URLSearchMixin):
         data = await self.execute(prompt, **locale_kw(request))
         data = self._normalize(data, modes)
         await self._overlay_live(data, request, modes)
+        self._set_carbon(data, request)
         return data
+
+    @staticmethod
+    def _coords(text: str):
+        """(lat, lng, country_code) for a place, or None — never raises."""
+        try:
+            p = places_db.resolve_place(text)
+            if p and p.lat is not None and p.lng is not None:
+                return (p.lat, p.lng, p.country_code)
+        except Exception:  # noqa: BLE001 — carbon is best-effort, never fatal
+            pass
+        return None
+
+    @classmethod
+    def _set_carbon(cls, data: dict, request: TravelSearchRequest) -> None:
+        """Label each option with a per-leg CO2e estimate from DESNZ factors
+        (party total). Leaves an option's own carbon untouched if already set."""
+        legs = data.get("legs") if isinstance(data, dict) else None
+        if not isinstance(legs, list):
+            return
+        travelers = getattr(request, "num_travelers", 1) or 1
+        for leg in legs:
+            if not isinstance(leg, dict):
+                continue
+            a, b = cls._coords(leg.get("from")), cls._coords(leg.get("to"))
+            dist = haversine_km(a[0], a[1], b[0], b[1]) if a and b else None
+            intl = bool(a and b and a[2] and b[2] and a[2] != b[2])
+            for opt in leg.get("options") or []:
+                if not isinstance(opt, dict) or opt.get("carbon_kg") is not None:
+                    continue
+                kg, basis = option_carbon_kg(
+                    opt.get("mode"), dist, travelers, international=intl
+                )
+                opt["carbon_kg"] = kg
+                opt["carbon_basis"] = basis
 
     @staticmethod
     async def _overlay_live(
