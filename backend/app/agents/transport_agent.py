@@ -1,7 +1,10 @@
 import logging
 
+from ..core.config import settings
 from ..schemas.request import TravelSearchRequest
+from ..services import serp_transit
 from ..services.party import budget_line
+from ..services.serp_flights import SerpAPIError
 from .base_agent import ToolAgent, _URLSearchMixin, locale_kw
 from .loader import load_agent_definition
 
@@ -57,7 +60,34 @@ class TransportAgent(ToolAgent, _URLSearchMixin):
         )
         self._destination = request.destination
         data = await self.execute(prompt, **locale_kw(request))
-        return self._normalize(data, modes)
+        data = self._normalize(data, modes)
+        await self._overlay_live(data, request, modes)
+        return data
+
+    @staticmethod
+    async def _overlay_live(
+        data: dict, request: TravelSearchRequest, modes: list[str]
+    ) -> None:
+        """Best-effort: overlay real SerpAPI options onto matching legs. Inert
+        without a key; a SerpAPI error leaves the estimates untouched."""
+        if not settings.serpapi_key or not isinstance(data.get("legs"), list):
+            return
+        try:
+            live = await serp_transit.search(settings.serpapi_key, request, modes)
+        except SerpAPIError as exc:
+            logger.warning("SerpAPI transit failed (%s); keeping estimates", exc)
+            return
+        for entry in live or []:
+            opt = entry.get("option")
+            if not isinstance(opt, dict):
+                continue
+            opt["booking_url"] = None  # never a model/third-party URL at source
+            for leg in data["legs"]:
+                if leg.get("from") == entry.get("from") and leg.get("to") == entry.get(
+                    "to"
+                ):
+                    leg.setdefault("options", []).insert(0, opt)  # live leads
+                    break
 
     @staticmethod
     def _normalize(data: dict, modes: list[str]) -> dict:

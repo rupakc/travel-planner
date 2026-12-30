@@ -6,9 +6,9 @@ post-processed dict + the prompt. Never reaches a model (conftest blocks it).
 """
 
 from pathlib import Path
+from unittest.mock import AsyncMock
 
 import pytest
-from unittest.mock import AsyncMock
 
 from app.agents.loader import load_agent_definition
 from app.schemas.request import TravelSearchRequest
@@ -112,3 +112,71 @@ async def test_prompt_names_the_ground_modes_and_route():
     prompt = agent.execute.call_args[0][0]
     assert "train" in prompt.lower()
     assert "Paris" in prompt
+
+
+@pytest.mark.anyio
+async def test_no_key_uses_ai_estimates_only(monkeypatch):
+    from app.agents import transport_agent as mod
+
+    monkeypatch.setattr(mod.settings, "serpapi_key", "")
+    spy = AsyncMock(return_value=[])
+    monkeypatch.setattr(mod.serp_transit, "search", spy)
+    agent = _agent()
+    req = TravelSearchRequest(**BASE, transport_modes=["train", "bus"])
+    out = await agent.run(req)
+    spy.assert_not_called()
+    assert all(
+        o["price"]["basis"] == "estimate" for leg in out["legs"] for o in leg["options"]
+    )
+
+
+@pytest.mark.anyio
+async def test_serpapi_hit_marks_leg_option_live(monkeypatch):
+    from app.agents import transport_agent as mod
+
+    monkeypatch.setattr(mod.settings, "serpapi_key", "KEY")
+    live = [
+        {
+            "from": "London, UK",
+            "to": "Paris, France",
+            "option": {
+                "mode": "train",
+                "summary": "Eurostar (live)",
+                "duration": "2h20m",
+                "price": {
+                    "amount": 90,
+                    "currency": "USD",
+                    "per": "person",
+                    "basis": "live",
+                },
+                "source": "live",
+                "booking_url": None,
+            },
+        }
+    ]
+    monkeypatch.setattr(mod.serp_transit, "search", AsyncMock(return_value=live))
+    agent = _agent()
+    req = TravelSearchRequest(**BASE, transport_modes=["train", "bus"])
+    out = await agent.run(req)
+    live_opts = [
+        o
+        for leg in out["legs"]
+        for o in leg["options"]
+        if o["price"]["basis"] == "live"
+    ]
+    assert len(live_opts) == 1
+    assert live_opts[0]["booking_url"] is None
+
+
+@pytest.mark.anyio
+async def test_serpapi_error_falls_back_to_estimates(monkeypatch):
+    from app.agents import transport_agent as mod
+
+    monkeypatch.setattr(mod.settings, "serpapi_key", "KEY")
+    monkeypatch.setattr(
+        mod.serp_transit, "search", AsyncMock(side_effect=mod.SerpAPIError("boom"))
+    )
+    agent = _agent()
+    req = TravelSearchRequest(**BASE, transport_modes=["train"])
+    out = await agent.run(req)  # must not raise
+    assert out["legs"][0]["options"]  # estimates still present
