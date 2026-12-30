@@ -35,10 +35,11 @@ from decimal import ROUND_HALF_UP, Decimal
 from ..schemas.request import allocate_city_days
 from . import quantity as Q
 from .quantity import Quantity
+from .transport_carbon import cheapest_option
 
 MAX_PRICE = 1_000_000_000
 SUM_TOLERANCE_CENTS = 100  # a rounding allowance for recomputed sums
-_KNOWN_KEYS = {"flight", "flights", "hotel", "activities", "sim"}
+_KNOWN_KEYS = {"flight", "flights", "hotel", "activities", "sim", "transport"}
 _ASSUMPTION_TEXT = {
     "budget_covers_default": "The budget is read as the total for the whole party.",
     "rooms_default": "{rooms} room(s): one per two travellers.",
@@ -111,6 +112,10 @@ def _text(v) -> str:
 
 def _dicts(v) -> list[dict]:
     return [x for x in v if isinstance(x, dict)] if isinstance(v, list) else []
+
+
+def _transport_legs(transport) -> list[dict]:
+    return _dicts(transport.get("legs")) if isinstance(transport, dict) else []
 
 
 def _day(v) -> date | None:
@@ -395,6 +400,44 @@ class _Ledger:
         if len(priced) < len(fares):
             self.miss("flight", label, "unpriced_option")
 
+    # transport (ground; flights deselected) ---------------------------------
+
+    @staticmethod
+    def transport_label(o: dict) -> str:
+        a, b = _text(o.get("from")), _text(o.get("to"))
+        mode = _text(o.get("mode")) or "ground"
+        return f"{a}–{b} by {mode}" if a and b else f"Transport by {mode}"
+
+    def transport_fare(self, o: dict) -> Quantity | None:
+        """The party cost of one chosen ground option, honouring the money
+        ledger, or None when it has no usable USD price. ``price.per`` says
+        whether the amount is the whole-party trip total or per person; a
+        live price is ``published`` (never ``observed`` — that is reserved for
+        fresh flight fares); an estimate is ``agent``. Non-USD is never
+        converted (→ None)."""
+        price = o.get("price") if isinstance(o.get("price"), dict) else {}
+        amount = _positive(price.get("amount"))
+        if amount is None:
+            return None
+        if _text(price.get("currency")).upper() not in ("", "USD"):
+            return None
+        basis = "published" if price.get("basis") == "live" else "agent"
+        if price.get("per") == "party":
+            return Q.exact(_cents(amount), "USD/trip", basis)
+        if self.young:
+            self.assume("children_full_price")
+        per_person = Q.exact(
+            _cents(amount), "USD/person", "agent" if basis == "agent" else basis
+        )
+        return Q.per_trip(per_person, travellers=self.n)
+
+    def transport(self, o: dict) -> None:
+        q = self.transport_fare(o)
+        if q is None:
+            self.miss("transport", self.transport_label(o), "no_price")
+        else:
+            self.line("transport", self.transport_label(o), q, travellers=self.n)
+
     # hotels -----------------------------------------------------------------
 
     def stay(
@@ -674,6 +717,8 @@ def _selection_items(sel: dict):
         yield "activity", a
     if isinstance(sel.get("sim"), dict):
         yield "sim", sel["sim"]
+    for t in _dicts(sel.get("transport")):
+        yield "transport", t
 
 
 def _add_item(led: _Ledger, kind: str, item: dict) -> None:
@@ -683,6 +728,8 @@ def _add_item(led: _Ledger, kind: str, item: dict) -> None:
         led.selected_hotel(item)
     elif kind == "activity":
         led.activity(item)
+    elif kind == "transport":
+        led.transport(item)
     else:
         led.sim(item)
 
@@ -717,6 +764,14 @@ def _from_results(led: _Ledger, results: dict) -> None:
             fares = _section_list(flights)
             if fares:
                 led.flight_leg(fares, "Flight")
+            elif _transport_legs(results.get("transport")):
+                # Ground-only: the chosen ground mode replaces the flight line.
+                for leg in _transport_legs(results.get("transport")):
+                    opt = cheapest_option(leg)
+                    if opt is not None:
+                        led.transport(
+                            opt | {"from": leg.get("from"), "to": leg.get("to")}
+                        )
             else:
                 led.miss("flight", "Flight", "no_results")
     hotels = _section_list(results.get("hotels"))
@@ -871,6 +926,10 @@ def search_ledger(
     # failed is an unknown part, never a free one.
     res = {k: results.get(k) or {"results": []} for k in ("flights", "hotels")}
     res["itinerary"] = itinerary
+    # Ground-only: the transport section (when present) lets _from_results count
+    # the chosen ground fare in place of an empty-flight "unknown".
+    if results.get("transport") is not None:
+        res["transport"] = results.get("transport")
     return compute(
         {
             "search": _search_fields(request),
@@ -1065,6 +1124,8 @@ def item_party_cost(
     q: Quantity | None = None
     if kind == "flight":
         q = led.fare(item)
+    elif kind == "transport":
+        q = led.transport_fare(item)
     elif kind == "hotel":
         if led.stops is not None:
             # Multi-city: price the hotel for its OWN city's nights (the

@@ -623,3 +623,80 @@ def test_whole_numbers_whatever_their_spelling():
         assert trip_cost._whole(junk) is None
     assert trip_cost.default_rooms(3.0) == 2 and trip_cost.default_rooms(2.5) == 1
     assert trip_cost.compute({"rooms": 2.0, "search": {}})["party"]["rooms"] == 2
+
+
+# ── Phase 4c: ground transport in the budget ledger ─────────────────────────
+
+
+def _topt(amount, per="party", basis="estimate", currency="USD", mode="train", **kw):
+    return {
+        "from": "London",
+        "to": "Paris",
+        "mode": mode,
+        "price": {"amount": amount, "currency": currency, "per": per, "basis": basis},
+        **kw,
+    }
+
+
+def _tlines(led):
+    return [ln for ln in led["lines"] if ln["kind"] == "transport"]
+
+
+def test_transport_fare_party_estimate_is_trip_total_agent():
+    led = trip_cost._Ledger({"search": {"num_travelers": 2}})
+    q = led.transport_fare(_topt(200, "party", "estimate"))
+    assert (q.lo, q.unit, q.basis) == (20000, "USD/trip", "agent")
+
+
+def test_transport_fare_person_times_travellers():
+    led = trip_cost._Ledger({"search": {"num_travelers": 2}})
+    q = led.transport_fare(_topt(200, "person", "estimate"))
+    assert q.lo == 40000 and q.unit == "USD/trip"
+
+
+def test_transport_fare_live_is_published_never_observed():
+    led = trip_cost._Ledger({"search": {"num_travelers": 1}})
+    q = led.transport_fare(_topt(100, "party", "live"))
+    assert q.basis == "published"
+
+
+def test_transport_fare_non_usd_or_missing_is_none():
+    led = trip_cost._Ledger({"search": {"num_travelers": 1}})
+    assert led.transport_fare(_topt(100, "party", "estimate", currency="EUR")) is None
+    assert led.transport_fare(_topt(None)) is None
+
+
+def test_ground_only_results_fare_replaces_flight_miss():
+    res = {
+        "flights": {"results": []},
+        "transport": {
+            "legs": [{"from": "A", "to": "B", "options": [_topt(120), _topt(90)]}]
+        },
+    }
+    led = trip_cost.search_ledger(_request(), res, None)
+    tl = _tlines(led)
+    assert len(tl) == 1 and tl[0]["lo"] == 90.0  # cheapest option
+    assert not any(u["kind"] == "flight" for u in led["unknown"])
+
+
+def test_selections_transport_counted_in_plan():
+    out = trip_cost.compute(
+        {
+            "search": {"num_travelers": 2},
+            "selections": {"transport": [_topt(90, "party", "estimate")]},
+        }
+    )
+    tl = [ln for ln in out["lines"] if ln["kind"] == "transport"]
+    assert tl and tl[0]["lo"] == 90.0
+
+
+def test_flights_present_transport_ignored_regression():
+    res_base = {"flights": {"results": [dict(FARE, price_usd=500)]}, "hotels": HOTELS}
+    res_t = {
+        **res_base,
+        "transport": {"legs": [{"from": "A", "to": "B", "options": [_topt(999)]}]},
+    }
+    base = trip_cost.search_ledger(_request(), res_base, ITIN)
+    with_t = trip_cost.search_ledger(_request(), res_t, ITIN)
+    assert _tlines(with_t) == []
+    assert base["lines"] == with_t["lines"] and base["unknown"] == with_t["unknown"]
