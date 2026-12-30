@@ -3,7 +3,7 @@ import logging
 from datetime import timedelta
 
 from ..core.config import settings
-from ..schemas.request import MAX_TRIP_DAYS, TravelSearchRequest
+from ..schemas.request import MAX_TRIP_DAYS, TravelSearchRequest, wants_flights
 from ..services import (
     budget_fit,
     carbon_daily,
@@ -246,9 +246,17 @@ class TravelOrchestrator:
             f"Starting travel planning for {request.origin} -> {request.destination}"
         )
 
+        # Flights are skipped entirely when the traveller deselects them (only
+        # ground modes chosen); the flight-dependent flows then see an empty
+        # flights result — the same already-supported "flightless search" state.
+        wants_flights_ = wants_flights(request)
+
+        async def _empty_flights():
+            return {"results": []}
+
         # Phase 1: Run all independent agents in parallel
         phase1_results = await asyncio.gather(
-            self.flights.run(request),
+            self.flights.run(request) if wants_flights_ else _empty_flights(),
             self.hotels.run(request),
             self.activities.run(request),
             self.visa.run(request),
@@ -319,7 +327,6 @@ class TravelOrchestrator:
 
         out = {
             "stress_test": stress_test,
-            "flights": flights,
             "hotels": hotels,
             "activities": activities,
             "places_to_see": places_to_see,
@@ -337,6 +344,10 @@ class TravelOrchestrator:
         }
         if facts is not None:
             out["facts"] = safe(facts, {"places": []})
+        # Flights section only when flights were wanted (default/flight-included);
+        # a ground-only search omits it, like `transport` is added only when wanted.
+        if wants_flights_:
+            out["flights"] = flights
         # Transport (additive): only when a ground mode was requested, so the
         # default search is byte-for-byte unchanged.
         if _wants_transport(request):
@@ -557,6 +568,7 @@ class TravelOrchestrator:
         )
 
         wants_transport = _wants_transport(request)
+        wants_flights_ = wants_flights(request)
 
         # ── Phase 0: Instant static results ──────────────────────────────
         static_visa = get_static_visa(request)
@@ -592,10 +604,12 @@ class TravelOrchestrator:
             "Static results yielded for visa/sim/tips/getting_around/forex/confidence/emergency_card"
         )
 
-        # Notify frontend that AI agents are starting
+        # Notify frontend that AI agents are starting. "flights" and
+        # "pricing_advisor" are announced only when flights are wanted (a
+        # ground-only search skips both); every other agent is unchanged.
         for name in (
-            [
-                "flights",
+            (["flights"] if wants_flights_ else [])
+            + [
                 "weather",
                 "hotels",
                 "activities",
@@ -612,8 +626,8 @@ class TravelOrchestrator:
                 "getting_around",
                 "forex",
                 "packing_list",
-                "pricing_advisor",
             ]
+            + (["pricing_advisor"] if wants_flights_ else [])
             + (["facts"] if self._facts_agent() is not None else [])
             + (["transport"] if wants_transport else [])
         ):
@@ -621,6 +635,12 @@ class TravelOrchestrator:
 
         # ── Phase 1: Parallel AI agents (fast — no web searches) ────────
         results = {}
+        # Ground-only search: seed an empty flights result so every
+        # flights-dependent flow (pricing-advisor ≥3 gate, layover prefetch,
+        # daily carbon, trip cost, stress-test) sees the already-supported
+        # "flightless search" state. No `flights` section is streamed.
+        if not wants_flights_:
+            results["flights"] = {"results": []}
         # One image ledger for the whole search run: no photo (illustrative or
         # the item's own) is shown twice within a section or across sections.
         image_ledger = item_images.ImageLedger()
@@ -648,7 +668,6 @@ class TravelOrchestrator:
             await queue.put((name, result))
 
         phase1_agents = {
-            "flights": self.flights,
             "weather": self.weather,
             "hotels": self.hotels,
             "activities": self.activities,
@@ -665,6 +684,10 @@ class TravelOrchestrator:
             "getting_around": self.getting_around,
             "forex": self.forex,
         }
+        # Flights join the fan-out only when wanted (default/flight-included);
+        # a ground-only search never launches the flights agent.
+        if wants_flights_:
+            phase1_agents = {"flights": self.flights, **phase1_agents}
         # Transport (additive): joins the Phase-1 fan-out only when a ground
         # mode was requested, so the default agent set is unchanged.
         if wants_transport:
