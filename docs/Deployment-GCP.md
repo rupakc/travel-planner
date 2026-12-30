@@ -290,6 +290,49 @@ Off by default (`GOOGLE_PLACES_API_KEY=""`). When set, Near me v2 cards gain rat
 
 **Budget.** Places API (New) bills per Place Details request (with a monthly free/credit tier). The app hard-caps billable calls in SQLite (`api_budget`, `NEARBY_PLACES_BUDGET_CAP`, reserved/refunded like Tripadvisor) and pauses enrichment at the cap — grounded cards still show. Keep the cap inside your free/credit tier, and consider an application restriction (server IP) on the key in the console. The key is never logged or returned.
 
+## Plan from a link: TikTok video understanding
+
+Off by default (`IMPORT_VIDEO_DOWNLOAD_ENABLED=false` **and** `IMPORT_VIDEO_BUCKET=""` — both must be set to turn it on). When on, a public **TikTok** link in "Plan from a link" is downloaded with `yt-dlp`, staged briefly in a GCS bucket, and read by Gemini for video understanding — the same depth a YouTube link already gets. On any failure (download blocked or rate-limited, clip too big, timeout, staging error) it silently falls back to the existing honest TikTok oEmbed-caption path, and the result screen says "read the caption" rather than "read the video". **Instagram is intentionally not downloaded** (no reliable cookieless public-reel download; an IG app or Graph API can't return a stranger's video) and keeps its screenshot/caption fallback. YouTube is unaffected — Vertex fetches it directly and never uses this bucket. Cleared by Legal for internal, non-commercial testing with admin-provisioned, Legal-reviewed accounts; re-evaluate before any commercial use.
+
+The staged clips are ephemeral: the app deletes each object as soon as Gemini has read it. The bucket only needs to hold one clip per in-flight import (download concurrency is capped at 2), and a lifecycle rule sweeps anything a crash left behind. The host is `storage.googleapis.com` / `*.googleapis.com`, already reachable (like Vertex), so no firewall or egress-governor change is needed. To turn it on:
+
+1. **Create a dedicated staging bucket** (bucket names are globally unique — add a suffix if the name is taken). Private, uniform access, same region as the VM:
+
+   ```bash
+   gcloud storage buckets create gs://voyager-import-video-staging \
+     --project=voyager-prod-ohzkl --location=us-east1 \
+     --default-storage-class=STANDARD \
+     --uniform-bucket-level-access --public-access-prevention
+   ```
+
+2. **Auto-delete staged clips after 1 day** (crash-orphan cleanup; the normal path deletes immediately, so the bucket is usually empty):
+
+   ```bash
+   printf '{"rule":[{"action":{"type":"Delete"},"condition":{"age":1}}]}' > /tmp/import-video-lifecycle.json
+   gcloud storage buckets update gs://voyager-import-video-staging --lifecycle-file=/tmp/import-video-lifecycle.json
+   ```
+
+3. **Grant the VM's runtime service account object read/write/delete on this bucket only** (`objectUser` covers create + read + delete; granted per-bucket, never project-wide, exactly like the backup bucket):
+
+   ```bash
+   gcloud storage buckets add-iam-policy-binding gs://voyager-import-video-staging \
+     --member=serviceAccount:vm-runtime@voyager-prod-ohzkl.iam.gserviceaccount.com \
+     --role=roles/storage.objectUser
+   ```
+
+4. **Set the two env vars on the VM.** SSH in (`gcloud compute ssh voyager-vm --zone=us-east1-b --tunnel-through-iap`), then in `/opt/voyager/app.env` set `IMPORT_VIDEO_DOWNLOAD_ENABLED=true` and `IMPORT_VIDEO_BUCKET=voyager-import-video-staging` (optionally `IMPORT_VIDEO_DOWNLOAD_TIMEOUT_S`, default 60, and `IMPORT_VIDEO_MAX_MB`, default 100). Idempotent one-liner:
+
+   ```bash
+   sudo sed -i '/^IMPORT_VIDEO_DOWNLOAD_ENABLED=/d;/^IMPORT_VIDEO_BUCKET=/d' /opt/voyager/app.env
+   printf 'IMPORT_VIDEO_DOWNLOAD_ENABLED=true\nIMPORT_VIDEO_BUCKET=voyager-import-video-staging\n' | sudo tee -a /opt/voyager/app.env
+   ```
+
+5. **Restart the app** to pick up the new env (or wait for the next deploy): `sudo docker compose -f /opt/voyager/compose.yaml --project-directory /opt/voyager restart app`.
+
+**Verify.** The flag isn't published to `/api/config`; confirm it functionally. Import a public TikTok link in "Plan from a link" — when the download path worked, the result screen reports it **read the video** (not the caption). To watch the path in the app logs: `sudo docker compose -f /opt/voyager/compose.yaml --project-directory /opt/voyager logs app | grep -iE "import.?video|tiktok"`. If TikTok rate-limits the VM's datacenter IP (common), imports keep working via the caption fallback — that's expected, not a failure.
+
+**Turn it back off** by setting `IMPORT_VIDEO_DOWNLOAD_ENABLED=false` (or clearing `IMPORT_VIDEO_BUCKET`) and restarting; TikTok then reverts to the caption path. The bucket can be emptied and deleted once off.
+
 ## Crawler data
 
 Off by default (`CRAWLER_ENABLED=false`). The app reads official facts from the crawler VM's private read API ([Crawler Data](Crawler-Data.md)). Both VMs are in `voyager-prod-ohzkl`, on the default VPC. The crawler's `infrastructure/bootstrap.sh` creates everything the app needs:
