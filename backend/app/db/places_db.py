@@ -1150,3 +1150,61 @@ def nearest_place(
         "lng": best["lng"],
         "distance_km": round(best_km, 1),
     }
+
+
+STATION_MAX_KM = 50.0
+
+
+def nearest_stations(
+    lat: float,
+    lng: float,
+    kind: str | None = None,
+    max_km: float = STATION_MAX_KM,
+    limit: int = 3,
+) -> list[dict]:
+    """The nearest rail/bus stations to a point within ``max_km``, nearest
+    first (at most ``limit``); ``kind`` None = any, else "rail" or "bus". A
+    bounding box on lat/lng (indexed) narrows candidates before great-circle
+    distances; it wraps the antimeridian. ``[]`` on an unseeded DB."""
+    dlat = max_km / 111.0
+    cos_lat = math.cos(math.radians(min(abs(lat) + dlat, 89.9)))
+    dlng = min(max_km / (111.32 * cos_lat), 180.0)
+    west, east = lng - dlng, lng + dlng
+    if dlng >= 180.0:
+        lng_sql, lng_params = "1", []
+    elif west < -180.0:
+        lng_sql, lng_params = "(lng >= ? OR lng <= ?)", [west + 360.0, east]
+    elif east > 180.0:
+        lng_sql, lng_params = "(lng >= ? OR lng <= ?)", [west, east - 360.0]
+    else:
+        lng_sql, lng_params = "lng BETWEEN ? AND ?", [west, east]
+    kind_sql, kind_params = "", []
+    if kind:
+        kind_sql, kind_params = " AND kind = ?", [kind]
+    try:
+        with get_connection() as conn:
+            rows = conn.execute(
+                "SELECT station_id, source, kind, name, country_code, lat, lng"
+                " FROM stations"  # nosec B608
+                f" WHERE lat BETWEEN ? AND ? AND {lng_sql}{kind_sql}",
+                [lat - dlat, lat + dlat, *lng_params, *kind_params],
+            ).fetchall()
+    except sqlite3.Error as exc:  # tables missing (unseeded DB)
+        logger.debug("Nearest stations lookup failed: %s", exc)
+        return []
+    dists = ((_km(lat, lng, r["lat"], r["lng"]), r) for r in rows)
+    near = sorted((d for d in dists if d[0] <= max_km), key=lambda d: d[0])
+    return [
+        {
+            "station_id": r["station_id"],
+            "source": r["source"],
+            "kind": r["kind"],
+            "name": r["name"],
+            "country": country_display_name(r["country_code"]),
+            "country_code": r["country_code"],
+            "lat": r["lat"],
+            "lng": r["lng"],
+            "distance_km": round(km, 1),
+        }
+        for km, r in near[:limit]
+    ]

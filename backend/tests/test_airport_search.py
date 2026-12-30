@@ -13,13 +13,18 @@ def _codes(q, limit=10):
 
 def test_response_shape_is_unchanged(client):
     rows = search_airports("lhr")
+    # The five original keys are preserved; `kind` is an additive field
+    # (always "airport" here) that older clients simply ignore. Stations never
+    # appear in this response, so every row still carries an iata_code.
     assert rows and set(rows[0]) == {
         "iata_code",
         "name",
         "city",
         "country",
         "country_code",
+        "kind",
     }
+    assert rows[0]["kind"] == "airport"
     r = client.get("/api/airports/search", params={"q": "lhr"})
     assert r.status_code == 200 and r.json()[0]["iata_code"] == "LHR"
 
