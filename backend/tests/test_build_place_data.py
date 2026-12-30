@@ -1475,6 +1475,97 @@ def test_feature_output_format_and_determinism(tmp_path):
     assert rows_out[0]["airports"] == "AAA"
 
 
+# ── Stations (rail + bus) ──────────────────────────────────────────────────
+
+
+def _stations_by_id(result):
+    return {s["station_id"]: s for s in result.stations}
+
+
+def test_stations_kept_only_within_reach_of_a_populated_place(tmp_path):
+    cities = [_city(1, "Townville", _LAT, _LNG, 20_000)]
+    rows = [
+        _geo(40, "Townville Hauptbahnhof", _north(_LAT, 5), _LNG, "RSTN", fclass="S"),
+        _geo(41, "Townville Bus Terminal", _north(_LAT, 3), _LNG, "BUSTN", fclass="S"),
+        _geo(42, "Remote Halt", _north(_LAT, 500), _LNG, "RSTN", fclass="S"),  # far
+        _geo(43, "Scenic Peak", _LAT, _LNG, "PK", alts=_alts(30)),  # not a station
+    ]
+    r = _build_all(tmp_path, [], cities, rows)
+    st = _stations_by_id(r)
+    assert set(st) == {"40", "41"}
+    assert st["40"]["kind"] == "rail"
+    assert st["41"]["kind"] == "bus"
+    assert st["40"]["source"] == "geonames"
+    assert st["40"]["country_code"] == "XA"
+    assert st["40"]["admin1"] == "01"
+
+
+def test_stations_empty_without_allcountries(tmp_path):
+    r = _build(tmp_path, [], [_city(1, "Townville", _LAT, _LNG, 20_000)])
+    assert r.stations == []
+
+
+def test_station_output_format_and_determinism(tmp_path):
+    gen = _gen()
+    cities = [_city(1, "Townville", _LAT, _LNG, 20_000)]
+    rows = [
+        _geo(40, "Townville Hbf", _LAT, _LNG, "RSTN", fclass="S",
+             ascii_name="Townville Hbf"),
+        _geo(41, "Townville Busbahnhof", _north(_LAT, 2), _LNG, "BUSTN", fclass="S"),
+    ]  # fmt: skip
+    oa, cities_path, admin1_path = _write_sources(tmp_path, [], cities)
+    all_path = _all_file(tmp_path, rows)
+    outs = []
+    for name in ("one", "two"):
+        out = tmp_path / name
+        gen.write_outputs(gen.build(oa, cities_path, admin1_path, [], all_path), out)
+        outs.append(out)
+    assert (outs[0] / "stations.csv.gz").read_bytes() == (
+        outs[1] / "stations.csv.gz"
+    ).read_bytes()
+    raw = (outs[0] / "stations.csv.gz").read_bytes()
+    assert raw[4:8] == b"\0\0\0\0"  # gzip mtime 0
+    with gzip.open(io.BytesIO(raw), "rt", encoding="utf-8", newline="") as f:
+        rows_out = list(csv.DictReader(f))
+    assert list(rows_out[0]) == [
+        "station_id", "source", "kind", "name", "ascii",
+        "country_code", "admin1", "lat", "lng",
+    ]  # fmt: skip
+    assert {r["station_id"] for r in rows_out} == {"40", "41"}
+
+
+def test_build_stations_only_reuses_an_existing_places_file(tmp_path):
+    gen = _gen()
+    places_path = tmp_path / "places.csv.gz"
+    with gzip.open(places_path, "wt", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(gen.PLACE_COLUMNS)
+        w.writerow(
+            ["1", "Townville", "XA", "01", "20000", "180000",
+             str(_LAT), str(_LNG), "", "", "Townville", "0"]
+        )  # fmt: skip
+    rows = [
+        _geo(40, "Townville Hbf", _north(_LAT, 5), _LNG, "RSTN", fclass="S"),
+        _geo(42, "Remote Halt", _north(_LAT, 500), _LNG, "RSTN", fclass="S"),
+    ]
+    all_path = _all_file(tmp_path, rows)
+    stations = gen.build_stations_only(all_path, places_path)
+    assert {s["station_id"] for s in stations} == {"40"}
+    assert stations[0]["kind"] == "rail"
+    out = tmp_path / "out"
+    out.mkdir()
+    gen.write_stations_file(stations, out)
+    raw = (out / "stations.csv.gz").read_bytes()
+    assert raw[4:8] == b"\0\0\0\0"  # deterministic gzip
+    with gzip.open(io.BytesIO(raw), "rt", encoding="utf-8", newline="") as f:
+        out_rows = list(csv.DictReader(f))
+    assert list(out_rows[0]) == [
+        "station_id", "source", "kind", "name", "ascii",
+        "country_code", "admin1", "lat", "lng",
+    ]  # fmt: skip
+    assert [r["station_id"] for r in out_rows] == ["40"]
+
+
 # ── Committed allCountries-derived data ────────────────────────────────────
 
 
@@ -1489,6 +1580,38 @@ def _committed_features() -> list[dict]:
     raw = (_DATA / "features.csv.gz").read_bytes()
     with gzip.open(io.BytesIO(raw), "rt", encoding="utf-8", newline="") as f:
         return list(csv.DictReader(f))
+
+
+def _committed_stations() -> list[dict]:
+    raw = (_DATA / "stations.csv.gz").read_bytes()
+    with gzip.open(io.BytesIO(raw), "rt", encoding="utf-8", newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def test_committed_stations_within_budget_and_nonempty():
+    raw = (_DATA / "stations.csv.gz").read_bytes()
+    assert len(raw) <= 1_500_000, f"stations.csv.gz is {len(raw)} bytes (> 1.5 MB)"
+    rows = _committed_stations()
+    assert rows, "committed stations.csv.gz has no station rows"
+    assert list(rows[0]) == [
+        "station_id", "source", "kind", "name", "ascii",
+        "country_code", "admin1", "lat", "lng",
+    ]  # fmt: skip
+    kinds = {r["kind"] for r in rows}
+    assert kinds <= {"rail", "bus"} and "rail" in kinds
+    assert all(r["source"] == "geonames" for r in rows)
+    # Station ids are unique and rows are sorted ascending by id (determinism).
+    ids = [int(r["station_id"]) for r in rows]
+    assert ids == sorted(ids) and len(set(ids)) == len(ids)
+
+
+def test_committed_place_data_within_total_budget():
+    # Budget raised from 9 MB to 10 MB when the ~1.48 MB station layer landed:
+    # the five pre-existing files already sum to ~8.02 MB, so a <= 9 MB total
+    # is infeasible alongside the <= 1.5 MB stations file. 10 MB stays lean and
+    # is the deliberate review point for future snapshot refreshes.
+    total = sum(p.stat().st_size for p in _DATA.iterdir() if p.is_file())
+    assert total <= 10_000_000, f"committed place data is {total} bytes (> 10 MB)"
 
 
 @pytest.mark.parametrize(

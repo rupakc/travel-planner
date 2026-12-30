@@ -138,6 +138,30 @@ def create_tables():
             );
             CREATE INDEX IF NOT EXISTS idx_feature_names_folded
                 ON feature_names(name_folded);
+            -- GeoNames rail/bus stations (RSTN, BUSTN) near populated places:
+            -- ground-transport access points for airport-less places; see
+            -- app/db/data/README.md. station_names as place_names.
+            CREATE TABLE IF NOT EXISTS stations (
+                station_id   INTEGER PRIMARY KEY,
+                source       TEXT NOT NULL,
+                kind         TEXT NOT NULL,
+                name         TEXT NOT NULL,
+                ascii        TEXT,
+                country_code TEXT NOT NULL,
+                admin1       TEXT,
+                lat          REAL,
+                lng          REAL
+            );
+            CREATE TABLE IF NOT EXISTS station_names (
+                name_folded TEXT NOT NULL,
+                station_id  INTEGER NOT NULL,
+                tier        INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_station_names_folded
+                ON station_names(name_folded);
+            -- bounding-box nearest-station lookups by coordinates
+            CREATE INDEX IF NOT EXISTS idx_stations_lat_lng ON stations(lat, lng);
+            CREATE INDEX IF NOT EXISTS idx_stations_country ON stations(country_code);
             CREATE INDEX IF NOT EXISTS idx_places_country_score
                 ON places(country_code, score);
             CREATE INDEX IF NOT EXISTS idx_places_admin1_score
@@ -943,7 +967,8 @@ def search_airports(query: str, limit: int = 10) -> list[dict]:
     place first ("lon": London before Long Beach), its curated airports in
     curated order, then its other links, then bigger airports (type_rank)
     and the name. Airports without scheduled service only for their exact
-    code. Response rows: iata_code, name, city, country, country_code."""
+    code. Response rows: iata_code, name, city, country, country_code, and an
+    additive kind="airport" (stations never appear here)."""
     q = query.strip()
     if not q:
         return []
@@ -1040,7 +1065,9 @@ def search_airports(query: str, limit: int = 10) -> list[dict]:
         lead = [found[c] for c in resolved if c in found]
         rows_out = lead + [r for r in rows_out if r["iata_code"] not in resolved]
     keys = ("iata_code", "name", "city", "country", "country_code")
-    return [{k: r[k] for k in keys} for r in rows_out[:limit]]
+    # `kind` is additive and always "airport" here: stations never enter this
+    # response (older clients key on iata_code); station search is separate.
+    return [{**{k: r[k] for k in keys}, "kind": "airport"} for r in rows_out[:limit]]
 
 
 def _resolved_answer(query: str) -> list[str]:

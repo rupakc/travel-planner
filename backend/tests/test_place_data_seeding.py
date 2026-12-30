@@ -66,6 +66,24 @@ def _write_features(directory: Path, features=_FEATURES) -> None:
         csv.writer(f).writerows([_FEATURE_COLS, *features])
 
 
+_STATION_COLS = ("station_id,source,kind,name,ascii,country_code,admin1,lat,lng").split(
+    ","
+)
+_STATIONS = [
+    ["2950160", "geonames", "rail", "Berlin Hauptbahnhof", "Berlin Hauptbahnhof",
+     "DE", "16", "52.525", "13.369"],
+    ["1821307", "geonames", "bus", "Phnom Penh Bus Terminal",
+     "Phnom Penh Bus Terminal", "KH", "12", "11.56", "104.92"],
+]  # fmt: skip
+
+
+def _write_stations(directory: Path, stations=_STATIONS) -> None:
+    with gzip.open(
+        directory / "stations.csv.gz", "wt", newline="", encoding="utf-8"
+    ) as f:
+        csv.writer(f).writerows([_STATION_COLS, *stations])
+
+
 def _write_data(
     directory: Path, airports=_AIRPORTS, places=_PLACES, admin1=_ADMIN1
 ) -> Path:
@@ -163,6 +181,52 @@ def test_fresh_db_has_place_tables_and_name_index(temp_db, data_dir):
         "WHERE m.type = 'index' AND m.tbl_name = 'place_names'"
     )
     assert "name_folded" in {r["name"] for r in index_cols}
+
+
+def test_stations_seeded_with_names_and_coord_index(temp_db, data_dir):
+    _write_stations(data_dir)
+    seed_airports.seed(data_dir)
+    tables = {r["name"] for r in _rows("SELECT name FROM sqlite_master")}
+    assert {"stations", "station_names"} <= tables
+    st = {r["station_id"]: r for r in _rows("SELECT * FROM stations")}
+    assert st[2950160]["kind"] == "rail" and st[2950160]["source"] == "geonames"
+    assert st[1821307]["kind"] == "bus"
+    names = {
+        (r["name_folded"], r["tier"]) for r in _rows("SELECT * FROM station_names")
+    }
+    assert ("berlin hauptbahnhof", 0) in names
+    idx_cols = _rows(
+        "SELECT ii.name FROM sqlite_master m, pragma_index_info(m.name) ii "
+        "WHERE m.type = 'index' AND m.tbl_name = 'stations'"
+    )
+    assert {"lat", "lng"} <= {r["name"] for r in idx_cols}
+
+
+def test_airport_search_rows_carry_kind_airport(temp_db, data_dir):
+    seed_airports.seed(data_dir)
+    rows = database.search_airports("berlin")
+    assert rows, "expected Berlin to resolve to an airport"
+    assert rows[0]["iata_code"] == "BER"
+    assert all(r["kind"] == "airport" for r in rows)
+    # No station rows leak into the airport autocomplete response.
+    assert all(r.get("iata_code") for r in rows)
+
+
+def test_stations_optional_when_file_absent(temp_db, data_dir):
+    seed_airports.seed(data_dir)  # no stations.csv.gz in the fixture dir
+    assert _rows("SELECT COUNT(*) AS c FROM stations")[0]["c"] == 0
+
+
+def test_stations_reseed_when_an_old_db_lacks_the_table(temp_db, data_dir):
+    _write_stations(data_dir)
+    seed_airports.seed(data_dir)
+    with get_connection() as conn:
+        conn.execute("DROP TABLE stations")
+        conn.execute(
+            "DELETE FROM meta WHERE key = ?", (seed_airports.PLACE_VERSION_KEY,)
+        )
+    seed_airports.seed(data_dir)
+    assert _rows("SELECT COUNT(*) AS c FROM stations")[0]["c"] == 2
 
 
 def test_existing_db_migrates_in_place(temp_db, data_dir):

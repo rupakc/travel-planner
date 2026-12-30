@@ -11,12 +11,13 @@ regenerates it at runtime.
 | `admin1.csv` | GeoNames first-level administrative divisions: `code` (e.g. `US.OR`, `GB.ENG`), `name`, `folded_name`. |
 | `countries.csv` | Every OurAirports country, `code, name, names`, also those with no scheduled airport (Andorra, Liechtenstein): the resolver's country names. `names` is a `\|`-joined list of folded native and other-language names from GeoNames ("deutschland", "brasil", "nippon", "suomi", "ellada"). Written by the generator. |
 | `features.csv.gz` | Notable GeoNames features that are not towns (islands, parks, resorts, regions, mountains, valleys, lakes, sites…): `geonameid, name, ascii, country_code, admin1, feature_code, notability, lat, lng, airports, alt_names`, `airports` up to 3 ranked IATA codes, `alt_names` as in `places.csv.gz`. |
+| `stations.csv.gz` | One row per GeoNames rail or bus station (feature codes RSTN, BUSTN) within 30 km of a populated place: `station_id, source, kind, name, ascii, country_code, admin1, lat, lng`. `kind` is `rail` or `bus`; `source` is `geonames`; `station_id` is the GeoNames id. Ground-transport access points used to resolve airport-less origins/destinations to a nearest station. Rows beyond 30 km from any populated place are dropped (unreachable, and to bound the file). |
 | `hints.json` | Hand-curated, not generated: tourist islands, destinations and regions with their airports, exonyms (GeoNames place ids), city and country aliases (`qualifier_country_aliases` holds KSA, PRC, ROK and ROC, which are also airport codes and so name a country only as a qualifier), and the names whose St/Saint variants must not borrow a hint. Keys are folded names; a test checks every code is scheduled and every exonym id exists. |
 
 ## Sources and licences
 
 - **OurAirports** (`airports.csv`, and the `code` / `name` columns of `countries.csv`), https://ourairports.com/data/, is in the **public domain**. OurAirports is authoritative for airport codes, names, coordinates, regions and scheduled status.
-- **GeoNames** (`cities1000.txt`, `admin1CodesASCII.txt`, `allCountries.zip`; used in `places.csv.gz`, `features.csv.gz`, `admin1.csv` and the `names` / `qualifier_names` columns of `countries.csv`), https://www.geonames.org/, is licensed **CC BY 4.0**. Attribution:
+- **GeoNames** (`cities1000.txt`, `admin1CodesASCII.txt`, `allCountries.zip`; used in `places.csv.gz`, `features.csv.gz`, `stations.csv.gz`, `admin1.csv` and the `names` / `qualifier_names` columns of `countries.csv`), https://www.geonames.org/, is licensed **CC BY 4.0**. Attribution:
 
   > Contains data from GeoNames (geonames.org), CC BY 4.0
 
@@ -92,7 +93,9 @@ python3 -I backend/scripts/build_place_data.py \
 `-I` runs Python isolated, so nothing is imported from the current or data directories. The script adds `backend/` to its own path to import `fold_place` and the curated list. It uses only the standard library, takes about a minute (most of it two streaming passes over allCountries), and produces byte-identical output for the same inputs: rows are sorted, and the gzip mtime is 0. Then:
 
 1. Run `pytest tests/test_build_place_data.py` from `backend/` to spot-check the data.
-2. Commit the five files. The total must stay ≤ 9 MB (`features.csv.gz` ≤ 3 MB). The current snapshot is about 7.2 MB.
+2. Commit the six files. The total must stay ≤ 10 MB (`features.csv.gz` ≤ 3 MB, `stations.csv.gz` ≤ 1.5 MB). The current snapshot is about 9.5 MB.
+
+   To refresh only the station layer, download GeoNames `allCountries.zip` and run `build_stations_only(all_path, places_csv_gz)` → `write_stations_file(stations, out_dir)` from `build_place_data.py`; only `download.geonames.org` is needed. This leaves the other five files untouched and rewrites only `stations.csv.gz`. It builds the reach-filter index from the committed `places.csv.gz` (5-decimal-rounded coords, PPLX/PPLH/… excluded), so for a station sitting almost exactly on the 30 km reach boundary near one of those place types its inclusion can differ by a hair from a full `build()` (which filters against full-precision `cities1000`). Each path is deterministic; the difference is sub-meter and affects essentially no rows.
 
 ## Conflict report (2026-10-29 / 2026-10-30 snapshot)
 
