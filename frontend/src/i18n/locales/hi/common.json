@@ -56,7 +56,8 @@
       "critical": "गंभीर"
     },
     "kind": {
-      "insurance": "बीमा"
+      "insurance": "बीमा",
+      "transport": "परिवहन"
     }
   },
   "error": {

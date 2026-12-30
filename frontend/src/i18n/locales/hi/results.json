@@ -885,6 +885,21 @@
     "direct": "सीधा",
     "transfers": "बदलाव",
     "carbonUnit": "kg CO₂e",
-    "nearestStation": "निकटतम स्टेशन"
+    "nearestStation": "निकटतम स्टेशन",
+    "transferCount_one": "{{count}} ट्रांसफ़र",
+    "transferCount_other": "{{count}} ट्रांसफ़र",
+    "carbon": "कार्बन फ़ुटप्रिंट",
+    "nearestStations": "निकटतम स्टेशन",
+    "modeLabel": "साधन",
+    "transfersLabel": "ट्रांसफ़र",
+    "operators": "ऑपरेटर",
+    "perPerson": "प्रति व्यक्ति",
+    "perParty": "कुल",
+    "viewRoute": "मार्ग देखें",
+    "findRoutesOnline": "ऑनलाइन मार्ग खोजें",
+    "modeTrain": "ट्रेन",
+    "modeBus": "बस",
+    "modeCar": "कार",
+    "modeMixed": "मिश्रित"
   }
 }

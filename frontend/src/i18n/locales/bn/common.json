@@ -56,7 +56,8 @@
       "critical": "গুরুতর"
     },
     "kind": {
-      "insurance": "বিমা"
+      "insurance": "বিমা",
+      "transport": "পরিবহন"
     }
   },
   "error": {

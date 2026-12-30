@@ -865,6 +865,20 @@
     "direct": "直达",
     "transfers": "换乘",
     "carbonUnit": "千克 CO₂e",
-    "nearestStation": "最近车站"
+    "nearestStation": "最近车站",
+    "transferCount_other": "{{count}} 次换乘",
+    "carbon": "碳足迹",
+    "nearestStations": "最近的车站",
+    "modeLabel": "方式",
+    "transfersLabel": "换乘",
+    "operators": "运营商",
+    "perPerson": "每人",
+    "perParty": "总计",
+    "viewRoute": "查看路线",
+    "findRoutesOnline": "在线查找路线",
+    "modeTrain": "火车",
+    "modeBus": "巴士",
+    "modeCar": "汽车",
+    "modeMixed": "混合"
   }
 }

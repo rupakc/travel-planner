@@ -54,7 +54,8 @@
       "critical": "严重"
     },
     "kind": {
-      "insurance": "保险"
+      "insurance": "保险",
+      "transport": "交通"
     }
   },
   "error": {

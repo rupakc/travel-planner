@@ -885,6 +885,21 @@
     "direct": "Direkt",
     "transfers": "Umstiege",
     "carbonUnit": "kg CO₂e",
-    "nearestStation": "Nächster Bahnhof"
+    "nearestStation": "Nächster Bahnhof",
+    "transferCount_one": "{{count}} Umstieg",
+    "transferCount_other": "{{count}} Umstiege",
+    "carbon": "CO₂-Fußabdruck",
+    "nearestStations": "Nächste Stationen",
+    "modeLabel": "Verkehrsmittel",
+    "transfersLabel": "Umstiege",
+    "operators": "Anbieter",
+    "perPerson": "pro Person",
+    "perParty": "gesamt",
+    "viewRoute": "Route ansehen",
+    "findRoutesOnline": "Routen online finden",
+    "modeTrain": "Zug",
+    "modeBus": "Bus",
+    "modeCar": "Auto",
+    "modeMixed": "Gemischt"
   }
 }

@@ -1,7 +1,12 @@
-import { TrainFront, Bus, Car, Route, Check, Plus, Clock, Leaf, MapPin } from 'lucide-react'
+import { useState } from 'react'
+import { TrainFront, Bus, Car, Route, Check, Plus, Clock, Leaf, MapPin, ExternalLink, Info, Repeat } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { safeUrl } from '../utils/planPrint'
+import { googleSearchUrl } from '../utils/liveResults'
+import ItemDetailModal from './ItemDetailModal'
 
 const MODE_ICON = { train: TrainFront, bus: Bus, car: Car, mixed: Route }
+const LINK_REL = 'noopener noreferrer'
 
 /** True when the payload carries at least one journey leg (never on error). */
 export function hasTransport(data) {
@@ -10,6 +15,96 @@ export function hasTransport(data) {
 
 // Stable identity for a selected option (options carry no id).
 const keyOf = (s) => `${s.from}|${s.to}|${s.mode}|${s.summary}`
+
+// Human mode name, translated; falls back to the raw mode string.
+const modeName = (mode, t) => {
+  const key = { train: 'modeTrain', bus: 'modeBus', car: 'modeCar', mixed: 'modeMixed' }[mode]
+  return key ? t(`howToGetThere.${key}`) : (mode || '')
+}
+
+// "per person" / "total" — only ever shown next to an actual figure.
+const perLabel = (per, t) =>
+  per === 'party' ? t('howToGetThere.perParty') : t('howToGetThere.perPerson')
+
+// Transfers as a readable string, or null when unknown.
+function transfersText(transfers, t) {
+  if (typeof transfers !== 'number') return null
+  return transfers === 0 ? t('howToGetThere.direct') : t('howToGetThere.transferCount', { count: transfers })
+}
+
+// A money sentence that is honest about what it covers. Never assumes USD: with
+// no currency there is no figure, only the live/estimate label. (Matches
+// utils/fareLabel.js spirit and the project's money-ledger rule.)
+function priceSentence(price, t) {
+  if (!price) return null
+  const live = price.basis === 'live'
+  const hasFigure = price.amount != null && !!price.currency
+  const figure = hasFigure ? `${price.currency} ${price.amount}` : null
+  const parts = []
+  if (figure) parts.push(live ? figure : `≈ ${figure}`)
+  parts.push(live ? t('howToGetThere.live') : t('howToGetThere.estimated'))
+  if (hasFigure) parts.push(perLabel(price.per, t))
+  return parts.filter(Boolean).join(' · ')
+}
+
+// Every option carries a source: its real booking_url when it is a web link,
+// else a clearly-labelled web search ("Find routes online") — a search, never
+// presented as an authoritative source. Mirrors the events section's fallback.
+function optionSource(opt, leg) {
+  const href = safeUrl(opt.booking_url)
+  if (href) return { href, labelKey: 'howToGetThere.viewRoute' }
+  const q = [leg.from, leg.to, opt.mode].filter(Boolean).join(' ')
+  return { href: googleSearchUrl(q), labelKey: 'howToGetThere.findRoutesOnline' }
+}
+
+// One readable nearest-station line per mode (filtered to the option's own mode
+// when the leg lists it; otherwise every mode). Feature-detected end to end.
+function stationLines(accessPoints, mode, t) {
+  if (!accessPoints || typeof accessPoints !== 'object') return []
+  const modes = accessPoints[mode] ? [mode] : Object.keys(accessPoints)
+  const lines = []
+  for (const m of modes) {
+    const ends = accessPoints[m] || {}
+    const from = Array.isArray(ends.from) && ends.from[0]?.name
+    const to = Array.isArray(ends.to) && ends.to[0]?.name
+    const label = modeName(m, t) || m
+    if (from && to) lines.push(`${label}: ${from} → ${to}`)
+    else if (from) lines.push(`${label}: ${from}`)
+    else if (to) lines.push(`${label}: ${to}`)
+  }
+  return lines
+}
+
+// Build the shared detail-modal content for one transport option. Reuses the
+// same ItemDetailModal as every other section — no bespoke modal style. Every
+// row is feature-detected; empty facts/rows drop out inside the modal.
+function optionModalContent(payload, leg, t) {
+  const src = optionSource(payload, leg)
+  const rows = [{ type: 'facts', items: [
+    { label: t('howToGetThere.modeLabel'), value: modeName(payload.mode, t) },
+    { label: t('detail.duration'), value: payload.duration },
+    { label: t('howToGetThere.transfersLabel'), value: transfersText(payload.transfers, t) },
+    { label: t('detail.price'), value: priceSentence(payload.price, t) },
+    {
+      label: t('howToGetThere.carbon'),
+      value: payload.carbon_kg != null ? `≈ ${payload.carbon_kg} ${t('howToGetThere.carbonUnit')}` : null,
+    },
+  ] }]
+  if (Array.isArray(payload.operators) && payload.operators.length) {
+    rows.push({ type: 'chips', title: t('howToGetThere.operators'), items: payload.operators })
+  }
+  const stations = stationLines(leg.access_points, payload.mode, t)
+  if (stations.length) rows.push({ type: 'bullets', title: t('howToGetThere.nearestStations'), items: stations })
+  return {
+    title: payload.summary || modeName(payload.mode, t),
+    subtitle: `${leg.from} → ${leg.to}`,
+    kind: 'transport',
+    accent: 'cyan',
+    rows,
+    bookingUrl: src.href,
+    bookingLabel: t(src.labelKey),
+  }
+}
 
 function AccessPoints({ ap, t }) {
   if (!ap) return null
@@ -32,30 +127,55 @@ function AccessPoints({ ap, t }) {
   return <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2">{rows}</div>
 }
 
+const PILL_TONES = {
+  gray: 'bg-gray-100 text-gray-600',
+  green: 'bg-green-100 text-green-700',
+  amber: 'bg-amber-100 text-amber-700',
+}
+
+// A small rounded chip — the app's standard pill language, used for every
+// line-item fact (duration, transfers, price, carbon).
+function Pill({ icon: Icon, tone = 'gray', children }) {
+  return (
+    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${PILL_TONES[tone] || PILL_TONES.gray}`}>
+      {Icon && <Icon size={10} aria-hidden="true" />}
+      {children}
+    </span>
+  )
+}
+
 function PriceChip({ price, t }) {
   if (!price) return null
   const live = price.basis === 'live'
-  const amount = price.amount != null ? `${price.currency || 'USD'} ${price.amount}` : null
+  const hasFigure = price.amount != null && !!price.currency
+  const figure = hasFigure ? `${price.currency} ${price.amount}` : null
+  const per = hasFigure ? ` · ${perLabel(price.per, t)}` : ''
   return (
-    <span
-      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-        live ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'
-      }`}
-    >
+    <Pill tone={live ? 'green' : 'amber'}>
       {live
-        ? <>{amount ? `${amount} · ` : ''}{t('howToGetThere.live')}</>
-        : <>{amount ? `≈ ${amount} · ` : ''}{t('howToGetThere.estimated')}</>}
-    </span>
+        ? <>{figure ? `${figure} · ` : ''}{t('howToGetThere.live')}{per}</>
+        : <>{figure ? `≈ ${figure} · ` : ''}{t('howToGetThere.estimated')}{per}</>}
+    </Pill>
   )
 }
 
 export default function TransportSection({ data, selections, onSelect }) {
   const { t } = useTranslation('results')
-  if (!hasTransport(data)) return null
+  const [detail, setDetail] = useState(null) // { payload, leg } | null
   const selected = selections?.transport || []
+  const isSelected = (p) => selected.some((s) => keyOf(s) === keyOf(p))
+
+  if (!hasTransport(data)) return null
 
   return (
     <div className="p-4 space-y-5">
+      <ItemDetailModal
+        open={!!detail}
+        content={detail ? optionModalContent(detail.payload, detail.leg, t) : null}
+        isSelected={!!detail && isSelected(detail.payload)}
+        onAddToPlan={onSelect && detail ? () => onSelect('transport', detail.payload) : undefined}
+        onClose={() => setDetail(null)}
+      />
       {data.legs.map((leg, li) => (
         <div key={li} className="space-y-3">
           <h3 className="text-sm font-bold text-gray-700 flex items-center gap-1.5">
@@ -66,12 +186,13 @@ export default function TransportSection({ data, selections, onSelect }) {
             {(leg.options || []).map((opt, oi) => {
               const Icon = MODE_ICON[opt.mode] || Route
               const payload = { from: leg.from, to: leg.to, ...opt }
-              const isSelected = selected.some((s) => keyOf(s) === keyOf(payload))
+              const sel = isSelected(payload)
+              const src = optionSource(opt, leg)
               return (
                 <div
                   key={oi}
                   className={`border rounded-xl p-4 transition-all ${
-                    isSelected ? 'border-cyan-400 ring-2 ring-cyan-300 bg-cyan-50' : 'border-gray-200 hover:shadow-md'
+                    sel ? 'border-cyan-400 ring-2 ring-cyan-300 bg-cyan-50' : 'border-gray-200 hover:shadow-md'
                   }`}
                 >
                   <div className="flex items-start justify-between mb-2">
@@ -80,48 +201,62 @@ export default function TransportSection({ data, selections, onSelect }) {
                         <Icon size={16} />
                       </span>
                       <div className="min-w-0">
-                        <h4 className="font-semibold text-gray-900 text-sm truncate">{opt.summary || opt.mode}</h4>
-                        <div className="flex items-center gap-2 mt-0.5">
-                          {opt.duration && (
-                            <span className="inline-flex items-center gap-1 text-[11px] text-gray-500">
-                              <Clock size={10} /> {opt.duration}
-                            </span>
-                          )}
-                          {typeof opt.transfers === 'number' && (
-                            <span className="text-[11px] text-gray-500">
-                              {opt.transfers === 0
-                                ? t('howToGetThere.direct')
-                                : `${opt.transfers} ${t('howToGetThere.transfers')}`}
-                            </span>
-                          )}
-                        </div>
+                        <h4 className="font-semibold text-gray-900 text-sm truncate">{opt.summary || modeName(opt.mode, t)}</h4>
                       </div>
                     </div>
                     {onSelect && (
                       <button
                         type="button"
                         data-tid="results.transport.option.add"
+                        aria-pressed={sel}
                         onClick={() => onSelect('transport', payload)}
                         className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold transition-all shrink-0 ${
-                          isSelected ? 'bg-cyan-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-cyan-100 hover:text-cyan-700'
+                          sel ? 'bg-cyan-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-cyan-100 hover:text-cyan-700'
                         }`}
                       >
-                        {isSelected ? <><Check size={11} /> {t('plan.added')}</> : <><Plus size={11} /> {t('plan.add')}</>}
+                        {sel ? <><Check size={11} /> {t('plan.added')}</> : <><Plus size={11} /> {t('plan.add')}</>}
                       </button>
                     )}
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
+
+                  {/* Pills: duration · transfers · price · carbon (all feature-detected) */}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {opt.duration && <Pill icon={Clock}>{opt.duration}</Pill>}
+                    {typeof opt.transfers === 'number' && (
+                      <Pill icon={Repeat} tone={opt.transfers === 0 ? 'green' : 'gray'}>
+                        {transfersText(opt.transfers, t)}
+                      </Pill>
+                    )}
                     <PriceChip price={opt.price} t={t} />
                     {opt.carbon_kg != null && (
-                      <span className="inline-flex items-center gap-1 text-[11px] text-gray-500">
-                        <Leaf size={10} className="text-green-600" />
-                        ≈ {opt.carbon_kg} {t('howToGetThere.carbonUnit')}
-                      </span>
+                      <Pill icon={Leaf} tone="green">≈ {opt.carbon_kg} {t('howToGetThere.carbonUnit')}</Pill>
                     )}
                   </div>
+
                   {Array.isArray(opt.operators) && opt.operators.length > 0 && (
-                    <p className="text-[11px] text-gray-500 mt-1 truncate">{opt.operators.join(' · ')}</p>
+                    <p className="text-[11px] text-gray-500 mt-1.5 truncate">{opt.operators.join(' · ')}</p>
                   )}
+
+                  {/* Actions: View details (shared modal) + source link */}
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-2.5">
+                    <button
+                      type="button"
+                      data-tid="results.transport.option.details"
+                      onClick={() => setDetail({ payload, leg })}
+                      className="flex items-center gap-1 text-xs text-gray-500 hover:text-gray-800 font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 rounded"
+                    >
+                      <Info size={11} /> {t('detail.view')}
+                    </button>
+                    <a
+                      data-tid="results.transport.option.source"
+                      href={src.href}
+                      target="_blank"
+                      rel={LINK_REL}
+                      className="flex items-center gap-1 text-xs text-cyan-600 hover:text-cyan-800 font-medium"
+                    >
+                      <ExternalLink size={11} /> {t(src.labelKey)}
+                    </a>
+                  </div>
                 </div>
               )
             })}
