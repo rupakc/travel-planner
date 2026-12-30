@@ -3191,6 +3191,26 @@
 <td>Longest a video import waits for a free slot on the 2-slot video gate before falling back to captions.</td>
 </tr>
 <tr>
+<td><code>IMPORT_VIDEO_DOWNLOAD_ENABLED</code></td>
+<td><code>false</code></td>
+<td>Link-import downloads a public <strong>TikTok</strong> video (yt-dlp), stages it briefly in <code>IMPORT_VIDEO_BUCKET</code> and reads it with Gemini — the same understanding a YouTube link gets, from a downloaded file (Vertex only fetches YouTube URLs itself). Needs a video-capable provider <strong>and</strong> <code>IMPORT_VIDEO_BUCKET</code>. Any failure (blocked / rate-limited / too big / timeout / staging) falls back to the TikTok oEmbed caption, so it is safe to leave off or flip on. <strong>Instagram is intentionally excluded</strong> (no reliable cookieless public-reel download; IG keeps the screenshot/caption fallback). Cleared by Legal for internal, non-commercial testing with admin-provisioned, Legal-reviewed accounts — re-evaluate before commercial use. Not published to clients; the review screen shows "watched the video" honestly from <code>content_read</code>.</td>
+</tr>
+<tr>
+<td><code>IMPORT_VIDEO_BUCKET</code></td>
+<td><code>""</code></td>
+<td>GCS bucket that briefly stages a downloaded clip so Vertex can read it by <code>gs://</code> URI (deleted right after the one read). Empty disables the download path even when the flag is on. The VM's ADC needs object create + delete on it; as belt-and-suspenders against a crash between upload and delete, set a short lifecycle rule (e.g. delete after 1 day) on the <code>import-video/</code> prefix.</td>
+</tr>
+<tr>
+<td><code>IMPORT_VIDEO_DOWNLOAD_TIMEOUT_S</code></td>
+<td><code>60</code></td>
+<td>Wall-clock ceiling on the one yt-dlp download before falling back to captions.</td>
+</tr>
+<tr>
+<td><code>IMPORT_VIDEO_MAX_MB</code></td>
+<td><code>100</code></td>
+<td>Largest downloaded clip accepted; over it the download is refused and import falls back to captions.</td>
+</tr>
+<tr>
 <td><code>IMPORT_LOW_CONFIDENCE_THRESHOLD</code></td>
 <td><code>0.35</code></td>
 <td>Below this extracted-place confidence, clients auto-untick a place in the import review (never drop it). Published as <code>features.import_low_confidence_threshold</code>.</td>
