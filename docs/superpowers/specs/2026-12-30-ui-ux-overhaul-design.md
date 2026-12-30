@@ -195,6 +195,21 @@ the search. In this design there is one object:
    everywhere: chips, a sheet with "Show N results", applied filters as removable chips. Multi-city trips
    repeat the answer line per city. The Tripadvisor card stays what it is: on demand, in its own card, in
    Tripadvisor's order, never summarised, counted or indexed.
+   **Where every one of today's sections lives.** Nothing is removed, renamed or moved to another screen.
+   All of them stay on the one plan page, in today's three groups and today's order; the groups stop being
+   tabs you switch between and become labelled runs of one page. Each is one tap away from the section
+   row, and each shows its answer while closed.
+
+   | Run | Sections, in order | What the Brief shows from it |
+   |---|---|---|
+   | **Discover** | Travel Ease, Remix, Flights, Weather, Stays, Activities, Places to see (with the Tripadvisor card after it), Shopping, Gastronomy, Free walking tours, What's on (events) | Flight and stay decisions under "needs you"; weather in the verdict or the glance row |
+   | **Itinerary Studio** | The day-by-day timeline with its map, Trip Optimization (the health check), Best-value package, Budget planner, Carbon footprint and planner | Budget verdict, overpacked or risky days under "needs you", carbon in the glance row |
+   | **Logistics & Wallet** | Visa, SIM, Tips, Place facts, Emergency card, Getting around (with car rental and airport transfers), Currency and forex, Insurance, Packing list | Visa verdict and deadline, SIM and getting around in the glance row |
+
+   The section row is one scrolling row holding all of these, with the three run names as dividers; on a
+   phone about four chips show at once and the rest scroll, and typing a section's name in the bar jumps
+   to it. Today's wallet summary chips (visa, currency, eSIM, emergency number) become part of the
+   glance row and are links. On a saved trip the same page is the trip's Plan tab.
 5. **Cards.** Tapping a card opens its detail. Two visible actions: Add to plan (becomes Added ✓ with Undo)
    and Book, which opens the item's real provider link, named. Watch price and layover details move into
    the detail sheet.
