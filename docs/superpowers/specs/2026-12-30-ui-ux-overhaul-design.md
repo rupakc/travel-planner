@@ -1,6 +1,6 @@
 # Argonaut UI/UX overhaul: the answer first, everything else one tap away (program design)
 
-Status: **draft 5 for owner review, 2026-12-30.** Nothing here is built. Earlier drafts went through four
+Status: **draft 6 for owner review, 2026-12-30.** Nothing here is built. Earlier drafts went through four
 independent reviews (a task walkthrough, a buildability check against the code, a sceptic, and a second
 fresh-eyes pass on the revision); §12 records what they changed. Draft 4 adds the owner's direction that our
 own design system, **juggernaut-design**, is the prerequisite and first step (§5.7, Phase 0). Draft 5 applies the owner's feedback on the clickable prototype: the plan is browsed one section at a time with a rail instead of one long scroll, the search form keeps multiple stops, the look follows the food-delivery pattern in orange, and mobile and web are designed as two layouts (§5.2, §5.3, §5.7). Each phase in §9 gets its own implementation plan (`docs/superpowers/plans/`) and its own PRs.
@@ -270,6 +270,36 @@ dead sheet.
 - **Compare** results get the same card and header treatment and a URL-safe Back to the form. **From a
   link** keeps its review step. Verify-email, consent and offline banners share one slot under the top bar.
 
+### 5.6a Draft 6 additions: co-pilot, discovery rails, three layouts
+
+Owner feedback on the second prototype (2026-12-30). These add to §5.1 to §5.6 and win where they differ.
+
+- **The co-pilot is always in sight.** This reverses the earlier decision to fold it into the bar alone.
+  A labelled **Ask co-pilot** button is on every screen: floating above the tab bar on phones, in the top
+  header on tablet and desktop. Home leads with a co-pilot card and three ready-made questions. In the
+  plan, the Brief carries the same card, and every section offers one question written for it ("Which
+  flight is best for us?"). On desktop the plan's right column has two tabs, My Plan and Co-pilot, so the
+  chat sits beside the plan it changes. The bar keeps its ask row.
+- **Every feature has a visible, named entry on Home.** One grid of ten tiles: Plan a trip, Surprise me,
+  Compare, From a link, Co-pilot, Trending, Travel reads, Near me, Price watches, Play. Plan actions that
+  were in a ⋯ menu (Edit search, Invite, Share, Export, Watch prices) are a visible row on the Brief.
+- **Trending on social** is a rail on Home, directly above Popular. Each card names the place and why it
+  is trending, and starts a plan. The list must come from a real, named source with its date; we never
+  invent a ranking, and with no source the rail is hidden. It needs a new backend source (§7).
+- **Travel reads** (curated blog excerpts with links) appear in three places, because they answer three
+  questions. On Home, a rail to help choose where to go. In Surprise me, one post beside each idea. In the
+  plan, a **Guides & reads** section in Discover for the chosen places. Every excerpt is short, credits
+  the blog and links to the original post, which stays on the author's site. "Plan from this post" and
+  "Add its places" hand the post to the existing Plan-from-a-link flow, so places are reviewed before they
+  enter a plan. Blog text is reference material: it is not shown as verified fact and carries no badge.
+  It needs a curated store and an owner decision on permissions for excerpts (§7, §10).
+- **Three layouts, one system.** Phone app: bottom tabs, icon rail, plan bar, bottom sheets. Tablet and
+  mobile web (about 700 to 1100 px): top header with icon navigation, a named section list beside the
+  content, the plan bar, side panels. Desktop web: full header and the three-column plan. Phone-sized
+  mobile web uses the phone layout, so the Android app and mobile web stay the same experience.
+- **Polish.** Illustrated cards and thumbnails where no real photo exists (drawn, never passed off as a
+  photo of the place), lift on hover, a pop on ADD, shimmer while loading, and the save celebration.
+
 ### 5.7 juggernaut-design: our own design system (prerequisite, Phase 0)
 
 **Owner direction (2026-12-30):** Argonaut gets its own design system, named **juggernaut-design**, so that UI
@@ -410,6 +440,8 @@ duration.
 
 Nothing is removed or renamed. Old SPA and installed apps keep working against the new backend indefinitely.
 
+Draft 6 adds two backend needs, both additive and behind their own flags: a **trending source** (a named provider or our own search counts, with a date; cached; the rail is absent when it has nothing) and a **curated reads store** (title, blog, author, link, short excerpt, places mentioned, with the permission basis recorded per post).
+
 ## 8. Measuring and rolling out
 
 - **Baseline first.** Phase 1 reads what telemetry already records (tab taps, `section_expand`,
@@ -474,6 +506,8 @@ updated.
 9. **Naming.** User-visible "Voyager" leftovers are renamed to Argonaut; deep-link schemes and identifiers are
    not (that would break installed apps).
 
+- **Draft 6:** which source feeds Trending; and on what basis we show blog excerpts (permission from each blog, or a short quoted excerpt with credit and link). Until decided, both are designed but not built.
+
 ## 11. Left to the builder
 
 Copy for verdict clauses and "needs you" cards within the rule table; chip order inside each run; the bar's
@@ -501,6 +535,7 @@ names (existing ones are kept).
 | Second pass: whole-state Undo could overwrite a collaborator; one on/off flag cannot stage the phases; the plan-page and short-start phases leaned on the shell phase | Single-change Undo; a level flag with per-device opt-in; interim targets named in §5.3 and §9 |
 | "Same three groups" was untrue; the title over-promised; the performance budget had no number | Labels kept as they are; tests in §1 restated; numbers set in Phase 1 |
 | Owner feedback on the prototype: the one-page plan scrolls far too long and is hard to move around; multiple stops were missing from the form; the look should follow Swiggy and Instamart; web needs its own design | Plan browsed one section at a time with a rail, Previous and Next, and a Sections menu; Add a stop in the form; orange food-delivery look; three-column web plan (§5.2, §5.3, §5.7) |
+| Owner feedback on the second prototype: co-pilot hard to find; features should be easier to find; add trending destinations and curated blog excerpts; three layouts | §5.6a |
 | Owner direction after draft 3: build our own design system, juggernaut-design, with Storybook, as the prerequisite | §5.7 rewritten as the design system; it is now Phase 0 and every later phase builds only from it. An earlier review had advised growing components alongside the phases; the two are reconciled by scoping Phase 0 to foundations plus a version 1 set, with clear exit criteria |
 | Review of the design-system section: Playwright is not in CI today, Android has no screenshot tool, a package outside `frontend/` would break the production build, the token path is pinned by both native repos, and the proof screen needed the switch before it existed | §5.7 corrected on each point; the package sits inside `frontend/`, the token path stays, the switch moves to Phase 0, user sessions come before approval |
 | Research was thinner than "deep" | Limits stated; device teardown (Phase 1) and user sessions (Phase 0) added |
