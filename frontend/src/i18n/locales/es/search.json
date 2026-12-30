@@ -80,7 +80,8 @@
     "typical": {
       "url": "Suele tardar 10–30 segundos",
       "text": "Suele tardar 5–10 segundos",
-      "images": "Suele tardar 10–30 segundos"
+      "images": "Suele tardar 10–30 segundos",
+      "stream": "Esto puede tardar un par de minutos"
     },
     "elapsed": " · {{seconds}} s hasta ahora",
     "cancel": "Cancelar",
@@ -133,7 +134,12 @@
     "err": {
       "network": "No pudimos conectar con Argonaut. Revisa tu conexión e inténtalo de nuevo.",
       "unknown": "Algo salió mal al leer eso. Inténtalo de nuevo en un momento.",
-      "tooLarge": "Esa subida es demasiado grande: usa hasta 4 capturas de 5 MB o menos."
+      "tooLarge": "Esa subida es demasiado grande: usa hasta 4 capturas de 5 MB o menos.",
+      "videoUnsupported": "No pudimos ver este vídeo. Pega su descripción o añade una captura.",
+      "videoLive": "No podemos leer un vídeo en directo. Inténtalo cuando haya terminado o pega la descripción.",
+      "videoPrivate": "Este vídeo es privado, así que no podemos leerlo. Pega su descripción o añade una captura.",
+      "aiLimit": "Se ha alcanzado el límite de IA de este mes. Inténtalo de nuevo más tarde.",
+      "interrupted": "La conexión se interrumpió durante la lectura. Inténtalo de nuevo."
     },
     "file": {
       "heic": "Las fotos HEIC del iPhone aún no se pueden leer: haz una captura de pantalla (son PNG) o expórtala como JPEG.",
@@ -142,6 +148,20 @@
       "thatImage": "Esa imagen",
       "tooBigSource": "{{name}} es demasiado grande para leerla aquí (más de 40 MB). Recórtala o guárdala más pequeña.",
       "over5": "{{name}} supera los 5 MB. Recórtala o guárdala como un PNG o JPEG más pequeño."
+    },
+    "stage": {
+      "reading": "Leyendo la página",
+      "watching": "Viendo el vídeo",
+      "understanding": "Leyendo el texto",
+      "finding": "Buscando lugares",
+      "mapping": "Ubicándolos en el mapa",
+      "working": "Trabajando…"
+    },
+    "video": {
+      "captionOnly": "No podemos ver este vídeo, así que leeremos su descripción. Añade una captura para un mejor resultado:",
+      "youtube": "Veremos este vídeo. Si es largo, leeremos los primeros 5 minutos.",
+      "youtubeCaption": "Leeremos los subtítulos y la descripción de este vídeo.",
+      "privacy": "Enviamos el vídeo a la IA de Google para leerlo; no lo almacenamos."
     }
   },
   "form": {
@@ -347,7 +367,31 @@
     "startOver": "Empezar de nuevo",
     "plan_one": "Planificar este viaje ({{count}} lugar)",
     "plan_other": "Planificar este viaje ({{count}} lugares)",
-    "plan_many": "Planificar este viaje ({{count}} lugares)"
+    "plan_many": "Planificar este viaje ({{count}} lugares)",
+    "watchAt": "Ver en {{time}}",
+    "watchAtAria": "Ver {{name}} en {{time}} (abre el vídeo)",
+    "quoteSpoken": "hablado",
+    "quoteCaption": "descripción",
+    "unsure": "Dudamos de {{count}} — toca para incluir",
+    "lowConfidenceHint": "No estamos seguros de este — márcalo para incluirlo",
+    "video": {
+      "duration": "{{count}} min",
+      "clipped": "Leídos los primeros {{count}} minutos",
+      "readVideo": "Vimos el vídeo",
+      "readCaption": "Leído de la descripción",
+      "readScreenshot": "Leído de una captura"
+    },
+    "empty": {
+      "title": "Esta vez no hay lugares",
+      "body": "Lo leímos, pero no pudimos identificar lugares concretos para planificar.",
+      "bodyVideo": "Vimos el vídeo, pero no pudimos identificar lugares concretos para planificar.",
+      "paste": "Pega la descripción o el texto",
+      "another": "Prueba otro enlace",
+      "manual": "Planifícalo tú mismo",
+      "tipPaste": "Pega la descripción o una lista de lugares como texto.",
+      "tipShot": "Añade una captura de la publicación.",
+      "tipManual": "O planifica el viaje tú mismo y añade lugares sobre la marcha."
+    }
   },
   "pace": {
     "label": "Ritmo del viaje",

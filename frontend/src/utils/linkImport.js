@@ -28,11 +28,86 @@ export function detectImportInput(raw) {
   return { kind: 'text' }
 }
 
+// ── Video imports (pure helpers; Android ports the same logic) ───────────────
+
+/** An http(s) URL object for `raw` (adding https:// if missing), or null. */
+function httpUrl(raw) {
+  const text = (raw || '').trim()
+  if (!text) return null
+  try {
+    const u = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`)
+    return u.protocol === 'http:' || u.protocol === 'https:' ? u : null
+  } catch { return null }
+}
+
+/**
+ * The video platform a URL points at, or null for anything else.
+ * `{ platform: 'youtube'|'tiktok'|'instagram', kind: 'video'|'shorts'|'reel' }`.
+ * `VIDEO_CAPTION_FALLBACK` lists the platforms we can only read by caption.
+ */
+export const VIDEO_CAPTION_FALLBACK = new Set(['tiktok', 'instagram'])
+
+export function detectVideoPlatform(raw) {
+  const u = httpUrl(raw)
+  if (!u) return null
+  const host = u.hostname.replace(/^www\./i, '').toLowerCase()
+  const path = u.pathname || '/'
+  if (host === 'youtu.be' || host === 'youtube.com' || host.endsWith('.youtube.com')) {
+    return { platform: 'youtube', kind: /^\/shorts\//i.test(path) ? 'shorts' : 'video' }
+  }
+  if (host === 'tiktok.com' || host.endsWith('.tiktok.com')) {
+    return { platform: 'tiktok', kind: 'video' }
+  }
+  if (host === 'instagram.com' || host.endsWith('.instagram.com')) {
+    return { platform: 'instagram', kind: /^\/reels?\//i.test(path) ? 'reel' : 'video' }
+  }
+  return null
+}
+
+/** Whole seconds → "m:ss" (or "h:mm:ss"); clamps negatives to 0. */
+export function formatTimestamp(seconds) {
+  const s = Math.max(0, Math.floor(Number(seconds) || 0))
+  const pad = (n) => String(n).padStart(2, '0')
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  const sec = s % 60
+  return h > 0 ? `${h}:${pad(m)}:${pad(sec)}` : `${m}:${pad(sec)}`
+}
+
+/**
+ * A link that opens the video at `seconds`: YouTube gets `?t=<s>s` (seek);
+ * every other platform falls back to the plain URL (no reliable deep seek).
+ * Null when `url` isn't an http(s) link.
+ */
+export function videoTimestampLink(url, seconds) {
+  const u = httpUrl(url)
+  if (!u) return null
+  const s = Math.max(0, Math.floor(Number(seconds) || 0))
+  const plat = detectVideoPlatform(url)
+  if (plat?.platform === 'youtube' && s > 0) {
+    u.searchParams.set('t', `${s}s`)
+    return u.toString()
+  }
+  return u.toString()
+}
+
+// Default auto-untick threshold; the live value comes from /config so backend,
+// web and Android agree. Absent flag (old backend) ⇒ null ⇒ no auto-untick.
+export const DEFAULT_LOW_CONFIDENCE = 0.35
+
+/** The `import_low_confidence_threshold` from /config, or null when absent. */
+export function lowConfidenceThreshold(config) {
+  const v = config?.features?.import_low_confidence_threshold
+  return typeof v === 'number' && v > 0 && v <= 1 ? v : null
+}
+
 const FRIENDLY = {
   network: () => tt('import.err.network'),
   unknown: () => tt('import.err.unknown'),
 }
-// What the error card offers: switch to pasted text / screenshots, or retry
+// What the error card offers: switch to pasted text / screenshots, or retry.
+// Video codes (video_unsupported/live/private) map to the honest caption/
+// screenshot fallback; ai_limit/ai_billing carry the server's message as-is.
 const ACTIONS = {
   blocked_source: ['text', 'images'],
   paywall: ['text', 'images'],
@@ -46,8 +121,38 @@ const ACTIONS = {
   unreachable: ['retry', 'text'],
   http_error: ['retry', 'text'],
   extract_failed: ['retry'],
+  video_unsupported: ['text', 'images'],
+  video_live: ['text', 'images'],
+  video_private: ['text', 'images'],
+  ai_limit: [],
+  ai_billing: [],
+  interrupted: ['retry', 'text'],
   network: ['retry'],
   unknown: ['retry'],
+}
+
+// Honest fallback copy for a streamed `{type:"error"}` frame when the backend
+// sent no message. Error codes are IDENTICAL to the non-stream `_fail(...)`
+// codes so both paths reuse the same cards (spec §1/§S6).
+const STREAM_FRIENDLY = {
+  video_unsupported: () => tt('import.err.videoUnsupported'),
+  video_live: () => tt('import.err.videoLive'),
+  video_private: () => tt('import.err.videoPrivate'),
+  ai_limit: () => tt('import.err.aiLimit'),
+  ai_billing: () => tt('import.err.aiLimit'),
+  interrupted: () => tt('import.err.interrupted'),
+  network: () => tt('import.err.network'),
+}
+
+/**
+ * {code, message, actions} for a streamed import error (`error_code` + the
+ * server's `error` text), mapped to the same cards as the non-stream path.
+ * Pure — mirror-able to Android.
+ */
+export function importStreamErrorView(code, message) {
+  const key = code || 'unknown'
+  const msg = message || STREAM_FRIENDLY[key]?.() || FRIENDLY.unknown()
+  return { code: key, message: msg, actions: ACTIONS[key] || ACTIONS.unknown }
 }
 
 /** {code, message, actions} for a failed import call, or null when cancelled. */
@@ -109,15 +214,24 @@ export function defaultImportDates(today, nights) {
   return { departure_date: departure, return_date: addDaysIso(departure, Math.max(1, nights || 1)) }
 }
 
-/** Editable review state for a preview. */
-// Hotels a post mentions are worth seeing, not scheduling: they start unticked
-export function previewToDraft(preview) {
+/**
+ * Editable review state for a preview.
+ *
+ * Hotels a post mentions are worth seeing, not scheduling: they start unticked.
+ * With a numeric `lowConfidence` threshold (from /config) a place the model was
+ * unsure about (`confidence < threshold`) also starts unticked — not dropped,
+ * so the traveller can tap it back in. Each place carries a `lowConfidence`
+ * flag for the gentle "unsure about N" hint. When the threshold is null (an
+ * older backend sends no flag) nothing is auto-unticked: today's behaviour.
+ */
+export function previewToDraft(preview, { lowConfidence = null } = {}) {
   let ticked = 0
   return {
     places: (preview.places || []).map((p) => {
-      const selected = p.kind !== 'stay' && ticked < MAX_MUST_INCLUDE
+      const unsure = lowConfidence != null && typeof p.confidence === 'number' && p.confidence < lowConfidence
+      const selected = p.kind !== 'stay' && !unsure && ticked < MAX_MUST_INCLUDE
       if (selected) ticked += 1
-      return { ...p, selected }
+      return { ...p, selected, lowConfidence: unsure }
     }),
     unresolved: (preview.unresolved || []).map((p) => ({ ...p, destination: null, selected: true })),
     stops: (preview.destinations || []).map((d) => ({ ...d, included: true })),

@@ -613,6 +613,7 @@ export default function SearchPage() {
             <ImportPreview key={importPreview.title + (importPreview.places || []).length}
               preview={importPreview} form={form} today={today} token={token}
               onPlan={handleImportPlan}
+              onManual={() => { setImportPreview(null); setImportSeed(null); setMode('known') }}
               onStartOver={() => { setImportPreview(null); setImportSeed(null) }} />
           ) : (
             <div className="space-y-4">

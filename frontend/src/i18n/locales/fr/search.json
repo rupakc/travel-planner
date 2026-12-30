@@ -80,7 +80,8 @@
     "typical": {
       "url": "Généralement 10 à 30 secondes",
       "text": "Généralement 5 à 10 secondes",
-      "images": "Généralement 10 à 30 secondes"
+      "images": "Généralement 10 à 30 secondes",
+      "stream": "Cela peut prendre une à deux minutes"
     },
     "elapsed": " · {{seconds}} s écoulées",
     "cancel": "Annuler",
@@ -133,7 +134,12 @@
     "err": {
       "network": "Impossible de joindre Argonaut. Vérifiez votre connexion et réessayez.",
       "unknown": "Un problème est survenu pendant la lecture. Réessayez dans un instant.",
-      "tooLarge": "Cet envoi est trop volumineux : utilisez jusqu’à 4 captures de 5 Mo maximum."
+      "tooLarge": "Cet envoi est trop volumineux : utilisez jusqu’à 4 captures de 5 Mo maximum.",
+      "videoUnsupported": "Nous n'avons pas pu regarder cette vidéo. Collez sa légende ou ajoutez une capture d'écran.",
+      "videoLive": "Nous ne pouvons pas lire une vidéo en direct. Réessayez une fois terminée ou collez la légende.",
+      "videoPrivate": "Cette vidéo est privée, nous ne pouvons donc pas la lire. Collez sa légende ou ajoutez une capture d'écran.",
+      "aiLimit": "La limite d'IA de ce mois est atteinte. Veuillez réessayer plus tard.",
+      "interrupted": "La connexion a été interrompue pendant la lecture. Veuillez réessayer."
     },
     "file": {
       "heic": "Les photos HEIC de l’iPhone ne sont pas encore lisibles : faites plutôt une capture d’écran (au format PNG) ou exportez en JPEG.",
@@ -142,6 +148,20 @@
       "thatImage": "Cette image",
       "tooBigSource": "{{name}} est trop volumineuse pour être lue ici (plus de 40 Mo). Recadrez-la ou enregistrez-la plus petite.",
       "over5": "{{name}} dépasse 5 Mo. Recadrez-la ou enregistrez-la en PNG ou JPEG plus léger."
+    },
+    "stage": {
+      "reading": "Lecture de la page",
+      "watching": "Visionnage de la vidéo",
+      "understanding": "Lecture du texte",
+      "finding": "Recherche des lieux",
+      "mapping": "Placement sur la carte",
+      "working": "En cours…"
+    },
+    "video": {
+      "captionOnly": "Nous ne pouvons pas regarder cette vidéo, nous lirons donc sa légende. Ajoutez une capture d'écran pour un meilleur résultat :",
+      "youtube": "Nous allons regarder cette vidéo. Si elle est longue, nous lisons les 5 premières minutes.",
+      "youtubeCaption": "Nous lirons les sous-titres et la description de cette vidéo.",
+      "privacy": "Nous envoyons la vidéo à l'IA de Google pour la lire — nous ne la conservons pas."
     }
   },
   "form": {
@@ -347,7 +367,31 @@
     "startOver": "Recommencer",
     "plan_one": "Planifier ce voyage ({{count}} lieu)",
     "plan_other": "Planifier ce voyage ({{count}} lieux)",
-    "plan_many": "Planifier ce voyage ({{count}} lieux)"
+    "plan_many": "Planifier ce voyage ({{count}} lieux)",
+    "watchAt": "Voir à {{time}}",
+    "watchAtAria": "Voir {{name}} à {{time}} (ouvre la vidéo)",
+    "quoteSpoken": "dit",
+    "quoteCaption": "légende",
+    "unsure": "Incertain pour {{count}} — touchez pour inclure",
+    "lowConfidenceHint": "Nous ne sommes pas sûrs — cochez pour l'inclure",
+    "video": {
+      "duration": "{{count}} min",
+      "clipped": "{{count}} premières minutes lues",
+      "readVideo": "Vidéo regardée",
+      "readCaption": "Lu depuis la légende",
+      "readScreenshot": "Lu depuis une capture d'écran"
+    },
+    "empty": {
+      "title": "Aucun lieu cette fois",
+      "body": "Nous l'avons lu, mais n'avons trouvé aucun lieu précis à planifier.",
+      "bodyVideo": "Nous avons regardé la vidéo, mais n'avons trouvé aucun lieu précis à planifier.",
+      "paste": "Coller la légende ou le texte",
+      "another": "Essayer un autre lien",
+      "manual": "Planifier vous-même",
+      "tipPaste": "Collez la légende ou une liste de lieux sous forme de texte.",
+      "tipShot": "Ajoutez une capture d'écran de la publication.",
+      "tipManual": "Ou planifiez le voyage vous-même et ajoutez des lieux au fur et à mesure."
+    }
   },
   "pace": {
     "label": "Rythme du voyage",

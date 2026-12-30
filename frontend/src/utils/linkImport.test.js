@@ -1,9 +1,10 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import {
-  IMPORT_EXAMPLES, MAX_MUST_INCLUDE,
-  detectImportInput, importErrorView, checkImageFile, defaultImportDates,
+  IMPORT_EXAMPLES, MAX_MUST_INCLUDE, DEFAULT_LOW_CONFIDENCE, VIDEO_CAPTION_FALLBACK,
+  detectImportInput, importErrorView, importStreamErrorView, checkImageFile, defaultImportDates,
   previewToDraft, buildImportSearch, linkCoverageSummary, chatImportLink, importLinkFromQuery,
+  detectVideoPlatform, formatTimestamp, videoTimestampLink, lowConfidenceThreshold,
 } from './linkImport'
 
 const PREVIEW = {
@@ -219,6 +220,112 @@ describe('examples', () => {
       expect(detectImportInput(ex.text).kind).toBe('text')
       expect(ex.label.length).toBeLessThan(30)
     }
+  })
+})
+
+describe('detectVideoPlatform', () => {
+  it.each([
+    ['https://www.youtube.com/watch?v=abc123', 'youtube', 'video'],
+    ['https://youtu.be/abc123', 'youtube', 'video'],
+    ['https://youtube.com/shorts/xyz', 'youtube', 'shorts'],
+    ['https://m.youtube.com/watch?v=abc', 'youtube', 'video'],
+    ['https://www.tiktok.com/@u/video/123', 'tiktok', 'video'],
+    ['https://vm.tiktok.com/ZABC/', 'tiktok', 'video'],
+    ['https://www.instagram.com/reel/abc/', 'instagram', 'reel'],
+    ['https://instagram.com/reels/abc/', 'instagram', 'reel'],
+    ['https://www.instagram.com/p/abc/', 'instagram', 'video'],
+    ['youtu.be/abc', 'youtube', 'video'], // bare host gets https://
+  ])('reads %s as %s/%s', (url, platform, kind) => {
+    expect(detectVideoPlatform(url)).toEqual({ platform, kind })
+  })
+
+  it('returns null for non-video links and junk', () => {
+    expect(detectVideoPlatform('https://wander.example/lisbon')).toBeNull()
+    expect(detectVideoPlatform('not a url')).toBeNull()
+    expect(detectVideoPlatform('')).toBeNull()
+    // a lookalike host must not be mistaken for the real platform
+    expect(detectVideoPlatform('https://notyoutube.com/watch?v=x')).toBeNull()
+  })
+
+  it('marks TikTok and Instagram as caption-only, YouTube not', () => {
+    expect(VIDEO_CAPTION_FALLBACK.has('tiktok')).toBe(true)
+    expect(VIDEO_CAPTION_FALLBACK.has('instagram')).toBe(true)
+    expect(VIDEO_CAPTION_FALLBACK.has('youtube')).toBe(false)
+  })
+})
+
+describe('formatTimestamp', () => {
+  it.each([
+    [0, '0:00'], [5, '0:05'], [84, '1:24'], [600, '10:00'], [3661, '1:01:01'],
+  ])('formats %d seconds as %s', (s, out) => {
+    expect(formatTimestamp(s)).toBe(out)
+  })
+  it('clamps rubbish to 0:00', () => {
+    expect(formatTimestamp(-10)).toBe('0:00')
+    expect(formatTimestamp(null)).toBe('0:00')
+    expect(formatTimestamp('x')).toBe('0:00')
+  })
+})
+
+describe('videoTimestampLink', () => {
+  it('adds ?t=<s>s for YouTube', () => {
+    expect(videoTimestampLink('https://youtu.be/abc', 84)).toBe('https://youtu.be/abc?t=84s')
+    expect(videoTimestampLink('https://www.youtube.com/watch?v=abc', 84)).toBe('https://www.youtube.com/watch?v=abc&t=84s')
+  })
+  it('falls back to the plain URL for other platforms and 0', () => {
+    expect(videoTimestampLink('https://www.tiktok.com/@u/video/1', 30)).toBe('https://www.tiktok.com/@u/video/1')
+    expect(videoTimestampLink('https://youtu.be/abc', 0)).toBe('https://youtu.be/abc')
+  })
+  it('refuses a non-http(s) link', () => {
+    expect(videoTimestampLink('javascript:alert(1)', 10)).toBeNull()
+  })
+})
+
+describe('lowConfidenceThreshold', () => {
+  it('reads the numeric /config flag, else null (old backend ⇒ no untick)', () => {
+    expect(lowConfidenceThreshold({ features: { import_low_confidence_threshold: 0.4 } })).toBe(0.4)
+    expect(lowConfidenceThreshold({ features: {} })).toBeNull()
+    expect(lowConfidenceThreshold({})).toBeNull()
+    expect(lowConfidenceThreshold({ features: { import_low_confidence_threshold: 0 } })).toBeNull()
+    expect(DEFAULT_LOW_CONFIDENCE).toBe(0.35)
+  })
+})
+
+describe('previewToDraft confidence auto-untick', () => {
+  const vid = {
+    destinations: [{ name: 'Rome, Italy', city: 'Rome', country: 'Italy', nights: 2 }],
+    places: [
+      { id: 'a', name: 'Sure', kind: 'sight', destination: 'Rome, Italy', confidence: 0.9 },
+      { id: 'b', name: 'Unsure', kind: 'sight', destination: 'Rome, Italy', confidence: 0.2 },
+      { id: 'c', name: 'NoScore', kind: 'sight', destination: 'Rome, Italy' },
+    ],
+  }
+  it('unticks (not drops) places below the threshold and flags them', () => {
+    const d = previewToDraft(vid, { lowConfidence: 0.35 })
+    expect(d.places.map((p) => [p.id, p.selected, p.lowConfidence])).toEqual([
+      ['a', true, false], ['b', false, true], ['c', true, false],
+    ])
+  })
+  it('does NOT untick when the flag is absent (preserves today)', () => {
+    const d = previewToDraft(vid) // no threshold
+    expect(d.places.every((p) => p.selected)).toBe(true)
+    expect(d.places.every((p) => p.lowConfidence === false)).toBe(true)
+  })
+})
+
+describe('importStreamErrorView', () => {
+  it('maps video error codes to the caption/screenshot cards', () => {
+    for (const code of ['video_unsupported', 'video_live', 'video_private']) {
+      expect(importStreamErrorView(code, 'm').actions).toEqual(['text', 'images'])
+    }
+  })
+  it('keeps the backend message and gives honest fallback copy', () => {
+    expect(importStreamErrorView('video_live', 'ended already').message).toBe('ended already')
+    expect(importStreamErrorView('video_private').message).toMatch(/private/i)
+    expect(importStreamErrorView('ai_limit').actions).toEqual([])
+    expect(importStreamErrorView('interrupted').code).toBe('interrupted')
+    expect(importStreamErrorView('no_places').actions).toEqual(['text'])
+    expect(importStreamErrorView().code).toBe('unknown')
   })
 })
 

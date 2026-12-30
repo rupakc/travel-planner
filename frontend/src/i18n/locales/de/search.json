@@ -80,7 +80,8 @@
     "typical": {
       "url": "Meist 10–30 Sekunden",
       "text": "Meist 5–10 Sekunden",
-      "images": "Meist 10–30 Sekunden"
+      "images": "Meist 10–30 Sekunden",
+      "stream": "Das kann ein paar Minuten dauern"
     },
     "elapsed": " · bisher {{seconds}} s",
     "cancel": "Abbrechen",
@@ -131,7 +132,12 @@
     "err": {
       "network": "Wir konnten Argonaut nicht erreichen. Prüfe deine Verbindung und versuche es erneut.",
       "unknown": "Beim Lesen ist etwas schiefgelaufen. Versuche es gleich noch einmal.",
-      "tooLarge": "Dieser Upload ist zu groß – nutze bis zu 4 Screenshots mit höchstens 5 MB."
+      "tooLarge": "Dieser Upload ist zu groß – nutze bis zu 4 Screenshots mit höchstens 5 MB.",
+      "videoUnsupported": "Wir konnten dieses Video nicht ansehen. Füge seine Beschreibung ein oder einen Screenshot hinzu.",
+      "videoLive": "Ein Live-Video können wir nicht lesen. Versuche es nach dem Ende erneut oder füge die Beschreibung ein.",
+      "videoPrivate": "Dieses Video ist privat, daher können wir es nicht lesen. Füge seine Beschreibung ein oder einen Screenshot hinzu.",
+      "aiLimit": "Das KI-Limit für diesen Monat ist erreicht. Bitte versuche es später erneut.",
+      "interrupted": "Die Verbindung wurde beim Lesen unterbrochen. Bitte versuche es erneut."
     },
     "file": {
       "heic": "iPhone-HEIC-Fotos können noch nicht gelesen werden – mache stattdessen einen Screenshot (Screenshots sind PNG) oder exportiere als JPEG.",
@@ -140,6 +146,20 @@
       "thatImage": "Dieses Bild",
       "tooBigSource": "{{name}} ist zu groß, um hier gelesen zu werden (über 40 MB). Beschneide das Bild oder speichere es kleiner.",
       "over5": "{{name}} ist größer als 5 MB. Beschneide das Bild oder speichere es als kleineres PNG oder JPEG."
+    },
+    "stage": {
+      "reading": "Seite wird gelesen",
+      "watching": "Video wird angesehen",
+      "understanding": "Text wird gelesen",
+      "finding": "Orte werden gesucht",
+      "mapping": "Werden auf die Karte gesetzt",
+      "working": "Wird bearbeitet…"
+    },
+    "video": {
+      "captionOnly": "Wir können dieses Video nicht ansehen und lesen daher seine Beschreibung. Füge für das beste Ergebnis einen Screenshot hinzu:",
+      "youtube": "Wir sehen uns dieses Video an. Bei einem langen lesen wir die ersten 5 Minuten.",
+      "youtubeCaption": "Wir lesen die Untertitel und die Beschreibung dieses Videos.",
+      "privacy": "Wir senden das Video zum Lesen an die KI von Google — wir speichern es nicht."
     }
   },
   "form": {
@@ -337,7 +357,31 @@
     "capNote": "Wir planen die ersten {{max}} ausgewählten Orte – entferne ein paar Haken, um selbst zu wählen.",
     "startOver": "Neu starten",
     "plan_one": "Reise planen ({{count}} Ort)",
-    "plan_other": "Reise planen ({{count}} Orte)"
+    "plan_other": "Reise planen ({{count}} Orte)",
+    "watchAt": "Ansehen bei {{time}}",
+    "watchAtAria": "{{name}} bei {{time}} ansehen (öffnet das Video)",
+    "quoteSpoken": "gesprochen",
+    "quoteCaption": "Beschreibung",
+    "unsure": "Unsicher bei {{count}} — zum Hinzufügen tippen",
+    "lowConfidenceHint": "Hier sind wir unsicher — zum Einschließen anhaken",
+    "video": {
+      "duration": "{{count}} Min.",
+      "clipped": "Erste {{count}} Minuten gelesen",
+      "readVideo": "Video angesehen",
+      "readCaption": "Aus der Beschreibung gelesen",
+      "readScreenshot": "Aus einem Screenshot gelesen"
+    },
+    "empty": {
+      "title": "Diesmal keine Orte",
+      "body": "Wir haben es gelesen, konnten aber keine konkreten Orte zum Planen finden.",
+      "bodyVideo": "Wir haben das Video angesehen, konnten aber keine konkreten Orte zum Planen finden.",
+      "paste": "Beschreibung oder Text einfügen",
+      "another": "Anderen Link versuchen",
+      "manual": "Selbst planen",
+      "tipPaste": "Füge die Beschreibung oder eine Liste von Orten als Text ein.",
+      "tipShot": "Füge einen Screenshot des Beitrags hinzu.",
+      "tipManual": "Oder plane die Reise selbst und füge nach und nach Orte hinzu."
+    }
   },
   "pace": {
     "label": "Reisetempo",

@@ -3,8 +3,12 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 
-vi.mock('../../services/api', () => ({ extractImport: vi.fn() }))
+vi.mock('../../services/api', () => ({ extractImport: vi.fn(), streamImport: vi.fn() }))
 vi.mock('../../utils/analytics', () => ({ track: vi.fn() }))
+vi.mock('../../hooks/useClientConfig', () => ({
+  useClientConfig: () => ({ config: {}, loaded: true }),
+  featureOn: () => false,
+}))
 vi.mock('../../utils/linkImport', async (importOriginal) => ({
   ...(await importOriginal()),
   prepareScreenshot: vi.fn(),

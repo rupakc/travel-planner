@@ -1,6 +1,7 @@
 import axios from 'axios'
 import { watchAxios, isSessionRevoked, reportSessionRevoked } from './sessionRevoked'
 import { errorCodeText } from '../utils/httpError'
+import { importStreamErrorView } from '../utils/linkImport'
 import i18n from '../i18n'
 import { isSupportedLanguage } from '../i18n/languages'
 
@@ -399,9 +400,74 @@ export async function recheckStressTest(payload, token) {
 
 // Plan from a link: read a link, pasted text or screenshots and return the
 // places found (an ImportPreview). `signal` lets the traveller cancel.
+// Non-stream fallback (features.import_stream absent): the plain POST has no
+// keepalive, so a long call would hang — keep the 90s timeout here only.
 export async function extractImport(body, token, signal) {
   const res = await api.post('/import/extract', body, { ...authHeaders(token), signal, timeout: 90000 })
   return res.data
+}
+
+/**
+ * Stream an import over the generic SSE Web Worker (features.import_stream).
+ * The ONLY path that carries full video understanding. Frames (spec §1):
+ *   {type:"stage",stage}  → onStage(stage)   — unknown stages are tolerated
+ *   {type:"preview",data} → onPreview(data)  — the ImportPreview JSON
+ *   {type:"done"}         → clean end
+ *   {type:"error",error,error_code} → onError({code,message,actions})
+ * `error_code`s are identical to the non-stream `_fail` codes, so the caller
+ * reuses the existing error cards. A pre-stream non-2xx (429/503/404…) and a
+ * severed connection both surface through onError. Returns a stop() that
+ * terminates the worker; `signal` aborts it too.
+ */
+export function streamImport(body, { onStage, onPreview, onError, signal, token = null } = {}) {
+  const worker = new Worker(
+    new URL('../workers/sseWorker.js', import.meta.url),
+    { type: 'module' },
+  )
+  let settled = false
+  let gotPreview = false
+  const stop = () => { try { worker.terminate() } catch { /* already gone */ } }
+  const finish = () => { if (!settled) { settled = true; stop() } }
+  const fail = (view) => { if (settled) return; settled = true; stop(); onError?.(view) }
+
+  worker.onmessage = ({ data }) => {
+    if (settled) return
+    switch (data.type) {
+      case 'stage': onStage?.(data.stage); break
+      case 'preview': gotPreview = true; onPreview?.(data.data); break
+      case 'error': fail(importStreamErrorView(data.error_code, data.error)); break
+      case 'done':
+      case '__stream_end': finish(); break
+      case '__interrupted':
+        // Severed mid-run: if the preview already arrived we're done, else
+        // let the traveller retry (honest, never a silent hang).
+        if (gotPreview) finish()
+        else fail(importStreamErrorView('interrupted'))
+        break
+      case '__error':
+        // A non-2xx before the stream opened (worker reports {status, code}).
+        if (data.status === 429 && data.message) fail({ code: 'rate_limited', message: data.message, actions: [] })
+        else fail(importStreamErrorView(data.code, data.message))
+        break
+      default: break
+    }
+  }
+  worker.onerror = (e) => fail(importStreamErrorView('network', e?.message))
+
+  if (signal) {
+    if (signal.aborted) { finish(); return stop }
+    signal.addEventListener('abort', finish, { once: true })
+  }
+
+  worker.postMessage({
+    url: '/api/import/extract/stream',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({ ...body, ...localeField() }),
+  })
+  return stop
 }
 
 // Import a booking: parse a confirmation (link, pasted text or screenshots)
