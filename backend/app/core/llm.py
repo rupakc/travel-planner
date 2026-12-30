@@ -683,11 +683,14 @@ def _gemini_kwargs(role, system, messages, max_tokens, json_output, timeout, ret
         thinking_config=types.ThinkingConfig(thinking_level=level.upper()),
         http_options=http_options,
     )
+    model = model_for(role)
     if _has_video_block(messages):
         # LOW media resolution keeps the token cost of a clipped video down.
         config.media_resolution = types.MediaResolution.MEDIA_RESOLUTION_LOW
+        # Pin the video tier separately (GEMINI_MODEL_VIDEO); empty = agent model.
+        model = settings.gemini_model_video or model
     return {
-        "model": model_for(role),
+        "model": model,
         "contents": _gemini_contents(messages),
         "config": config,
     }

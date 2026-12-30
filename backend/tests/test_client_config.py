@@ -51,7 +51,7 @@ def test_config_shape(client, monkeypatch):
         "collab_live": 1,
         "collab_voting": 1,
         "import_stream": True,
-        "import_video": False,
+        "import_video": True,
         "import_low_confidence_threshold": 0.35,
     }
     assert body["alerts"] == {

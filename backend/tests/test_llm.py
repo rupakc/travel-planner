@@ -164,6 +164,63 @@ async def test_image_blocks_become_inline_parts(gemini):
     assert parts[1].text == "read the screenshot"
 
 
+async def test_video_block_uses_low_media_resolution_and_agent_model(gemini):
+    from google.genai import types
+
+    gemini.replies = [_gemini_reply('{"places": []}')]
+    await llm.generate(
+        [
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "video",
+                        "source": {
+                            "file_uri": "https://www.youtube.com/watch?v=abcDEF12345",
+                            "clip_seconds": 300,
+                        },
+                    },
+                    {"type": "text", "text": "read the video"},
+                ],
+            }
+        ],
+    )
+    call = gemini.calls[0]
+    assert call["model"] == "gemini-3.5-flash-lite"  # default: the agent model
+    assert call["config"].media_resolution == types.MediaResolution.MEDIA_RESOLUTION_LOW
+    part = call["contents"][0].parts[0]
+    assert part.file_data.file_uri.endswith("abcDEF12345")
+    assert part.video_metadata.end_offset == "300s"
+
+
+async def test_gemini_model_video_overrides_only_the_video_tier(gemini, monkeypatch):
+    # GEMINI_MODEL_VIDEO pins a stronger tier for the video read without touching
+    # the model every other (text) agent call uses.
+    monkeypatch.setattr(settings, "gemini_model_video", "gemini-3.8-flash")
+    gemini.replies = [_gemini_reply('{"places": []}')]
+    await llm.generate(
+        [
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "video",
+                        "source": {
+                            "file_uri": "https://www.youtube.com/watch?v=abcDEF12345",
+                            "clip_seconds": 300,
+                        },
+                    }
+                ],
+            }
+        ],
+    )
+    assert gemini.calls[0]["model"] == "gemini-3.8-flash"
+
+    gemini.replies = [_gemini_reply('{"ok": 1}')]
+    await llm.generate([{"role": "user", "content": "hi"}], json_output=True)
+    assert gemini.calls[1]["model"] == "gemini-3.5-flash-lite"
+
+
 async def test_overload_is_retried_with_backoff(gemini, no_sleep):
     gemini.replies = [
         _api_error(503, "UNAVAILABLE", "The model is overloaded."),
