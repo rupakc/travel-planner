@@ -56,7 +56,8 @@
       "critical": "kritisch"
     },
     "kind": {
-      "insurance": "Versicherung"
+      "insurance": "Versicherung",
+      "transport": "Transport"
     }
   },
   "error": {

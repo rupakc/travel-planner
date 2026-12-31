@@ -903,8 +903,23 @@
     "estimated": "Estimado",
     "live": "En vivo",
     "direct": "Directo",
-    "transfers": "transbordos",
     "carbonUnit": "kg CO₂e",
-    "nearestStation": "Estación más cercana"
+    "nearestStation": "Estación más cercana",
+    "transferCount_many": "{{count}} transbordos",
+    "transferCount_one": "{{count}} transbordo",
+    "transferCount_other": "{{count}} transbordos",
+    "carbon": "Huella de carbono",
+    "nearestStations": "Estaciones más cercanas",
+    "modeLabel": "Modo",
+    "transfersLabel": "Transbordos",
+    "operators": "Operadores",
+    "perPerson": "por persona",
+    "perParty": "total",
+    "viewRoute": "Ver ruta",
+    "findRoutesOnline": "Buscar rutas en línea",
+    "modeTrain": "Tren",
+    "modeBus": "Autobús",
+    "modeCar": "Coche",
+    "modeMixed": "Mixto"
   }
 }

@@ -883,8 +883,22 @@
     "estimated": "আনুমানিক",
     "live": "লাইভ",
     "direct": "সরাসরি",
-    "transfers": "পরিবর্তন",
     "carbonUnit": "kg CO₂e",
-    "nearestStation": "নিকটতম স্টেশন"
+    "nearestStation": "নিকটতম স্টেশন",
+    "transferCount_one": "{{count}}টি পরিবর্তন",
+    "transferCount_other": "{{count}}টি পরিবর্তন",
+    "carbon": "কার্বন ফুটপ্রিন্ট",
+    "nearestStations": "নিকটতম স্টেশন",
+    "modeLabel": "মাধ্যম",
+    "transfersLabel": "পরিবর্তন",
+    "operators": "অপারেটর",
+    "perPerson": "প্রতি ব্যক্তি",
+    "perParty": "মোট",
+    "viewRoute": "রুট দেখুন",
+    "findRoutesOnline": "অনলাইনে রুট খুঁজুন",
+    "modeTrain": "ট্রেন",
+    "modeBus": "বাস",
+    "modeCar": "গাড়ি",
+    "modeMixed": "মিশ্র"
   }
 }

@@ -903,8 +903,23 @@
     "estimated": "Estimé",
     "live": "En direct",
     "direct": "Direct",
-    "transfers": "correspondances",
     "carbonUnit": "kg CO₂e",
-    "nearestStation": "Gare la plus proche"
+    "nearestStation": "Gare la plus proche",
+    "transferCount_many": "{{count}} correspondances",
+    "transferCount_one": "{{count}} correspondance",
+    "transferCount_other": "{{count}} correspondances",
+    "carbon": "Empreinte carbone",
+    "nearestStations": "Gares les plus proches",
+    "modeLabel": "Mode",
+    "transfersLabel": "Correspondances",
+    "operators": "Opérateurs",
+    "perPerson": "par personne",
+    "perParty": "total",
+    "viewRoute": "Voir l'itinéraire",
+    "findRoutesOnline": "Trouver des itinéraires en ligne",
+    "modeTrain": "Train",
+    "modeBus": "Bus",
+    "modeCar": "Voiture",
+    "modeMixed": "Mixte"
   }
 }

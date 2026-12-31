@@ -58,7 +58,8 @@
       "critical": "critique"
     },
     "kind": {
-      "insurance": "Assurance"
+      "insurance": "Assurance",
+      "transport": "Transport"
     }
   },
   "error": {
