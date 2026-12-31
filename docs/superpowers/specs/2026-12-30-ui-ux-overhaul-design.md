@@ -818,6 +818,71 @@ result. Rest of app: one minor control missing, 18 behaviour defects. The rules 
 - A long layover is labelled "Make the most of your layover" only from six hours, the point where the
   layover sheet itself says leaving the airport is worthwhile.
 
+**Round 14 and the three other ways to start (captured from the running app).** Round 14: pills 238 of
+about 240 on the right card; results side nothing missing and no major finding; rest of app nothing missing,
+one feature reduced to a message (Recap map zoom) and four wrong-result controls. All fixed in the prototype.
+The owner then asked for Surprise me, Compare and From a link to be checked against the live app by running
+them. Their forms were already carried; their **result screens** were thinner than live and are now specified
+as follows. The layout stays the v6 Home card with its four mode chips; results render inside that card.
+
+*Surprise me.* Required: Flying from and Nationality (the button says why if either is empty). While it
+runs the button reads "Finding destinations…" and placeholders show. Result: "Your personalised picks",
+five cards. Each card: city and country; a visa status pill (Visa-free, Visa on arrival, e-Visa, e-Visa
+needed, or "Check the visa rule" when unknown); one weather sentence with the temperature range for the
+travel month and "typical for the season"; approximate flight time from the origin; a cost range tagged
+"AI estimate, not a quote" with "Whole trip for N travellers, flights included."; two reasons it fits the
+chosen interests; "Plan this trip →", which opens the planner with that destination filled in.
+
+*Compare.* Two or three destinations, From, trip type, dates, nationality, budget, travellers (adults,
+seniors, children, infants and accessibility needs), interests and ways to get there. Needs From,
+nationality and at least two different destinations. While it runs the heading reads "Comparing…" and the
+table shows its row labels with placeholders. Result: one table, a column per destination (city, country),
+with these rows and a "Best" marker on the winning column of each row where there is a single winner:
+- Est. trip cost / person: amount, "estimate" tag, "Under budget" or "Over budget" pill when a budget was
+  given, and the line "Adds the flight price shown below and our reference daily spend (stay included) for
+  each day. Budget compared by this estimate, not a fact."
+- Cheapest flight / person: price, then stops · duration · airline.
+- Hotel / night (per room): typical price, then "from … (well reviewed)".
+- Weather: high / low with a "climate estimate" tag, then "N of M days poor".
+- Visa: status with an "AI — check official site" tag, then fee and maximum stay.
+- Travel Ease: score out of 100 with its word (Easy, Moderate). Safety out of 20. English out of 20.
+- Typical daily spend / person (incl. stay).
+- "Plan this trip" under every column.
+Footnote: "Est. trip cost is an estimate, not a quote; each column says what it adds up. A fare marked
+'estimate' was written by AI. Your budget is compared with the cost for all travellers." Each column loads on
+its own and can be retried.
+
+*From a link.* Input: one box for a link or the text itself, up to four screenshots (drop, choose or
+paste), three examples that fill the box, and "Find the places", disabled while the box is empty. Under the
+box a line says what we will do with what was typed: "Text — we'll pick out the places", "Link — we'll read
+the page", and for a video link also "We'll watch this video. For a long one, we read the first 5 minutes."
+and "We send the video to Google's AI to read it — we don't store it." While reading: a status card with the
+step, "Usually 5–10 seconds · Ns so far" and "Cancel (Esc)". If nothing is found: "We couldn't spot any
+places — try pasting the part of the article with the list." with "Paste the text". Result, "Here's what we
+found":
+- title and one-paragraph summary of the source, the source name ("Your pasted text", the site, or "Your
+  screenshots") and "Read just now — N places found";
+- a map with a numbered pin per place and zoom buttons (pins of unticked places are dimmed);
+- "Your route": each stop with its nights and − / + buttons, then "N nights in total — the source suggests
+  about M days.";
+- places grouped by stop, each group with All / None; each place has its number, an include checkbox, the
+  name with a rename button (inline field, Enter saves, Esc cancels), an "Approximate" tag, a note such as
+  "day trip to Sintra" where the source implies one, the quoted words it was found in, a one-line
+  description, and on multi-stop routes a "Stop" selector that moves it to another stop;
+- trip fields: From (required), Leaving on with the computed "Back <weekday, date>", Nationality, Budget
+  ("For the whole trip and everyone travelling."), travellers, the interests read from the source, the hint
+  "Add where you're flying from." until From is filled;
+- "Start over" and "Plan this trip (N places)", where N follows the ticks and the button is disabled until
+  From is filled and at least one place is ticked. Planning carries the origin, the stops with their nights
+  and the ticked places into the search.
+
+Rules from round 14: a product card (To buy, Where to buy) is a product, never a shop; "Day trip" marks
+out-of-town places only; a long-layover chip is amber, a short one grey; deleting a watch works the same
+from its card and from its edit sheet; a tick in Prep and the same step on the Overview are one value;
+removing a collaborator survives a role change; Feedback cannot be sent without a rating; one leaderboard,
+and the badge count equals the earned badges shown; "One way" in the search dialog disables Return and
+relabels the header and flight cards; Enter adds a packing item; Recap map zoom really zooms.
+
 **What a card carries (round 11).** The round-11 pills audit covered the whole app (197 live pill types,
 195 matched, no major gap) and the results audit found that some pills and links sat one tap deeper than in
 the live app. The card rule is now explicit:
@@ -1279,4 +1344,5 @@ names (existing ones are kept).
 | Owner, 31 Dec: up to 17 review rounds, stop early on a clean round; port the live header and footer; the v6 layout is the base and must not change | §5.6e: header mapping table, one footer on every screen, results header with route and status; a first attempt that replaced the four tabs with the live seven destinations was withdrawn the same day |
 | Round 12 (3 fresh auditors): no feature missing; results side 0 major, 9 minor (card chips, footer on the Brief, header status and origin); pills 184 of about 193 on-card, shopping and gastronomy chips sheet-only; rest of app 5 controls with a wrong or non-lasting result (return date, watch kind filter, edit-watch contents, watched date on the wrong card, admin deactivate) and 8 minor | All fixed in the prototype and written into §5.6e; checks added for each on desktop and phone |
 | Round 13 (3 fresh auditors): no section, sheet or field missing; pills about 255 of 264 on-card and 14 contradictions between a card and its own sheet or a status and its own history; results side 3 wrong-result controls (watch context, load saved plan, session-saved plan actions) and 6 card facts; rest of app 1 minor control missing (clear nationality) and 18 behaviour defects (recent searches, compare, per-watch settings, automatic stage, collaborators) | Fixed in the prototype; §5.6e "Round 13 additions" states the rules (card agrees with sheet, status agrees with history, watch opens in context, stage follows dates) |
+| Round 14 (3 fresh auditors) and a live run of Surprise me, Compare and From a link: nothing missing in the audits; 1 major pill mix-up (product labels on a shop), 4 wrong-result controls and 1 message-only feature in the rest of the app; the three modes' result screens were far thinner than live | Fixed in the prototype; §5.6e "Round 14 and the three other ways to start" specifies the three result screens from the live captures. Still open (minor): share-sheet date subline, Appearance time zone after "use device settings", travel-profile party line, stale hint lines on the Home form until re-render, edited expense title, Prep "N/A" count, message-only Accept/Decline, Archive, Add a booking, Moderation and Community actions |
 | Research was thinner than "deep" | Limits stated; device teardown (Phase 1) and user sessions (Phase 0) added |
