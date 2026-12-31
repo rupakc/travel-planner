@@ -360,6 +360,10 @@ describe('TransportSection — route steps, Good to know & Maps link', () => {
     expect(maps.getAttribute('href')).toContain('origin=Paris')
     expect(maps.getAttribute('href')).toContain('destination=Nice')
     expect(maps.getAttribute('href')).toContain('waypoints=Marseille')
+    // The sr-only hint is the shared "opens in a new tab" affordance, not a
+    // second echo of the visible "Open in Maps" label (a11y).
+    expect(maps.textContent).toContain('detailLinks.newTab')
+    expect(maps.textContent.match(/howToGetThere\.openInMaps/g) || []).toHaveLength(1)
   })
 
   it('does not drop an option whose segments value is malformed', () => {

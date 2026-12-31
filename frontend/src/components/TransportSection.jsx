@@ -142,7 +142,7 @@ function optionModalContent(payload, leg, t, notes) {
   rows.push({
     type: 'links',
     items: [{ url: mapsUrl, label: t('howToGetThere.openInMaps'), provider: 'Google Maps' }],
-    newTabLabel: t('howToGetThere.openInMaps'),
+    newTabLabel: t('detailLinks.newTab', { ns: 'common' }),
   })
   return {
     title: payload.summary || modeName(payload.mode, t),
