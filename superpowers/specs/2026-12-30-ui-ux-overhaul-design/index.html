@@ -1800,7 +1800,7 @@
 
 
 <h1 id="argonaut-uiux-overhaul-the-answer-first-everything-else-one-tap-away-program-design">Argonaut UI/UX overhaul: the answer first, everything else one tap away (program design)</h1>
-<p>Status: <strong>draft 10 for owner review, 2026-12-31.</strong> Draft 10 adds the parity ledger for review rounds 5 onward, the behaviour rules and the section-by-section pill parity those rounds produced, and the components they added to juggernaut-design (§5.6d, §5.7a). Draft 9 checks the design against the running production app screen by screen, fixes the card and detail anatomy for every section, gives every Companion-roadmap feature a drawn "Coming soon" slot, redesigns sign-in, replaces the cart with a compass, and specifies juggernaut-design from the prototype for desktop web, phone web, tablet and the phone apps (§5.6d, §5.7a). Nothing here is built. Earlier drafts went through four
+<p>Status: <strong>draft 11 for owner review, 2026-12-31.</strong> Draft 11 fixes the layout of prototype v6 as the base that nothing may move (§5.6e), ports the live header and footer on top of it, and records review round 12. Draft 10 added the parity ledger for review rounds 5 onward, the behaviour rules and the section-by-section pill parity those rounds produced, and the components they added to juggernaut-design (§5.6d, §5.7a). Draft 9 checks the design against the running production app screen by screen, fixes the card and detail anatomy for every section, gives every Companion-roadmap feature a drawn "Coming soon" slot, redesigns sign-in, replaces the cart with a compass, and specifies juggernaut-design from the prototype for desktop web, phone web, tablet and the phone apps (§5.6d, §5.7a). Nothing here is built. Earlier drafts went through four
 independent reviews (a task walkthrough, a buildability check against the code, a sceptic, and a second
 fresh-eyes pass on the revision); §12 records what they changed. Draft 4 adds the owner's direction that our
 own design system, <strong>juggernaut-design</strong>, is the prerequisite and first step (§5.7, Phase 0). Draft 5 applies the owner's feedback on the clickable prototype: the plan is browsed one section at a time with a rail instead of one long scroll, the search form keeps multiple stops, the look follows the food-delivery pattern in orange, and mobile and web are designed as two layouts (§5.2, §5.3, §5.7). Each phase in §9 gets its own implementation plan (<code>docs/superpowers/plans/</code>) and its own PRs.
@@ -3290,6 +3290,110 @@ missing are now in the design, and one was moved:</p>
 </tr>
 </tbody>
 </table>
+<h3 id="56e-draft-11-the-v6-layout-is-fixed-the-live-header-and-footer-are-carried-on-top-of-it">5.6e Draft 11: the v6 layout is fixed; the live header and footer are carried on top of it</h3>
+<p><strong>Owner decision (31 Dec).</strong> The design, component and element layout of prototype v6 is the best version
+and is the base. Nothing in it moves, is renamed or is replaced. Every later change is an addition on top
+of it. A parity fix that would need a layout change is solved inside the existing layout instead (a row in
+a menu, a line on a card, a chip in a sheet).</p>
+<p><strong>Header (carried from the live app without changing the v6 header).</strong> The live header holds: logo,
+Trips, Explore, Alerts, Near me, Play, You, Admin, a language selector (7 languages), a light/dark button,
+the level chip ("Lv 4"), the avatar with the account menu, the notifications bell and an "Admin" role badge.
+Where each one lives in the new design:</p>
+<table>
+<thead>
+<tr>
+<th>Live header element</th>
+<th>New design</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Logo (home link)</td>
+<td>Logo, same place</td>
+</tr>
+<tr>
+<td>Trips, You</td>
+<td>Tabs, unchanged</td>
+</tr>
+<tr>
+<td>Explore</td>
+<td>Home tab (the search form and the discovery rails)</td>
+</tr>
+<tr>
+<td>Alerts, notifications bell</td>
+<td>Inbox tab: Price watches and Notifications, with the unread count on the tab</td>
+</tr>
+<tr>
+<td>Near me, Play</td>
+<td>Home and You entries; each opens its sheet</td>
+</tr>
+<tr>
+<td>Admin (nav item and role badge)</td>
+<td>You row and account-menu row, shown to admins only, with the "Admin" badge</td>
+</tr>
+<tr>
+<td>Language selector</td>
+<td>Account menu row "Language · English" (opens the 7-language list) and You → Appearance</td>
+</tr>
+<tr>
+<td>Light/dark button</td>
+<td>Account menu row and You → Appearance</td>
+</tr>
+<tr>
+<td>Level chip</td>
+<td>Account menu row "Level 4 · Play"; hidden when the user hides Play</td>
+</tr>
+<tr>
+<td>Account menu (Account, Preferences, Feedback, Sign out)</td>
+<td>Account menu, same four plus the rows above</td>
+</tr>
+</tbody>
+</table>
+<p>On desktop widths of 1560 px and more, where the v6 header has free space, language, light/dark, the level
+chip and the Admin badge also show as small controls beside the avatar. Below that width, and on tablet, the
+header is exactly v6. On the phone Home screen the same three small controls sit between the logo and the
+avatar, in space that was empty.</p>
+<p><strong>Results header.</strong> As live, the title names the route ("Delhi → Lisbon"), the line under it gives dates and
+travellers, and a status reads "Planning…" while sections load and "Done" when all are ready. Edit search,
+Refresh and Share stay where v6 put them. Changing From, the dates or the nationality in "Your search", or
+picking another day in the fare calendar, changes this header and the visa text.</p>
+<p><strong>Footer (carried from the live app, one footer on every screen, signed-in or not).</strong> Three lines:</p>
+<ol>
+<li>"Made with ♥ in Berlin"</li>
+<li>"Some results are AI generated and may contain mistakes."</li>
+<li>"Place data © GeoNames (CC BY 4.0) · Airport data: OurAirports · Weather by Open-Meteo · Maps ©
+   OpenStreetMap contributors · Privacy choices"</li>
+</ol>
+<p>Each credit is a link to its source; Privacy choices opens the consent sheet. The live line "Flag art by
+Twemoji (CC BY 4.0)" is not carried because the new design uses no flag images; it returns if flags do. The
+footer sits at the end of the scrolling content (the end of the section pane in the planner), never fixed.</p>
+<p><strong>Cards, round 12.</strong> The pills audit found 184 of about 193 live pill types on the card, 8 only in the
+detail sheet and 1 missing. Now on the card:</p>
+<ul>
+<li>Shopping: "What to buy" chips, where it is, opening hours, price range (estimate), best time.</li>
+<li>Gastronomy: "Must try" dish chips and the area; markets show their hours.</li>
+<li>Places: highlight chips, a one-line description.</li>
+<li>Activities, walking tours, events: where they start and a one-line description.</li>
+<li>Insurance: deductible and the three cover points on every card, not only from the second.</li>
+<li>Flights: a layover of four hours or more labels its chip "Make the most of your layover".</li>
+<li>Price watches: travellers and the flexible-dates tag ("±3 days").</li>
+<li>Tips: the severity dot carries its word.</li>
+<li>A place's detail sheet has an About paragraph; an item opened from the best-value package says why it is
+  in the package.</li>
+</ul>
+<p><strong>Behaviour, round 12.</strong></p>
+<ul>
+<li>Departure and Return are two fields; editing either keeps the other.</li>
+<li>The watch kind chips hide the other kinds and the counter follows ("Showing 1 watch · Active (1)").</li>
+<li>Edit watch shows the price story, target and kind of the watch it was opened from.</li>
+<li>A date being watched is marked on the flight watch only.</li>
+<li>"Help improve Argonaut" is one value, whichever sheet shows it. It starts off.</li>
+<li>Trip-style captions follow their sliders after leaving Home and returning.</li>
+<li>A collaborator's role label follows the role select; removing them clears their presence line.</li>
+<li>The diet selector changes the Food line of the carbon estimate.</li>
+<li>Sample numbers agree with each other (prep progress on Overview and Prep, Play points and countries,
+  watch history).</li>
+</ul>
 <p><strong>What a card carries (round 11).</strong> The round-11 pills audit covered the whole app (197 live pill types,
 195 matched, no major gap) and the results audit found that some pills and links sat one tap deeper than in
 the live app. The card rule is now explicit:</p>
@@ -4241,6 +4345,14 @@ names (existing ones are kept).</p>
 <tr>
 <td>Round 11, rest of app: nothing missing; 1 major (hiding Play on You also hid Near me, My shares, the tour and Admin, a regression from the round-10 fix) and 14 minor state details</td>
 <td>"Hide Play" hides only Play, points and levels, everywhere; passport typed in Travellers shows everywhere; recent searches restore route, travellers and month; expense edit opens the row as saved and replaces it; totals follow deletes; "I went here" marks the place visited; ideas keep their own dates; watch counters follow adds and pauses; every watch card states its alert rule</td>
+</tr>
+<tr>
+<td>Owner, 31 Dec: up to 17 review rounds, stop early on a clean round; port the live header and footer; the v6 layout is the base and must not change</td>
+<td>§5.6e: header mapping table, one footer on every screen, results header with route and status; a first attempt that replaced the four tabs with the live seven destinations was withdrawn the same day</td>
+</tr>
+<tr>
+<td>Round 12 (3 fresh auditors): no feature missing; results side 0 major, 9 minor (card chips, footer on the Brief, header status and origin); pills 184 of about 193 on-card, shopping and gastronomy chips sheet-only; rest of app 5 controls with a wrong or non-lasting result (return date, watch kind filter, edit-watch contents, watched date on the wrong card, admin deactivate) and 8 minor</td>
+<td>All fixed in the prototype and written into §5.6e; checks added for each on desktop and phone</td>
 </tr>
 <tr>
 <td>Research was thinner than "deep"</td>
