@@ -51,6 +51,26 @@ export function googleSearchUrl(query) {
   return `https://www.google.com/search?q=${encodeURIComponent(query)}`
 }
 
+/**
+ * A Google Maps directions deep link for a journey, or null when either end is
+ * missing. `car` maps to driving, everything else to transit. Intermediate
+ * stops become waypoints (blanks dropped). Deterministic navigation — never a
+ * guessed or fabricated place; the caller only passes places it already has.
+ * Mirrors the Android `googleMapsDirectionsUrl` so both clients build the same
+ * link for the same journey.
+ */
+export function googleMapsDirectionsUrl(origin, destination, mode, waypoints = []) {
+  const from = typeof origin === 'string' ? origin.trim() : ''
+  const to = typeof destination === 'string' ? destination.trim() : ''
+  if (!from || !to) return null
+  const travelmode = String(mode || '').trim().toLowerCase() === 'car' ? 'driving' : 'transit'
+  const stops = (Array.isArray(waypoints) ? waypoints : [])
+    .map((s) => (typeof s === 'string' ? s.trim() : ''))
+    .filter(Boolean)
+  const wp = stops.length ? `&waypoints=${stops.map(encodeURIComponent).join('|')}` : ''
+  return `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(from)}&destination=${encodeURIComponent(to)}&travelmode=${travelmode}${wp}`
+}
+
 const fold = (v) => String(v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase()
 
 /** "Lisbon, Portugal" — the region and country are left out when they repeat a part before them. */

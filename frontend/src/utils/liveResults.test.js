@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import {
-  NEARBY_SECTIONS, browserLanguage, placeLabel, geoErrorMessage, googleSearchUrl, liveErrorMessage, nearbySections, roundCoord,
+  NEARBY_SECTIONS, browserLanguage, placeLabel, geoErrorMessage, googleSearchUrl, googleMapsDirectionsUrl,
+  liveErrorMessage, nearbySections, roundCoord,
   safeHttpUrl, usableSources,
 } from './liveResults'
 
@@ -43,6 +44,32 @@ describe('links', () => {
 
   it('builds Google Search links', () => {
     expect(googleSearchUrl('memmo alfama & price')).toBe('https://www.google.com/search?q=memmo%20alfama%20%26%20price')
+  })
+
+  describe('googleMapsDirectionsUrl', () => {
+    it('builds a transit directions link for a non-car mode', () => {
+      expect(googleMapsDirectionsUrl('London', 'Paris', 'train')).toBe(
+        'https://www.google.com/maps/dir/?api=1&origin=London&destination=Paris&travelmode=transit',
+      )
+    })
+
+    it('uses driving mode for a car journey', () => {
+      expect(googleMapsDirectionsUrl('London', 'Paris', 'car')).toBe(
+        'https://www.google.com/maps/dir/?api=1&origin=London&destination=Paris&travelmode=driving',
+      )
+    })
+
+    it('encodes places and appends waypoints, dropping blanks', () => {
+      expect(googleMapsDirectionsUrl('A City', 'B City', 'mixed', ['Lyon', '  ', 'Dijon'])).toBe(
+        'https://www.google.com/maps/dir/?api=1&origin=A%20City&destination=B%20City&travelmode=transit&waypoints=Lyon|Dijon',
+      )
+    })
+
+    it('returns null when origin or destination is missing or blank', () => {
+      expect(googleMapsDirectionsUrl(null, 'Paris', 'train')).toBeNull()
+      expect(googleMapsDirectionsUrl('London', '', 'train')).toBeNull()
+      expect(googleMapsDirectionsUrl('   ', 'Paris', 'train')).toBeNull()
+    })
   })
 
   it('rounds coordinates to ~100 m', () => {
