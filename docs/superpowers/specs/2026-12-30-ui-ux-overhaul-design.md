@@ -698,6 +698,28 @@ missing are now in the design, and one was moved:
 | Currency & Forex, Visa, Insurance | "Cash dependency", prohibited items and "Senior cover" as chips, not sentences |
 | Every detail sheet | Item-type label |
 
+**What a card carries (round 11).** The round-11 pills audit covered the whole app (197 live pill types,
+195 matched, no major gap) and the results audit found that some pills and links sat one tap deeper than in
+the live app. The card rule is now explicit:
+
+- A card shows **every** tag its item has, not the first three. The detail sheet repeats them; it never
+  holds a pill the card lacks.
+- A card names its **source** as a pill (Google Flights, Booking.com, the activity provider, "Web search"
+  for a listing found online).
+- Flight cards show both legs (flight numbers, times); stay cards show the total for the stay; activity
+  cards show where they start.
+- A card carries at most **two links** besides ADD: the primary outside action and one more (flight: Book,
+  Layover details; stay: View & book, Watch price; activity: Book now, Watch price; food, places, shops:
+  Visit site or Reserve, Open in Maps; SIM: Get plan). Everything else stays in the detail sheet.
+- A trust label that would contradict another is not shown: a stay with a live price carries no
+  "estimate" label; a price-level pill appears on a watch only when a level was actually observed.
+- Sign-in methods that are not built carry "Coming soon", not a "Link" button. Admin role, status,
+  feedback page and category are pills.
+- A filter sheet reopens as it was applied, and its button counts filters that differ from the defaults,
+  not keystrokes.
+- Plan completeness responds to what the user did: "Visa checked" when the visa checklist is ticked,
+  "Days planned" when days are in the plan.
+
 **Bugs the click-everything pass found, now fixed in the design rules**
 
 - A toast must never cover the control it confirms: on plan screens it sits just above the plan bar.
@@ -1132,4 +1154,6 @@ names (existing ones are kept).
 | Round 9 (auditors now also test that controls change something and keep it): every live element displayed; about 30 actions reported success without a lasting change, and about 25 quick chips highlighted without filtering | "Actions persist", "Quick chips filter", "Selection drives the button" and "A re-plan shows what it changed" added as system rules; trip rename, dates, delete, ideas, watches, preferences, sharing and the search form hold their state |
 | Owner: stop at round 14 if nothing major surfaces; watch pill and badge parity on cards and line-items in particular | A third, pills-only auditor added to every round from round 10; each finding is classed major or minor |
 | Round 10: results side about 97% matched, 2 major (carbon sliders reset and their re-plan changed nothing; layover mini-plan never reached the itinerary) and 10 minor; rest of app nothing missing, 3 major (switches inside sheets, per-watch edit) and 16 minor state gaps; pills 138 of 146 | Carbon planner with holding sliders, per-part saving actions and an applied-target banner; layover mini-plan lands on Day 1 and in My Plan; every insurance plan a full card with its own details; six packing groups; phonetics on every phrase; "Switches flip in place", "Edit is bound to its object", "Sliders hold" and the item-type label added; the eight missing pill types added (table in §5.6d) |
+| Round 11: results side no feature missing, nothing major, 2 small texts and 6 minor behaviours (pills and links one tap deeper than live, filter sheets forgetting, two completeness steps); pills across the whole app 195 of 197, all gaps minor | "What a card carries" rule: all tags, source pill, legs and totals, two links on the card; filters remember and count correctly; completeness responds; "Coming soon" on sign-in methods; admin pills; contradictory labels removed |
+| Round 11, rest of app: nothing missing; 1 major (hiding Play on You also hid Near me, My shares, the tour and Admin, a regression from the round-10 fix) and 14 minor state details | "Hide Play" hides only Play, points and levels, everywhere; passport typed in Travellers shows everywhere; recent searches restore route, travellers and month; expense edit opens the row as saved and replaces it; totals follow deletes; "I went here" marks the place visited; ideas keep their own dates; watch counters follow adds and pauses; every watch card states its alert rule |
 | Research was thinner than "deep" | Limits stated; device teardown (Phase 1) and user sessions (Phase 0) added |
