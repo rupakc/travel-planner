@@ -393,4 +393,57 @@ describe('TransportSection — route steps, Good to know & Maps link', () => {
       .find((a) => (a.getAttribute('href') || '').includes('google.com/maps/dir'))
     expect(maps).toBeFalsy()
   })
+
+  it('builds the Maps link from the segments when the leg endpoints are blank', () => {
+    const SEGENDS = {
+      legs: [{
+        from: '', to: '',
+        options: [{
+          mode: 'train',
+          summary: 'Regional',
+          segments: [
+            { mode: 'train', from: 'Gare A', to: 'Gare Mid' },
+            { mode: 'train', from: 'Gare Mid', to: 'Gare B' },
+          ],
+        }],
+      }],
+    }
+    render(<TransportSection data={SEGENDS} selections={{}} onSelect={() => {}} />)
+    const a = container.querySelector('[data-tid="results.transport.option.maps"]')
+    expect(a).toBeTruthy()
+    const href = a.getAttribute('href')
+    expect(href).toContain('origin=Gare%20A') // first segment's from
+    expect(href).toContain('destination=Gare%20B') // last segment's to
+    expect(href).toContain('waypoints=Gare%20Mid') // the intermediate stop
+  })
+
+  it('uses driving mode for a car card link', () => {
+    const CAR = { legs: [{ from: 'Lyon', to: 'Nice', options: [{ mode: 'car', summary: 'Drive', duration: '6h' }] }] }
+    render(<TransportSection data={CAR} selections={{}} onSelect={() => {}} />)
+    const a = container.querySelector('[data-tid="results.transport.option.maps"]')
+    expect(a.getAttribute('href')).toContain('travelmode=driving')
+  })
+
+  it('route lines drop missing fields and skip a segment with no hop and no mode', () => {
+    const PARTIAL = {
+      legs: [{
+        from: 'A', to: 'B',
+        options: [{
+          mode: 'mixed', summary: 'Mix',
+          segments: [
+            { mode: 'train', from: 'A', to: 'Mid' }, // no operator/duration → no trailing separators
+            { operator: 'Ghost Co' }, // no hop and no mode → skipped entirely
+          ],
+        }],
+      }],
+    }
+    render(<TransportSection data={PARTIAL} selections={{}} onSelect={() => {}} />)
+    const btn = container.querySelector('[data-tid="results.transport.option.details"]')
+    act(() => btn.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    const text = dialogText()
+    expect(text).toContain('A → Mid') // the real hop renders
+    expect(text).not.toContain('Ghost Co') // the undescribable segment is dropped, not invented
+    expect(text).not.toContain('→  ·') // no empty hop artifacts
+    expect(text).not.toMatch(/·\s*·/) // no doubled separators from dropped blanks
+  })
 })
