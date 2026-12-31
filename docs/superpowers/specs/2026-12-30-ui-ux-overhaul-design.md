@@ -771,6 +771,46 @@ detail sheet and 1 missing. Now on the card:
 - Sample numbers agree with each other (prep progress on Overview and Prep, Play points and countries,
   watch history).
 
+**Round 13 additions.** Pills audit: about 255 of 264 live label types on-card; the rest and 14
+contradictions fixed. Results side: no section, dialog or filter missing, three controls with a wrong
+result. Rest of app: one minor control missing, 18 behaviour defects. The rules they produce:
+
+- **A card never disagrees with its own detail sheet.** Deductible, medical cover, source, price a night:
+  the card and the sheet read the same field. (Insurance, stays and watches failed this in the prototype.)
+- **A grade matches its own thresholds.** Travel Ease 74 is "Easy" because the card itself says Easy is 71
+  and above.
+- **A status agrees with the history under it.** A watch that says "Checking for the first time" has no
+  history rows; "Sold out" appears in the status and in today's row; the price a night is one number.
+- **A pill sits on the item it describes.** Transport mode (public transport, taxi and rideshare, rental
+  car) is on each transport card, not on the airport line; "To buy" marks products only; section-level
+  loose tags are not allowed.
+- More on the card, as live: flights show every leg's duration and stops and a "Stop: 4 h 20 m in Doha" tag;
+  walking tours a one-line description; getting-around cards their coverage, hours or requirements and a
+  tip; SIM and insurance cards the provider; events their venue; markets their hours and "Known for" chips;
+  the product card its "Where to buy" chips; watch cards without another status show "Watching"; the
+  whole-trip watch shows its total.
+- The trip Overview in Planning shows **Plan completeness** with its five named checks (Flights, Stay, Days
+  planned, Visa checked, Packing list), as live; "Getting ready" is not shown once the trip is on the road
+  or over.
+- **A price watch opens in the context it was tapped from.** From a stay card it is a stay watch with the
+  stay's price story; from an activity an activity watch; from My Plan, a saved plan or the trip Overview a
+  whole-trip watch. Alert mode, "Email me too" and "Include nearby dates" are kept per watch.
+- **Loading a saved plan** names My Plan after it; a plan saved in the session gets the same View and Delete
+  as any saved plan.
+- **Recent searches** restore origin, destination, stops, travellers and month, and replace any stop already
+  on the form.
+- **Compare** uses the destinations typed.
+- **"Follow my dates"** derives the stage from the dates: over = Memories, under way = On the road, 14 days
+  or fewer to go = Ready, otherwise Planning; no negative day counts.
+- **Removing a collaborator** clears them from the Overview, the header avatars and the presence line at
+  once.
+- **"Re-plan this trip"** from a watch opens the plan and re-runs it; without a plan it says so.
+- "Your search" refuses a return date before the departure; a remix to "a week later" moves the header
+  dates; the footer carries Feedback on every screen; language is one value across the account menu, the
+  header control and Appearance; a Passport or Nationality field has a clear (✕) button.
+- A long layover is labelled "Make the most of your layover" only from six hours, the point where the
+  layover sheet itself says leaving the airport is worthwhile.
+
 **What a card carries (round 11).** The round-11 pills audit covered the whole app (197 live pill types,
 195 matched, no major gap) and the results audit found that some pills and links sat one tap deeper than in
 the live app. The card rule is now explicit:
@@ -1231,4 +1271,5 @@ names (existing ones are kept).
 | Round 11, rest of app: nothing missing; 1 major (hiding Play on You also hid Near me, My shares, the tour and Admin, a regression from the round-10 fix) and 14 minor state details | "Hide Play" hides only Play, points and levels, everywhere; passport typed in Travellers shows everywhere; recent searches restore route, travellers and month; expense edit opens the row as saved and replaces it; totals follow deletes; "I went here" marks the place visited; ideas keep their own dates; watch counters follow adds and pauses; every watch card states its alert rule |
 | Owner, 31 Dec: up to 17 review rounds, stop early on a clean round; port the live header and footer; the v6 layout is the base and must not change | §5.6e: header mapping table, one footer on every screen, results header with route and status; a first attempt that replaced the four tabs with the live seven destinations was withdrawn the same day |
 | Round 12 (3 fresh auditors): no feature missing; results side 0 major, 9 minor (card chips, footer on the Brief, header status and origin); pills 184 of about 193 on-card, shopping and gastronomy chips sheet-only; rest of app 5 controls with a wrong or non-lasting result (return date, watch kind filter, edit-watch contents, watched date on the wrong card, admin deactivate) and 8 minor | All fixed in the prototype and written into §5.6e; checks added for each on desktop and phone |
+| Round 13 (3 fresh auditors): no section, sheet or field missing; pills about 255 of 264 on-card and 14 contradictions between a card and its own sheet or a status and its own history; results side 3 wrong-result controls (watch context, load saved plan, session-saved plan actions) and 6 card facts; rest of app 1 minor control missing (clear nationality) and 18 behaviour defects (recent searches, compare, per-watch settings, automatic stage, collaborators) | Fixed in the prototype; §5.6e "Round 13 additions" states the rules (card agrees with sheet, status agrees with history, watch opens in context, stage follows dates) |
 | Research was thinner than "deep" | Limits stated; device teardown (Phase 1) and user sessions (Phase 0) added |
