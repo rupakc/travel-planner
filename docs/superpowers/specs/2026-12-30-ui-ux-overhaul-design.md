@@ -808,6 +808,13 @@ result. Rest of app: one minor control missing, 18 behaviour defects. The rules 
 - "Your search" refuses a return date before the departure; a remix to "a week later" moves the header
   dates; the footer carries Feedback on every screen; language is one value across the account menu, the
   header control and Appearance; a Passport or Nationality field has a clear (✕) button.
+- Small things that must also hold (round 13, minor): the quick converter works in both directions; the
+  local-currency line and "% of budget" on Money are computed from the running total; a suggested budget
+  updates the Trip style summary and is kept; the traveller line follows the passport as soon as the sheet
+  closes; the day's mood chip is kept; "Copy link" adds the share to My shares; an expense can be dated
+  before or after the trip days; the Account email has its own Save (with a confirmation link); a dream idea
+  can be renamed, moved to another stage and price-watched from its sheet; Pause inside the watch editor
+  pauses that watch.
 - A long layover is labelled "Make the most of your layover" only from six hours, the point where the
   layover sheet itself says leaving the airport is worthwhile.
 
