@@ -1,6 +1,6 @@
 # Argonaut UI/UX overhaul: the answer first, everything else one tap away (program design)
 
-Status: **draft 8 for owner review, 2026-12-30.** Nothing here is built. Earlier drafts went through four
+Status: **draft 10 for owner review, 2026-12-31.** Draft 10 adds the parity ledger for review rounds 5 onward, the behaviour rules and the section-by-section pill parity those rounds produced, and the components they added to juggernaut-design (§5.6d, §5.7a). Draft 9 checks the design against the running production app screen by screen, fixes the card and detail anatomy for every section, gives every Companion-roadmap feature a drawn "Coming soon" slot, redesigns sign-in, replaces the cart with a compass, and specifies juggernaut-design from the prototype for desktop web, phone web, tablet and the phone apps (§5.6d, §5.7a). Nothing here is built. Earlier drafts went through four
 independent reviews (a task walkthrough, a buildability check against the code, a sceptic, and a second
 fresh-eyes pass on the revision); §12 records what they changed. Draft 4 adds the owner's direction that our
 own design system, **juggernaut-design**, is the prerequisite and first step (§5.7, Phase 0). Draft 5 applies the owner's feedback on the clickable prototype: the plan is browsed one section at a time with a rail instead of one long scroll, the search form keeps multiple stops, the look follows the food-delivery pattern in orange, and mobile and web are designed as two layouts (§5.2, §5.3, §5.7). Each phase in §9 gets its own implementation plan (`docs/superpowers/plans/`) and its own PRs.
@@ -406,6 +406,315 @@ bottom bar, never over a button, and clear when the screen changes.
 **Logo.** Wordmark "Argonaut" with a capital A; the mark is an original bold geometric A with a
 destination dot. It does not copy any other company's mark.
 
+### 5.6d Draft 9: checked against the live app, line by line
+
+For this draft the running production app was opened in a headless browser, signed in with an account the
+owner provided, and walked end to end: every page in the navigation, one full search (all sections
+expanded, each card's detail view, each filter dialog, each verification popover), the My Plan drawer,
+trips in every stage, Alerts, Play, You, Preferences, Admin, and the phone layout. 144 screens were captured
+and compared with the prototype. Two earlier audits (the web code section by section, and
+`docs/Companion-Roadmap.md` feature by feature) were merged with it. Everything below is now drawn in
+prototype v6.
+
+**Owner corrections applied**
+
+- **My Plan uses a compass, not a shopping cart.** Argonaut is a travel product; the compass is the My Plan
+  mark in the navigation, the plan bar and empty states. No cart or basket icon appears anywhere.
+- **Features that are not built yet say "Coming soon"** (never "Planned"), on a small purple tag. One switch
+  in the prototype shows or hides them; in the product they stay hidden until their phase ships.
+- **Sign-in is redesigned** (below).
+
+**Sign-in, sign-up and reset: one screen, three states**
+
+| Part | Rule |
+|---|---|
+| Layout, desktop | Two halves: a full-height picture with the wordmark and three plain promises; a centred card on the right |
+| Layout, phone and tablet | A short picture band (about 150 px on a phone) with the card overlapping it, so the Sign in button is visible without scrolling |
+| Card | Logo, "Welcome back", "Continue with" Apple, Google, Facebook, GitHub in a 2 × 2 grid (only providers the server reports), "or use your email", username or email, password with Show, Forgot password, the primary button, Create an account |
+| Create account | Name, email, password with the length rule, optional invite code; then "Check your email for the confirmation link" |
+| Reset | Email only; the answer never reveals whether the address has an account |
+| Always present | Language and theme chips; the footer with the AI notice, GeoNames and OurAirports attribution, and Privacy choices |
+| Not shown | Navigation, the plan bar, the co-pilot spark |
+
+Provider buttons carry each provider's own mark in the product, as their brand rules require; the prototype
+uses text only.
+
+**One card anatomy and one detail anatomy for every list section**
+
+Today each section draws its cards differently. The redesign keeps every field and control but gives them
+fixed places, so a traveller learns the card once.
+
+| Slot | What goes there |
+|---|---|
+| Top line | Category chip (outlined), then the positive trust chip if earned ("Verified", "Live price", "Found online"), then "% match" where a score exists |
+| Title | Name, with hotel stars |
+| Rating | "★ 4.8 (2,140)" or "8.6 / 10" as the source gives it |
+| Price | Amount with its unit ("total for 2", "per room, per night", "each"); "estimate" beside AI-written prices; "Pay there" when free of charge; an unknown price is listed as unknown |
+| Meta line | Duration, place, times; flights add "≈ kg CO₂e each" |
+| Tag pills | At most three on the card, all in the detail view. Grey for neutral facts, green for good news (Free entry, Top pick, Best match, Supports local makers, Meets visa rule), amber for cautions (Check weather, Closes 17:30, Over your budget, Typical season), purple for "From your link" |
+| Right side | A real, credited photo when the image pipeline has one; otherwise the section's icon tile. The ADD button sits on its lower edge and turns to a green ADDED |
+| Last line | "View details ›" |
+
+The detail view (a sheet on phones, a side panel or centred dialog on larger screens) always runs in this
+order: tags; one-line description; flight legs with the layover link; price block with the party total;
+facts grid; highlights or "Must try" or "What to buy"; what is included; "Why we picked it"; "How we checked
+this" with each check and whether it counted; then one filled button (Add to My Plan) and a quiet row of
+outbound links (book or view on the provider, compare, Open in Maps, Watch price). It carries no picture,
+as today.
+
+**Every section, with what its cards and blocks carry**
+
+| Section | Cards, pills and blocks kept from the live app |
+|---|---|
+| Travel Ease | Score ring out of 100 with Easy, Moderate or Challenging; five factors out of 20 (visa ease, safety, English friendliness, cost vs budget, infrastructure); "How this score works"; the tip for the weakest factor |
+| Remix | Five presets (A week later, Half the budget, Make it luxe, Slow it down, Long weekend), disabled when not applicable; before and after figures; Use this version, Dismiss |
+| Flights | Cheapest-by-day strip with Watch prices; Filters (stops, max price, departure and arrival times) and Watch fare; "Is this a good price?" with the trend, the typical range, our typical cached fare marked "not a live price", the AI's own confidence and Why; multi-city note; card with trip type, live-price chip, stops and layover pills, CO₂e; detail with both legs, airline and flight numbers, cabin and baggage, the layover sheet (can you leave, mini-plan, transit and entry rules, terminal transfer, shopping and dining, lounges, amenities, good to know), Book on Google Flights, Compare on Skyscanner and Kayak, Watch price; the "over your flight budget" line with Show them |
+| Weather | Day rows with conditions, high and low, rain amount and chance, wind, a Poor day marker; "When to go"; labelled as typical weather from climate records until a forecast exists; source line |
+| Stays | Tier chips (Luxury, Premium, Mid-range, Budget); Filters (beds, max cost a night, Wi-Fi quality, distance from centre, private washroom); card with stars, score out of 10, amenity pills with "+3", per-night and stay total, Over your stay budget; detail with neighbourhood, amenities, room, Why we picked it, View and book, Open in Maps, Watch price |
+| Activities | Filters (interests, max cost, dates, minimum rating); card with category, "% match" or "From your link", rating with review count, Day trip, Family, Accessible, Hidden gem, Check weather; detail with duration, best time, location, highlights, what is included, Book now, Watch price, the partner-link note |
+| Places to see | Category, rating, visit length, best time, Free entry or the fee, highlights, Why visit, Visit site, Open in Maps. The separate live ratings card stays an on-demand button, shown as returned and never stored |
+| Shopping Avenue | Category, "To buy", hours, where, what-to-buy pills, Supports local makers, Visit site, Open in Maps |
+| Gastronomy | Restaurant, market and street-food cards with cuisine, price tier, dietary notes, hours, calories and carbon level, World-renowned and Must try; Reserve, Open in Maps; "Must-try dishes" and "Food delivery apps" blocks |
+| Free walking tours | Provider chip, Top pick, rating with review count, languages, duration, meeting point, "Free · tip your guide", View on the provider; "Searched: …" footer |
+| What's On | Public holidays panel with its official source; event cards with category, dates, venue, price, "Matches: …", Typical season; "Plan around these" disruptions |
+| Day-by-day itinerary | Route map with numbered pins; Add all and per-day add with Undo; day cards with theme and weather; morning, afternoon and evening slots with time, place, duration and cost; Swap and Why here; per-day estimated spend and carbon with "How this is worked out" |
+| Trip Optimization | Health ring with Looking solid, Needs attention or At risk; "N high risks fixed automatically"; resolved list; findings with severity and category pills and a suggestion each; tick, then Update plan; Re-check |
+| Best-value package | One row per pick with the reason; package total; budget line "by estimates"; Add all with Undo; "Replaces your current flight and stay" |
+| Budget Value Planner | Total and per-person; a slider per share with "x of y fit"; Show only what fits; Find cheaper hotels; Use this budget; Reset |
+| Carbon Footprint | Total and per person; bars by category; plain comparisons; meals choice (five diets); the planner slider with levers and Aim for this; "How we calculate" with what was counted, assumptions and sources |
+| Visa | Type pill (Visa free, On arrival, eVisa, Visa required) with the Official chip; facts grid (type, max stay, processing, fee, passport validity, apply by); checklist; Official application page; travel advice level; labelled cross-check; vaccination and health; customs, including prohibited items; source and date |
+| SIM and data | Plan cards with data, validity, speed, coverage; Get plan; portable Wi-Fi and pocket routers; satellite internet availability |
+| Tips | Category chips with counts; rows with a severity dot, the tip, its source, Add |
+| Place facts | Place chips (city, region, country); group chips with counts; fact cards with source, licence and date, or "AI-suggested, not verified"; Add to My Plan |
+| Emergency card | Number tiles; embassy with hours, Call, Website; official medical list; essential phrases with pronunciation; laws to know; Print card; the "not an emergency service" line |
+| Getting Around | Mode code chip (METRO, TAXI, CAR), coverage, hours, tourist pass; airport to centre; between cities with CO₂e; rental car requirements and advice |
+| Currency & Forex | Rate with its official source and date; card acceptance (Visa and Mastercard, Amex, contactless); cash, ATM and tipping notes; where to exchange with a quality pill; a money tip |
+| Insurance | Best match, Meets visa rule, Family or Senior cover; price, deductible, rating; covered and not covered; Get a quote; the estimate note |
+| Packing | Baggage guidance with the airline source; "x of y packed"; essentials starred; add an item; Save to My Plan |
+
+Trip-wide sections (Travel Ease, Remix, Flights, the itinerary, Optimization, Package, Budget, Carbon, Visa,
+SIM, Insurance, Emergency, Forex, Packing) do not show the per-city switch; only sections whose content
+differs by city do.
+
+**Things the live crawl found that had no home, and where they now live**
+
+| In the live app | Home in the redesign |
+|---|---|
+| Three filter dialogs | A Filters chip at the top of Flights, Stays and Activities, opening one sheet each |
+| Plan completeness ring; Saved plans with Load, View, Share, Watch, delete | My Plan, above Save; "Saved plans" folds open below it |
+| Recent searches with Search again and remove | Home, under "What now" |
+| Separate "Existing visas" and "Residence permits" | Two fields in More options |
+| Stage menu "Follow my dates"; Open in planner; Add to calendar; Print or PDF | The trip's "…" menu |
+| Journal moods; Rate your places | Journal tab |
+| Spend against budget; Suggest my next trip | Recap tab |
+| Share status | Today, beside Near me |
+| Watch sort chips; next check time; Google's price level; Price story with typical range, timing tip, Re-plan with this fare | Inbox → Price watches, and the watch's own sheet |
+| Alert preferences: target hits only, grouping, per-kind daily limit, seven kinds of notification | You → Notifications |
+| Photo, currency, units, time zone, spending style, profile visibility, where you live, Hide Play, Hide community, taste profile with Reset, sign-in methods, signed-in devices with Sign out everywhere, daily AI allowance, Download my data, Delete account | You → Account and security, and Privacy and data (one grouped sheet) |
+| Admin tabs: Users, Feedback, Analytics with the paid-data budget, Invites, plus moderation | You → Admin (admins only), five chips |
+| Floating Feedback button with stars, category and a 500-character note | You → Send feedback; also asked once at the end of the Brief. Nothing floats |
+| First-run tour of five steps | The Guide, three steps, offered once |
+
+**Problems seen in the live app that the redesign removes**
+
+| Seen in production | In the redesign |
+|---|---|
+| Three floating pills (Feedback, Trip co-pilot, My Plan) cover card content on a phone | Nothing floats; the plan bar is docked and reserves its space |
+| On a phone the Flights header title is squeezed to nothing by three buttons | The title has its own line; section actions are chips under it |
+| The phone itinerary keeps three columns at 390 px | One column of day cards |
+| Every accordion starts closed on one long page; seven navigation items | One section at a time with a rail; four destinations |
+| Sections contradict each other (visa says free, packing says bring the visa letter) | Not a layout fix: a cross-section consistency check is added to §7 as backend work. The Brief shows one visa line from the official source, and other sections link to it rather than restating it |
+| The co-pilot panel and full chat answer the same question twice, differently | One co-pilot conversation, the same on every surface |
+
+**Companion roadmap: every feature has a drawn slot**
+
+All slots are tagged "Coming soon" and hidden by the switch. This table completes the one in §5.6c.
+
+| Roadmap feature | Slot |
+|---|---|
+| Is it a good time to go | A green pill with its sources on destination cards and in the Brief's glance row |
+| Official alert, stay-put and evacuate branches | Alert banner on Today (issuer, original-language headline, translation labelled) and the same item in Inbox; the alert sheet with the original text first, a machine translation marked as such, a link to the original, options with the official guidance first and "Leave the plan as it is" last; nothing changes until the traveller confirms |
+| Evacuation specifics | Places to stay outside the stated area "as of" a time, directions handed to the maps app with "we cannot confirm road conditions", contacts kept to hand (112, embassy, medical list, insurer), re-plan shown as a list of changes to confirm |
+| Visa and overstay impact | A line in the alert sheet, the disruption sheet and Prep that states the official rule and its source and tells the traveller to check their own visa dates. It never concludes "you will not overstay" |
+| Monitoring state | A line at the foot of Today: watching while online; alerts cannot reach you offline; and a distinct "Alert monitoring is unavailable right now" state |
+| Trusted contacts, "I'm OK", timed location share | You → Trusted contacts; the SOS sheet's "Tell someone" card with a delivery state (delivered with time, or not delivered with Retry); shares are started by the traveller and end by themselves |
+| Disruption advice | "Your day changed" sheet with old and new times marked Predicted, Keep mine, and the line that tickets and bookings are not changed |
+| Flight companion | Today's "Your flight home" card: departs, leave by, gate, boarding, baggage belt, inbound aircraft, connection risk; each value carries Observed, Predicted or Unavailable, and each Observed names its source and age. On Android the same card is the ongoing notification |
+| Open now, live weather, time to leave | Today, each with its tier chip and source |
+| Gap filler, rain variant, eSIM top-up, evening digest | Cards on Today; the digest also arrives in Inbox |
+| In-trip co-pilot | Suggested questions on a trip; answers carry a tier chip and source, and say "I can't confirm this live right now" when they cannot. It never says what is safe; with an active alert it quotes the alert |
+| Offline translator, offline transit map | Offline tab, with the "not for allergy, medical or legal use" line |
+| Group mode | People button in the trip header: roles and invite today; group check-in, "Where is everyone" (opt-in, rough area, time-boxed) and "Is everyone OK?" later |
+| Receipts, split and settle, tidy up before export | Money tab |
+| Smart review prompt | Journal tab, at most one a day |
+| Wrapped, plan a trip like this again, a year ago today | Recap tab and a Home card |
+| Daily notification limit, channels, browser alerts, the severe-warning exception | You → Notifications; the browser prompt in Inbox |
+| "We told you before the airline" | An Inbox item with its Observed source |
+| Argonaut for Teams (roster, incident alerts and "also tell my manager", expenses and ledger export, approvals and policy nudges, Scope 3 report, team trips, two plans) | You → Argonaut for Teams preview; "Travelling for work" in the People sheet, where the traveller chooses per trip what a manager sees; the Money and Recap export rows |
+
+Not drawn, because the roadmap itself defers them: money-stranded help, communications blackout, and
+dependants travelling alone.
+
+**Honesty rules, restated for the new surfaces**
+
+- Per-item chips are positive only. A weak or missing check shows nothing.
+- A total says "by estimates" only when it includes an AI-written price; with any unknown price the budget
+  line is "cannot tell".
+- Typical weather from climate records is never laid out as if it were a forecast without saying so.
+- Every Observed value names its source and age. Predicted and Unavailable are said in words on the chip.
+- An example state in a "Coming soon" preview is labelled as an example.
+- A price watch on an estimate is refused, as today; watch cards show the live source.
+
+**Parity ledger: what review rounds 3 and 4 added (minute level)**
+
+Rounds 3 and 4 put four fresh reviewers on the prototype with the 144 live captures beside it. Two compared
+every label, pill, field and button (596 element types on the results page, about 465 elsewhere); one
+audited the roadmap rules; one clicked every control in every layout (about 20,500 clicks). The rule they
+applied: a feature that exists only as a sentence in a toast does not count as drawn. Everything in this
+table is now a real control or a visible block in the prototype, and is part of the design.
+
+| Area | Added so that nothing the live app does is lost |
+|---|---|
+| Any section | "Add to My Plan" works for things that are not priced items (tips, place facts, pocket Wi-Fi, a packing list, a layover idea, an itinerary slot, a day, the whole itinerary): the button becomes "In your plan", and My Plan lists them under "Also in your plan" with remove. The AI and data-credit line closes every section |
+| Search criteria | "Your search" opens in place from Edit search with every field (trip type, add a stop, dates, budget, residence permits, visas held, discovery style, carbon preference) and "Update search", which reruns and keeps My Plan |
+| Travel Ease | All five factors explained, each with its weight, the formula and a tip |
+| Remix | A preset that cannot apply is shown disabled with the reason |
+| Flights | Price difference against your dates on every day of the fare strip; arrival-time earliest and latest filters; every flight's detail carries both legs, airline, baggage, emissions and the cabin-class emissions table; Watch fare opens the watch editor |
+| Stays | Booking source named with "live, checked today"; "Found online" when a stay came from a web search; a trust chip where Google verified it; amenities and "Why we picked it" on every stay; beds 1, 2, 3, 4+; Wi-Fi Basic, Good, Excellent |
+| Activities | Ten interests in the filter; minimum rating 3+, 3.5+, 4+, 4.5+ |
+| Shopping | Price range, best time, Why visit, "Where to buy" with a Maps link per shop, the supports-local explanation |
+| Gastronomy | Group chips (Michelin and world-renowned, local favourites, street food and bakeries, markets); calories and carbon pills; Highlights; Website, Android app and iOS app links |
+| Itinerary | Day theme and weather chip; a time range, duration, place and cost on every slot with a "More" note; "+ Plan" per slot, "Add day", "Add all days", "Add a day"; numbered pins and zoom on the map; per-day spend and carbon bars with the basis; drag between days on desktop, Edit day on a phone |
+| Optimization | Score; Select all and Clear tick the boxes |
+| Carbon | A slider per category with Reset, each category's share, a whole-trip target, "Targets and savings are estimates" |
+| Visa | Vaccinations (required and recommended) and customs in full, with sources |
+| SIM and data | Pocket Wi-Fi with its source and Add; satellite internet with its source |
+| Tips, Place facts | Add to My Plan |
+| Emergency card | Embassy and two hospitals with address, phone and hours; ten phrases |
+| Getting Around | Train, bus and car options between cities with operator, live or estimated price and CO₂e; airport transfers with sources and operator links; how to use public transport |
+| Currency & Forex | Second rate; cash machines (networks, limit, fees); digital payments; surcharges; notes and coins; "Bring dollars or euros?"; titled money tips |
+| Insurance | Why it is needed; three plans, each with Add, View details and Get a quote; the coverage table and "What is covered" |
+| Packing | Category groups, item notes, remove an item, add an item to a group, airline, battery and liquids links |
+| Layover | Named ideas inside the airport with location and cost, the return-buffer warning, tips, the airport's own page as source, Add to My Plan |
+| My Plan | Where the money goes; who else is looking and their last change; votes; Export with "Add to calendar" and "Print or save as PDF"; saved plans with saved date, total, budget verdict and watch status, and Load, View (read-only), Share, Watch, Delete; drag a saved plan onto My Plan on desktop |
+| Co-pilot | One conversation in two sizes: the side panel and a full view with a message box, your plan beside it, Stop, New conversation, and actions that list what would change before you confirm |
+| Home | Surprise me has its form (from, dates, nationality, budget, interests, ways to get there) above the ideas; Compare has editable destinations, "Add another" and the trip fields; ten interests as real toggles; "Try an example" for a link; a recent search loads into the form with a notice; a sixth accessibility need (cognitive or neurodivergent); age bands as today (children 5 to 17, infants 0 to 4) |
+| Trips | Phase chips with counts; all five phases are real screens (Dreaming with "Plan it" and "Add dates"; Ready with the prep meter); the phase picker changes the phase; Rename, Change dates and Delete (with confirmation) are real dialogs; "Save an idea" |
+| Trip | Overview in every phase with the plan's parts, last editor, Prices (each watched price, live or estimate) and presence; Prep with the readiness meter, 12 steps, automatic steps, overdue and "not needed"; Money with the expense form (eight categories including Flights), edit and delete, converted totals, a converter; Journal with the entry form, day or "No day"; Recap with distance, entries, average rating, planned cost, the planned route, the passport and continents; Offline with the "could not be saved" state; Directions on every stop today |
+| People | Invite by username with a role, a pending state, a role selector and Remove per person |
+| Price watches | Kind and sort chips with counts; every card has Check now, Edit, Price history, Open listing or See the flight, Pause and Delete; the "meaningful drop" rule; the cheaper-nearby-date line with See dates; Sold out, No price yet, Getting today's price; Search the web now; the whole-trip watch with its parts, shares, last change and Re-plan; the editor's "when it drops" or "below an amount" and ±3 days |
+| Alert settings | Quiet hours with From and Until in your time zone; a daily limit per category and overall as steppers; more note kinds; email for alerts |
+| Notifications | Mark all as read; Open trip on each note |
+| You | Email confirmation banner; display name, email, remove photo; change password; sign out one device or all (confirmed); delete account (confirmed); AI allowance per kind including comparisons; interests, default trip type, default group, what Argonaut has learned with counts; shared links with date, Open, Turn off and older links; the public share page preview; "Use this device's settings" |
+| Play | Practice packs; challenge a friend with a pack, the 48-hour rule and matches; global and friends boards, this week and last; level and XP to the next; check-in streak; bucket-list goal you can save; recent awards; all 35 badges |
+| Near me | Use my location with the 100-metre rounding statement; personalise and surprise switches; result rows by category with Maps |
+| Community | Follow requests, following and blocked, comments with helpful and report |
+| Admin | Users with email, joined date and pending state, and Create user; feedback with page and minimum-rating filters; analytics with users and sessions today, 30-day chart, top screens and events; invites with max uses and expiry |
+| First run | The five-step tour, skippable, replayable from You; privacy policy, terms and credits links |
+
+**Parity ledger, continued: what review rounds 5 to 8 added**
+
+Each round froze the prototype and gave fresh auditors only the live captures and the build. A feature that
+answered with a message alone counted as missing. The list below is what those rounds added; every row is
+a requirement for the build, not a prototype nicety.
+
+| Area | Added or made real |
+|---|---|
+| Flights | A stop on each leg: the outbound and the return layover each open their own sheet. The fare per person beside the total. Flight numbers and times on every option, not only the first two |
+| Layover sheet | Transit and entry rules with a status and an official-source link; five sections, each with a count (terminal transfer, shopping and dining, lounges, amenities, good to know); each entry has a name, where it is, and one line of description |
+| Travel Ease | A weight per factor (safety 30 %, visa 25 %, cost 20 %, infrastructure 15 %, language 10 %) with the reason for each weight; the formula; the rule for several destinations; grade thresholds 71 and 41 |
+| Remix | Each preset says what it does; a preset that does not apply is shown disabled with the reason |
+| Search criteria on results | From, To, Departure, Return, Nationality, Travellers, the ten interests and trip pace are editable in place; "Add a stop" works there |
+| Filters | Activities filter by all the interests including Culture and Nature; date pickers for the available range; the apply button counts the filters set |
+| Food | Dishes carry dietary, calories, carbon and "Exotic" chips; delivery apps carry what they cover and Website, Android, iOS and More info; every restaurant sheet has its location |
+| Walking tours and events | An About paragraph on the card's detail |
+| Getting around | Every mode, between-city option, rental and transfer can be added to the plan; rental pick-up location with More info; transfer contact; "the same options run in reverse"; operator sources |
+| SIM and Wi-Fi | Rental and buy routers as two cards with spec, pick-up, tip and source; each can be added |
+| Tips and facts | Each tip and each fact can be added on its own; every "source" opens its page |
+| Carbon | Share per category; the two planner rules (hotel factors are country averages; lower a slider to set a target) |
+| Visa | Customs allowances by category including gifts, with the legal warning; health and customs sources |
+| Emergency | "Check every detail before you travel" warning; the embassy after-hours number |
+| Packing | Carry-on and checked rules, liquids rule, customs reminder, three sources |
+| Insurance | Covid and adventure-sports rows in the coverage table |
+| Best value | "Why we picked it" inside the detail; the free and optional parts of the package listed |
+| My Plan and chat | A saved plan can be dragged onto My Plan on desktop; the full conversation has Stop, New conversation, plan completeness, saved plans, a name field and Save plan |
+| Home form | Departure and Return as two fields; permits and visas as chip inputs (Enter or comma adds, × removes); recent searches offer Edit and Search again; Compare uses the same travellers control as Plan a trip |
+| Trip | The stage shown as a pill in the trip header, tappable to change it; the plan's parts on Overview with expandable rows; 12 prep steps each with a due date, including "Save the offline pack" with its saved state; places rated with five stars and a Visited tick; "Suggest my next trip" opens five ideas with Plan this |
+| Money and journal | Expenses really save, list, edit and delete, with date and category on each row and the total in local currency; journal entries save with a mood |
+| Price watches | Kind chips filter and sort chips reorder; each card has its price level, the checks as a list, a chart, "Next check", "Checked N h ago", lowest seen, and Pause, Check now and Search the web that act; nearby dates open as a list with "Watch this date"; the two rules (meaningful drop; re-checked about twice a day) |
+| Alerts settings | Quiet hours has its own on/off and says it needs a time zone; trip reminders state "30, 7 and 1 days before"; the daily limit states that price drops are not counted |
+| Notifications | "Mark all as read" clears the count everywhere it shows |
+| Play | Today's quiz is five questions, one try a day, with a done state; four head-to-head packs; goal saved with the 1 to 250 rule; 35 badges with progress; the entry tiles jump to their parts |
+| You | Preferences and Send feedback in the avatar menu; taste dials show their value and end labels; "Use this device's time zone" sets it; data export says what the file holds; stop sharing a link, sign out one device and remove photo act in place; delete account asks first |
+| Admin | Create user adds a pending row; invite codes can be created and revoked; a feedback row shows who, page, kind and time |
+| Feedback | Five selectable stars and a live character count |
+
+**Patterns these rounds added to the system** (see §5.7a for the components)
+
+- **Small add.** Anything that is not a bookable item (a tip, a fact, a transport mode, a router) is added
+  with the same chip, which flips to "In your plan" and lists under "Also in your plan".
+- **Inline confirm.** A setting that saves in place changes its own label to the saved state; a toast is
+  not the only evidence.
+- **Two actions and More.** A card shows at most two actions; the rest sit under "More".
+- **Chip input.** Free lists (permits, visas) are chips with a hint line.
+- **Stage pill.** One pill in the trip header carries the trip's stage and opens the stage picker.
+- **Source link.** Every "source" is a link to the page it names; none is plain text.
+- **No stub rule.** In the build, a control either does its job or is not shown. "Coming soon" items are
+  the only exception, and they are tagged.
+- **Actions persist.** (Rounds 9 and 10.) An action that reports success leaves evidence that survives
+  closing and reopening the surface: a renamed trip is renamed in the header and the Trips list, a removed
+  collaborator stays removed, a saved preference reopens as saved, a dialog reopens with what was last
+  saved. A success message with no lasting change is a bug.
+- **Switches flip in place.** A switch inside a sheet changes where it is tapped and never replaces or
+  reloads the sheet around it.
+- **Edit is bound to its object.** "Edit" on a card opens that card's own values, names the object at the
+  top ("Editing · Delhi → Lisbon") and saves back to the same card. Only "New" creates a card, and the
+  list count follows.
+- **Quick chips filter.** A chip above a list is a filter, never decoration: it narrows or re-sorts the
+  list, shows "Filtered · n of m" with one "Clear the filters" action, and holds across re-renders.
+- **Selection drives the button.** Where a list has ticks (Trip Optimization), the action button counts
+  them ("Re-plan with 2 selected"), is disabled at zero, and applied rows are marked "Applied".
+- **A re-plan shows what it changed.** After any re-plan (new search values, a Remix, ticked suggestions,
+  a carbon target) the result carries a banner naming the change, with Undo, and the header reflects the
+  new values everywhere they are quoted.
+- **Sliders hold.** A slider keeps its position, shows its value as text beside it ("Target ≈ 2,312 kg"),
+  and never re-renders its own container while being dragged.
+- **Item-type label.** Every detail sheet starts with a type pill (Flight, Hotel, Activity, Place, Shop,
+  Product, Restaurant, Walking tour, Event, SIM, Transport, Insurance), as the live modals do.
+
+**Pill and badge parity by section (round 10, dedicated audit).** A separate auditor compared only the
+pills on cards, rows and detail sheets: 146 live pill types, 138 already matched. The eight that were
+missing are now in the design, and one was moved:
+
+| Section | Pill added or corrected |
+|---|---|
+| Places to see | "Check weather" and "Day trip" attribute tags |
+| Shopping Avenue | "Accessible"; specific categories (Market, Craft, Textile, Food & drink) instead of one "Shopping"; "To buy" and the "Where to buy" block only on products, never on a shop or market |
+| Gastronomy | "Hidden gem"; dish chips state the level and the number ("Calories: high · ≈ 520 kcal") |
+| Best-value package | City chip on each included line |
+| Getting Around | Airport code badge (LIS) and "Tourist transport" / "Public transport" chips |
+| Packing list | "Authority" tag on rule sources; six groups as in the live app |
+| Flights | CO₂e as a chip on the card, green when below the route's typical figure |
+| Currency & Forex, Visa, Insurance | "Cash dependency", prohibited items and "Senior cover" as chips, not sentences |
+| Every detail sheet | Item-type label |
+
+**Bugs the click-everything pass found, now fixed in the design rules**
+
+- A toast must never cover the control it confirms: on plan screens it sits just above the plan bar.
+- One-way trips show no return leg and are labelled One way on every flight.
+- Removing stops restores the nights of the first city; the form refuses more than 19 nights, more than 9
+  travellers, or more infants than adults; an empty destination is refused with a message.
+- Text typed into the co-pilot is shown as text, never as markup, and long words wrap.
+- Rows that hold a name and several buttons put the name on its own line on narrow screens.
+- On dark backgrounds, text on green uses the dark ink (contrast was 2.1:1 with white).
+- Small text buttons get a 44 px touch area even when the text is smaller.
+- Save as a trip is disabled until the plan has something in it.
+- A save must be visible afterwards: renaming, expenses, journal entries and goals show the new value at
+  once, and an empty or invalid field is refused beside the field, not in a toast.
+- A toast shown while a sheet is open sits at the top of the sheet and never stretches.
+- Numbers that describe the same thing agree everywhere (package total, budget left, per-person fare).
+- The stage of a trip decides its first tab; changing the stage opens that tab.
+
 ### 5.7 juggernaut-design: our own design system (prerequisite, Phase 0)
 
 **Owner direction (2026-12-30):** Argonaut gets its own design system, named **juggernaut-design**, so that UI
@@ -437,7 +746,8 @@ ones and bring three sets of components to one specification.
    juggernaut-design: name, anatomy, variants, states (default, hover, focus, pressed, disabled, loading,
    error), accessibility behaviour, copy keys and the telemetry name. Web implements it in React; Android's
    `Tp*` and iOS's `V*` are brought to the same spec and keep their code names, with a mapping table.
-   Version 1 is the set the first phases need, not everything:
+   Version 1 is the set the first phases need, not everything (the full table, as drawn, is in §5.7a and
+   takes precedence over this list):
    Button, IconButton, Chip, Card, ListRow, TextField, the Bar, Tabs (navigation, section, filter), Sheet,
    Dialog, Toast, Skeleton, EmptyState, ErrorState, Badge (the existing verification and estimate labels,
    rules unchanged), PriceText, TopBar, BottomTabs, PlanPill, SectionHeader with its answer line,
@@ -517,6 +827,162 @@ switch, as proof. iOS takes the generated tokens in Phase 0 and its components i
 decides otherwise (§10). Phase 0's own implementation plan sizes the work; this document does not guess a
 duration.
 
+### 5.7a juggernaut-design as drawn in prototype v6 (draft 9)
+
+This section turns the prototype into the system's first specification. It replaces the "Look, motion and
+imagery" notes above wherever the two differ. Values are the prototype's; Phase 0 confirms them in mockups
+and records them as tokens. Nothing here is built.
+
+**Principles (the tests a component must pass)**
+
+1. **Obvious without a manual.** One main action per screen, in the same place every time. A control looks
+   like what it does. Labels are verbs and plain nouns.
+2. **Colour carries meaning, never decoration.** Four meanings, listed below. A fifth is not added.
+3. **Nothing floats over content.** Persistent actions are docked and reserve their space.
+4. **Honest by construction.** Trust, estimate, tier and "Coming soon" labels are components with fixed
+   wording, so a screen cannot improvise them.
+5. **One anatomy per kind of thing.** One card, one detail view, one list row, one sheet.
+6. **Quiet delight.** Motion confirms an action (ADD pops, the plan bar counts up, the readiness ring
+   closes); it never decorates and is off under reduced motion.
+
+**Colour tokens (semantic names; light and dark designed together)**
+
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `page` | `#DCDDE6` | `#07080B` | Behind the app on wide screens |
+| `ground` | `#F1F1F6` | `#121319` | Screen background, sheets |
+| `raised` | `#FFFFFF` | `#1C1E27` | Cards, bars, fields on ground |
+| `sunken` | `#E6E7EE` | `#0B0C10` | Fields, fact tiles, tracks |
+| `ink` | `#1F2230` | `#F0F1F6` | Text |
+| `muted` | `#676A7B` | `#A1A4B5` | Secondary text (4.5:1 on ground and raised) |
+| `line` | `#E2E3EA` | `#2C2F3C` | Hairlines and outlines |
+| `brand` / `brand-soft` / `on-brand` | `#D9480F` / `#FFEBDD` / `#FFFFFF` | `#FF8A4C` / `#3A2114` / `#1A0D05` | Discover, the wordmark, the primary action |
+| `go` / `go-soft` | `#0C7F56` / `#DDF3EA` | `#4CC79A` / `#143328` | Add, added, save, accept; positive trust chips; the plan bar |
+| `ai` / `ai-soft` | `#6A2BD0` / `#F1E9FF` | `#C9B2FF` / `#2B1F47` | Itinerary Studio, the co-pilot spark, "Coming soon" |
+| `logistics` | teal, hue 172 | lighter teal on dark | Logistics & Wallet tiles |
+| `caution` | amber text `#9A4A00` on `#FFF0D9` | `#F2C879` on amber at 16 % | Caution pills, Predicted |
+| `danger` | `#C92A2A` | `#FF6B6B` | SOS, official alerts, destructive confirm |
+
+Colour by meaning: **orange** is the brand and the one primary action on a screen; **green** means the
+thing is going into, or is in, your plan (ADD, ADDED, Save as a trip, the plan bar) and positive trust;
+**purple** is anything the AI composes (Itinerary Studio, co-pilot) and "Coming soon"; **teal** is
+logistics. Red is reserved for safety. Section tiles take their group's hue. Status is never colour alone:
+every chip has words.
+
+**Type.** One family (Plus Jakarta Sans in the prototype; Hindi, Bengali and Chinese use the platform's
+matching weights). Base 15 px / 1.45, weight 500. Scale: caption 11 (800, caps, tracked), small 13, body
+15, title 17–19, screen title 24–26, hero 30 on phones and 40–46 on desktop. Numbers use tabular figures.
+Native clients map the same steps to their text styles and honour the system text-size setting up to
+200 %.
+
+**Shape, space and elevation.** Radius: 999 (buttons, chips, pills, the plan bar), 22 (cards), 14–16
+(fields, fact tiles, option rows), 28 (sheet top corners, dialogs, the sign-in card). Spacing on a 4 px
+grid; card padding 16; screen gutter 16 on phones, 24 from tablet up. Cards are flat with a 1 px line;
+shadow is kept for things that sit above the page (sheets, dialogs, toasts). Minimum touch target 44 px
+(48 dp on Android).
+
+**Breakpoints and the four surfaces**
+
+| | Phone app (Android, iOS) | Phone web | Tablet and foldable (app and web) | Desktop web |
+|---|---|---|---|---|
+| Width | under 600 | under 600 | 600 – 1199 | 1200 and up |
+| Navigation | Bottom tabs: Home, Trips, Inbox, You | Same bottom tabs | Top bar with the four destinations | Top bar with search, the four destinations, My Plan |
+| Plan screen | Icon rail (66 px) + one section | Same | Labelled rail (232 px) + one section | Rail (250 px) + section + a fixed My Plan / Co-pilot column |
+| My Plan | Docked green bar, opens a sheet | Same | Docked bar, opens a side panel | Always-visible right column |
+| Co-pilot | Spark in the search field and beside the plan bar; opens a sheet | Same | Side panel | Tab in the right column |
+| Detail and forms | Bottom sheet, up to 88 % height | Same | Side panel 440 px, or a centred dialog (500 px) when the content is short | Same |
+| Trip, Trips, Inbox, You | One column | One column | One column, 760 px | Two columns of cards, 1,040 px, tabs aligned to the same grid |
+| Toast | Over the bottom bar; just above the plan bar on plan screens | Same | Same as phone | Bottom right |
+| System | Safe areas, back gesture, haptics, share sheet, system text size | Browser chrome; no haptics; install prompt | Split view and fold-aware panes | Keyboard first: visible focus, Esc closes, `/` focuses search |
+
+The phone app and phone web are the same design. They differ only where the platform does: the app has
+haptics, the ongoing flight notification, offline storage and the native share sheet; the web has the
+browser's alert permission and print. A component's spec lists these differences in one "platform notes"
+row, so parity is checked there rather than rediscovered per screen.
+
+**Components, version 1 (replaces the list above)**
+
+| Component | Anatomy and rules | Variants and states |
+|---|---|---|
+| Button | Pill, 46 px, weight 800 | Primary (brand fill, one per screen), Go (green fill: add, save), Secondary (outline), Quiet (text), Danger; sizes md and sm; loading, disabled |
+| Chip | 34 px pill, outline | Filter (on = ink fill), action (leading icon), link-out (ends with ↗) |
+| Tag pill | 11 px, weight 700, not tappable | Neutral, category (outlined), good, caution, from-link |
+| Trust chip | Fixed wording only: "Verified", "Live price", "Found online", "Official · as of <date>" | Opens "How we checked this"; never rendered for weaker results |
+| Estimate label | The word "estimate" beside an AI-written price | — |
+| Tier chip | "Observed", "Predicted", "Unavailable" | Observed is followed by source and age |
+| Coming-soon tag | Purple, caps, "Coming soon" | On the card or sheet title of an unbuilt feature |
+| Card | Raised, radius 22, 1 px line | Plain, tappable (chevron), stat, "needs you", alert (danger outline) |
+| Item card | The anatomy in §5.6d | With photo, with icon tile; added |
+| Add button | 86 × 38, on the picture's lower edge | ADD → ADDED with tick and a short pop |
+| List row | Icon tile, title, one line of help, chevron | With switch, with value, with trailing chip |
+| Fact grid | Two columns of label over value on sunken tiles | — |
+| Source line | Small icon, "Source: name · as of date" | Official, open-licence, AI-suggested |
+| Section header | Group caption with position ("Discover · 3 of 26"), title, one answer sentence, trust chip | — |
+| Rail | Section list grouped by Discover, Itinerary Studio, Logistics & Wallet | Icon (phone), labelled (tablet, desktop); count dot for added items |
+| Tabs | Underlined text tabs for trip phases; segmented control for two to four views | — |
+| Plan bar | Docked, green, count, total, "by estimates" when true, progress to budget, View plan | Empty (hint), filled, over budget (words, not colour alone) |
+| Spark | 38 px purple circle with the four-point star | In the search field, beside the plan bar, as a text link at the end of a section |
+| Top bar / Bottom tabs | Per the surface table | Badge counts on Inbox and My Plan with reserved width |
+| Sheet / Side panel / Dialog | One component, three presentations chosen by surface and content height; sticky title with Close; owns focus trap, Esc, scrim and stacking | — |
+| Toast | One line, optional Undo, 3.5 s (7 s with Undo). Phone and tablet: over the bottom bar, and just above the plan bar on plan screens so the bar stays tappable. Desktop: bottom right. Top of the screen only while a sheet is open. Cleared on navigation | — |
+| Progress ring, Bars, Stepper, Slider, Switch, Select, Text field, Password field | Shared tokens; every field has a visible label | Error and help text below the field |
+| Route line, Stat card, Hero | The Brief's visual pieces | — |
+| SOS button | Red pill in the trip header while planning and travelling | Opens the emergency sheet, which works offline |
+| Alert card | Danger outline; issuer and time; original-language text; translation marked | — |
+| Skeleton, Empty state, Error state | An error says what still works and that nothing was guessed | — |
+| Auth layout | §5.6d | Sign in, create account, reset |
+| Small add chip | "Add to My Plan" for things that are not bookable items (a tip, a fact, a transport mode, a router). Same green as the Add button | Add → "In your plan" (tap again removes); the thing is listed under "Also in your plan" |
+| Stage pill | Pill in the trip header carrying the trip's stage | Dreaming, Planning, Ready, On the road, Memories; opens the stage picker |
+| Chip input | Text field that turns each entry into a removable chip on Enter or comma, with the hint line below | Empty, with chips, error |
+| Star rating | Five 44 px stars, a radio group | Unset, set; read-only for other people's ratings |
+| Confirm dialog | Title as a question, one sentence on what is lost, a named destructive button and Cancel | Used for delete, sign out everywhere, stop sharing, revoke |
+| Overflow "More" | A disclosure holding a card's third and later actions | Closed by default; a card never shows more than two actions beside it |
+| Inline saved state | A control that saves in place changes its own label ("Email saved", "Photo removed") | The toast is extra, never the only evidence |
+| Field validation | The message sits under the field it concerns and focus moves there | Required, format, range (for example a goal from 1 to 250) |
+| Dial | Slider with its current value in words between two end labels | Pace, discovery style, carbon |
+| Price story | Price-level pill, number of checks, chart, and the checks as a list | Shown on a watch card by default; "Hide history" collapses it |
+| Count section | Disclosure with a title and a count pill, entries of name, place and one line | Layover sheet, plan parts on the trip overview |
+| Source link | Chip ending in ↗ that names the page it opens | Official, operator, AI-suggested |
+
+Patterns documented once: the Brief (verdict, needs-you cards, glance row), an answer-first section, filter
+chips with their sheet, the item detail view, staged edits with one Update plan, the "Coming soon" preview,
+the official-alert flow, a readiness step, a form that saves and shows the saved value, a list whose
+chips filter and sort it, a quiz run (question, progress, result, one try a day), and the rule that a
+control either works or is not shown.
+
+**Icons and the mark.** One outline set, 1.75 px stroke, 24 px grid, rounded joins; no emoji in labels. My
+Plan is a compass. The logo is an original geometric capital A on the brand tile with the word
+"Argonaut"; it is ours and imitates no other company's mark.
+
+**Imagery.** Real, credited photos only, from the existing image pipeline; a card without one shows the
+section's icon tile; the detail view has no picture. The prototype's sunset illustrations are stand-ins
+for those photos and for the destination hero, and are not shipped. In dark mode pictures are dimmed to
+about 72 % so they do not glare.
+
+**Motion and haptics.** 120 ms for presses, 220 ms for sheets and panels, 300 ms for the ADD pop; ease-out;
+no animation library. Light haptic on add, select and success in the apps. Reduced motion turns all of it
+into instant state changes.
+
+**Accessibility floor.** Contrast 4.5:1 for text and 3:1 for controls in both themes; visible focus ring in
+the brand colour; every icon button has a name; sheets trap focus and return it; text scales to 200 %
+without loss; the plan bar, tabs and rail are reachable by keyboard and screen reader in reading order;
+original-language alert text carries its language attribute.
+
+**How each surface differs for the new components.** Phone app and phone web: the stage pill sits under
+the trip name; chip inputs wrap under the field; "More" opens in place. Tablet: the same, with sheets as
+side panels. Desktop: the stage pill sits beside the trip name; a saved plan can be dragged onto My Plan;
+date fields use the browser's picker; hover shows a preset's description, which is also printed below the
+presets because touch has no hover. Apps add a light haptic to Small add, Star rating and the inline saved
+state.
+
+**Stories that must exist before a component is done** (in addition to the rules above): both themes; the
+four surfaces in the table; English, German, Hindi and Bengali; empty, loading, error and longest-content
+states; and for honesty components, a story that proves the weaker case renders nothing.
+
+**Storybook structure.** Foundations (colour, type, shape, space, motion, icons) → Components → Patterns →
+Screens (Sign in, Home, Brief, a section, item detail, My Plan, trip Today, Inbox, You), each screen shown
+on the four surfaces side by side with the Android and iOS screenshots from CI.
+
 ## 6. Constitution check
 
 - **Delight (1):** the self-writing verdict, "decisions left", the readiness timeline, the day strip.
@@ -547,6 +1013,13 @@ duration.
 Nothing is removed or renamed. Old SPA and installed apps keep working against the new backend indefinitely.
 
 Draft 6 adds two backend needs, both additive and behind their own flags: a **trending source** (a named provider or our own search counts, with a date; cached; the rail is absent when it has nothing) and a **curated reads store** (title, blog, author, link, short excerpt, places mentioned, with the permission basis recorded per post).
+
+Draft 9 adds one backend need found on the live app: a **cross-section consistency check**. After a search,
+facts that more than one section states (whether a visa is needed, the currency, the emergency number) are
+compared, and a section that disagrees with the official record is corrected to it or flagged, so Packing
+cannot ask for a visa letter when Visa says none is needed. It is additive, runs on existing results, makes
+no model call, and adds no badge. The Companion slots in §5.6d need the backend work the roadmap itself
+lists; none of it is part of this program.
 
 ## 8. Measuring and rolling out
 
@@ -645,4 +1118,18 @@ names (existing ones are kept).
 | Owner feedback on the third prototype: remove the co-pilot banner; no floating buttons; co-pilot too prominent; Brief too text-heavy; refine the whole look and the logo | §5.6b |
 | Owner direction after draft 3: build our own design system, juggernaut-design, with Storybook, as the prerequisite | §5.7 rewritten as the design system; it is now Phase 0 and every later phase builds only from it. An earlier review had advised growing components alongside the phases; the two are reconciled by scoping Phase 0 to foundations plus a version 1 set, with clear exit criteria |
 | Review of the design-system section: Playwright is not in CI today, Android has no screenshot tool, a package outside `frontend/` would break the production build, the token path is pinned by both native repos, and the proof screen needed the switch before it existed | §5.7 corrected on each point; the package sits inside `frontend/`, the token path stays, the switch moves to Phase 0, user sessions come before approval |
+| Owner feedback on the fifth prototype: a cart is the wrong mark for a travel product; redesign sign-in; make sure every pill, badge and detail view of every section is carried over; make sure every roadmap feature is included; say "Coming soon" | §5.6d: compass for My Plan, the sign-in screen, one card and one detail anatomy with the full section table, the completed roadmap slot table, the "Coming soon" tag |
+| Headless walk of the production app (144 screens): filters, layover details, plan completeness, saved plans, recent searches, journal moods and ratings, watch price story, alert preferences, account, devices, admin tabs and the feedback form had no home; phone results had floating pills over content, a squeezed section title and a three-column itinerary; sections contradicted each other | Each given a home in §5.6d; the layout problems are removed by design; a consistency check added to §7 |
+| Draft 9 review round 1 (three fresh reviewers: first-time phone use, desktop and tablet polish, honesty and safety rules): toasts covered content; every desktop sheet was a full-height drawer; dark mode left pictures and some chips at light-mode brightness; the visa line concluded "would not overstay"; live facts on Today lacked tier chips; no monitoring-unavailable state; an estimate was shown as a watched live price; the detail sheet carried a placeholder picture | Toasts sit on the docked bar; short content opens as a centred dialog; dark-mode recipes for pictures and chips; the visa line states the rule and its source only; tier chip and source on every live fact; the unavailable state; watches show a live source; no picture in the detail view (§5.6d, §5.7a) |
+| Round 2 (a design director's cold read and a nine-task walkthrough on phone and desktop): the Today hero text was unreadable; six different add controls; one button both confirmed and removed; filters did not filter; two settings rows did nothing; sign out was hard to find; numbers disagreed between screens; desktop trip pages left holes | One green add style in two sizes; "In your plan" with a separate Remove; filters show an active chip, a count and an honest empty state; every settings row opens its sheet; Sign out in the avatar menu; figures derive from one source; desktop pages flow in two balanced columns |
+| Round 3 (a click-everything bug hunt over three layouts, light and dark, with coming-soon features shown and hidden; and a completeness audit against the live captures and the roadmap): 19 reproducible bugs, none a crash; about 95 live features either missing or present only as a toast; one feature wrongly tagged Coming soon (adding a booking already works) | All 19 fixed; the features drawn (§5.6d ledger); the booking import shown as working today, with email forwarding as the Coming-soon part |
+| Round 4 (two auditors comparing label by label: 596 element types on the results page, about 465 elsewhere): 77 and about 83 unmatched | Drawn as real controls (§5.6d ledger). Left out on purpose: the "Confidence" line on Visa (the contract's `confidence` is always null, and the Official chip carries the claim) and the flag-art credit (the new design uses no flag images) |
+| Round 5 (a full parity re-audit of 870 live elements, and a cold-use and visual pass): 825 matched; 45 missing or weaker in the trip workspace, watch cards and Play; 16 blockers in cold use (saves that did not save, numbers that disagreed, layouts that broke) | Trip overview shows the plan's parts; ratings are tappable; 12 prep steps; watch facts; real saves with validation at the field; one total everywhere (§5.6d ledger, continued) |
+| Owner direction: keep auditing until nothing on the live app is missing | Rounds 6 onward: each freezes the build, uses fresh auditors with no context, and counts a message-only control as missing |
+| Round 6: no section or dialog missing; 16 controls absent or message-only, about 27 places with fewer fields | Return-leg layover, small add on every tip, fact and transport option, criteria editable in place, fuller layover and food detail, quiet-hours switch, daily quiz, working watch filters, stage pill |
+| Round 7: no feature missing; 10 actions message-only, 8 small fields absent, 16 places thinner or with inert source text | Stubs made real (stop sharing, sign out a device, create user, invite codes, save goal); About text for tours and events; per-person fare; baggage, carbon, customs and emergency rule texts; every source a link; price story; chip inputs; dials with values |
+| Round 8: rest of app nothing missing, 6 thinner; results side 4 small texts missing, 9 controls that rendered but changed nothing | Every filter control filters and counts; tip and fact chips change the list; the meals selector recalculates; the full conversation shows its thread; saved-plan watch chips open the watch; "No stub" rule added to the system |
+| Round 9 (auditors now also test that controls change something and keep it): every live element displayed; about 30 actions reported success without a lasting change, and about 25 quick chips highlighted without filtering | "Actions persist", "Quick chips filter", "Selection drives the button" and "A re-plan shows what it changed" added as system rules; trip rename, dates, delete, ideas, watches, preferences, sharing and the search form hold their state |
+| Owner: stop at round 14 if nothing major surfaces; watch pill and badge parity on cards and line-items in particular | A third, pills-only auditor added to every round from round 10; each finding is classed major or minor |
+| Round 10: results side about 97% matched, 2 major (carbon sliders reset and their re-plan changed nothing; layover mini-plan never reached the itinerary) and 10 minor; rest of app nothing missing, 3 major (switches inside sheets, per-watch edit) and 16 minor state gaps; pills 138 of 146 | Carbon planner with holding sliders, per-part saving actions and an applied-target banner; layover mini-plan lands on Day 1 and in My Plan; every insurance plan a full card with its own details; six packing groups; phonetics on every phrase; "Switches flip in place", "Edit is bound to its object", "Sliders hold" and the item-type label added; the eight missing pill types added (table in §5.6d) |
 | Research was thinner than "deep" | Limits stated; device teardown (Phase 1) and user sessions (Phase 0) added |
