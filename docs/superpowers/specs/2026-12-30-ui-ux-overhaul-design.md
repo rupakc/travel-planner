@@ -876,12 +876,26 @@ found":
   From is filled and at least one place is ticked. Planning carries the origin, the stops with their nights
   and the ticked places into the search.
 
+*Hand-off (checked on the live app).* "Plan this trip" from a Surprise me pick or a Compare column does not
+start a search. It switches to the Plan a trip form with origin, destination, dates, trip type and
+nationality filled in, so the traveller can check and press Plan.
+
 Rules from round 14: a product card (To buy, Where to buy) is a product, never a shop; "Day trip" marks
 out-of-town places only; a long-layover chip is amber, a short one grey; deleting a watch works the same
 from its card and from its edit sheet; a tick in Prep and the same step on the Overview are one value;
 removing a collaborator survives a role change; Feedback cannot be sent without a rating; one leaderboard,
 and the badge count equals the earned badges shown; "One way" in the search dialog disables Return and
 relabels the header and flight cards; Enter adds a packing item; Recap map zoom really zooms.
+
+**Round 15 (narrow).** The minor items left open after round 14 are closed in the prototype, and they add
+these rules: an invitation or follow request that is accepted or declined shows that result in place of its
+buttons and keeps it; like and save are toggles that stay; a moderation action leaves its result on the row;
+Archive puts an "Archived" label on the trip in Trips and the menu then offers Unarchive; the share sheet's
+date line says what the switch currently does, and a share made with exact dates is listed that way; the
+destination hint under "To" follows what is typed; the route line and the Trip style summary refresh when a
+form field is committed; changing trip dates also moves the Prep due dates; a Prep step marked "N/A" leaves
+the count's total; the travel profile shows the party actually saved; an expense whose category changes
+takes the new category as its title unless the user typed one; Appearance always shows a time zone.
 
 **What a card carries (round 11).** The round-11 pills audit covered the whole app (197 live pill types,
 195 matched, no major gap) and the results audit found that some pills and links sat one tap deeper than in
@@ -1345,4 +1359,5 @@ names (existing ones are kept).
 | Round 12 (3 fresh auditors): no feature missing; results side 0 major, 9 minor (card chips, footer on the Brief, header status and origin); pills 184 of about 193 on-card, shopping and gastronomy chips sheet-only; rest of app 5 controls with a wrong or non-lasting result (return date, watch kind filter, edit-watch contents, watched date on the wrong card, admin deactivate) and 8 minor | All fixed in the prototype and written into §5.6e; checks added for each on desktop and phone |
 | Round 13 (3 fresh auditors): no section, sheet or field missing; pills about 255 of 264 on-card and 14 contradictions between a card and its own sheet or a status and its own history; results side 3 wrong-result controls (watch context, load saved plan, session-saved plan actions) and 6 card facts; rest of app 1 minor control missing (clear nationality) and 18 behaviour defects (recent searches, compare, per-watch settings, automatic stage, collaborators) | Fixed in the prototype; §5.6e "Round 13 additions" states the rules (card agrees with sheet, status agrees with history, watch opens in context, stage follows dates) |
 | Round 14 (3 fresh auditors) and a live run of Surprise me, Compare and From a link: nothing missing in the audits; 1 major pill mix-up (product labels on a shop), 4 wrong-result controls and 1 message-only feature in the rest of the app; the three modes' result screens were far thinner than live | Fixed in the prototype; §5.6e "Round 14 and the three other ways to start" specifies the three result screens from the live captures. Still open (minor): share-sheet date subline, Appearance time zone after "use device settings", travel-profile party line, stale hint lines on the Home form until re-render, edited expense title, Prep "N/A" count, message-only Accept/Decline, Archive, Add a booking, Moderation and Community actions |
+| Round 15 (narrow, to save cost): the minor items left open after round 14 | Fixed in the prototype and stated as rules in §5.6e "Round 15". Left as sample data on purpose: Recap totals, the Money ring's rounding, the Home "next trip" card after re-planning from a Recap, "Add a booking you made elsewhere" (Coming soon) |
 | Research was thinner than "deep" | Limits stated; device teardown (Phase 1) and user sessions (Phase 0) added |
