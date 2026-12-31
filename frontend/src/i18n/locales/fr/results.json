@@ -920,6 +920,9 @@
     "modeTrain": "Train",
     "modeBus": "Bus",
     "modeCar": "Voiture",
-    "modeMixed": "Mixte"
+    "modeMixed": "Mixte",
+    "routeSteps": "Itinéraire",
+    "goodToKnow": "Bon à savoir",
+    "openInMaps": "Ouvrir dans Maps"
   }
 }

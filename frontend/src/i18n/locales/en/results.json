@@ -899,6 +899,9 @@
     "modeCar": "Car",
     "modeMixed": "Mixed",
     "carbonUnit": "kg CO₂e",
-    "nearestStation": "Nearest station"
+    "nearestStation": "Nearest station",
+    "routeSteps": "Route",
+    "goodToKnow": "Good to know",
+    "openInMaps": "Open in Maps"
   }
 }

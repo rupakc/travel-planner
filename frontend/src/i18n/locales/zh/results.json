@@ -878,6 +878,9 @@
     "modeTrain": "火车",
     "modeBus": "巴士",
     "modeCar": "汽车",
-    "modeMixed": "混合"
+    "modeMixed": "混合",
+    "routeSteps": "路线",
+    "goodToKnow": "温馨提示",
+    "openInMaps": "在地图中打开"
   }
 }

@@ -899,6 +899,9 @@
     "modeTrain": "Zug",
     "modeBus": "Bus",
     "modeCar": "Auto",
-    "modeMixed": "Gemischt"
+    "modeMixed": "Gemischt",
+    "routeSteps": "Route",
+    "goodToKnow": "Gut zu wissen",
+    "openInMaps": "In Maps öffnen"
   }
 }
