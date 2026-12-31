@@ -899,6 +899,9 @@
     "modeTrain": "ট্রেন",
     "modeBus": "বাস",
     "modeCar": "গাড়ি",
-    "modeMixed": "মিশ্র"
+    "modeMixed": "মিশ্র",
+    "routeSteps": "রুট",
+    "goodToKnow": "জেনে রাখা ভালো",
+    "openInMaps": "Maps-এ খুলুন"
   }
 }

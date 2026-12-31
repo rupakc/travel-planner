@@ -297,3 +297,96 @@ describe('TransportSection — pills, detail modal & source', () => {
     expect(links[0].className).toContain('focus-visible:ring')
   })
 })
+
+// --- Comprehensive route detail, Good-to-know & Google Maps link -----------
+const ROUTE = {
+  modes: ['mixed'],
+  legs: [
+    {
+      from: 'Paris',
+      to: 'Nice',
+      options: [
+        {
+          mode: 'mixed',
+          summary: 'Train + coach',
+          duration: '7h',
+          transfers: 1,
+          operators: ['SNCF', 'FlixBus'],
+          carbon_kg: 12,
+          price: { amount: 60, currency: 'EUR', per: 'person', basis: 'estimate' },
+          segments: [
+            { mode: 'train', from: 'Paris', to: 'Marseille', operator: 'SNCF', duration: '3h' },
+            { mode: 'bus', from: 'Marseille', to: 'Nice', operator: 'FlixBus', duration: '2h' },
+          ],
+          booking_url: null,
+        },
+        // malformed segments (object, not array) must not drop the option
+        { mode: 'car', summary: 'Drive', duration: '9h', segments: {} },
+      ],
+    },
+  ],
+  notes: 'Book coach seats ahead in summer.',
+}
+
+describe('TransportSection — route steps, Good to know & Maps link', () => {
+  let container, root
+  const render = (ui) => act(() => root.render(ui))
+  beforeEach(() => {
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    root = createRoot(container)
+  })
+  afterEach(() => {
+    act(() => root.unmount())
+    container.remove()
+  })
+
+  it('shows the step-by-step route, Good-to-know caveats and a Maps link in the modal', () => {
+    render(<TransportSection data={ROUTE} selections={{}} onSelect={() => {}} />)
+    const btns = container.querySelectorAll('[data-tid="results.transport.option.details"]')
+    act(() => btns[0].dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    const text = dialogText()
+    expect(text).toContain('howToGetThere.routeSteps') // Route heading
+    expect(text).toContain('Paris → Marseille') // segment 1 hop
+    expect(text).toContain('Marseille → Nice') // segment 2 hop
+    expect(text).toContain('SNCF')
+    expect(text).toContain('FlixBus')
+    expect(text).toContain('howToGetThere.goodToKnow') // notes heading
+    expect(text).toContain('Book coach seats ahead in summer.')
+    // A Maps directions link is in the modal, pointing at google maps dir.
+    const maps = [...document.body.querySelectorAll('[role="dialog"] a')]
+      .find((a) => (a.getAttribute('href') || '').includes('google.com/maps/dir'))
+    expect(maps).toBeTruthy()
+    expect(maps.getAttribute('href')).toContain('origin=Paris')
+    expect(maps.getAttribute('href')).toContain('destination=Nice')
+    expect(maps.getAttribute('href')).toContain('waypoints=Marseille')
+  })
+
+  it('does not drop an option whose segments value is malformed', () => {
+    render(<TransportSection data={ROUTE} selections={{}} onSelect={() => {}} />)
+    // Both options render (route option + the car option with segments:{}).
+    expect(container.querySelectorAll('[data-tid="results.transport.option.details"]').length).toBe(2)
+    expect(container.textContent).toContain('Drive')
+  })
+
+  it('shows an Open-in-Maps link on every card with endpoints', () => {
+    render(<TransportSection data={ROUTE} selections={{}} onSelect={() => {}} />)
+    const maps = container.querySelectorAll('[data-tid="results.transport.option.maps"]')
+    expect(maps.length).toBe(2) // both options; leg has from/to
+    maps.forEach((a) => expect(a.getAttribute('href')).toContain('google.com/maps/dir'))
+  })
+
+  it('shows no Maps link when a leg has no endpoints and the option has no segments', () => {
+    const NOENDS = {
+      legs: [{ from: '', to: '', options: [{ mode: 'train', summary: 'Mystery train', duration: '1h' }] }],
+    }
+    render(<TransportSection data={NOENDS} selections={{}} onSelect={() => {}} />)
+    expect(container.querySelectorAll('[data-tid="results.transport.option.maps"]').length).toBe(0)
+    // and the modal shows none either
+    const btn = container.querySelector('[data-tid="results.transport.option.details"]')
+    act(() => btn.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    const maps = [...document.body.querySelectorAll('[role="dialog"] a')]
+      .find((a) => (a.getAttribute('href') || '').includes('google.com/maps/dir'))
+    expect(maps).toBeFalsy()
+  })
+})

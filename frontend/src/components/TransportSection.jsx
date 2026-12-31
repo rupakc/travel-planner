@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { TrainFront, Bus, Car, Route, Check, Plus, Clock, Leaf, MapPin, ExternalLink, Info, Repeat } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { safeUrl } from '../utils/planPrint'
-import { googleSearchUrl } from '../utils/liveResults'
+import { googleSearchUrl, googleMapsDirectionsUrl } from '../utils/liveResults'
 import ItemDetailModal from './ItemDetailModal'
 
 const MODE_ICON = { train: TrainFront, bus: Bus, car: Car, mixed: Route }
@@ -77,11 +77,48 @@ function stationLines(accessPoints, mode, t) {
   return lines
 }
 
+// The step-by-step route for one option, one readable line per segment:
+// "Mode · from → to · operator · duration" (every blank dropped). Tolerant of a
+// malformed `segments` value (not an array, non-object elements) so a bad field
+// never drops the option; a segment with neither a hop nor a mode is skipped.
+// Display only — never fabricates a leg the agent did not send.
+function segmentLines(opt, t) {
+  const segs = Array.isArray(opt?.segments) ? opt.segments : []
+  const lines = []
+  for (const s of segs) {
+    if (!s || typeof s !== 'object') continue
+    const from = typeof s.from === 'string' ? s.from.trim() : ''
+    const to = typeof s.to === 'string' ? s.to.trim() : ''
+    const hop = from && to ? `${from} → ${to}` : (from || to || '')
+    const label = modeName(s.mode, t)
+    if (!hop && !label) continue
+    const operator = typeof s.operator === 'string' ? s.operator.trim() : ''
+    const duration = typeof s.duration === 'string' ? s.duration.trim() : ''
+    const parts = [label, hop, operator, duration].filter(Boolean)
+    if (parts.length) lines.push(parts.join(' · '))
+  }
+  return lines
+}
+
+// A Google Maps directions link for one option's journey, or null when the
+// endpoints are unknown. Prefers the leg's own endpoints, falling back to the
+// first/last segment; intermediate segment stops become waypoints.
+function transportMapsUrl(opt, leg) {
+  const segs = Array.isArray(opt?.segments) ? opt.segments : []
+  const firstFrom = segs.length && typeof segs[0]?.from === 'string' ? segs[0].from : ''
+  const lastTo = segs.length && typeof segs[segs.length - 1]?.to === 'string' ? segs[segs.length - 1].to : ''
+  const origin = (typeof leg?.from === 'string' && leg.from.trim()) || firstFrom
+  const destination = (typeof leg?.to === 'string' && leg.to.trim()) || lastTo
+  const waypoints = segs.slice(0, -1).map((s) => (typeof s?.to === 'string' ? s.to : '')).filter(Boolean)
+  return googleMapsDirectionsUrl(origin, destination, opt?.mode, waypoints)
+}
+
 // Build the shared detail-modal content for one transport option. Reuses the
 // same ItemDetailModal as every other section — no bespoke modal style. Every
 // row is feature-detected; empty facts/rows drop out inside the modal.
-function optionModalContent(payload, leg, t) {
+function optionModalContent(payload, leg, t, notes) {
   const src = optionSource(payload, leg)
+  const mapsUrl = transportMapsUrl(payload, leg)
   const rows = [{ type: 'facts', items: [
     { label: t('howToGetThere.modeLabel'), value: modeName(payload.mode, t) },
     { label: t('detail.duration'), value: payload.duration },
@@ -92,11 +129,21 @@ function optionModalContent(payload, leg, t) {
       value: payload.carbon_kg != null ? `≈ ${payload.carbon_kg} ${t('howToGetThere.carbonUnit')}` : null,
     },
   ] }]
+  // Step-by-step route from the option's segments (self-suppresses when empty).
+  rows.push({ type: 'bullets', title: t('howToGetThere.routeSteps'), items: segmentLines(payload, t) })
   if (Array.isArray(payload.operators) && payload.operators.length) {
     rows.push({ type: 'chips', title: t('howToGetThere.operators'), items: payload.operators })
   }
   const stations = stationLines(leg.access_points, payload.mode, t)
   if (stations.length) rows.push({ type: 'bullets', title: t('howToGetThere.nearestStations'), items: stations })
+  // Honest caveats from the section-level notes (self-suppresses when blank).
+  rows.push({ type: 'paragraph', title: t('howToGetThere.goodToKnow'), text: notes || '' })
+  // Google Maps directions link (the `links` row drops a null/non-http URL).
+  rows.push({
+    type: 'links',
+    items: [{ url: mapsUrl, label: t('howToGetThere.openInMaps'), provider: 'Google Maps' }],
+    newTabLabel: t('howToGetThere.openInMaps'),
+  })
   return {
     title: payload.summary || modeName(payload.mode, t),
     subtitle: `${leg.from} → ${leg.to}`,
@@ -173,7 +220,7 @@ export default function TransportSection({ data, selections, onSelect }) {
     <div className="p-4 space-y-5">
       <ItemDetailModal
         open={!!detail}
-        content={detail ? optionModalContent(detail.payload, detail.leg, t) : null}
+        content={detail ? optionModalContent(detail.payload, detail.leg, t, data.notes) : null}
         isSelected={!!detail && isSelected(detail.payload)}
         onAddToPlan={onSelect && detail ? () => onSelect('transport', detail.payload) : undefined}
         onClose={() => setDetail(null)}
@@ -190,6 +237,7 @@ export default function TransportSection({ data, selections, onSelect }) {
               const payload = { from: leg.from, to: leg.to, ...opt }
               const sel = isSelected(payload)
               const src = optionSource(opt, leg)
+              const mapsUrl = transportMapsUrl(opt, leg)
               return (
                 <div
                   key={oi}
@@ -262,6 +310,17 @@ export default function TransportSection({ data, selections, onSelect }) {
                     >
                       <ExternalLink size={11} /> {t(src.labelKey)}
                     </a>
+                    {mapsUrl && (
+                      <a
+                        data-tid="results.transport.option.maps"
+                        href={mapsUrl}
+                        target="_blank"
+                        rel={LINK_REL}
+                        className="flex items-center gap-1 text-xs text-cyan-600 dark:text-cyan-300 hover:text-cyan-800 dark:hover:text-cyan-200 font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 rounded"
+                      >
+                        <MapPin size={11} /> {t('howToGetThere.openInMaps')}
+                      </a>
+                    )}
                   </div>
                 </div>
               )
