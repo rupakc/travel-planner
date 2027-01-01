@@ -876,9 +876,10 @@ found":
   From is filled and at least one place is ticked. Planning carries the origin, the stops with their nights
   and the ticked places into the search.
 
-*Hand-off (checked on the live app).* "Plan this trip" from a Surprise me pick or a Compare column does not
-start a search. It switches to the Plan a trip form with origin, destination, dates, trip type and
-nationality filled in, so the traveller can check and press Plan.
+*Hand-off (checked on the live app; corrected in round 19).* "Plan this trip" from a Surprise me pick does
+not start a search: it switches to the Plan a trip form with origin, destination, dates, trip type and
+nationality filled in, so the traveller can check and press Plan. From a Compare column it starts the full
+search at once with those same details and opens the results.
 
 Rules from round 14: a product card (To buy, Where to buy) is a product, never a shop; "Day trip" marks
 out-of-town places only; a long-layover chip is amber, a short one grey; deleting a watch works the same
@@ -1132,6 +1133,43 @@ the design:
   started in the phone app ends on "Continue in the Argonaut app" with "Open the Argonaut app", the warning
   to continue only if you started there, "This link works on the phone where you started signing in." and
   "Sign-in didn't finish · Go back to the Argonaut app and start again."
+
+**Round 19 (fourth independent auditor: Compare and the fare calendar driven live; the rest read from the
+app's source, because the saved sign-in expired mid-run).** About 330 items checked; no major gap, 12 minor
+ones, now in the design:
+
+- **Compare → "Plan this trip" starts the search at once** and opens the results, carrying origin, dates,
+  travellers, nationality and budget. (This corrects the earlier hand-off rule for Compare. Surprise me
+  still fills the form for review.)
+- **Compare without Flight among the ways to get there.** The flight row becomes "Cheapest transport /
+  person", tagged "estimate", with "<mode> · <duration> · per person, each way".
+- **Compare with incomplete data.** Under the cost: "partial — some costs unknown". Under the column title,
+  in amber: "Missing: <list>". Missing cells show a dash, never a guess.
+- **Fare calendar.** Picking another day asks in place: "Re-plan for <dates>? This runs a new search." with
+  Cancel and Re-plan. Each day's tooltip reads "Re-plan for <day>". Nothing changes until Re-plan.
+- **Browser alerts.** After a watch is saved the sheet offers, once: "Get a heads-up on this device too?"
+  with "Allow browser alerts" and "Not now", and the line that it works while Argonaut is open in another
+  window and can be changed in the browser. It is a live feature, not Coming Soon.
+- **Hotel price watch.** The sheet says which listing is tracked: "Tracking: <hotel> on Google Hotels" and,
+  when the names differ, "Your plan calls it "X"; Google Hotels lists it as "Y"." "Not this one?" opens
+  "Other hotels on Google Hotels" to switch.
+- **Watching an AI-estimated price.** "Our AI estimate was <price> — an estimate, not a live price, so we
+  can't watch it.", then "Live prices we did find:" with "Watch this instead" on each.
+- **Itinerary, "Tight schedule".** A day whose timings clash carries an amber "Tight schedule" pill that
+  opens the reasons ("<activity> starts at HH:MM — later than planned", "Day N runs past 23:00"), worked out
+  on the device from opening hours, visit lengths and travel time.
+- **Recent searches whose dates have passed.** Amber "dates passed"; "Search again" is disabled with "These
+  dates have passed — load it and pick new dates". Edit loads it with the dates moved to next week at the
+  same length and says so.
+- **From a link, review screen.** "Couldn't place this one / these N" with "Which town?", "or add it to
+  <stop>" and "Leave out"; "Unsure about N — tap to include"; above the limit, "We'll plan the first N ticked
+  places — untick a few to choose which."; for a video, a "Watch at m:ss" link on each place. Screenshot
+  rules are stated where files are added (PNG, JPEG or WebP, 5 MB or less; HEIC cannot be read yet) and a
+  file that breaks one is named and skipped.
+- **Admin, "Reset own pw".** The form warns in amber that you are resetting your own password and will be
+  sent to the change-password page on the next page load.
+- **Today and shared plans.** After Check in: "N-day streak" beside the button and, on a first visit, a "New
+  country" stamp. On a shared plan: "<name> just updated this" with Refresh.
 
 **The assistant is called Jason.** Everywhere the product said "Co-pilot" or "Trip co-pilot" it now says
 Jason: the purple spark button reads "Ask Jason", the panel and the full conversation are titled "Jason",
@@ -1605,4 +1643,5 @@ names (existing ones are kept).
 | Round 16 (one fresh auditor on the running app, ~450 items): 3 larger gaps (first-run setup quiz, Near me results and place detail, forced password change) and 13 minor | All 16 added to the prototype and specified in §5.6e "Round 16". Not checked by the auditor, to avoid changing the live account: setup steps 3–5 (taken from the app's own text), playing a quiz, anything that deletes, sends or changes settings, the mobile viewport, other languages |
 | Round 17 (second fresh auditor, ~4,300 live lines, phone viewport and source comparison): 3 larger gaps (multi-city leg picker, trip-status public page, "Check your email") and 12 minor | All added to the prototype except three that need a failing server or different sample data (live empty-state wording, search and footprint failure states, the "International day trip" tag), which are specified in §5.6e "Round 17" |
 | Round 18 (third fresh auditor, ~600 items): no major gap; 12 minor (admin password reset and inactive users, emergency cross-check notice, Jason's confirm-before-re-plan and Copy, Archive plan and editing a saved plan, Near me hidden gems, carbon method detail and planner feedback, two detail-sheet lines, provider sign-in states) | All 12 added to the prototype and specified in §5.6e "Round 18" |
+| Round 19 (fourth fresh auditor, ~330 items, mostly from source after the live sign-in expired): no major gap; 12 minor (Compare hand-off and two table states, fare-calendar confirm, browser alerts, hotel and estimate watches, Tight schedule, past-dated recent searches, link-review states, own-password warning, streak/stamp and "just updated") | All 12 added to the prototype and specified in §5.6e "Round 19"; live sign-in renewed for the next round |
 | Research was thinner than "deep" | Limits stated; device teardown (Phase 1) and user sessions (Phase 0) added |
