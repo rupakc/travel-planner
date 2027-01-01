@@ -36,7 +36,7 @@ read, not rendered).
 | 3 | A plan has no URL on web and results are not stored, so a plan cannot be refreshed, linked or reopened without re-running the search. | `App.jsx:81-89`, `plans` table |
 | 4 | The search form shows about 13 controls; 3 are required. On a phone the submit button is two screens down and the mode row is clipped. | `SearchPage.jsx`, `KnownSearchContent.kt:84-160` |
 | 5 | Six to eight bottom tabs with truncating 11 px labels. Platform guidance is three to five. | `BottomTabs.jsx:36-41`, `TopLevelDestination.kt` |
-| 6 | Three floating buttons (Feedback, co-pilot, My Plan) cover content. | `index.css:55-78`, `TravelApp.kt:805-830` |
+| 6 | Three floating buttons (Feedback, Jason, My Plan) cover content. | `index.css:55-78`, `TravelApp.kt:805-830` |
 | 7 | Two planning surfaces with separate plan state: the plan page and the full-screen chat. | `CoPilotProvider.jsx:31-39` |
 | 8 | Settings are scattered across You, Account (8 stacked sections), Preferences (one long form) and the avatar menu. | `YouPage.jsx`, `AccountPage.jsx:74` |
 | 9 | The design system is colour only. Web has no Button, Card, Sheet, Tabs or Skeleton primitive; six tab styles; 231 arbitrary font sizes; emoji mixed with icons. Neither native app has haptics or motion tokens. `ResultsPage.jsx` is 6,713 lines with 21 test files pinned to it. | `design/tokens.json`, `components/ui/` |
@@ -61,7 +61,7 @@ sessions on the mockups before the visual direction is fixed.
 | Collapsed sections that already show the answer | Commerce rails with "See all"; NN/g on accordions | Answer-first sections |
 | A path to done, not a catalogue; sticky cart; ADD in place | Blinkit, Zepto, Zomato | "Decisions left", the My Plan pill, Add → Added ✓ |
 | Detail as a sheet, never stacked | Quick commerce; NN/g | Item detail sheet on phones |
-| Chat edits the plan in place | Google Canvas, Mindtrip | Co-pilot changes land in the plan with Undo |
+| Chat edits the plan in place | Google Canvas, Mindtrip | Jason’s changes land in the plan with Undo |
 | Phase-aware trip home | Airbnb Trips, ixigo Trip Mode | Home and the trip lead with "what now" |
 | Honest price context, no urgency | Google Flights; CMA and India's CCPA rules | Our honesty rules stay; no countdowns or scarcity copy |
 | Speed is a feature on low-end Android | Zomato, Swiggy, Flipkart | A numeric performance budget |
@@ -80,7 +80,7 @@ sheets, high-frequency push.
 - **B. Trip-centred restructure (recommended).** Our own design system first, then four tabs, one bar, an
   answer-first plan that lives inside its trip, and one planning surface. Mostly client work; the backend additions are
   small and additive (§7).
-- **C. Chat-first rebuild.** The co-pilot becomes the home screen. It discards our strongest asset, the
+- **C. Chat-first rebuild.** Jason becomes the home screen. It discards our strongest asset, the
   structured plan, and chat-led planners are criticised for burying the plan in scrollback.
 
 B is the only one that can pass the tests in §1.
@@ -103,9 +103,9 @@ and it shows which before the user commits:
 - a place → starts a plan (opens the short form with To filled);
 - a word that matches something we have → jumps there: a section or day of the open trip ("visa", "day 3"),
   a trip, an area (Near me, Play, Inbox), a settings page;
-- anything else, or the always-present last row "Ask the co-pilot: …" → opens the co-pilot sheet.
+- anything else, or the always-present last row "Ask Jason: …" → opens Jason sheet.
 
-This replaces the floating co-pilot button (which stays until the bar can ask, in Phase 6), the Explore
+This replaces the floating Jason button (which stays until the bar can ask, in Phase 6), the Explore
 search icon and Android's separate global-search icon. Android's on-device search index is the starting point for all three clients; the index holds our own
 labels, trips and sections only (never Tripadvisor or Near me results), matches all seven languages and
 Latin-typed Hindi and Bengali, and works offline for navigation.
@@ -117,7 +117,7 @@ Everything that leaves the tab bar keeps its route and deep links and has a stat
 | Near me tab | The lead card on Home while a trip is on the road; a Home tile otherwise, pinned once used; a button in the trip header during the trip; the bar |
 | Play tab | A Home card (today's quiz and streak), pinned once used; a row and the level in You; the bar. Hidden for `hide_game` users |
 | Feed (when social is on) | A Home rail and the bar |
-| Co-pilot floating button | The bar; the inline Swap / Why here pills stay |
+| Jason floating button | The bar; the inline Swap / Why here pills stay |
 | Feedback floating button | A row in You and a "Was this useful?" line at the end of a plan |
 | Language, theme in the top bar | The avatar menu (one tap from every screen) and the sign-in pages; also in You |
 | Admin | A row in You, admins only |
@@ -238,10 +238,10 @@ always visible on the right (the pill is not needed there); item detail opens as
 
 ### 5.4 One planning surface
 
-The co-pilot sheet and the full-screen chat read and write the same plan state as the plan screen. A change
+Jason sheet and the full-screen chat read and write the same plan state as the plan screen. A change
 shows as a card in the chat ("Swapped Day 2 afternoon: teamLab → Senso-ji · Undo · View") and the plan
 updates in place. Undo reverses that one change only, and only
-while the plan's version is unchanged, so it can never overwrite a collaborator's edit made in between. Staged Itinerary Studio edits and co-pilot changes go through the one existing re-plan
+while the plan's version is unchanged, so it can never overwrite a collaborator's edit made in between. Staged Itinerary Studio edits and Jason’s changes go through the one existing re-plan
 queue. When the user is unverified, over quota or offline, the bar's ask row says so instead of opening a
 dead sheet.
 
@@ -270,18 +270,18 @@ dead sheet.
 - **Compare** results get the same card and header treatment and a URL-safe Back to the form. **From a
   link** keeps its review step. Verify-email, consent and offline banners share one slot under the top bar.
 
-### 5.6a Draft 6 additions: co-pilot, discovery rails, three layouts
+### 5.6a Draft 6 additions: Jason, discovery rails, three layouts
 
 Owner feedback on the second prototype (2026-12-30). These add to §5.1 to §5.6 and win where they differ.
 
-- **The co-pilot is always in sight.** This reverses the earlier decision to fold it into the bar alone.
-  A labelled **Ask co-pilot** button is on every screen: floating above the tab bar on phones, in the top
-  header on tablet and desktop. Home leads with a co-pilot card and three ready-made questions. In the
+- **Jason is always in sight.** This reverses the earlier decision to fold it into the bar alone.
+  A labelled **Ask Jason** button is on every screen: floating above the tab bar on phones, in the top
+  header on tablet and desktop. Home leads with a Jason card and three ready-made questions. In the
   plan, the Brief carries the same card, and every section offers one question written for it ("Which
-  flight is best for us?"). On desktop the plan's right column has two tabs, My Plan and Co-pilot, so the
+  flight is best for us?"). On desktop the plan's right column has two tabs, My Plan and Jason, so the
   chat sits beside the plan it changes. The bar keeps its ask row.
 - **Every feature has a visible, named entry on Home.** One grid of ten tiles: Plan a trip, Surprise me,
-  Compare, From a link, Co-pilot, Trending, Travel reads, Near me, Price watches, Play. Plan actions that
+  Compare, From a link, Jason, Trending, Travel reads, Near me, Price watches, Play. Plan actions that
   were in a ⋯ menu (Edit search, Invite, Share, Export, Watch prices) are a visible row on the Brief.
 - **Trending on social** is a rail on Home, directly above Popular. Each card names the place and why it
   is trending, and starts a plan. The list must come from a real, named source with its date; we never
@@ -300,19 +300,19 @@ Owner feedback on the second prototype (2026-12-30). These add to §5.1 to §5.6
 - **Polish.** Illustrated cards and thumbnails where no real photo exists (drawn, never passed off as a
   photo of the place), lift on hover, a pop on ADD, shimmer while loading, and the save celebration.
 
-### 5.6b Draft 7 refinements: nothing floats, a quiet co-pilot, a visual Brief
+### 5.6b Draft 7 refinements: nothing floats, a quiet Jason, a visual Brief
 
 Owner feedback on the third prototype (2026-12-30). These win over §5.6a where they differ.
 
 - **Nothing floats over content.** No floating buttons anywhere. On phone and tablet the plan screen has
-  one docked bottom bar that owns its space: the My Plan bar and, beside it, a small co-pilot icon.
+  one docked bottom bar that owns its space: the My Plan bar and, beside it, a small Jason icon.
   Content ends above it. The floating Sections button is gone: the section's "3 of 26" line opens the
   full list, alongside the rail and Previous / Next. Confirmations ("Added · Undo") appear in the bar's
   own place for a moment, never over a button the user needs.
-- **The co-pilot is present, never loud.** One small purple spark means co-pilot everywhere. It sits at
+- **Jason is present, never loud.** One small purple spark means Jason everywhere. It sits at
   the end of the search field on every screen ("Search, or ask anything"), beside the plan bar, and as a
   single quiet link at the end of each section with a question written for that section. Desktop keeps
-  the Co-pilot tab beside My Plan. Removed: the Home banner, the gradient buttons, the Co-pilot tile and
+  the Jason tab beside My Plan. Removed: the Home banner, the gradient buttons, the Jason tile and
   the question row at the top of sections.
 - **The Trip Brief is visual.** A destination hero with dates, travellers and nights; a route line
   (home → each stop with its nights → home); a status ring while the plan builds and a tick when it is
@@ -325,7 +325,7 @@ Owner feedback on the third prototype (2026-12-30). These win over §5.6a where 
   Surprise me, Compare, From a link) as chips directly on the form. Trending, Travel reads, Near me,
   Price watches and Play sit in one Explore row below. On wide screens Popular sits beside the form.
 - **Look.** Colour carries meaning, not decoration: orange for Discover and the brand, purple for
-  Itinerary Studio and the co-pilot, teal for Logistics & Wallet, green only for add-to-plan and done.
+  Itinerary Studio and Jason, teal for Logistics & Wallet, green only for add-to-plan and done.
   Fully rounded buttons, hairline card edges, generous spacing, frosted header and bars.
 - **Logo.** A rounded orange tile holding a white "A" whose crossbar is a dotted route ending in a
   destination dot, next to the wordmark "argonaut" with "naut" in orange. This is a direction for the
@@ -358,7 +358,7 @@ prototype (about 122 features: 65 present, 26 partial, 31 missing), and a read o
 | Saved-plan and trip management | Trip ⋯ menu: rename, dates, phase, people, archive, delete |
 | Invitations, roles | Inbox card (accept / decline); "Travelling with" on the trip |
 | Section load error with retry | In place, inside the section; the rest of the plan stays |
-| Full chat page, daily AI allowance | "Open full chat" in the co-pilot; allowance in the co-pilot and under You |
+| Full chat page, daily AI allowance | "Open full chat" in Jason; allowance in Jason and under You |
 | Dream trip, bucket goal | Trips |
 | Expenses, journal, place ratings, visited marks, recap, offline pack contents | Trip tabs: Money, Journal, Today, Recap, Offline |
 | Community: profile, follows, ideas feed, comments, save, remix, report, publish | Community, from Home's Explore row and from You |
@@ -380,7 +380,7 @@ change with the phase, so each planned feature lands in a slot that already exis
 | Flight and journey status | A status card on Today; each figure labelled Observed, Predicted or Unavailable |
 | Crisis companion and SOS | An SOS button fixed in the trip header; an Official alert sheet; mirrored in Inbox |
 | Disruption advice | "Your day changed" sheet: before → after, the reason, Confirm / Keep mine |
-| Ask Argonaut in-trip | The same co-pilot; live answers carry a source or say they cannot be confirmed |
+| Ask Argonaut in-trip | The same assistant, Jason; live answers carry a source or say they cannot be confirmed |
 | Receipt capture, split and settle up, expense export | Money tab |
 | Group mode | The avatar row on the trip; status beside each person |
 | Document wallet (device only), companion-ready check | Prep tab |
@@ -434,7 +434,7 @@ prototype v6.
 | Create account | Name, email, password with the length rule, optional invite code; then "Check your email for the confirmation link" |
 | Reset | Email only; the answer never reveals whether the address has an account |
 | Always present | Language and theme chips; the footer with the AI notice, GeoNames and OurAirports attribution, and Privacy choices |
-| Not shown | Navigation, the plan bar, the co-pilot spark |
+| Not shown | Navigation, the plan bar, Jason spark |
 
 Provider buttons carry each provider's own mark in the product, as their brand rules require; the prototype
 uses text only.
@@ -519,12 +519,12 @@ differs by city do.
 
 | Seen in production | In the redesign |
 |---|---|
-| Three floating pills (Feedback, Trip co-pilot, My Plan) cover card content on a phone | Nothing floats; the plan bar is docked and reserves its space |
+| Three floating pills (Feedback, Jason, My Plan) cover card content on a phone | Nothing floats; the plan bar is docked and reserves its space |
 | On a phone the Flights header title is squeezed to nothing by three buttons | The title has its own line; section actions are chips under it |
 | The phone itinerary keeps three columns at 390 px | One column of day cards |
 | Every accordion starts closed on one long page; seven navigation items | One section at a time with a rail; four destinations |
 | Sections contradict each other (visa says free, packing says bring the visa letter) | Not a layout fix: a cross-section consistency check is added to §7 as backend work. The Brief shows one visa line from the official source, and other sections link to it rather than restating it |
-| The co-pilot panel and full chat answer the same question twice, differently | One co-pilot conversation, the same on every surface |
+| Jason panel and full chat answer the same question twice, differently | One conversation with Jason, the same on every surface |
 
 **Companion roadmap: every feature has a drawn slot**
 
@@ -542,7 +542,7 @@ All slots are tagged "Coming soon" and hidden by the switch. This table complete
 | Flight companion | Today's "Your flight home" card: departs, leave by, gate, boarding, baggage belt, inbound aircraft, connection risk; each value carries Observed, Predicted or Unavailable, and each Observed names its source and age. On Android the same card is the ongoing notification |
 | Open now, live weather, time to leave | Today, each with its tier chip and source |
 | Gap filler, rain variant, eSIM top-up, evening digest | Cards on Today; the digest also arrives in Inbox |
-| In-trip co-pilot | Suggested questions on a trip; answers carry a tier chip and source, and say "I can't confirm this live right now" when they cannot. It never says what is safe; with an active alert it quotes the alert |
+| In-trip Jason | Suggested questions on a trip; answers carry a tier chip and source, and say "I can't confirm this live right now" when they cannot. It never says what is safe; with an active alert it quotes the alert |
 | Offline translator, offline transit map | Offline tab, with the "not for allergy, medical or legal use" line |
 | Group mode | People button in the trip header: roles and invite today; group check-in, "Where is everyone" (opt-in, rough area, time-boxed) and "Is everyone OK?" later |
 | Receipts, split and settle, tidy up before export | Money tab |
@@ -597,7 +597,7 @@ table is now a real control or a visible block in the prototype, and is part of 
 | Packing | Category groups, item notes, remove an item, add an item to a group, airline, battery and liquids links |
 | Layover | Named ideas inside the airport with location and cost, the return-buffer warning, tips, the airport's own page as source, Add to My Plan |
 | My Plan | Where the money goes; who else is looking and their last change; votes; Export with "Add to calendar" and "Print or save as PDF"; saved plans with saved date, total, budget verdict and watch status, and Load, View (read-only), Share, Watch, Delete; drag a saved plan onto My Plan on desktop |
-| Co-pilot | One conversation in two sizes: the side panel and a full view with a message box, your plan beside it, Stop, New conversation, and actions that list what would change before you confirm |
+| Jason | One conversation in two sizes: the side panel and a full view with a message box, your plan beside it, Stop, New conversation, and actions that list what would change before you confirm |
 | Home | Surprise me has its form (from, dates, nationality, budget, interests, ways to get there) above the ideas; Compare has editable destinations, "Add another" and the trip fields; ten interests as real toggles; "Try an example" for a link; a recent search loads into the form with a notice; a sixth accessibility need (cognitive or neurodivergent); age bands as today (children 5 to 17, infants 0 to 4) |
 | Trips | Phase chips with counts; all five phases are real screens (Dreaming with "Plan it" and "Add dates"; Ready with the prep meter); the phase picker changes the phase; Rename, Change dates and Delete (with confirmation) are real dialogs; "Save an idea" |
 | Trip | Overview in every phase with the plan's parts, last editor, Prices (each watched price, live or estimate) and presence; Prep with the readiness meter, 12 steps, automatic steps, overdue and "not needed"; Money with the expense form (eight categories including Flights), edit and delete, converted totals, a converter; Journal with the entry form, day or "No day"; Recap with distance, entries, average rating, planned cost, the planned route, the passport and continents; Offline with the "could not be saved" state; Directions on every stop today |
@@ -901,19 +901,83 @@ takes the new category as its title unless the user typed one; Appearance always
 the prototype; 16 were missing or wrong and are now in the design. Everything below is additive to the fixed
 layout.
 
-*First-run setup (was missing).* At the first sign-in after an account is created, a five-step setup opens:
-"Step N of 5" with a progress bar and "Skip setup" on every step.
-1. Welcome: "Welcome to Argonaut", one line on what the app does, "Get started".
-2. "How do you travel?": six questions, each with "Question N of 6", Back, Skip and Next (the last says
-   "See my type"). Who you travel with (choose one of five), spending style (one of four), what you love doing
-   (any of ten), pace (one of three), how you plan (one of three), anything to plan around (any of six).
-   The result screen names a traveller type (eight exist) with a one-line description, "Also a bit of" for
-   runner-up types, a note when every question was skipped, "Not you? Change answers" and "Continue".
-3. Home and passport: home airport (kept on the device) and passport (saved to preferences), each with its hint.
-4. Notifications: "Allow notifications" or "Not now"; a blocked browser is explained, never a dead end.
-5. First trip: "Plan my first trip" or "Just explore". If saving to the account fails, answers stay on the
-   device with Retry and "Continue without syncing".
-The answers fill the search form. You shows "Traveller type" with the result and reopens the quiz.
+*First-run setup (was missing; specified in full from the app's own source, same keys, order and copy as
+Android and iOS).* A signed-in person who has not finished setup is taken to it once per browser session.
+Finishing or skipping marks it done, so it never comes back by itself. It is a full-screen page on the web
+and a full-height sheet on phones, outside the normal navigation. Every step shows "Step N of 5" with a
+five-segment progress bar and "Skip setup" in the header. Each step is reported to the account as it is
+shown, so setup resumes at the same step on any device with the note "Welcome back! We kept your place, so
+you can pick up where you left off." While the account is being read, a placeholder block is shown. Focus
+moves to the step for screen readers.
+
+1. **Welcome.** "Welcome to Argonaut", "Plan trips with AI: flights, hotels, activities and a day-by-day
+   itinerary, all in one place.", "Six quick questions tailor Argonaut to you. You can skip any of them.",
+   and "Get started".
+2. **How do you travel?** Six questions, one per screen, each with a six-segment bar, "Question N of 6",
+   "Choose one" or "Choose all that apply", options as full-width cards (radio or tick-box, with a check
+   mark when chosen), and Back, Skip and Next. Next is disabled until something is chosen; Skip clears that
+   question's answer; Back on question 1 returns to Welcome; the last Next reads "See my type". Answers are
+   kept on the device as they are made.
+
+   | # | Question | Kind | Options |
+   |---|---|---|---|
+   | 1 | Who do you usually travel with? | one | Solo · With a partner · Family with kids · Friends group · For work |
+   | 2 | What's your usual spending style? | one | Shoestring · Mid-range · Comfort · Luxury |
+   | 3 | What do you love doing? | many | Food · History & culture · Nature & outdoors · Adventure & sports · Nightlife · Shopping · Art & museums · Beaches & relaxation · Photography · Wellness |
+   | 4 | What pace do you like? | one | Relaxed · Balanced · Packed |
+   | 5 | How do you plan? | one | Book far ahead and hunt deals · Plan loosely · Spontaneous, last-minute |
+   | 6 | Anything we should plan around? | many | Wheelchair / Mobility aid · Visual impairment · Hearing impairment · Cognitive / Neurodivergent · Travelling with infants · Dietary needs |
+
+   **Result.** "Your traveller type" with the type's name and one-line description, "Also a bit of" with
+   the secondary types, "Not you? Change answers" (back to question 1 with answers kept) and "Continue".
+   When nothing scored: "You skipped every question, so we started you with a broad mix. You can retake the
+   quiz any time." The eight types: Budget Backpacker, Family Traveller, Luxury Traveller, Adventurer,
+   Culture Seeker & Foodie, Business Traveller, Relaxation Seeker, Accessible Traveller.
+
+   **Scoring (must be identical on every client).** Each chosen option adds points: Solo → Backpacker 2,
+   Adventurer 1 · Partner → Relaxation 2, Luxury 1, Culture 1 · Family with kids → Family 4 · Friends →
+   Adventurer 2, Backpacker 1 · Work → Business 4 · Shoestring → Backpacker 3 · Mid-range → Culture 1,
+   Family 1 · Comfort → Relaxation 1, Business 1 · Luxury → Luxury 4 · Food → Culture 2 · History & culture
+   → Culture 2 · Nature → Adventurer 1, Relaxation 1 · Adventure → Adventurer 2 · Nightlife → Backpacker 1 ·
+   Shopping → Luxury 1 · Art & museums → Culture 1 · Beaches → Relaxation 2 · Photography → Adventurer 1,
+   Culture 1 · Wellness → Relaxation 1, Luxury 1 · Relaxed → Relaxation 2, Family 1 · Balanced → Culture 1 ·
+   Packed → Adventurer 1, Business 1, Backpacker 1 · Book ahead → Backpacker 1, Family 1 · Plan loosely →
+   Culture 1, Relaxation 1 · Spontaneous → Adventurer 1, Backpacker 1 · Travelling with infants → Family 3.
+   The four accessibility needs and Dietary needs score nothing. The highest score is the primary type;
+   ties go to the earlier type in the list above; with no score the type is Culture Seeker & Foodie. The
+   runner-up is a secondary when its score is at least 60 % of the primary's. Accessible Traveller never
+   scores: it is added as a secondary whenever an accessibility need is chosen.
+3. **Home and passport.** "Tell us where you fly from and which passport you hold, so we can check visas and
+   find the right flights." Home airport (the airport search field, "City or airport code", hint "Kept on
+   this device to start your searches from home.") and Passport (the nationality search field, "Your
+   nationality, e.g. Indian", hint "Used to check visa rules. Saved to your preferences.", pre-filled from
+   preferences). Back, Skip, Next.
+4. **Stay on top of your trips.** "Get trip reminders and price-drop alerts. You can turn each one off in
+   Settings." Not yet asked: "Not now" and "Allow notifications" (the system prompt appears only after this
+   press, then setup moves on). Already allowed: "Notifications are on." and Continue. Blocked: "Your
+   browser blocks notifications" with "To get alerts later, allow notifications for this site in your
+   browser settings." and Continue. Where notifications cannot be requested at all, this step is left out
+   in both directions.
+5. **Plan your first trip.** "Search for a destination, or ask Argonaut to surprise you." Two large
+   choices: "Plan my first trip" (opens the search form) and "Just explore" (opens Home), plus Back. Either
+   one saves and finishes, showing "Saving…" with the choices disabled. If saving fails: "Couldn't save your
+   preferences to your account" / "Your answers are kept on this device. Your interests, spending style,
+   travel group and passport didn't reach your account." with Retry and "Continue without syncing".
+
+**What finishing saves.** The answers are merged into the existing preferences and never wipe anything:
+interests and accessibility needs are added to what is there; spending style sets the budget category
+(Shoestring low, Mid-range and Comfort medium, Luxury high) only if that question was answered; the party
+comes from question 1 (Solo 1 adult, Partner 2 adults, Family 2 adults and 1 child, Friends 3 adults, Work 1
+adult) only while the account still has the default party; "Travelling with infants" guarantees at least
+one infant; pace goes to the search form; the passport goes to preferences; the home airport stays on the
+device and pre-fills "From". The traveller type is stored on the account and finishing earns the starter
+XP. "Skip setup" marks setup done and skipped, with no reward.
+
+**After setup.** The coach-mark tour opens once, shortly after, and again on request from You ("Replay the
+tour"): in the live app it points at Trips, Explore, Alerts, Play, You and "Start a trip"; in the new
+layout it points at the matching places (Home search, Trips, Inbox, You, My Plan). You shows "Traveller
+type · <type>" and reopens the quiz; the travel profile shows the type, "Also like: …", what the answers
+added, and "Retake the quiz".
 
 *Near me results (was a static example).* After "Use my location": "Found N places near <city>." with
 Refresh, the resolved location and distance from the traveller, and four counted groups (Places to see, eat,
@@ -952,7 +1016,13 @@ done. The admin "Create user" form therefore has Username *, Email (optional), T
   <price> — N of your last M checks were at or below this."
 - A restaurant's detail sheet uses the headings "Why eat here" and "About", and every restaurant shows a
   Calories tag.
-- After each Co-pilot answer the suggestion chips change to three follow-ups about that answer.
+- After each Jason answer the suggestion chips change to three follow-ups about that answer.
+
+**The assistant is called Jason.** Everywhere the product said "Co-pilot" or "Trip co-pilot" it now says
+Jason: the purple spark button reads "Ask Jason", the panel and the full conversation are titled "Jason",
+the greeting is "Hi, I am Jason, your travel assistant.", and the allowance line reads "Questions to Jason".
+Jason is the captain of the Argonauts, so the name fits the brand; it is a name for the assistant, not a
+person, and the "AI generated" notices stay. All seven languages keep the name unchanged.
 
 **What a card carries (round 11).** The round-11 pills audit covered the whole app (197 live pill types,
 195 matched, no major gap) and the results audit found that some pills and links sat one tap deeper than in
@@ -982,7 +1052,7 @@ the live app. The card rule is now explicit:
 - One-way trips show no return leg and are labelled One way on every flight.
 - Removing stops restores the nights of the first city; the form refuses more than 19 nights, more than 9
   travellers, or more infants than adults; an empty destination is refused with a message.
-- Text typed into the co-pilot is shown as text, never as markup, and long words wrap.
+- Text typed into Jason is shown as text, never as markup, and long words wrap.
 - Rows that hold a name and several buttons put the name on its own line on narrow screens.
 - On dark backgrounds, text on green uses the dark ink (contrast was 2.1:1 with white).
 - Small text buttons get a 44 px touch area even when the text is smaller.
@@ -1136,14 +1206,14 @@ and records them as tokens. Nothing here is built.
 | `line` | `#E2E3EA` | `#2C2F3C` | Hairlines and outlines |
 | `brand` / `brand-soft` / `on-brand` | `#D9480F` / `#FFEBDD` / `#FFFFFF` | `#FF8A4C` / `#3A2114` / `#1A0D05` | Discover, the wordmark, the primary action |
 | `go` / `go-soft` | `#0C7F56` / `#DDF3EA` | `#4CC79A` / `#143328` | Add, added, save, accept; positive trust chips; the plan bar |
-| `ai` / `ai-soft` | `#6A2BD0` / `#F1E9FF` | `#C9B2FF` / `#2B1F47` | Itinerary Studio, the co-pilot spark, "Coming soon" |
+| `ai` / `ai-soft` | `#6A2BD0` / `#F1E9FF` | `#C9B2FF` / `#2B1F47` | Itinerary Studio, Jason spark, "Coming soon" |
 | `logistics` | teal, hue 172 | lighter teal on dark | Logistics & Wallet tiles |
 | `caution` | amber text `#9A4A00` on `#FFF0D9` | `#F2C879` on amber at 16 % | Caution pills, Predicted |
 | `danger` | `#C92A2A` | `#FF6B6B` | SOS, official alerts, destructive confirm |
 
 Colour by meaning: **orange** is the brand and the one primary action on a screen; **green** means the
 thing is going into, or is in, your plan (ADD, ADDED, Save as a trip, the plan bar) and positive trust;
-**purple** is anything the AI composes (Itinerary Studio, co-pilot) and "Coming soon"; **teal** is
+**purple** is anything the AI composes (Itinerary Studio, Jason) and "Coming soon"; **teal** is
 logistics. Red is reserved for safety. Section tiles take their group's hue. Status is never colour alone:
 every chip has words.
 
@@ -1165,9 +1235,9 @@ shadow is kept for things that sit above the page (sheets, dialogs, toasts). Min
 |---|---|---|---|---|
 | Width | under 600 | under 600 | 600 – 1199 | 1200 and up |
 | Navigation | Bottom tabs: Home, Trips, Inbox, You | Same bottom tabs | Top bar with the four destinations | Top bar with search, the four destinations, My Plan |
-| Plan screen | Icon rail (66 px) + one section | Same | Labelled rail (232 px) + one section | Rail (250 px) + section + a fixed My Plan / Co-pilot column |
+| Plan screen | Icon rail (66 px) + one section | Same | Labelled rail (232 px) + one section | Rail (250 px) + section + a fixed My Plan / Jason column |
 | My Plan | Docked green bar, opens a sheet | Same | Docked bar, opens a side panel | Always-visible right column |
-| Co-pilot | Spark in the search field and beside the plan bar; opens a sheet | Same | Side panel | Tab in the right column |
+| Jason | Spark in the search field and beside the plan bar; opens a sheet | Same | Side panel | Tab in the right column |
 | Detail and forms | Bottom sheet, up to 88 % height | Same | Side panel 440 px, or a centred dialog (500 px) when the content is short | Same |
 | Trip, Trips, Inbox, You | One column | One column | One column, 760 px | Two columns of cards, 1,040 px, tabs aligned to the same grid |
 | Toast | Over the bottom bar; just above the plan bar on plan screens | Same | Same as phone | Bottom right |
@@ -1345,7 +1415,7 @@ updated.
    search. **[call]** yes; without it "the trip is the unit" is not true. It costs disk on the one VM, so it
    is capped per trip and per user.
 3. **iOS.** The constitution names web and Android. iOS is already behind (4 tabs, 17 sections, no
-   co-pilot). **[call]** web and Android lead and iOS adopts the finished design in Phase 8; the alternative
+   Jason). **[call]** web and Android lead and iOS adopts the finished design in Phase 8; the alternative
    keeps all three in step for roughly a third more work per phase.
 4. **Sentence parsing in the bar** (Phase 7): a new endpoint and an AI call per use. **[call]** defer, decide
    after Phase 4's numbers.
@@ -1392,8 +1462,8 @@ names (existing ones are kept).
 | Second pass: whole-state Undo could overwrite a collaborator; one on/off flag cannot stage the phases; the plan-page and short-start phases leaned on the shell phase | Single-change Undo; a level flag with per-device opt-in; interim targets named in §5.3 and §9 |
 | "Same three groups" was untrue; the title over-promised; the performance budget had no number | Labels kept as they are; tests in §1 restated; numbers set in Phase 1 |
 | Owner feedback on the prototype: the one-page plan scrolls far too long and is hard to move around; multiple stops were missing from the form; the look should follow Swiggy and Instamart; web needs its own design | Plan browsed one section at a time with a rail, Previous and Next, and a Sections menu; Add a stop in the form; orange food-delivery look; three-column web plan (§5.2, §5.3, §5.7) |
-| Owner feedback on the second prototype: co-pilot hard to find; features should be easier to find; add trending destinations and curated blog excerpts; three layouts | §5.6a |
-| Owner feedback on the third prototype: remove the co-pilot banner; no floating buttons; co-pilot too prominent; Brief too text-heavy; refine the whole look and the logo | §5.6b |
+| Owner feedback on the second prototype: Jason hard to find; features should be easier to find; add trending destinations and curated blog excerpts; three layouts | §5.6a |
+| Owner feedback on the third prototype: remove Jason banner; no floating buttons; Jason too prominent; Brief too text-heavy; refine the whole look and the logo | §5.6b |
 | Owner direction after draft 3: build our own design system, juggernaut-design, with Storybook, as the prerequisite | §5.7 rewritten as the design system; it is now Phase 0 and every later phase builds only from it. An earlier review had advised growing components alongside the phases; the two are reconciled by scoping Phase 0 to foundations plus a version 1 set, with clear exit criteria |
 | Review of the design-system section: Playwright is not in CI today, Android has no screenshot tool, a package outside `frontend/` would break the production build, the token path is pinned by both native repos, and the proof screen needed the switch before it existed | §5.7 corrected on each point; the package sits inside `frontend/`, the token path stays, the switch moves to Phase 0, user sessions come before approval |
 | Owner feedback on the fifth prototype: a cart is the wrong mark for a travel product; redesign sign-in; make sure every pill, badge and detail view of every section is carried over; make sure every roadmap feature is included; say "Coming soon" | §5.6d: compass for My Plan, the sign-in screen, one card and one detail anatomy with the full section table, the completed roadmap slot table, the "Coming soon" tag |
