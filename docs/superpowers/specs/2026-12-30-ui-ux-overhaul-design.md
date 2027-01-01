@@ -897,6 +897,63 @@ form field is committed; changing trip dates also moves the Prep due dates; a Pr
 the count's total; the travel profile shows the party actually saved; an expense whose category changes
 takes the new category as its title unless the user typed one; Appearance always shows a time zone.
 
+**Round 16 (one independent auditor driving the running app).** About 450 live items were checked against
+the prototype; 16 were missing or wrong and are now in the design. Everything below is additive to the fixed
+layout.
+
+*First-run setup (was missing).* At the first sign-in after an account is created, a five-step setup opens:
+"Step N of 5" with a progress bar and "Skip setup" on every step.
+1. Welcome: "Welcome to Argonaut", one line on what the app does, "Get started".
+2. "How do you travel?": six questions, each with "Question N of 6", Back, Skip and Next (the last says
+   "See my type"). Who you travel with (choose one of five), spending style (one of four), what you love doing
+   (any of ten), pace (one of three), how you plan (one of three), anything to plan around (any of six).
+   The result screen names a traveller type (eight exist) with a one-line description, "Also a bit of" for
+   runner-up types, a note when every question was skipped, "Not you? Change answers" and "Continue".
+3. Home and passport: home airport (kept on the device) and passport (saved to preferences), each with its hint.
+4. Notifications: "Allow notifications" or "Not now"; a blocked browser is explained, never a dead end.
+5. First trip: "Plan my first trip" or "Just explore". If saving to the account fails, answers stay on the
+   device with Retry and "Continue without syncing".
+The answers fill the search form. You shows "Traveller type" with the result and reopens the quiz.
+
+*Near me results (was a static example).* After "Use my location": "Found N places near <city>." with
+Refresh, the resolved location and distance from the traveller, and four counted groups (Places to see, eat,
+shop, stay). Each card carries Rating, review count, Price where known, Distance, an "Open now" or "Closed"
+pill where known, a one-line description, "View details" and "Open in Google Maps". The detail sheet shows
+category, rating, price, distance, status, address, About, opening hours for each weekday and links (Website,
+Open in Google Maps). "Places from Google Maps" closes the list. The See / Eat / Shop / Stay tiles filter the
+groups. Nothing here is stored (§ privacy rules unchanged).
+
+*Set a new password at first sign-in (was missing).* An account an admin created signs in with a temporary
+password and sees only "Welcome, <username>! Please set a new password to continue." with Temporary
+password, New password, Confirm new password and "Set password & continue". Nothing else opens until it is
+done. The admin "Create user" form therefore has Username *, Email (optional), Temporary password *, an
+"Admin privileges" switch, Create and Cancel.
+
+*Smaller additions.*
+- Public pages come in four kinds, each ending in "Plan your own trip": a trip (flights, stay with rating
+  and amenities, the day-by-day plan with item links, "Download trip card"), a trip recap, a trip status and
+  a quiz score ("Cuisine quiz: 5/5 · 5 Correct · Shared by …"). A finished quiz offers "Share score".
+- My Plan rows carry their actions: a flight shows its outbound and return legs with "Book this flight" and
+  "Watch fare"; a stay "View & Book" and "Watch price"; an activity "Book" and "Watch price"; a restaurant
+  "Details".
+- "Where the money goes" shows a percentage beside each amount ("<1%" for tiny shares), the stay sum as
+  "nightly rate × nights (N) × rooms (N)", who the total is for, the estimates note when it applies, "We
+  assumed 1 room: one for every two travellers." and "Meals and local transport are not included."
+- Trust and verification reads "N of M selected items independently confirmed · K prices are estimates" and
+  "Items we could independently confirm are marked. Unmarked items are AI-generated — verify before booking."
+- Trip Optimization separates findings no re-plan can fix: "Only you can act on these", with the finding and
+  a "What to do:" line, and no tick box. Tickable findings are grouped "Still needs your attention",
+  "Worth a look" and "Nice to have", each with its count.
+- The trip dates sheet has "Clear dates" and the hint that an empty end date means a one-day trip.
+- The footer on every page, including sign-in and public pages, credits "Flag art by Twemoji (CC BY 4.0)".
+- The visa card shows a "Confidence: high / medium / low" tag beside the visa type when the source gives one.
+- Admin invite codes take an optional note; with no codes the list says "No invite codes yet."
+- A price story also shows "First seen: <price>" and a one-tap suggested target: "Alert me at or below
+  <price> — N of your last M checks were at or below this."
+- A restaurant's detail sheet uses the headings "Why eat here" and "About", and every restaurant shows a
+  Calories tag.
+- After each Co-pilot answer the suggestion chips change to three follow-ups about that answer.
+
 **What a card carries (round 11).** The round-11 pills audit covered the whole app (197 live pill types,
 195 matched, no major gap) and the results audit found that some pills and links sat one tap deeper than in
 the live app. The card rule is now explicit:
@@ -1360,4 +1417,5 @@ names (existing ones are kept).
 | Round 13 (3 fresh auditors): no section, sheet or field missing; pills about 255 of 264 on-card and 14 contradictions between a card and its own sheet or a status and its own history; results side 3 wrong-result controls (watch context, load saved plan, session-saved plan actions) and 6 card facts; rest of app 1 minor control missing (clear nationality) and 18 behaviour defects (recent searches, compare, per-watch settings, automatic stage, collaborators) | Fixed in the prototype; §5.6e "Round 13 additions" states the rules (card agrees with sheet, status agrees with history, watch opens in context, stage follows dates) |
 | Round 14 (3 fresh auditors) and a live run of Surprise me, Compare and From a link: nothing missing in the audits; 1 major pill mix-up (product labels on a shop), 4 wrong-result controls and 1 message-only feature in the rest of the app; the three modes' result screens were far thinner than live | Fixed in the prototype; §5.6e "Round 14 and the three other ways to start" specifies the three result screens from the live captures. Still open (minor): share-sheet date subline, Appearance time zone after "use device settings", travel-profile party line, stale hint lines on the Home form until re-render, edited expense title, Prep "N/A" count, message-only Accept/Decline, Archive, Add a booking, Moderation and Community actions |
 | Round 15 (narrow, to save cost): the minor items left open after round 14 | Fixed in the prototype and stated as rules in §5.6e "Round 15". Left as sample data on purpose: Recap totals, the Money ring's rounding, the Home "next trip" card after re-planning from a Recap, "Add a booking you made elsewhere" (Coming soon) |
+| Round 16 (one fresh auditor on the running app, ~450 items): 3 larger gaps (first-run setup quiz, Near me results and place detail, forced password change) and 13 minor | All 16 added to the prototype and specified in §5.6e "Round 16". Not checked by the auditor, to avoid changing the live account: setup steps 3–5 (taken from the app's own text), playing a quiz, anything that deletes, sends or changes settings, the mobile viewport, other languages |
 | Research was thinner than "deep" | Limits stated; device teardown (Phase 1) and user sessions (Phase 0) added |
