@@ -1,6 +1,6 @@
 # Argonaut UI/UX overhaul: the answer first, everything else one tap away (program design)
 
-Status: **draft 11 for owner review, 2026-12-31.** Draft 11 fixes the layout of prototype v6 as the base that nothing may move (§5.6e), ports the live header and footer on top of it, and records review round 12. Draft 10 added the parity ledger for review rounds 5 onward, the behaviour rules and the section-by-section pill parity those rounds produced, and the components they added to juggernaut-design (§5.6d, §5.7a). Draft 9 checks the design against the running production app screen by screen, fixes the card and detail anatomy for every section, gives every Companion-roadmap feature a drawn "Coming soon" slot, redesigns sign-in, replaces the cart with a compass, and specifies juggernaut-design from the prototype for desktop web, phone web, tablet and the phone apps (§5.6d, §5.7a). Nothing here is built. Earlier drafts went through four
+Status: **draft 12 for owner review, 2027-01-01. The live-parity audit is closed (rounds 15 to 21): no known gap remains; §5.6f is the closing record.** Draft 12 adds the rules from rounds 15 to 21 to §5.6e (new-user setup and traveller types, the assistant's name Jason, account creation and recovery, sharing, multi-city legs, price watches, offline pack, Play, Admin and more) and the closing record. Draft 11 fixes the layout of prototype v6 as the base that nothing may move (§5.6e), ports the live header and footer on top of it, and records review round 12. Draft 10 added the parity ledger for review rounds 5 onward, the behaviour rules and the section-by-section pill parity those rounds produced, and the components they added to juggernaut-design (§5.6d, §5.7a). Draft 9 checks the design against the running production app screen by screen, fixes the card and detail anatomy for every section, gives every Companion-roadmap feature a drawn "Coming soon" slot, redesigns sign-in, replaces the cart with a compass, and specifies juggernaut-design from the prototype for desktop web, phone web, tablet and the phone apps (§5.6d, §5.7a). Nothing here is built. Earlier drafts went through four
 independent reviews (a task walkthrough, a buildability check against the code, a sceptic, and a second
 fresh-eyes pass on the revision); §12 records what they changed. Draft 4 adds the owner's direction that our
 own design system, **juggernaut-design**, is the prerequisite and first step (§5.7, Phase 0). Draft 5 applies the owner's feedback on the clickable prototype: the plan is browsed one section at a time with a rail instead of one long scroll, the search form keeps multiple stops, the look follows the food-delivery pattern in orange, and mobile and web are designed as two layouts (§5.2, §5.3, §5.7). Each phase in §9 gets its own implementation plan (`docs/superpowers/plans/`) and its own PRs.
@@ -1209,6 +1209,35 @@ link end to end and 17 phone trip screens).** No major gap, 11 minor ones, now i
 - **Jason and links.** A message containing a link gets "Plan a trip from this link", which opens From a
   link with it filled in.
 
+**Round 21 (sixth independent auditor, final: the less visited sections, about 750 live items).** No major
+finding; 7 minor ones, now in the design:
+
+- **Head-to-head match page.** Each match row has "Open". The match screen shows "You vs <handle>", a state
+  (Your turn, Waiting for them, Finished, Declined, Expired), the score "<you> to <them>", a result line
+  (You won! / They won this one. / A draw.), "Accept and play" and "Decline" on an incoming challenge, and
+  "Back to Play". A missing match reads "This match was not found."
+- **Visa, "Official entry information: <country>".** One block per country. Travel advice is listed per
+  issuer (US Department of State, UK FCDO, Global Affairs Canada), each with its own level, "as of <date>",
+  source link and licence line (Open Government Licence v3.0 for the UK, Open Government Licence – Canada).
+  When issuers differ: "Sources disagree on this — check the official site."
+- **Delete account** is one dialog, effective at once: "This permanently deletes:" profile, settings and
+  avatar; saved plans, searches and preferences; fare and price watches, alerts and devices; feedback, game
+  progress and usage data. "This can't be undone. Download your data first if you want a copy." A password
+  field ("Enter your password to confirm"), Cancel and "Delete my account". There is no 30-day delay and no
+  emailed link (an earlier draft of this design said otherwise; that is corrected).
+- **Download my data** downloads a JSON file to the device straight away (button reads "Preparing…"; on
+  failure "We couldn't prepare your export. Please try again."). Nothing is emailed.
+- **SIM, Starlink card** has its own "Add to Plan".
+- **Leaderboard states.** An empty board: "Nobody here yet this week." A new handle: "You are not ranked
+  yet. Play the daily quiz to get on the board." A failed load: "The leaderboard could not be loaded."
+- **Daily AI allowance** reads "No daily limit" for each kind when the account has none (specified here;
+  the prototype's sample account has limits).
+
+Also confirmed in round 21: the live app has no Moderation tab in Admin, no 404 page (unknown addresses go
+to Explore) and no keyboard-shortcut help; and Trending, Travel reads, Community and public profiles are
+switched off on the server and redirect to Explore. In this design those stay as marked: Moderation and the
+community surfaces are roadmap items, shown as Coming soon.
+
 **The assistant is called Jason.** Everywhere the product said "Co-pilot" or "Trip co-pilot" it now says
 Jason: the purple spark button reads "Ask Jason", the panel and the full conversation are titled "Jason",
 the greeting is "Hi, I am Jason, your travel assistant.", and the allowance line reads "Questions to Jason".
@@ -1253,6 +1282,88 @@ the live app. The card rule is now explicit:
 - A toast shown while a sheet is open sits at the top of the sheet and never stretches.
 - Numbers that describe the same thing agree everywhere (package total, budget left, per-person fare).
 - The stage of a trip decides its first tab; changing the stage opens that tab.
+
+### 5.6f Parity audit: closing record (rounds 15 to 21)
+
+This section is the record of how parity between the live app and this design was checked, what was found,
+and what is knowingly left different. It is written for whoever builds the redesign: the rules themselves
+are in §5.6d and §5.6e; this is the map.
+
+**Method.** Each round used a fresh reviewer with no knowledge of earlier rounds. The reviewer drove the
+live app in a headless browser with a signed-in session, captured what every screen, card, pill, badge,
+dialog and link showed, and compared it against a frozen build of prototype v6 and against the app's source
+where a state could not be reached with the account's data. Findings were fixed in the prototype, written
+into this document as rules, and checked by an automated click-through (25 suites, desktop and phone
+widths) before the next round. From round 19, write requests were blocked in the browser.
+
+| Round | What it covered | Items checked | Major | Minor | Outcome |
+|---|---|---|---|---|---|
+| 15 | The minor items left open after round 14; Surprise me hand-off checked live | narrow | 0 | closed | Fixed |
+| 16 | Whole app, desktop; new-user setup compared with source | ~450 | 3 | 13 | Fixed: setup quiz and traveller types, Near me results, forced password change |
+| 17 | Whole app at phone width; account screens | ~4,300 lines | 3 | 12 | Fixed: multi-city leg picker, trip-status public page, Check your email; 3 specified in words |
+| 18 | Fresh searches, the three other ways to start, Near me, Jason, Admin, Play, account | ~600 | 0 | 12 | Fixed |
+| 19 | Compare and fare calendar live; the rest from source (sign-in expired mid-run) | ~330 | 0 | 12 | Fixed; Compare hand-off rule corrected |
+| 20 | From a link end to end; 17 phone trip screens; Alerts, Play, You, Near me | ~1,000 | 0 | 11 | Fixed |
+| 21 | Less visited sections: long-tail result sections, Play, You, Admin, public pages, routes | ~750 | 0 | 7 | Fixed |
+
+No round came back with zero findings. The last four rounds found nothing major, and the findings moved
+from whole screens (rounds 16 and 17) to single lines and rare states (rounds 18 to 21). Parity is therefore
+stated as: **every feature, screen and flow of the live app has a home in this design; no known gap
+remains; rare states not reachable with one account's data may still differ and should be checked against
+the source during the build.**
+
+**Where each live area stands.**
+
+| Area of the live app | Checked in rounds | Standing |
+|---|---|---|
+| Sign in, sign up, email confirmation, password recovery, provider sign-in, forced password change | 16, 17, 18 | Matched; provider hand-back pages specified in words |
+| New-user setup (six questions, eight traveller types, home airport, notifications), first-run tour | 16, 17 | Matched, compared with source (never run on the live account) |
+| Plan a trip form, criteria panel, recent searches (including past-dated) | 14 to 20 | Matched |
+| Surprise me, Compare, From a link (review, route, unplaced and unsure places, hand-off, results banner) | 14, 15, 19, 20 | Matched; Compare and From a link start the search at once, Surprise me fills the form |
+| Results header, Brief, Travel Ease (single and multi-city), Remix and what-changed | 10 to 21 | Matched; Remix compared from source in 21 |
+| Flights (fare calendar, filters, multi-city leg picker, layover plans), Stays, Activities, Places | 10 to 20 | Matched, including pills and badges on every card |
+| Shopping, Gastronomy, Free walking tours, What's On, Guides | 12 to 21 | Matched |
+| Day-by-day itinerary (Tight schedule, carbon per day), Trip Optimization, Best-value package, Budget planner | 10 to 21 | Matched |
+| Carbon footprint (method, what was counted, assumptions, sources, planner) | 10, 18 | Matched |
+| Visa (official entry information per country), SIM (incl. Starlink), Forex, Insurance, Packing, Tips, Facts, Getting around, Emergency card | 12 to 21 | Matched |
+| My Plan (per-item actions, trust line, archive, editing a saved plan, export, share) | 11 to 20 | Matched |
+| Price watches and Alerts (per-kind dialogs, hotel match, estimates, suggestions, caught drops, live web search, digest, browser alerts) | 14 to 20 | Matched |
+| Trips list and a trip in every stage and tab (Overview, Plan, Prep, Money, Journal, Today, Offline, Recap) | 11 to 20 | Matched at phone and desktop widths |
+| Sharing (trip, recap, quiz score, trip status, link removed) and public pages | 16, 17, 21 | Matched |
+| Near me (results, detail, hidden gems) | 16, 18, 20 | Matched; Google-grounded results are never cached |
+| Jason (answers, follow-ups, confirm before a re-plan, Copy, link in a message, allowance) | 16, 18, 20 | Matched |
+| Play (daily quiz, packs, head to head and match page, leaderboard opt-in and states, badges, stamps) | 16, 20, 21 | Matched; quizzes were never played on the live account |
+| You (profile, preferences, traveller type, notifications, devices, sign-in methods, your data, delete account) | 16 to 21 | Matched |
+| Admin (Users, Feedback, Analytics, Invites) | 16, 18, 19, 21 | Matched; writes never executed live |
+| Header, footer, language list, privacy choices, feedback form | 14, 21 | Matched; the prototype is English only, the build keeps all seven languages |
+
+**Specified here in words, not built into the prototype** (they need a failing server, an empty account or
+different sample data): the live empty-state wording per screen; failed search and failed footprint states;
+the "International day trip" tag; "Watch at m:ss" and the over-the-limit note on the link review screen;
+"N of M are in your itinerary" and "N didn't fit: show" on the link banner; provider sign-in hand-back
+pages; "No daily limit" for an account without limits; leaderboard "not ranked yet" and failed-load lines;
+the Download my data failure line.
+
+**Corrections made to earlier drafts by these rounds.** Compare "Plan this trip" starts a search (it does
+not only fill the form). From a link "Plan this trip" starts a search. Delete account is immediate with a
+password, not a 30-day emailed flow. Download my data is an immediate file, not an email. Browser alerts are
+live, not Coming soon. The assistant is named Jason throughout.
+
+**Deliberate differences from the live app** (all additive, none removes a live feature): the v6 layout of
+four tabs (Home, Trips, Inbox, You) with My Plan and the avatar; Undo after an admin deactivation (live has
+no confirmation); Coming soon markers on roadmap items (Moderation, community surfaces, offline maps, menu
+translation, transit map); sample data throughout under the profile "Asha (sample profile)".
+
+**Not verified, and why.** Anything that writes to the live account was not exercised: playing a quiz or a
+head-to-head match, saving a watch, creating a share link, check-in, finishing a recap, changing a photo,
+downloading data, deleting anything. Other languages were not compared. Android and iOS were not part of
+these rounds; the web↔Android parity rule applies at build time. Result-card popovers on a fresh multi-city
+result were compared from captures, not re-driven, in rounds 20 and 21.
+
+**For the build.** Treat §5.6d and §5.6e as the acceptance list: each bullet is a behaviour the new UI must
+have. Where the prototype and this document disagree, this document wins. Where this document is silent,
+the live app's current behaviour wins. The prototype (one HTML file, sample data, no backend) is the
+reference for layout and interaction only; it is not code to ship.
 
 ### 5.7 juggernaut-design: our own design system (prerequisite, Phase 0)
 
@@ -1683,4 +1794,6 @@ names (existing ones are kept).
 | Round 18 (third fresh auditor, ~600 items): no major gap; 12 minor (admin password reset and inactive users, emergency cross-check notice, Jason's confirm-before-re-plan and Copy, Archive plan and editing a saved plan, Near me hidden gems, carbon method detail and planner feedback, two detail-sheet lines, provider sign-in states) | All 12 added to the prototype and specified in §5.6e "Round 18" |
 | Round 19 (fourth fresh auditor, ~330 items, mostly from source after the live sign-in expired): no major gap; 12 minor (Compare hand-off and two table states, fare-calendar confirm, browser alerts, hotel and estimate watches, Tight schedule, past-dated recent searches, link-review states, own-password warning, streak/stamp and "just updated") | All 12 added to the prototype and specified in §5.6e "Round 19"; live sign-in renewed for the next round |
 | Round 20 (fifth fresh auditor, ~1,000 items driven live): no major gap; 11 minor (offline pack contents, From a link hand-off/banner/route controls, multi-city Travel Ease, leaderboard opt-in, Finish recap, what a watch tracks, live web search panel, digest options, link in chat) | All 11 added to the prototype and specified in §5.6e "Round 20" |
+| Round 21 (sixth fresh auditor, final, ~750 items in the less visited sections): no major gap; 7 minor (head-to-head match page, official entry information per issuer, delete-account dialog, immediate data download, Starlink Add, leaderboard states, "No daily limit") | All 7 specified in §5.6e "Round 21", 6 built into the prototype; delete-account and data-download rules corrected |
+| Owner: if the final round shows nothing major, close the audit and record it thoroughly | Audit closed after round 21. §5.6f added: method, a table of rounds 15 to 21, standing of every live area, what is specified in words only, corrections, deliberate differences, what was not verified, and how the build should use this document |
 | Research was thinner than "deep" | Limits stated; device teardown (Phase 1) and user sessions (Phase 0) added |
