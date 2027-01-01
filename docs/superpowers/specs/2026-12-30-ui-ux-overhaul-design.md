@@ -1018,6 +1018,76 @@ done. The admin "Create user" form therefore has Username *, Email (optional), T
   Calories tag.
 - After each Jason answer the suggestion chips change to three follow-ups about that answer.
 
+**Round 17 (a second independent auditor: phone viewport, every dialog, accounts, and setup compared with the
+source).** About 4,300 live lines and 70 screens were compared; 15 gaps were found and are now in the design.
+Setup steps 1–5 and their scoring matched the source.
+
+*Multi-city flights (was one ordinary list).* With more than one city the Flights section becomes a leg
+picker: a header "Multi-city trip — pick one flight per leg (N/M selected)" with the running total, then
+"Leg N · City → City · date" for every hop including the way home, each with its own flight options. An
+option shows Depart, stops, the source, airline and flight number, route, times, duration, any layover with
+"View Layover Details", price per person, "View details on Google Flights", "Compare on Skyscanner · Kayak"
+and Add / Added. One option per leg; the chosen legs together are the flight line in My Plan.
+
+*Account creation and recovery (was a toast).*
+- Sign-up fields: Username ("3-20 lowercase letters, numbers or underscores."), Email, Password with a
+  strength meter ("Strength: very weak / weak / fair / good / strong" plus hints: use at least 10
+  characters, longer is stronger, mix letters, numbers and symbols, avoid repeated characters, avoid
+  sequences like abc or 123, don't include your username or email), Display name (optional), Invite code,
+  "Create account", and "Already have an account? Sign in".
+- "Check your email": "We sent a link to <email>. It works for 30 minutes.", the spam-folder hint, a
+  "Resend in 58s" countdown that becomes "Resend email" then "Sent. Check your inbox.", and "Back to sign in".
+- The emailed link ends in one of: "Email confirmed" with "Go to your account" (which signs in and starts
+  setup); "This link has expired…" or "Your email address changed since this link was sent…" with an email
+  field and "Send a new link"; "That link is not valid." with "Create an account"; "Your email is already
+  confirmed. Sign in to continue."; or "Switch account?" with "Sign out and switch" / "Stay signed in".
+- Signing in before confirming shows "Confirm your email first" with the masked address and "Resend
+  confirmation email".
+- Social sign-up finishes on "Choose your username" (username, display name, invite code, "Signed in as
+  <email>"). Providers not yet switched on say "<Provider> sign-in is coming soon — use your username and
+  password for now."
+- Forgot password: after "Send reset link", "If an account uses that email, a link is on its way. It
+  expires in 30 minutes." The link opens "Choose a new password" (New password, Confirm new password, "The
+  passwords don't match.", "Change password", then "Password changed — other devices were signed out" and
+  Continue). A link without its token says so and offers "Request a new link". Where email reset is off:
+  "Password reset by email isn't available right now. Please contact the administrator."
+
+*Sharing (was a simpler sheet).* Every share sheet (plan, recap, status) says "Choose what the link shows.
+Your email, nationality and visa details are never shared." and, for plans and recaps, "Always shown: the
+title, destination, number of days and the items in your plan." Under "Also show": Dates as a three-way
+choice (Hide dates / Month and year only / Exact dates, with "Link previews never show more than the month
+and year."), "Where I'm travelling from" and "My name" (status: "My name" only). "Create link" becomes
+"Update link"; once a link exists the sheet shows the Share link field, Copy link, Download card, Download
+story card, X, Facebook, WhatsApp, LinkedIn and "Stop sharing" ("Link removed. It no longer works.").
+Public pages: the trip page also carries summary chips (origin, travellers, planned total, interests,
+counts), Morning / Afternoon / Evening rows with times for each day, "Est. itinerary cost … / person",
+"Activities (N)", "Free Walking Tours (N)", "Staying Connected" and "Shared read-only — personal details
+are never included."; the status page shows "Trip status", "Day N in <place>", who shared it and "Plan your
+own trip"; a removed or mistyped link shows "This shared trip isn't available / The link may have been
+revoked or mistyped." with "Plan your own trip".
+
+*Smaller additions.*
+- On the setup result, each "Also a bit of" type is a small card with its name and description.
+- The tour has Skip tour, Back and Next, and ends on "Get started". Its stops cover everything the live
+  tour covers, mapped to this layout: Search or ask, Your trips, Start a trip, The plan, My Plan, Inbox,
+  Play, You.
+- "Watch the whole trip" / "Watch prices" on a trip opens "Want us to watch these prices? We'll check them
+  for you and tell you when one drops.": suggested watches, each with a reason ("You picked this for your
+  plan", "Your trip total", "Your trip starts soon"), tick boxes, "Not now" and "Watch N". Rows then read
+  "Watching" (or "Already watching"), the button reads Done, and a watch limit is explained.
+- "Drops caught" opens a summary: the amount, "N drops caught", "N targets hit", best catch, milestones
+  with progress, the caveat that it only becomes money if you book at that price, and Share ("Share your
+  catches" with a card preview and "Download image"). A caught drop is announced as "Price drop caught" (or
+  "Your target price is here"): "Caught a drop of <amount> (<percent>)", the price now, XP and any badge,
+  the observed-prices note, and See price story, Book, Share, Close.
+- Empty states use the live wording: "No expenses yet. Add the first one above."; "No entries yet. Write
+  about your day."; "Nothing is being watched for this trip yet." with a link to Inbox watches; "Just you so
+  far. Invite someone to edit together."; "Your first drop will show here".
+- Failure states: a search that cannot reach the server shows the failure in the "Your search" panel and
+  leaves sections empty, never stale results; My Plan says "The footprint isn't available right now." when
+  the carbon figure cannot be worked out; a section that fails alone keeps its own message and Retry.
+- Activities can carry "International day trip" as well as "Day trip".
+
 **The assistant is called Jason.** Everywhere the product said "Co-pilot" or "Trip co-pilot" it now says
 Jason: the purple spark button reads "Ask Jason", the panel and the full conversation are titled "Jason",
 the greeting is "Hi, I am Jason, your travel assistant.", and the allowance line reads "Questions to Jason".
@@ -1488,4 +1558,5 @@ names (existing ones are kept).
 | Round 14 (3 fresh auditors) and a live run of Surprise me, Compare and From a link: nothing missing in the audits; 1 major pill mix-up (product labels on a shop), 4 wrong-result controls and 1 message-only feature in the rest of the app; the three modes' result screens were far thinner than live | Fixed in the prototype; §5.6e "Round 14 and the three other ways to start" specifies the three result screens from the live captures. Still open (minor): share-sheet date subline, Appearance time zone after "use device settings", travel-profile party line, stale hint lines on the Home form until re-render, edited expense title, Prep "N/A" count, message-only Accept/Decline, Archive, Add a booking, Moderation and Community actions |
 | Round 15 (narrow, to save cost): the minor items left open after round 14 | Fixed in the prototype and stated as rules in §5.6e "Round 15". Left as sample data on purpose: Recap totals, the Money ring's rounding, the Home "next trip" card after re-planning from a Recap, "Add a booking you made elsewhere" (Coming soon) |
 | Round 16 (one fresh auditor on the running app, ~450 items): 3 larger gaps (first-run setup quiz, Near me results and place detail, forced password change) and 13 minor | All 16 added to the prototype and specified in §5.6e "Round 16". Not checked by the auditor, to avoid changing the live account: setup steps 3–5 (taken from the app's own text), playing a quiz, anything that deletes, sends or changes settings, the mobile viewport, other languages |
+| Round 17 (second fresh auditor, ~4,300 live lines, phone viewport and source comparison): 3 larger gaps (multi-city leg picker, trip-status public page, "Check your email") and 12 minor | All added to the prototype except three that need a failing server or different sample data (live empty-state wording, search and footprint failure states, the "International day trip" tag), which are specified in §5.6e "Round 17" |
 | Research was thinner than "deep" | Limits stated; device teardown (Phase 1) and user sessions (Phase 0) added |
