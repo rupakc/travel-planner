@@ -1088,6 +1088,51 @@ revoked or mistyped." with "Plan your own trip".
   the carbon figure cannot be worked out; a section that fails alone keeps its own message and Retry.
 - Activities can carry "International day trip" as well as "Day trip".
 
+**Round 18 (third independent auditor: fresh desktop searches, the three other ways to start, Near me, the
+assistant, Admin, Play, account screens).** About 600 live items checked; no major gap, 12 minor ones, now in
+the design:
+
+- **Admin, users.** "Reset pw" opens a form: "Setting a new password for <user>. They will be required to
+  change it on next login.", New password * ("Min. 10 characters"), Confirm password * ("Repeat the new
+  password"), Reset password, Cancel. The admin's own row reads "Reset own pw". Statuses are Active, Pending
+  and Inactive. An inactive user's row offers only "Reactivate". Deactivating takes effect at once with an
+  Undo (the live app has no confirmation; the Undo is our addition).
+- **Emergency card.** When a number from the AI and our reference table disagree, a notice leads the
+  section: "Contradicted by another source — <service>: the AI answer says X; our reference table says Y.
+  Check official sources." The reference number is the one shown.
+- **Jason, changes that need a re-plan.** Jason first answers "Just to confirm — tap below and I'll do it."
+  with one action: "Re-plan your trip with these changes? (uses one search)". Nothing changes until it is
+  tapped; afterwards Jason says what changed, with View. Small swaps he can make without a search keep the
+  existing Apply / Undo pattern.
+- **Jason, Copy.** Every answer has a Copy button that briefly reads "Copied".
+- **My Plan.** "Archive plan" moves the working plan to Saved plans and empties My Plan (on desktop the plan
+  name can also be dragged there). A plan loaded from Saved plans shows "Editing saved plan" with "Update
+  plan" (overwrites that saved plan, never a duplicate) and "New" (starts an empty plan).
+- **Near me, "Surprise me a little".** Turning it on looks again, returns a different set and tags every
+  card "Hidden gem"; turning it off returns to the usual mix.
+- **Carbon, "How we calculate".** Below the method summary: "What we counted" line by line (each flight leg
+  with its distance, each stay with nights and rooms, local trips, meals, activities) with the amount and a
+  Factor or Estimate tag; the nine Assumptions (cheapest listed flight; economy cabin; distance-band factor
+  with non-CO₂ effects where Google's model has no figure; one room per two travellers; 40 % metro, 40 %
+  bus, 20 % taxi when no transport is picked; straight-line distances between stops; trains between cities
+  when no flight is picked; a typical day of food for the chosen diet; only boat trips, coach tours and
+  drives estimated among activities); and Sources with their licences (UK Government GHG Conversion Factors,
+  DESNZ, Open Government Licence v3.0, with the required "Contains public sector information…" line; Our
+  World in Data, based on Poore & Nemecek (2018), CC BY 4.0; Argonaut assumptions, MIT).
+- **Carbon planner.** Lowering a slider shows the target, "−N% vs now", and for the whole trip "Saves about
+  X kg CO₂e, like not driving Y km in an average car" and "Z% of a 2 t yearly budget per person". Under the
+  re-plan button: "Whole trip target X kg CO₂e (−N%). Runs a new search aiming for these targets and
+  favouring lower-carbon flights, stays and activities. Your selections reset."
+- **Walking tour detail.** Under a shortened provider description: "This is only the beginning of the
+  provider's description. The rest is on their page."
+- **Shop detail.** Has an About paragraph as well as Why visit.
+- **Provider sign-in.** While returning from a provider: "Signing you in…"; after linking from settings:
+  "Account connected."; when the provider's email belongs to an unconfirmed account: "Sign in with your
+  password, then connect this provider from your account settings."; otherwise "Please start again." Sign-in
+  started in the phone app ends on "Continue in the Argonaut app" with "Open the Argonaut app", the warning
+  to continue only if you started there, "This link works on the phone where you started signing in." and
+  "Sign-in didn't finish · Go back to the Argonaut app and start again."
+
 **The assistant is called Jason.** Everywhere the product said "Co-pilot" or "Trip co-pilot" it now says
 Jason: the purple spark button reads "Ask Jason", the panel and the full conversation are titled "Jason",
 the greeting is "Hi, I am Jason, your travel assistant.", and the allowance line reads "Questions to Jason".
@@ -1559,4 +1604,5 @@ names (existing ones are kept).
 | Round 15 (narrow, to save cost): the minor items left open after round 14 | Fixed in the prototype and stated as rules in §5.6e "Round 15". Left as sample data on purpose: Recap totals, the Money ring's rounding, the Home "next trip" card after re-planning from a Recap, "Add a booking you made elsewhere" (Coming soon) |
 | Round 16 (one fresh auditor on the running app, ~450 items): 3 larger gaps (first-run setup quiz, Near me results and place detail, forced password change) and 13 minor | All 16 added to the prototype and specified in §5.6e "Round 16". Not checked by the auditor, to avoid changing the live account: setup steps 3–5 (taken from the app's own text), playing a quiz, anything that deletes, sends or changes settings, the mobile viewport, other languages |
 | Round 17 (second fresh auditor, ~4,300 live lines, phone viewport and source comparison): 3 larger gaps (multi-city leg picker, trip-status public page, "Check your email") and 12 minor | All added to the prototype except three that need a failing server or different sample data (live empty-state wording, search and footprint failure states, the "International day trip" tag), which are specified in §5.6e "Round 17" |
+| Round 18 (third fresh auditor, ~600 items): no major gap; 12 minor (admin password reset and inactive users, emergency cross-check notice, Jason's confirm-before-re-plan and Copy, Archive plan and editing a saved plan, Near me hidden gems, carbon method detail and planner feedback, two detail-sheet lines, provider sign-in states) | All 12 added to the prototype and specified in §5.6e "Round 18" |
 | Research was thinner than "deep" | Limits stated; device teardown (Phase 1) and user sessions (Phase 0) added |
