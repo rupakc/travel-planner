@@ -1171,6 +1171,44 @@ ones, now in the design:
 - **Today and shared plans.** After Check in: "N-day streak" beside the button and, on a first visit, a "New
   country" stamp. On a shared plan: "<name> just updated this" with Refresh.
 
+**Round 20 (fifth independent auditor; the fullest live round: about 1,000 items driven, including From a
+link end to end and 17 phone trip screens).** No major gap, 11 minor ones, now in the design:
+
+- **Offline pack, once saved, shows what is in it.** "Saved <date, time> · <size>" with Refresh and Remove;
+  emergency numbers per city with the date checked (police, ambulance, fire, tourist police, embassy,
+  hospitals; an unconfirmed number reads "Phone number not verified — check the official website."); a
+  "Show this to your driver" card ("Please take me to: <stay, area>", in the local language first); and a
+  currency converter with an amount, "Swap direction" and "Rate from <date> (saved with your trip),
+  approximate".
+- **From a link → "Plan this trip (N places)" starts the search at once** with the loading line "Fitting
+  your N places into the days — from <title>." Nights chosen on the review screen carry over exactly.
+- **Results planned from a link** lead with a banner: "Planned around N places from <title> — all N are in
+  your itinerary. Look for the "From your link" tags below." with Dismiss (when some did not fit: "N of M
+  are in your itinerary" and "N didn't fit: show"). My Plan reads "Inspired by <title>".
+- **Link review, route.** With more than one stop, each has "Leave out <stop>" (its places, nights and the
+  place count drop) and then "Add <stop> back". A place we could not locate has a town field with "Place
+  it", a stop picker (each stop, or Leave out), and on failure: "We couldn't find a town called "X". Check
+  the spelling, or add the country (e.g. "Porto, Portugal")."
+- **Travel Ease on a multi-city trip** says "N destinations", notes that each factor is "combined across
+  your N destinations (nights-weighted)", and adds "By destination": one card per city with its score,
+  grade, the five factors and a tip.
+- **Play, global leaderboard.** Nobody is listed without opting in: "The global board shows handles only,
+  and only for people who join. Want to be on it?" with "Choose a handle" and "Join the leaderboard". The
+  profile stays private; friends boards need no handle.
+- **Recap** has a "Finish recap" action; afterwards it reads "Recap finished".
+- **Price-watch sheet says what will be tracked before saving.** Flight: the cheapest fare on your dates,
+  per person. Stay: "<hotel> · N nights · N guests · N room" and the price shown now. Activity: "We'll look
+  for X in <city> on GetYourGuide and Viator and watch its "from" price per person." and "For <day> — we
+  stop checking after that day." Whole trip: "Your plan, as we'll count it" (flights as the cheapest fare on
+  your dates; stay as nightly rate × nights × rooms; activities; SIM) and that estimates are fixed and never
+  trigger alerts.
+- **Alerts, "Search the web now"** opens a "Live web search" panel: prices found, "Searched for: …",
+  sources, and "From a live web search just now. Prices change quickly — check the provider before booking.
+  Not used for your price alerts.", with a dismiss button.
+- **Weekly digest, when on,** reveals "Send it on" (weekday) and "Also push the weekly digest".
+- **Jason and links.** A message containing a link gets "Plan a trip from this link", which opens From a
+  link with it filled in.
+
 **The assistant is called Jason.** Everywhere the product said "Co-pilot" or "Trip co-pilot" it now says
 Jason: the purple spark button reads "Ask Jason", the panel and the full conversation are titled "Jason",
 the greeting is "Hi, I am Jason, your travel assistant.", and the allowance line reads "Questions to Jason".
@@ -1644,4 +1682,5 @@ names (existing ones are kept).
 | Round 17 (second fresh auditor, ~4,300 live lines, phone viewport and source comparison): 3 larger gaps (multi-city leg picker, trip-status public page, "Check your email") and 12 minor | All added to the prototype except three that need a failing server or different sample data (live empty-state wording, search and footprint failure states, the "International day trip" tag), which are specified in §5.6e "Round 17" |
 | Round 18 (third fresh auditor, ~600 items): no major gap; 12 minor (admin password reset and inactive users, emergency cross-check notice, Jason's confirm-before-re-plan and Copy, Archive plan and editing a saved plan, Near me hidden gems, carbon method detail and planner feedback, two detail-sheet lines, provider sign-in states) | All 12 added to the prototype and specified in §5.6e "Round 18" |
 | Round 19 (fourth fresh auditor, ~330 items, mostly from source after the live sign-in expired): no major gap; 12 minor (Compare hand-off and two table states, fare-calendar confirm, browser alerts, hotel and estimate watches, Tight schedule, past-dated recent searches, link-review states, own-password warning, streak/stamp and "just updated") | All 12 added to the prototype and specified in §5.6e "Round 19"; live sign-in renewed for the next round |
+| Round 20 (fifth fresh auditor, ~1,000 items driven live): no major gap; 11 minor (offline pack contents, From a link hand-off/banner/route controls, multi-city Travel Ease, leaderboard opt-in, Finish recap, what a watch tracks, live web search panel, digest options, link in chat) | All 11 added to the prototype and specified in §5.6e "Round 20" |
 | Research was thinner than "deep" | Limits stated; device teardown (Phase 1) and user sessions (Phase 0) added |
